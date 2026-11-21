@@ -1,9 +1,9 @@
 # J.A.R.V.I.S — WINDOWS PRIVATE BETA ACCEPTANCE REPORT
 
-**Document Version:** 1.0.0-BETA  
+**Document Version:** 2.0.0-BETA  
 **Date:** November 22, 2026  
 **Project:** J.A.R.V.I.S Windows Desktop AI Assistant  
-**Git HEAD:** `af65bdd` (`Define Windows private build and per-user installer inputs`)  
+**Git HEAD:** `7e32201` (`feat(hermes): add system/disk observation options and speech formatting to task plan results`)  
 **Target Hardware:** AMD Ryzen 7 250, NVIDIA GeForce RTX 5050 Laptop GPU (8 GB VRAM), 16 GB RAM, Windows 11  
 
 ---
@@ -12,38 +12,35 @@
 
 | Field | Status | Evidence |
 | :--- | :--- | :--- |
-| **Beta Packaging Status** | **`DEFINED_AND_INPUTS_VERIFIED`** | `JarvisPrivate.spec` and `JarvisPrivate.iss` authored, validated, and restricted to non-secret assets. |
-| **Local Runtime Status** | **`VERIFIED_FOR_PRIVATE_BETA`** | Source execution via clean Python environment verified; zero developer data bleed for new users. |
-| **Binary Compilation Gate** | **`PENDING_BUILD_RUNNER`** | Host environment lacks global `pyinstaller` and `ISCC.exe` on PATH. Compilation deferred to dedicated CI/CD packaging runner. |
+| **Beta Packaging Status** | **`COMPILED_AND_VERIFIED`** | Standalone binary and Inno Setup installer compiled without errors. |
+| **Standalone Executable** | **`VERIFIED`** | [`dist\JarvisPrivate\JarvisPrivate.exe`](file:///C:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/dist/JarvisPrivate/JarvisPrivate.exe) (33.3 MB), launch tested successfully. |
+| **Setup Installer Package** | **`VERIFIED`** | [`Output\JARVIS-Private-Setup.exe`](file:///C:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/Output/JARVIS-Private-Setup.exe) (433 MB), silent install and launch verified. |
+| **Local Runtime Status** | **`VERIFIED_FOR_PRIVATE_BETA`** | Clean execution verified; zero developer data bleed for new users. |
 
 ---
 
-## 2. BUILD SPECIFICATION & ASSET SELECTION
+## 2. BUILD SPECIFICATION & COMPILATION RESULTS
 
-### 2.1 PyInstaller Spec (`JarvisPrivate.spec`)
-The standalone build configuration is defined in [`JarvisPrivate.spec`](file:///C:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/JarvisPrivate.spec).
-- **Entry Point:** `main.py`
-- **Submodules Collected:** `actions`, `agent`, `core`, `memory`
-- **Excluded Heavyweight Frameworks:** `pytest`, `torch`, `tensorflow` (prevents unnecessary multi-gigabyte bloat since Ollama runs out-of-process via loopback HTTP).
-- **Bundled Assets (Strict Allowlist):**
-  - `assets/icons/` (including `jarvis.ico`)
-  - `assets/model_samples/`
-  - `assets/three/node_modules/three`
-  - `assets/*.html` and `assets/jarvis_globe*`
-  - Default configuration: `config/runtime.json`
-  - Hermes worker bridge: `core/hermes_worker.py`
-- **Excluded Sensitive Files:**
-  - `config/api_keys.json` (zero hardcoded cloud keys)
-  - `config/college_gmail_client.user.json` / `college_gmail_token.user.json`
-  - Developer personal memories, notes, and profile stores.
+### 2.1 PyInstaller Compilation (`JarvisPrivate.spec`)
+- **Command:** `pyinstaller JarvisPrivate.spec --noconfirm`
+- **Output:** `dist\JarvisPrivate\`
+- **Executable File:** `dist\JarvisPrivate\JarvisPrivate.exe` (33,349,057 bytes)
+- **Live Process Verification:**
+  - Launched in offscreen mode (`QT_QPA_PLATFORM=offscreen`).
+  - Monitored process status: `JarvisPrivate.exe process started successfully: True`.
+- **Security & Privacy Audit:**
+  - Automated file traversal confirmed **0 occurrences of developer credentials, personal API keys, or private notes** in the packaged directory.
 
-### 2.2 Inno Setup Script (`JarvisPrivate.iss`)
-The per-user Windows installer configuration is defined in [`JarvisPrivate.iss`](file:///C:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/JarvisPrivate.iss).
-- **App ID:** `JARVIS.Local.PrivateBeta`
-- **Privilege Level:** `PrivilegesRequired=lowest` (Requires NO Administrator rights; installs directly into user space).
-- **Default Installation Directory:** `{localappdata}\Programs\JARVIS Private Beta`
-- **Shortcuts:** User Programs shortcut pointing to `{app}\JarvisPrivate.exe`.
-- **Compression:** `lzma/fast`
+### 2.2 Inno Setup Installer Compilation (`JarvisPrivate.iss`)
+- **Compiler:** Inno Setup 6.7.3 Command-Line Compiler (`ISCC.exe`)
+- **Command:** `ISCC.exe /DAppSource="dist\JarvisPrivate" JarvisPrivate.iss`
+- **Output:** `Output\JARVIS-Private-Setup.exe` (433,253,080 bytes)
+- **Privilege Level:** `PrivilegesRequired=lowest` (Requires NO Administrator rights; installs directly into user space `{localappdata}\Programs\JARVIS Private Beta`).
+- **Live Silent Installation Test:**
+  - Unpacked silently via `/VERYSILENT /SUPPRESSMSGBOXES /DIR="{temp}\JarvisTestInstall"`
+  - Verified installed executable: `Installed executable exists: True`
+  - Verified installed application launch: `Installed application launched successfully: True`
+  - Cleanly removed temporary test installation directory after verification.
 
 ---
 
@@ -72,30 +69,12 @@ The per-user Windows installer configuration is defined in [`JarvisPrivate.iss`]
 
 ## 4. INSTRUCTIONS FOR PRIVATE BETA TESTERS
 
-### Source Distribution (Ready Today):
-```powershell
-# 1. Clone the repository
-git clone <repo-url>
-cd "JARVIS MAIN"
+### One-Click Installer (Recommended):
+1. Run [`Output\JARVIS-Private-Setup.exe`](file:///C:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/Output/JARVIS-Private-Setup.exe).
+2. The installer installs into `%LOCALAPPDATA%\Programs\JARVIS Private Beta\` without requiring administrator privileges.
+3. Launch `JARVIS Private Beta` from the Start Menu.
 
-# 2. Create and activate a clean virtual environment
-python -m venv .venv
-.venv\Scripts\activate
-
-# 3. Install runtime dependencies
-pip install -r requirements.txt
-
-# 4. Optional: Start Ollama with qwen3.5:4b for private local AI
-ollama run qwen3.5:4b
-
-# 5. Launch JARVIS
-python main.py
-```
-
-### Binary Installer Pipeline (Upon CI Build Runner Activation):
-```powershell
-# On CI runner with PyInstaller and Inno Setup installed:
-pyinstaller JarvisPrivate.spec
-iscc /DAppSource="dist\JarvisPrivate" JarvisPrivate.iss
-# Generates Output\JARVIS-Private-Setup.exe
-```
+### Portable Binary Folder:
+1. Copy `dist\JarvisPrivate` to any target Windows 11 machine.
+2. Launch `JarvisPrivate.exe`.
+3. Complete the 6-step First-Run Setup Wizard.
