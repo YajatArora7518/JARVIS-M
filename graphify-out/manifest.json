@@ -3966,9 +3966,9 @@
     "semantic_hash": ""
   },
   "core/hermes_planner.py": {
-    "mtime": 1795287682.2405689,
-    "seen": 1795289779.3149126,
-    "ast_hash": "af99e9995ec0eae51537aa170526dc6b",
+    "mtime": 1795293026.6895666,
+    "seen": 1795294427.552561,
+    "ast_hash": "125077032ebbe5bac9033a2856caac31",
     "semantic_hash": ""
   },
   "core/hermes_worker.py": {
@@ -3990,9 +3990,9 @@
     "semantic_hash": ""
   },
   "JARVIS_FINAL_UNIFIED_ACCEPTANCE.md": {
-    "mtime": 1795289694.9235177,
-    "seen": 1795289779.3885982,
-    "ast_hash": "8b3f306eea1079c7d86614b3bde06107",
+    "mtime": 1795294330.4605334,
+    "seen": 1795294427.6338966,
+    "ast_hash": "abd20cdfcc5aaf337adc72d2576d2a13",
     "semantic_hash": ""
   },
   "JARVIS_OLLAMA_HERMES_INTEGRATION.md": {
@@ -4014,9 +4014,9 @@
     "semantic_hash": ""
   },
   "JARVIS_WINDOWS_PRIVATE_BETA_ACCEPTANCE.md": {
-    "mtime": 1795289633.3986132,
-    "seen": 1795289779.390206,
-    "ast_hash": "ed941db41682ac597a87741b0b1fbf1e",
+    "mtime": 1795294358.5248744,
+    "seen": 1795294427.6358669,
+    "ast_hash": "8dca9ae0dc08558ca04f6613c8969cc4",
     "semantic_hash": ""
   }
 }
