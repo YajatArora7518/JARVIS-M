@@ -7,7 +7,7 @@ name = "jarvis-api"
 version = "1.0.0"
 description = "JARVIS — Production-Grade Personal AI Assistant & Developer Platform SDK/API"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
     { name = "Yajat Arora" }
@@ -17,9 +17,9 @@ classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Operating System :: Microsoft :: Windows",
 ]
@@ -46,6 +46,8 @@ dependencies = [
     "youtube-transcript-api",
     "pywinauto",
     "PyQt6",
+    "PyQt6-WebEngine",
+    "keyring",
     "fastapi",
     "uvicorn",
     "pydantic",
@@ -63,8 +65,10 @@ jarvis-api = "jarvis_api.server:main"
 jarvis-status = "core.cli:cli_status"
 jarvis-test = "tests.run_tests:main"
 
-
 [tool.setuptools]
 packages = ["jarvis_api", "core", "actions", "agent", "memory"]
 py-modules = ["main", "ui", "or_client"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["BACKUPS", "dist", "build", ".git"]

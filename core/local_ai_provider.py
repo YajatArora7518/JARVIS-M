@@ -167,8 +167,10 @@ class LocalAIProvider:
         """Synchronous chat response generation via local Ollama persona model."""
         ai_policy.record_local_ai_call("ollama_chat")
         bounded_timeout = self._health_mgr.get_bounded_timeout(timeout)
+        from core.user_storage import get_user_display_name
+        u_name = get_user_display_name()
         sys_prompt = system or (
-            "You are JARVIS, Yajat's practical laptop assistant. "
+            f"You are JARVIS, {u_name}'s practical laptop assistant. "
             "Use short, natural Hinglish unless another language is requested. "
             "No movie roleplay, invented protocols or unrelated coffee jokes. "
             "Never claim an action happened without its verified tool result.\n" + CONVERSATION_STYLE

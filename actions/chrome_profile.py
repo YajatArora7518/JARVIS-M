@@ -124,6 +124,22 @@ def resolve_chrome_profile(target_profile_name: str = "Yajat") -> Dict[str, Any]
                     "account_name": chosen["account_name"],
                     "error": None
                 }
+
+            # For second or non-default profiles, fall back to first available profile or Default
+            from core.user_storage import is_default_profile
+            if not is_default_profile() and info_cache:
+                fallback_entry = next(iter(info_cache.items()))
+                fb_dir = user_data_path / fallback_entry[0]
+                if fb_dir.is_dir():
+                    return {
+                        "verified": True,
+                        "dir_name": fallback_entry[0],
+                        "display_name": fallback_entry[1].get("name", fallback_entry[0]),
+                        "path": str(fb_dir),
+                        "account_email": fallback_entry[1].get("user_name", ""),
+                        "account_name": fallback_entry[1].get("gaia_name", ""),
+                        "error": None
+                    }
         except Exception as e:
             print(f"[chrome_profile] Error reading Local State: {e}")
 

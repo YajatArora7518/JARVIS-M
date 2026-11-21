@@ -27,6 +27,8 @@ class ToolResult:
     error: Optional[str] = None
     execution_time_ms: float = 0.0
     status: str = ""
+    spoken_summary: Optional[str] = None
+    diagnostics: Dict[str, Any] = field(default_factory=dict)
 
     lifecycle: List[str] = field(default_factory=list)
 
@@ -35,8 +37,10 @@ class ToolResult:
             "success": self.success,
             "tool": self.tool,
             "message": self.message,
+            "spoken_summary": self.spoken_summary or self.message,
             "data": self.data,
             "verification": self.verification,
+            "diagnostics": self.diagnostics,
             "error": self.error,
             "lifecycle": list(self.lifecycle),
             "execution_time_ms": round(self.execution_time_ms, 2),
@@ -121,10 +125,17 @@ class Tool:
             exec_time = (time.monotonic() - start_time) * 1000
 
             # Convert string or dict output to standard format
+            from core.speech_formatter import format_speech_summary, sanitize_speech_text
+            spoken = format_speech_summary(raw_output, tool_name=self.name)
             if isinstance(raw_output, dict) and "message" in raw_output:
                 msg = str(raw_output["message"])
+                # Prevent raw dictionary dumps inside message
+                if msg.strip().startswith("{") and msg.strip().endswith("}"):
+                    msg = spoken
+            elif isinstance(raw_output, dict):
+                msg = spoken
             elif raw_output is not None:
-                msg = str(raw_output)
+                msg = sanitize_speech_text(str(raw_output))
             else:
                 msg = "Tool returned no completion evidence."
 
@@ -166,6 +177,8 @@ class Tool:
                 error=None if success else (verif_res.get("reason") or msg),
                 execution_time_ms=(time.monotonic() - start_time) * 1000,
                 status=status,
+                spoken_summary=spoken,
+                diagnostics={"raw_status": status, "verif_reason": verif_res.get("reason")},
             )
 
         except asyncio.CancelledError:

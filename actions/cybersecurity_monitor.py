@@ -17,17 +17,35 @@ from core.storage_security import atomic_write_json, safe_read_json
 
 logger = logging.getLogger("JARVIS.Cybersecurity")
 
+from core.user_storage import profile_root, academic_email, DEFAULT_PROFILE
+
 BASE_DIR = Path(__file__).resolve().parent.parent
-STATE_FILE = BASE_DIR / "memory" / "cybersecurity_state.json"
+
+def _get_security_state_file() -> Path:
+    prof_file = profile_root() / "security" / "cybersecurity_state.json"
+    if prof_file.exists():
+        return prof_file
+    legacy_file = BASE_DIR / "memory" / "cybersecurity_state.json"
+    if profile_root().name == DEFAULT_PROFILE and legacy_file.exists():
+        return legacy_file
+    prof_file.parent.mkdir(parents=True, exist_ok=True)
+    return prof_file
+
 HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/{}"
 HIBP_BREACH_URL = "https://haveibeenpwned.com/api/v3/breachedaccount/{}"
-DEFAULT_MONITORED_ACCOUNT = "ya927@snu.edu.in"
+
+
+def get_default_monitored_accounts() -> List[str]:
+    email = academic_email()
+    return [email] if email else []
+
+DEFAULT_MONITORED_ACCOUNT = ""
 
 
 def load_security_state() -> Dict[str, Any]:
     default_state = {
         "monitoring_enabled": True,
-        "monitored_accounts": [DEFAULT_MONITORED_ACCOUNT],
+        "monitored_accounts": get_default_monitored_accounts(),
         "known_breaches": {},
         "alert_history": [],
         "last_scan": None,
@@ -36,12 +54,12 @@ def load_security_state() -> Dict[str, Any]:
         "quiet_end": "07:00",
         "timezone": "Asia/Kolkata"
     }
-    return safe_read_json(STATE_FILE, default=default_state)
+    return safe_read_json(_get_security_state_file(), default=default_state)
 
 
 def save_security_state(state: Dict[str, Any]) -> bool:
     try:
-        atomic_write_json(STATE_FILE, state, create_backup=True)
+        atomic_write_json(_get_security_state_file(), state, create_backup=True)
         return True
     except Exception as e:
         logger.error(f"[Cybersecurity] Error saving state: {e}")

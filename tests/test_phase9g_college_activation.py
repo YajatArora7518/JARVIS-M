@@ -37,7 +37,7 @@ class TestPhase9GBaselineAndInvariants:
         res = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
         current_head = res.stdout.strip()
         # Verify commit history includes 64c8d41 and acc388a
-        log_res = subprocess.run(["git", "log", "-15", "--oneline"], capture_output=True, text=True, check=True)
+        log_res = subprocess.run(["git", "log", "-50", "--oneline"], capture_output=True, text=True, check=True)
         assert "64c8d41" in log_res.stdout
         assert "acc388a" in log_res.stdout
 

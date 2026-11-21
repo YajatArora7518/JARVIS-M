@@ -29,3 +29,17 @@ def academic_email(root=None):
 def vault_service():
     profile = profile_root().name
     return "JARVIS" if profile == DEFAULT_PROFILE else f"JARVIS.profile.{profile}"
+
+
+def get_user_display_name() -> str:
+    try:
+        from core.profile_manager import get_profile_metadata
+        return get_profile_metadata().get("display_name", "User")
+    except Exception:
+        profile = profile_root().name
+        return "Yajat" if profile == DEFAULT_PROFILE else "User"
+
+
+def is_default_profile() -> bool:
+    return profile_root().name == DEFAULT_PROFILE
+

@@ -126,6 +126,18 @@ def parse_whatsapp_command(text: str) -> Dict[str, str]:
 
     from core.intent_router import normalize_command_prefix
     t = normalize_command_prefix(text).strip().rstrip(' .!?।')
+
+    # 0a. Strip app open coordination prefix (e.g. "WhatsApp kholo aur Mumma ko call lagao")
+    t = re.sub(r'^(?:whatsapp\s+(?:kholo|open\s*kar(?:o)?)\s+(?:aur|and|then)\s+)', '', t, flags=re.I)
+
+    # 0b. Clarification & correction handling (e.g. "Mumma hai contact call initiated nhi hai")
+    clar_match = re.search(r'(?:^|\b)(?:contact\s+)?([a-zA-Z0-9_\s]+?)\s+hai\s+(?:contact|naam)\b', t, re.I)
+    if not clar_match:
+        clar_match = re.search(r'^([a-zA-Z0-9_\s]+?)\s+hai\s+contact\b', t, re.I)
+    if clar_match:
+        candidate = clar_match.group(1).strip()
+        if candidate and not re.search(r'\b(?:call|message|initiated|nhi|nahi|failed|open|kholo)\b', candidate, re.I):
+            return {'contact': candidate, 'message': ''}
     # Command words may be Hindi; the contact itself remains untouched.
     for hindi,latin in [('व्हाट्सएप','whatsapp'),('व्हाट्सऐप','whatsapp'),('वीडियो','video'),('कॉल','call'),('को','ko'),('लगाओ','lagao'),('लगा','laga'),('करो','karo'),('कर','kar'),('मैसेज','message'),('भेजो','bhejo'),('भेज','bhej')]:
         t=re.sub(r'(?<!\w)'+hindi+r'(?!\w)',latin,t)
@@ -220,7 +232,9 @@ def parse_whatsapp_command(text: str) -> Dict[str, str]:
 
     m = re.search(r"(?:call|start a whatsapp call with)\s+([a-zA-Z0-9_\s]+?)(?:\s+on\s+whatsapp|\s+call|$)", t, re.IGNORECASE)
     if m:
-        return {"contact": m.group(1).strip(), "message": ""}
+        c = m.group(1).strip()
+        if not re.search(r'\b(?:initiated|nhi|nahi|not|failed|error|button|screen|window)\b', c, re.I):
+            return {"contact": c, "message": ""}
 
     return {"contact": "", "message": ""}
 

@@ -149,6 +149,19 @@ class OllamaHealthManager:
             now = time.monotonic()
             if self._is_recovering or now < self._next_recovery_at:
                 return
+
+            # If Ollama is not even installed on the machine, do not spam recovery loops
+            from core.ollama_provider import find_ollama_executable
+            if not find_ollama_executable():
+                self._last_status = "NOT_INSTALLED"
+                self._cached_health = {
+                    "ready": False,
+                    "status": "NOT_INSTALLED",
+                    "error": "Ollama is not installed. Download installer from https://ollama.com/download to enable local AI.",
+                }
+                self._next_recovery_at = now + 3600.0
+                return
+
             # Reserve before spawning so concurrent checks cannot queue workers.
             self._is_recovering = True
             self._next_recovery_at = now + self._recovery_cooldown_sec

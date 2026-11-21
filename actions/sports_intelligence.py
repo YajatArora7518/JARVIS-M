@@ -650,9 +650,22 @@ def sports_intelligence(parameters: Dict[str, Any] | None = None, **kwargs) -> D
     results = list(deduped.values())[:10]
     multi_source = len({str(item.get("source") or "").casefold() for item in results if item.get("source")}) > 1
     structured = extract_structured_sports_data(results, query, max_pages=params.get("max_pages", 5))
+
+    if structured["records"]:
+        rec = structured["records"][0]
+        rec_summary = rec.get("summary") or rec.get("score") or (f"{rec.get('team', '')}: {rec.get('points', '')} pts" if "points" in rec else "score verified")
+        spoken = f"Boss, {query} ka latest verified update ye hai: {rec_summary}."
+    elif results:
+        snip = results[0].get("snippet") or results[0].get("title", "")
+        spoken = f"Boss, {query} ka latest update: {snip[:120]}."
+    else:
+        spoken = f"Boss, {query} ke liye verified live sports score abhi confirm nahi ho paya."
+
     return {
         "success": bool(results),
         "verified": bool(structured["records"]) and not structured["conflicts"],
+        "message": spoken,
+        "spoken_summary": spoken,
         "status": ("SPORTS_STRUCTURED_DATA_RETRIEVED" if structured["records"] else
                    "SPORTS_EVIDENCE_RETRIEVED" if results else "SPORTS_EVIDENCE_UNAVAILABLE"),
         "classification": classification,

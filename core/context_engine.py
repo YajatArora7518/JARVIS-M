@@ -12,6 +12,8 @@ try:
 except ImportError:
     _HAS_PSUTIL = False
 
+from core.user_storage import get_user_display_name
+
 try:
     import pygetwindow as gw
     _HAS_PYGETWINDOW = True
@@ -21,7 +23,7 @@ except Exception:
 
 @dataclass
 class UnifiedContext:
-    user_name: str = "Yajat"
+    user_name: str = field(default_factory=get_user_display_name)
     active_app: str = ""
     active_window_title: str = ""
     current_task_goal: str = ""

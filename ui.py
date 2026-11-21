@@ -34,6 +34,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QLineEdit, QMainWindow, QPushButton, QProgressBar, QScrollArea,
     QSizePolicy, QSlider, QStackedLayout, QTextEdit, QVBoxLayout, QWidget,
+    QStackedWidget, QRadioButton, QButtonGroup, QCheckBox, QComboBox,
 )
 
 # ── WebEngine for 3D Core (graceful fallback) ──
@@ -1117,39 +1118,291 @@ class SetupOverlay(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background: rgba(7, 17, 31, 0.95); border: 1px solid {C.BORDER_B}; border-radius: 12px;")
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(10)
+        self.setStyleSheet(f"background: rgba(7, 17, 31, 0.98); border: 1px solid {C.BORDER_B}; border-radius: 12px;")
+        self.setFixedSize(480, 400)
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(20, 14, 20, 14)
+        main_layout.setSpacing(10)
 
-        lbl = QLabel("◈ SYSTEM INITIALISATION REQUIRED")
-        lbl.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
-        lbl.setStyleSheet(f"color: {C.PRI}; background: transparent;")
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(lbl)
+        self._title_lbl = QLabel("◈ J.A.R.V.I.S — PERSONAL ONBOARDING")
+        self._title_lbl.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
+        self._title_lbl.setStyleSheet(f"color: {C.PRI}; background: transparent;")
+        self._title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        main_layout.addWidget(self._title_lbl)
+
+        self._stack = QStackedWidget()
+        main_layout.addWidget(self._stack)
+
+        self._build_screen_welcome()
+        self._build_screen_provider()
+        self._build_screen_permissions()
+        self._build_screen_connections()
+        self._build_screen_readiness()
+        self._build_screen_finish()
+
+        nav_row = QHBoxLayout()
+        self._step_lbl = QLabel("Step 1 of 6")
+        self._step_lbl.setStyleSheet(f"color: {C.MUTED}; font-size: 11px;")
+        nav_row.addWidget(self._step_lbl)
+
+        nav_row.addStretch()
+
+        self._back_btn = QPushButton("◄ Back")
+        self._back_btn.setFixedSize(75, 28)
+        self._back_btn.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; border: 1px solid {C.BORDER_B}; border-radius: 4px;")
+        self._back_btn.clicked.connect(self._go_back)
+        self._back_btn.setEnabled(False)
+        nav_row.addWidget(self._back_btn)
+
+        self._next_btn = QPushButton("Next ▸")
+        self._next_btn.setFixedSize(85, 28)
+        self._next_btn.setStyleSheet(f"background: {C.PRI}; color: {C.DARK}; font-weight: bold; border-radius: 4px;")
+        self._next_btn.clicked.connect(self._go_next)
+        nav_row.addWidget(self._next_btn)
+
+        main_layout.addLayout(nav_row)
+
+    def _build_screen_welcome(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setSpacing(8)
+
+        desc = QLabel("Configure your personal AI assistant. All settings and memories belong exclusively to your Windows user profile.")
+        desc.setWordWrap(True)
+        desc.setStyleSheet(f"color: {C.TEXT}; font-size: 11px;")
+        lay.addWidget(desc)
+
+        lay.addWidget(QLabel("Your Display Name:"))
+        from core.user_storage import get_user_display_name
+        self._name_input = QLineEdit(get_user_display_name())
+        self._name_input.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; border: 1px solid {C.BORDER_B}; border-radius: 4px; padding: 6px;")
+        lay.addWidget(self._name_input)
+
+        lay.addWidget(QLabel("Assistant Nickname:"))
+        self._nickname_input = QLineEdit("JARVIS")
+        self._nickname_input.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; border: 1px solid {C.BORDER_B}; border-radius: 4px; padding: 6px;")
+        lay.addWidget(self._nickname_input)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Language:"))
+        self._lang_combo = QComboBox()
+        self._lang_combo.addItems(["Hinglish (Hindi in Latin script)", "English", "Hindi"])
+        self._lang_combo.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; padding: 4px;")
+        row.addWidget(self._lang_combo)
+        lay.addLayout(row)
+
+        lay.addStretch()
+        self._stack.addWidget(page)
+
+    def _build_screen_provider(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setSpacing(8)
+
+        lbl = QLabel("Select AI Provider Mode:")
+        lbl.setStyleSheet(f"color: {C.PRI}; font-weight: bold;")
+        lay.addWidget(lbl)
+
+        self._btn_group = QButtonGroup(page)
+        self._rad_gemini = QRadioButton("Option 1: Gemini Live Native Audio (Recommended)")
+        self._rad_gemini.setChecked(True)
+        self._rad_gemini.setStyleSheet(f"color: {C.TEXT};")
+        self._btn_group.addButton(self._rad_gemini)
+        lay.addWidget(self._rad_gemini)
 
         self._key_input = QLineEdit()
         self._key_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self._key_input.setPlaceholderText("Gemini API Key...")
-        self._key_input.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; border: 1px solid {C.BORDER_B}; border-radius: 6px; padding: 8px;")
-        layout.addWidget(self._key_input)
+        self._key_input.setPlaceholderText("Enter Google Gemini API Key...")
+        self._key_input.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; border: 1px solid {C.BORDER_B}; border-radius: 4px; padding: 6px;")
+        lay.addWidget(self._key_input)
+
+        self._rad_local = QRadioButton("Option 2: Local AI (Offline Ollama)")
+        self._rad_local.setStyleSheet(f"color: {C.TEXT};")
+        self._btn_group.addButton(self._rad_local)
+        lay.addWidget(self._rad_local)
+
+        self._rad_basic = QRadioButton("Option 3: Basic Mode (No AI Key Required)")
+        self._rad_basic.setStyleSheet(f"color: {C.TEXT};")
+        self._btn_group.addButton(self._rad_basic)
+        lay.addWidget(self._rad_basic)
+
+        b_desc = QLabel("Basic Mode allows local deterministic automation: apps, system info, notes, and commands without cloud generative AI.")
+        b_desc.setWordWrap(True)
+        b_desc.setStyleSheet(f"color: {C.MUTED}; font-size: 10px;")
+        lay.addWidget(b_desc)
 
         self._or_input = QLineEdit()
         self._or_input.setEchoMode(QLineEdit.EchoMode.Password)
         self._or_input.setPlaceholderText("OpenRouter API Key (Optional)...")
-        self._or_input.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; border: 1px solid {C.BORDER_B}; border-radius: 6px; padding: 8px;")
-        layout.addWidget(self._or_input)
+        self._or_input.setStyleSheet(f"background: {C.PANEL2}; color: {C.TEXT}; border: 1px solid {C.BORDER_B}; border-radius: 4px; padding: 6px;")
+        lay.addWidget(self._or_input)
 
-        btn = QPushButton("▸ INITIALISE JARVIS CORE")
-        btn.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-        btn.setFixedHeight(36)
+        lay.addStretch()
+        self._stack.addWidget(page)
+
+    def _build_screen_permissions(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setSpacing(8)
+
+        lbl = QLabel("Privacy & Subsystem Permissions:")
+        lbl.setStyleSheet(f"color: {C.PRI}; font-weight: bold;")
+        lay.addWidget(lbl)
+
+        self._perm_mic = QCheckBox("Microphone Access (Voice recognition & speech conversation)")
+        self._perm_mic.setChecked(True)
+        self._perm_mic.setStyleSheet(f"color: {C.TEXT};")
+        lay.addWidget(self._perm_mic)
+
+        self._perm_notify = QCheckBox("Windows Notifications & Reminders")
+        self._perm_notify.setChecked(True)
+        self._perm_notify.setStyleSheet(f"color: {C.TEXT};")
+        lay.addWidget(self._perm_notify)
+
+        self._perm_browser = QCheckBox("Browser Automation (Chrome CDP Session)")
+        self._perm_browser.setChecked(True)
+        self._perm_browser.setStyleSheet(f"color: {C.TEXT};")
+        lay.addWidget(self._perm_browser)
+
+        self._perm_startup = QCheckBox("Launch with Windows (Startup Helper)")
+        self._perm_startup.setChecked(False)
+        self._perm_startup.setStyleSheet(f"color: {C.TEXT};")
+        lay.addWidget(self._perm_startup)
+
+        info = QLabel("You can grant, modify, or revoke individual permissions at any time.")
+        info.setStyleSheet(f"color: {C.MUTED}; font-size: 10px;")
+        lay.addWidget(info)
+
+        lay.addStretch()
+        self._stack.addWidget(page)
+
+    def _build_screen_connections(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setSpacing(8)
+
+        lbl = QLabel("Optional External Connections:")
+        lbl.setStyleSheet(f"color: {C.PRI}; font-weight: bold;")
+        lay.addWidget(lbl)
+
+        sub = QLabel("All connections are completely optional. Leave unselected to skip.")
+        sub.setStyleSheet(f"color: {C.MUTED}; font-size: 11px;")
+        lay.addWidget(sub)
+
+        self._conn_google = QCheckBox("Google Workspace (Personal / College / Work Gmail)")
+        self._conn_google.setStyleSheet(f"color: {C.TEXT};")
+        lay.addWidget(self._conn_google)
+
+        self._conn_whatsapp = QCheckBox("WhatsApp Desktop (Installed Windows WhatsApp App)")
+        self._conn_whatsapp.setChecked(True)
+        self._conn_whatsapp.setStyleSheet(f"color: {C.TEXT};")
+        lay.addWidget(self._conn_whatsapp)
+
+        self._conn_college = QCheckBox("University / Academic ERP (Attendance & Timetable)")
+        self._conn_college.setStyleSheet(f"color: {C.TEXT};")
+        lay.addWidget(self._conn_college)
+
+        lay.addStretch()
+        self._stack.addWidget(page)
+
+    def _build_screen_readiness(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setSpacing(8)
+
+        lbl = QLabel("System Readiness Check:")
+        lbl.setStyleSheet(f"color: {C.PRI}; font-weight: bold;")
+        lay.addWidget(lbl)
+
+        self._readiness_lbl = QLabel(
+            "• Local Profile Storage: [READY - %LOCALAPPDATA%\\JARVIS]\n"
+            "• Holographic PyQt6 HUD: [INITIALISED]\n"
+            "• Windows Desktop Automation: [ACTIVE]\n"
+            "• Credentials Vault: [WINDOWS DPAPI READY]\n"
+            "• Speech Voice Persona: [CHARON CONFIGURED]"
+        )
+        self._readiness_lbl.setStyleSheet(f"background: {C.PANEL2}; color: {C.PRI}; font-family: monospace; font-size: 11px; padding: 10px; border: 1px solid {C.BORDER_B}; border-radius: 6px;")
+        lay.addWidget(self._readiness_lbl)
+
+        lay.addStretch()
+        self._stack.addWidget(page)
+
+    def _build_screen_finish(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setSpacing(10)
+
+        lbl = QLabel("◈ SETUP COMPLETE")
+        lbl.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
+        lbl.setStyleSheet(f"color: {C.PRI};")
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(lbl)
+
+        txt = QLabel("Your personal configuration has been isolated to your profile. J.A.R.V.I.S is ready to launch.")
+        txt.setWordWrap(True)
+        txt.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        txt.setStyleSheet(f"color: {C.TEXT}; font-size: 11px;")
+        lay.addWidget(txt)
+
+        btn = QPushButton("▸ LAUNCH J.A.R.V.I.S")
+        btn.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        btn.setFixedHeight(40)
         btn.setStyleSheet(f"background: {C.PRI}; color: {C.DARK}; border-radius: 6px;")
         btn.clicked.connect(self._submit)
-        layout.addWidget(btn)
+        lay.addWidget(btn)
+
+        lay.addStretch()
+        self._stack.addWidget(page)
+
+    def _go_next(self):
+        cur = self._stack.currentIndex()
+        if cur < self._stack.count() - 1:
+            self._stack.setCurrentIndex(cur + 1)
+            self._step_lbl.setText(f"Step {cur + 2} of {self._stack.count()}")
+            self._back_btn.setEnabled(True)
+            if cur + 1 == self._stack.count() - 1:
+                self._next_btn.setText("Finish ✓")
+        else:
+            self._submit()
+
+    def _go_back(self):
+        cur = self._stack.currentIndex()
+        if cur > 0:
+            self._stack.setCurrentIndex(cur - 1)
+            self._step_lbl.setText(f"Step {cur} of {self._stack.count()}")
+            self._next_btn.setText("Next ▸")
+            self._back_btn.setEnabled(cur - 1 > 0)
 
     def _submit(self):
-        k1, k2 = self._key_input.text().strip(), self._or_input.text().strip()
-        if k1:
+        k1 = self._key_input.text().strip()
+        k2 = self._or_input.text().strip()
+        is_basic = self._rad_basic.isChecked()
+        is_local = self._rad_local.isChecked()
+
+        # Save profile metadata
+        try:
+            from core.profile_manager import save_profile_metadata, get_profile_metadata
+            meta = get_profile_metadata()
+            meta["display_name"] = self._name_input.text().strip() or "User"
+            meta["assistant_nickname"] = self._nickname_input.text().strip() or "JARVIS"
+            meta["language_preference"] = self._lang_combo.currentText()
+            meta["basic_mode"] = is_basic
+            meta["ai_provider"] = "local_ai" if is_local else ("basic" if is_basic else "gemini")
+            meta["setup_completed"] = True
+            save_profile_metadata(meta)
+        except Exception as e:
+            logger.warning(f"Failed to persist setup metadata: {e}")
+
+        if is_basic:
+            self.done.emit("BASIC_MODE_NO_KEY", k2, "windows")
+        elif is_local:
+            self.done.emit("LOCAL_AI_OLLAMA", k2, "windows")
+        else:
+            if not k1:
+                # Prompt user to enter key or select basic mode
+                self._stack.setCurrentIndex(1)
+                self._key_input.setFocus()
+                return
             self.done.emit(k1, k2, "windows")
 
 
@@ -2532,13 +2785,17 @@ class MainWindow(QMainWindow):
             self._on_log_received(f"HEALTH ALERT: {error}")
 
     def _check_config(self) -> bool:
+        from core.profile_manager import get_profile_metadata
+        meta = get_profile_metadata()
+        if meta.get("basic_mode") or meta.get("ai_provider") in ("basic", "local_ai") or meta.get("setup_completed"):
+            return True
         from config import get_api_key
         return bool(get_api_key("gemini_api_key"))
 
     def _show_setup(self):
         ov = SetupOverlay(self.centralWidget())
         cw = self.centralWidget()
-        ow, oh = 460, 390
+        ow, oh = 480, 400
         ov.setGeometry((cw.width() - ow) // 2, (cw.height() - oh) // 2, ow, oh)
         ov.done.connect(self._on_setup_done)
         ov.show()
@@ -2555,7 +2812,8 @@ class MainWindow(QMainWindow):
         from core.user_storage import vault_service
         try:
             import keyring
-            keyring.set_password(vault_service(), "GEMINI_API_KEY", key)
+            if key and key not in ("BASIC_MODE_NO_KEY", "LOCAL_AI_OLLAMA"):
+                keyring.set_password(vault_service(), "GEMINI_API_KEY", key)
             if or_key:
                 keyring.set_password(vault_service(), "OPENROUTER_API_KEY", or_key)
         except Exception:

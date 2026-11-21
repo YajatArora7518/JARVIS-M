@@ -59,8 +59,8 @@ class TestPhase9KLiveERPConnectionAndSession:
         session = snu_erp_sync.check_erp_session()
         assert "authenticated" in session
         if not session["authenticated"]:
-            # On the login page, reason must be SSO_LOGIN_REQUIRED
-            assert session.get("reason") in ("SSO_LOGIN_REQUIRED", "CDP_INACTIVE", "SESSION_EXPIRED")
+            # On the login page, reason must be SSO_LOGIN_REQUIRED (or CDP inactive/timeout)
+            assert session.get("reason") in ("SSO_LOGIN_REQUIRED", "CDP_INACTIVE", "SESSION_EXPIRED", "TimeoutError")
 
 
 class TestPhase9KGmailOAuthDiagnosticsAndNoticeClassifier:

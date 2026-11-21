@@ -1,20 +1,9 @@
 {
   "monitoring_enabled": true,
-  "monitored_accounts": [
-    "ya927@snu.edu.in"
-  ],
-  "known_breaches": {
-    "ya927@snu.edu.in": {
-      "breaches": [],
-      "count": 0,
-      "severity": "LOW",
-      "last_checked": 1795242115.9383523,
-      "last_checked_iso": "2026-11-21T06:21:55.938338+00:00",
-      "summary": "Good news Sir. ya927@snu.edu.in ke liye koi active ya unaddressed breach record identify nahi hua. Security safe hai."
-    }
-  },
+  "monitored_accounts": [],
+  "known_breaches": {},
   "alert_history": [],
-  "last_scan": "2026-11-21T06:21:55.938338+00:00",
+  "last_scan": null,
   "cooldown_seconds": 3600,
   "quiet_start": "22:00",
   "quiet_end": "07:00",

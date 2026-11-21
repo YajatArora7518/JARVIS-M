@@ -6,6 +6,7 @@ import re
 import math
 import logging
 import time
+import asyncio
 import threading
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional, List
@@ -151,8 +152,13 @@ class SNUErpSync:
                 return {"authenticated": False, "reason": "SESSION_EXPIRED"}
 
             return browser_automation_engine.run(_check(), timeout=8)
+        except (TimeoutError, asyncio.TimeoutError):
+            return {"authenticated": False, "reason": "CDP_INACTIVE"}
         except Exception as e:
-            return {"authenticated": False, "reason": str(e)}
+            err = str(e) or type(e).__name__
+            if "timeout" in err.lower():
+                return {"authenticated": False, "reason": "CDP_INACTIVE"}
+            return {"authenticated": False, "reason": err or "CDP_INACTIVE"}
 
     def poll_for_login_and_sync(self, timeout_seconds: int = 30, poll_interval: float = 2.0) -> Dict[str, Any]:
         """

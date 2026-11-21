@@ -210,8 +210,10 @@ class MultiTierAIEngine:
         history_str = self.get_history_formatted()
         history_block = f"\nRecent Dialogue History:\n{history_str}\n" if history_str else ""
 
+        from core.user_storage import get_user_display_name
+        u_name = get_user_display_name()
         system_instructions = (
-            "You are JARVIS, Yajat's practical personal laptop assistant.\n"
+            f"You are JARVIS, {u_name}'s practical personal laptop assistant.\n"
             f"Current Time: {now}\n"
             f"User Context: {mem_text}\n"
             f"{history_block}"
