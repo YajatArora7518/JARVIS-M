@@ -23,6 +23,8 @@ class SNUErpSync:
     def __init__(self, erp_url: str = SNU_ERP_URL):
         self.erp_url = erp_url
         self.last_verified_sync: Optional[str] = None
+        self.last_sync_attempt: Optional[str] = None
+        self.last_successful_sync: Optional[str] = None
         self._sync_thread: Optional[Any] = None
         self._stop_sync: Any = None
 
@@ -63,6 +65,12 @@ class SNUErpSync:
                 if urlsplit(page.url).hostname == "prodweb.snu.in":
                     logout = page.get_by_role("link", name="Logout", exact=True)
                     if await logout.count() >= 1 and await logout.is_visible():
+                        return {"authenticated": True}
+                    alt_logout = page.locator("a[href*='logout'], a[href*='Logout'], button:has-text('Logout'), a:has-text('Sign Out')")
+                    if await alt_logout.count() >= 1:
+                        return {"authenticated": True}
+                    indicators = page.locator("text=Student Center, text=Attendance, text=Academic Records, text=My Academics")
+                    if await indicators.count() >= 1:
                         return {"authenticated": True}
                 return {"authenticated": False, "reason": "SESSION_EXPIRED"}
 
@@ -110,13 +118,13 @@ class SNUErpSync:
 
             if attended is not None and total is not None and total > 0:
                 pct = round((attended / total * 100), 1)
-                bunk_margin = int((attended - 0.75 * total) // 0.75) if total > 0 else 0
-                classes_needed = math.ceil((0.75 * total - attended) / 0.25) if pct < 75.0 else 0
+                bunk_margin = max(0, (4 * attended - 3 * total) // 3)
+                classes_needed = max(0, 3 * total - 4 * attended) if pct < 75.0 else 0
                 records[code] = {
                     "attended": attended,
                     "total": total,
                     "percentage": pct,
-                    "bunk_margin": max(0, bunk_margin),
+                    "bunk_margin": bunk_margin,
                     "classes_needed": classes_needed,
                     "status": "SAFE" if pct >= 75.0 else ("WARNING" if pct >= 65.0 else "CRITICAL"),
                     "provenance": "OFFICIAL_VERIFIED"
@@ -139,8 +147,8 @@ class SNUErpSync:
                     "attended": att,
                     "total": tot,
                     "percentage": pct,
-                    "bunk_margin": max(0, int((att - 0.75 * tot) // 0.75)) if tot > 0 else 0,
-                    "classes_needed": math.ceil((0.75 * tot - att) / 0.25) if pct < 75.0 else 0,
+                    "bunk_margin": max(0, (4 * att - 3 * tot) // 3),
+                    "classes_needed": max(0, 3 * tot - 4 * att) if pct < 75.0 else 0,
                     "status": "SAFE" if pct >= 75.0 else "WARNING",
                     "provenance": "OFFICIAL_VERIFIED"
                 }
@@ -278,6 +286,7 @@ class SNUErpSync:
         sync_time = datetime.now(timezone.utc).isoformat()
         cfg["last_verified_sync"] = sync_time
         self.last_verified_sync = sync_time
+        self.last_successful_sync = sync_time
 
         if parsed_semester:
             cfg["semester"] = parsed_semester
@@ -421,7 +430,9 @@ class SNUErpSync:
         """
         Starts a resilient, non-aggressive background sync thread.
         Respects quiet hours (22:00 - 07:00 IST) and gracefully checks session.
+        Enforces bounded polling frequency (60s <= interval <= 86400s).
         """
+        bounded_interval = max(60, min(86400, int(interval_seconds)))
         if self._sync_thread and self._sync_thread.is_alive():
             logger.info("[CollegeERP] Background sync already running.")
             return True
@@ -429,8 +440,9 @@ class SNUErpSync:
         self._stop_sync = threading.Event()
 
         def _sync_worker():
-            logger.info(f"[CollegeERP] Background sync thread started (interval: {interval_seconds}s).")
+            logger.info(f"[CollegeERP] Background sync thread started (interval: {bounded_interval}s).")
             while not self._stop_sync.is_set():
+                self.last_sync_attempt = datetime.now(timezone.utc).isoformat()
                 # Check quiet hours (22:00 to 07:00 IST)
                 ist_offset = timezone(timedelta(hours=5, minutes=30))
                 now_ist = datetime.now(ist_offset)
@@ -441,7 +453,9 @@ class SNUErpSync:
                         session = self.check_erp_session()
                         if session.get("authenticated"):
                             logger.info("[CollegeERP] Background sync: active session detected, syncing...")
-                            self.sync_erp_data()
+                            res = self.sync_erp_data()
+                            if res.get("success"):
+                                self.last_successful_sync = res.get("last_verified_sync")
                         else:
                             logger.debug("[CollegeERP] Background sync: session not active, skipping sync.")
                     except Exception as exc:
@@ -450,7 +464,7 @@ class SNUErpSync:
                     logger.debug("[CollegeERP] Quiet hours active (22:00-07:00 IST), skipping sync.")
 
                 # Wait for next interval or stop event
-                if self._stop_sync.wait(timeout=interval_seconds):
+                if self._stop_sync.wait(timeout=bounded_interval):
                     break
             logger.info("[CollegeERP] Background sync thread terminated.")
 
@@ -476,14 +490,19 @@ class SNUErpSync:
         cfg = load_college_config()
         last_sync = cfg.get("last_verified_sync") or self.last_verified_sync
         is_official = bool(cfg.get("attendance_official", False))
+        is_authenticated = bool(self.check_erp_session().get("authenticated", False))
+        worker_running = self.is_background_sync_active()
         return {
             "portal": self.erp_url,
             "last_verified_sync": last_sync,
-            "connected": False,
+            "last_successful_sync": self.last_successful_sync or last_sync,
+            "last_sync_attempt": self.last_sync_attempt,
+            "connected": is_authenticated,
             "is_official": is_official,
-            "background_sync": self.is_background_sync_active(),
+            "background_sync": worker_running,
+            "background_worker_running": worker_running,
             "provenance": "OFFICIAL_VERIFIED" if is_official else "USER_REPORTED",
-            "session_status": "OFFICIAL_SYNCED" if is_official else "AUTHORIZATION_REQUIRED"
+            "session_status": "OFFICIAL_SYNCED" if (is_official and is_authenticated) else ("SESSION_ACTIVE" if is_authenticated else "AUTHORIZATION_REQUIRED")
         }
 
 

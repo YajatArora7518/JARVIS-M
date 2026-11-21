@@ -26,6 +26,16 @@ BASE_DIR = get_base_dir()
 COLLEGE_CONFIG_PATH = BASE_DIR / "config" / "college_schedule.json"
 
 
+def get_kolkata_now() -> datetime:
+    """Returns current datetime in Asia/Kolkata timezone."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Asia/Kolkata"))
+    except Exception:
+        from datetime import timezone, timedelta
+        return datetime.now(timezone(timedelta(hours=5, minutes=30)))
+
+
 def load_college_config() -> Dict[str, Any]:
     """Loads college timetable, assignments, attendance and exams config from JSON."""
     default_config = {
@@ -265,26 +275,45 @@ def college_mode(
     elif action in ["assignments", "deadlines"]:
         asgs = cfg.get("assignments", [])
         pending = [a for a in asgs if a.get("status", "").lower() != "completed"]
-        now = datetime.now()
+        now = get_kolkata_now()
+        active_pending = []
+        overdue_items = []
         for a in pending:
             due_str = a.get("due_date", "")
             try:
                 due_dt = datetime.strptime(due_str, "%Y-%m-%d")
                 delta = (due_dt.date() - now.date()).days
                 a["days_left"] = delta
+                if delta < 0:
+                    a["status"] = "Overdue"
+                    overdue_items.append(a)
+                else:
+                    active_pending.append(a)
             except Exception:
                 a["days_left"] = "Unknown"
+                active_pending.append(a)
 
-        if not pending:
+        all_pending = active_pending + overdue_items
+        if not all_pending:
             msg = "You have no pending assignments right now, Boss. Everything is up to date!"
         else:
-            items = [
-                f"• [{a.get('course')}] {a.get('title')} (Due: {a.get('due_date')}, {a.get('days_left')} day(s) left)"
-                for a in pending
-            ]
-            msg = f"You have {len(pending)} pending assignment(s), Boss:\n" + "\n".join(items)
+            items = []
+            for a in active_pending:
+                items.append(f"• [{a.get('course')}] {a.get('title')} (Due: {a.get('due_date')}, {a.get('days_left')} day(s) left)")
+            for a in overdue_items:
+                items.append(f"• [{a.get('course')}] {a.get('title')} (Due: {a.get('due_date')}, OVERDUE by {abs(a['days_left'])} day(s))")
+            overdue_note = f" ({len(overdue_items)} overdue)" if overdue_items else ""
+            msg = f"You have {len(all_pending)} pending assignment(s){overdue_note}, Boss:\n" + "\n".join(items)
 
-        return {"success": True, "action": action, "assignments": pending, "message": msg, "verified": True}
+        return {
+            "success": True,
+            "action": action,
+            "assignments": all_pending,
+            "active_assignments": active_pending,
+            "overdue_assignments": overdue_items,
+            "message": msg,
+            "verified": True
+        }
 
     elif action == "add_assignment":
         title = params.get("title", "New Assignment")
@@ -337,24 +366,43 @@ def college_mode(
 
     elif action in ["exams", "exam_schedule"]:
         exams = cfg.get("exams", [])
-        now = datetime.now()
+        now = get_kolkata_now()
+        upcoming = []
+        past = []
         for e in exams:
             e_date = e.get("date", "")
             try:
                 dt = datetime.strptime(e_date, "%Y-%m-%d")
-                e["days_left"] = (dt.date() - now.date()).days
+                delta = (dt.date() - now.date()).days
+                e_copy = dict(e)
+                e_copy["days_left"] = delta
+                if delta >= 0:
+                    upcoming.append(e_copy)
+                else:
+                    e_copy["status"] = "Concluded"
+                    past.append(e_copy)
             except Exception:
-                e["days_left"] = "Unknown"
+                e_copy = dict(e)
+                e_copy["days_left"] = "Unknown"
+                upcoming.append(e_copy)
 
-        if not exams:
+        if not upcoming:
             msg = "No upcoming exams scheduled, Boss."
         else:
             items = [
                 f"• [{e.get('course')}] {e.get('title')} on {e.get('date')} ({e.get('days_left')} day(s) left)"
-                for e in exams
+                for e in upcoming
             ]
-            msg = f"Upcoming Exams ({len(exams)} scheduled), Boss:\n" + "\n".join(items)
-        return {"success": True, "action": action, "exams": exams, "message": msg, "verified": True}
+            msg = f"Upcoming Exams ({len(upcoming)} scheduled), Boss:\n" + "\n".join(items)
+        return {
+            "success": True,
+            "action": action,
+            "exams": upcoming,
+            "upcoming_exams": upcoming,
+            "past_exams": past,
+            "message": msg,
+            "verified": True
+        }
 
     elif action == "add_exam":
         course = str(params.get("course", "General")).upper()
@@ -420,13 +468,13 @@ def college_mode(
 
             if pct >= 75.0:
                 status = "SAFE"
-                bunk_margin = int((att - 0.75 * tot) // 0.75) if tot > 0 else 0
+                bunk_margin = max(0, (4 * att - 3 * tot) // 3) if tot > 0 else 0
                 classes_needed = 0
                 line = f"• {course}: {pct}% ({att}/{tot}) — SAFE (Bunk margin: {bunk_margin} class(es)) [{provenance}]"
             else:
                 status = "WARNING" if pct >= 65.0 else "CRITICAL"
                 bunk_margin = 0
-                classes_needed = math.ceil((0.75 * tot - att) / 0.25)
+                classes_needed = max(0, 3 * tot - 4 * att)
                 line = f"• {course}: {pct}% ({att}/{tot}) — {status}! (Must attend next {classes_needed} class(es)) [{provenance}]"
 
             details[course] = {
@@ -471,12 +519,19 @@ def college_mode(
                 "verified": True
             }
 
+        status_voice = f"Boss, aapki overall college attendance {overall_pct}% hai [{provenance}]."
+        if not cfg.get("attendance_official"):
+            status_voice += " Note: Yeh data currently USER_REPORTED hai. Official ERP sync ke liye prodweb.snu.in par sign in karein."
+        else:
+            status_voice += " ERP official records verified hain, sabhi subjects minimum 75% safe margin mein hain."
+
         return {
             "success": True,
             "action": action,
             "overall_percentage": overall_pct,
             "details": details,
             "message": msg,
+            "spoken_summary": status_voice,
             "provenance": provenance,
             "is_official": provenance == "OFFICIAL_VERIFIED",
             "verified": True
@@ -722,8 +777,20 @@ def college_mode(
 
         asgs = cfg.get("assignments", [])
         pending = [a for a in asgs if a.get("status", "").lower() != "completed"]
+        now_dt = get_kolkata_now()
         exams = cfg.get("exams", [])
-        upcoming_exams = [e for e in exams if e.get("date")]
+        upcoming_exams = []
+        for e in exams:
+            e_date = e.get("date", "")
+            try:
+                dt = datetime.strptime(e_date, "%Y-%m-%d")
+                d_left = (dt.date() - now_dt.date()).days
+                if d_left >= 0:
+                    e_copy = dict(e)
+                    e_copy["days_left"] = d_left
+                    upcoming_exams.append(e_copy)
+            except Exception:
+                pass
 
         risk_res = snu_erp_sync.check_attendance_risk()
 
@@ -779,25 +846,43 @@ def college_mode(
 
     elif action in ["next_class", "upcoming_class"]:
         from actions.college_schedule import schedule_query_engine
-        today_info = schedule_query_engine.get_today_schedule()
-        classes = today_info.get("classes", [])
-        if not classes:
+        now_dt = get_kolkata_now()
+        status_res = schedule_query_engine.get_current_or_next_class(now_dt)
+        if status_res.get("status") == "current":
+            cls = status_res["class"]
+            c_name = cls.get("course_name") or cls.get("course_code")
+            c_time = cls.get("time", "")
+            c_room = cls.get("room", "")
+            msg = f"Boss, abhi {c_name} ki class chal rahi hai ({c_time}) room {c_room} mein."
+            return {
+                "success": True,
+                "action": action,
+                "has_class": True,
+                "status": "current",
+                "next_class": cls,
+                "current_class": cls,
+                "message": msg,
+                "verified": True
+            }
+        elif status_res.get("status") == "next":
+            cls = status_res["class"]
+            c_name = cls.get("course_name") or cls.get("course_code")
+            c_time = cls.get("time", "")
+            c_room = cls.get("room", "")
+            day_str = f" ({status_res['day']})" if status_res.get("day") else ""
+            msg = f"Boss, next class {c_name} hai at {c_time} in room {c_room}{day_str}."
+            return {
+                "success": True,
+                "action": action,
+                "has_class": True,
+                "status": "next",
+                "next_class": cls,
+                "message": msg,
+                "verified": True
+            }
+        else:
             msg = "Aaj aapki koi further classes scheduled nahi hain, Boss."
-            return {"success": True, "action": action, "has_class": False, "message": msg, "verified": True}
-
-        next_c = classes[0]
-        c_name = next_c.get("course_name") or next_c.get("course_code")
-        c_time = next_c.get("time", "")
-        c_room = next_c.get("room", "")
-        msg = f"Boss, next class {c_name} hai at {c_time} in room {c_room}."
-        return {
-            "success": True,
-            "action": action,
-            "has_class": True,
-            "next_class": next_c,
-            "message": msg,
-            "verified": True
-        }
+            return {"success": True, "action": action, "has_class": False, "status": "none", "message": msg, "verified": True}
 
     elif action in ["college_mail_summary", "check_college_mail", "college_mail"]:
         from actions.college_intelligence import get_college_intelligence
