@@ -11,6 +11,7 @@ import time
 import uuid
 import logging
 import threading
+from core.user_storage import profile_root
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 from typing import Dict, Any, Optional, List, Set
@@ -21,7 +22,7 @@ from core.runtime_supervisor import redact_secrets
 logger = logging.getLogger("JARVIS.ReceiptsLedger")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-RECEIPTS_FILE = BASE_DIR / "memory" / "execution_receipts.json"
+RECEIPTS_FILE = profile_root() / "events" / "execution_receipts.json"
 
 
 class ToolExecutionState:

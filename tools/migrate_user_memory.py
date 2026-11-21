@@ -11,14 +11,14 @@ from core.user_storage import profile_root
 SCHEMA = {"notes.json": ("notes", list), "personal_profile.json": ("fields", dict)}
 
 
-def migrate(source, destination):
+def migrate(source, destination, schema=SCHEMA):
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as work:
         stage = Path(work) / "memory"
         backup = stage / "migration-backup"
         backup.mkdir(parents=True)
         manifest = {}
-        for name, (field, kind) in SCHEMA.items():
+        for name, (field, kind) in schema.items():
             path = source / name
             if not path.exists():
                 continue
@@ -50,5 +50,15 @@ def migrate(source, destination):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("legacy_memory", type=Path)
+    parser.add_argument("--all-local-stores", action="store_true")
     args = parser.parse_args()
-    print(migrate(args.legacy_memory, profile_root() / "memory"))
+    root = profile_root()
+    print("memory", migrate(args.legacy_memory, root / "memory"))
+    if args.all_local_stores:
+        groups = [
+            ("events", args.legacy_memory, {"execution_receipts.json": ("receipts", list), "reminders.json": ("reminders", list)}),
+            ("workflow-runtime", args.legacy_memory, {"workflow_history.json": ("history", list), "workflow_states.json": ("states", dict)}),
+            ("planning", args.legacy_memory.parent / "config", {"tasks.json": ("tasks", list), "workflows.json": ("workflows", list)}),
+        ]
+        for section, legacy, schema in groups:
+            print(section, migrate(legacy, root / section, schema))

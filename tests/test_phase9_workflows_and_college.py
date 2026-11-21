@@ -263,7 +263,7 @@ class TestPhase9AutonomousWorkflowsAndCollege(unittest.TestCase):
         """11. Workflow state is persisted atomically."""
         states_file = Path(self.engine._workflows["test_multistep_exec"].workflow_id)
         # Check that memory/workflow_states.json exists and has valid json
-        states_path = Path(__file__).resolve().parent.parent / "memory" / "workflow_states.json"
+        from agent.workflow_engine import WORKFLOW_STATES_FILE as states_path
         self.assertTrue(states_path.exists())
         with open(states_path, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -271,7 +271,7 @@ class TestPhase9AutonomousWorkflowsAndCollege(unittest.TestCase):
 
     def test_12_execution_trace_history_logging(self):
         """12. Execution history is logged to memory/workflow_history.json."""
-        history_path = Path(__file__).resolve().parent.parent / "memory" / "workflow_history.json"
+        from agent.workflow_engine import WORKFLOW_HISTORY_FILE as history_path
         self.assertTrue(history_path.exists())
         with open(history_path, "r", encoding="utf-8") as f:
             data = json.load(f)

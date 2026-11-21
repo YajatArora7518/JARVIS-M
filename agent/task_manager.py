@@ -8,6 +8,7 @@ import re
 import json
 import time
 from datetime import datetime, timedelta
+from core.user_storage import profile_root
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 from threading import Lock
@@ -15,7 +16,7 @@ from uuid import uuid4
 from typing import Dict, Any, List, Optional, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-TASKS_STORE_PATH = BASE_DIR / "config" / "tasks.json"
+TASKS_STORE_PATH = profile_root() / "planning" / "tasks.json"
 _task_lock = Lock()
 
 

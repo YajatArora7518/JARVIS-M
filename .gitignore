@@ -81,3 +81,9 @@ desktop.ini
 # Legacy user memory after explicit profile migration
 /memory/notes.json
 /memory/personal_profile.json
+/memory/execution_receipts.json
+/memory/reminders.json
+/memory/workflow_states.json
+/memory/workflow_history.json
+/config/tasks.json
+/config/workflows.json

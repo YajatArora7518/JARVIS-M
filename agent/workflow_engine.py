@@ -19,6 +19,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from core.user_storage import profile_root
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -28,8 +29,8 @@ from core.storage_security import atomic_write_json, safe_read_json
 logger = logging.getLogger("JARVIS.WorkflowEngine")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-CONFIG_DIR = BASE_DIR / "config"
-MEMORY_DIR = BASE_DIR / "memory"
+CONFIG_DIR = profile_root() / "planning"
+MEMORY_DIR = profile_root() / "workflow-runtime"
 
 WORKFLOWS_FILE = CONFIG_DIR / "workflows.json"
 WORKFLOW_STATES_FILE = MEMORY_DIR / "workflow_states.json"

@@ -16,6 +16,7 @@ import time
 import uuid
 import logging
 import threading
+from core.user_storage import profile_root
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional, Callable
@@ -31,7 +32,7 @@ except ImportError:
 logger = logging.getLogger("JARVIS.ReminderScheduler")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-REMINDERS_FILE = BASE_DIR / "memory" / "reminders.json"
+REMINDERS_FILE = profile_root() / "events" / "reminders.json"
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 
 
