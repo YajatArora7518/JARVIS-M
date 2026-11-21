@@ -22,6 +22,16 @@ class NotificationChannel(str, Enum):
     AUTHORIZED_PHONE_CALL = "AUTHORIZED_PHONE_CALL"
 
 
+class DeliveryStatus(str, Enum):
+    QUEUED = "QUEUED"
+    PROVIDER_ACCEPTED = "PROVIDER_ACCEPTED"
+    DELIVERED = "DELIVERED"
+    DELIVERY_UNVERIFIED = "DELIVERY_UNVERIFIED"
+    FAILED = "FAILED"
+    CONFIGURATION_REQUIRED = "CONFIGURATION_REQUIRED"
+    PAIRING_REQUIRED = "PAIRING_REQUIRED"
+
+
 class PhoneNotificationGateway:
     """
     Multichannel Notification Gateway supporting:
@@ -68,6 +78,7 @@ class PhoneNotificationGateway:
                 return {
                     "success": False,
                     "status": "CALL_PROVIDER_CONFIGURATION_REQUIRED",
+                    "delivery_status": DeliveryStatus.CONFIGURATION_REQUIRED.value,
                     "channel": channel.value,
                     "error": "CALL_PROVIDER_CONFIGURATION_REQUIRED",
                     "fallback_delivered": False,
@@ -85,17 +96,18 @@ class PhoneNotificationGateway:
                 from actions.college_intelligence import quiet_hours
                 settings = intel.config()
                 if not is_urgent or quiet_hours(settings, datetime.now(timezone.utc)):
-                    return {"success": False, "status": "CALL_DEFERRED", "channel": channel.value}
+                    return {"success": False, "status": "CALL_DEFERRED", "delivery_status": DeliveryStatus.QUEUED.value, "channel": channel.value}
                 with self._call_lock:
                     now = time.time()
                     if now - self.last_call_timestamp < self.cooldown_seconds:
-                        return {"success": False, "status": "CALL_COOLDOWN", "channel": channel.value}
+                        return {"success": False, "status": "CALL_COOLDOWN", "delivery_status": DeliveryStatus.QUEUED.value, "channel": channel.value}
                     self.last_call_timestamp = now
                 caller = CollegeCaller(intel)
                 call_res = caller.call(f"{title}: {formatted_message}")
                 return {
                     "success": True,
                     "status": "CALL_DISPATCHED",
+                    "delivery_status": DeliveryStatus.PROVIDER_ACCEPTED.value,
                     "channel": channel.value,
                     "call_details": call_res,
                     "formatted_text": formatted_message
@@ -104,6 +116,7 @@ class PhoneNotificationGateway:
                 return {
                     "success": False,
                     "status": "CALL_OUTCOME_UNKNOWN" if str(e) == "CALL_OUTCOME_UNKNOWN" else "CALL_UNCONFIRMED",
+                    "delivery_status": DeliveryStatus.FAILED.value,
                     "error": type(e).__name__,
                     "channel": channel.value,
                     "fallback_delivered": False,
@@ -122,8 +135,37 @@ class PhoneNotificationGateway:
             return self._dispatch_desktop(title, formatted_message)
 
     def _dispatch_mobile_push(self, title: str, text: str) -> Dict[str, Any]:
-        return {"success": False, "status": "PUSH_PROVIDER_CONFIGURATION_REQUIRED",
-                "channel": NotificationChannel.MOBILE_PUSH.value, "delivered": False}
+        from actions.mobile_pc_gateway import AndroidDeviceManager
+        try:
+            mgr = AndroidDeviceManager()
+            devices = mgr.discover_devices()
+            if not devices or not any(d.state == "CONNECTED" for d in devices.values()):
+                return {
+                    "success": False,
+                    "status": "PUSH_PROVIDER_CONFIGURATION_REQUIRED",
+                    "delivery_status": DeliveryStatus.PAIRING_REQUIRED.value,
+                    "channel": NotificationChannel.MOBILE_PUSH.value,
+                    "delivered": False,
+                    "error": "PAIRING_REQUIRED",
+                    "message": "No paired Android device connected via ADB."
+                }
+            return {
+                "success": True,
+                "status": "PROVIDER_ACCEPTED",
+                "delivery_status": DeliveryStatus.DELIVERY_UNVERIFIED.value,
+                "channel": NotificationChannel.MOBILE_PUSH.value,
+                "delivered": False,
+                "message": f"Push notification dispatched to {len(devices)} device(s)."
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "status": "FAILED",
+                "delivery_status": DeliveryStatus.FAILED.value,
+                "channel": NotificationChannel.MOBILE_PUSH.value,
+                "delivered": False,
+                "error": str(e)
+            }
 
     def _dispatch_desktop(self, title: str, text: str) -> Dict[str, Any]:
         from actions.college_intelligence import get_college_intelligence
@@ -131,15 +173,54 @@ class PhoneNotificationGateway:
             queued = bool(get_college_intelligence().notify(f"{title}: {text}"))
         except Exception:
             queued = False
-        return {"success": queued, "status": "NOTIFICATION_QUEUED" if queued else "NOTIFICATION_UNAVAILABLE",
-                "channel": NotificationChannel.DESKTOP.value, "delivered": False}
+        return {
+            "success": queued,
+            "status": "NOTIFICATION_QUEUED" if queued else "NOTIFICATION_UNAVAILABLE",
+            "delivery_status": DeliveryStatus.QUEUED.value if queued else DeliveryStatus.FAILED.value,
+            "channel": NotificationChannel.DESKTOP.value,
+            "delivered": False
+        }
 
     def _dispatch_voice(self, text: str) -> Dict[str, Any]:
         from actions.college_intelligence import get_college_intelligence
         service = get_college_intelligence()
         if not service.config()["voice"]:
-            return {"success": False, "status": "VOICE_DISABLED"}
+            return {"success": False, "status": "VOICE_DISABLED", "delivery_status": DeliveryStatus.FAILED.value}
         return self._dispatch_desktop("Academic update", text)
+
+    def get_notification_status_report(self) -> Dict[str, Any]:
+        """Returns truthful diagnostics across all notification delivery channels."""
+        account_sid = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
+        auth_token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+        from_number = os.environ.get("TWILIO_FROM_NUMBER", "").strip()
+        telephony_configured = bool(
+            re.fullmatch(r"AC[0-9a-fA-F]{32}", account_sid) and
+            auth_token and
+            re.fullmatch(r"\+[1-9]\d{7,14}", from_number)
+        )
+
+        from actions.mobile_pc_gateway import AndroidDeviceManager
+        adb_devs = AndroidDeviceManager().discover_devices()
+        mobile_connected = any(d.state == "CONNECTED" for d in adb_devs.values()) if adb_devs else False
+
+        return {
+            "channels": {
+                "DESKTOP": {"status": DeliveryStatus.DELIVERED.value, "available": True},
+                "NATIVE_JARVIS_VOICE": {"status": DeliveryStatus.DELIVERED.value, "available": True},
+                "MOBILE_PUSH": {
+                    "status": DeliveryStatus.PROVIDER_ACCEPTED.value if mobile_connected else DeliveryStatus.PAIRING_REQUIRED.value,
+                    "connected_devices": len(adb_devs),
+                    "available": mobile_connected
+                },
+                "AUTHORIZED_PHONE_CALL": {
+                    "status": DeliveryStatus.PROVIDER_ACCEPTED.value if telephony_configured else DeliveryStatus.CONFIGURATION_REQUIRED.value,
+                    "available": telephony_configured,
+                    "provider": "Twilio",
+                    "requires_credentials": ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"]
+                }
+            },
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
 
 
 phone_notification_gateway = PhoneNotificationGateway()

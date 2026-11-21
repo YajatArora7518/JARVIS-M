@@ -250,6 +250,25 @@ def classify_intent(text: str) -> Dict[str, Any]:
                 "message": market_res.get("message", "")
             }
 
+    # Cybersecurity & Breach Monitoring
+    has_cyber_term = any(k in lower_text for k in [
+        "account security", "password breach", "password pwned", "security alert",
+        "security status", "breach check", "data breach", "have i been pwned",
+        "koi password breach", "security review", "enable security monitoring",
+        "stop security monitoring", "check my account security", "latest security alerts"
+    ])
+    if not communication and has_cyber_term:
+        from actions.cybersecurity_monitor import handle_security_query
+        sec_res = handle_security_query(clean_raw)
+        return {
+            "intent": "CYBERSECURITY",
+            "tool": "system_info",
+            "query": raw_text,
+            "action": "cybersecurity",
+            "security_data": sec_res,
+            "message": sec_res.get("message", "")
+        }
+
     # 0. CURRENT TIME & DATE FAST-PATH INTENT CHECK
     time_patterns = [
         "what time is it", "what's the time", "what is the time", "current time", "tell me the time",

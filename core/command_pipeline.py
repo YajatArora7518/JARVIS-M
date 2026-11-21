@@ -1216,6 +1216,27 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         }
 
     # -------------------------------------------------------------
+    # STEP 3.5C: CYBERSECURITY & PRIVACY BREACH MONITORING DISPATCH
+    # -------------------------------------------------------------
+    if intent == "CYBERSECURITY":
+        from actions.cybersecurity_monitor import handle_security_query
+        sec_res = classification.get("security_data") or handle_security_query(raw_text)
+        is_ok = bool(sec_res.get("success", True))
+        msg = sec_res.get("message", "Security scan complete, Sir.")
+        logger.info(f"[CYBERSECURITY] Result: {msg}")
+        return {
+            "success": is_ok,
+            "action": sec_res.get("action", "cybersecurity"),
+            "intent": "CYBERSECURITY",
+            "message": msg,
+            "data": sec_res,
+            "source": source,
+            "verified": True,
+            "status": "COMPLETED" if is_ok else "SCAN_FAILED",
+            "execution_metrics": execution_metrics
+        }
+
+    # -------------------------------------------------------------
     # STEP 3.6: SCREEN OBSERVATION & VISION ANALYSIS DISPATCH
     # -------------------------------------------------------------
     if intent in {'EMAIL_READ','CALENDAR_READ'}:

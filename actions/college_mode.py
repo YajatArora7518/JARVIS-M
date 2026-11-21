@@ -174,6 +174,17 @@ def college_mode(
     action = (params.get("action") or "schedule").lower().strip()
     query = str(params.get("query") or "")
 
+    lower_q = query.lower()
+    if not params.get("action") or params.get("action") in ("schedule", "college_mode"):
+        if any(k in lower_q for k in ["kya important", "important hai", "college update", "aaj ka update", "briefing"]):
+            action = "unified_briefing"
+        elif any(k in lower_q for k in ["miss karu", "miss karun", "miss karein", "miss karunga", "miss class"]):
+            action = "miss_class_impact"
+        elif any(k in lower_q for k in ["attendance risk", "short hone", "risk hai", "shortage"]):
+            action = "attendance_risk"
+        elif any(k in lower_q for k in ["next class", "first class", "pehli class"]):
+            action = "next_class"
+
     intelligence_actions = {
         "intelligence_status", "notices", "pause_monitoring",
         "resume_monitoring", "check_college_mail", "college_settings",
@@ -678,5 +689,102 @@ def college_mode(
         target_email = params.get("email") or "ya927@snu.edu.in"
         res = intel.poll(target_email=target_email)
         return res
+
+    elif action in ["unified_briefing", "daily_briefing", "academic_briefing"]:
+        from actions.college_schedule import schedule_query_engine
+        from actions.college_erp import snu_erp_sync
+        today_info = schedule_query_engine.get_today_schedule()
+        classes = today_info.get("classes", [])
+        day_name = today_info.get("day", "")
+
+        notice_summary = "Koi naya unread college notice nahi hai."
+        history_path = BASE_DIR / "memory" / "college_email_history.json"
+        if history_path.exists():
+            try:
+                hist = json.loads(history_path.read_text(encoding="utf-8"))
+                seen_count = len(hist.get("seen_ids", []))
+                if seen_count > 0:
+                    notice_summary = f"{seen_count} college notices synchronized."
+            except Exception:
+                pass
+
+        asgs = cfg.get("assignments", [])
+        pending = [a for a in asgs if a.get("status", "").lower() != "completed"]
+        exams = cfg.get("exams", [])
+        upcoming_exams = [e for e in exams if e.get("date")]
+
+        risk_res = snu_erp_sync.check_attendance_risk()
+
+        parts = [f"Hello Boss, aaj {day_name} ka college briefing."]
+        if classes:
+            first_cls = classes[0]
+            c_name = first_cls.get("course_name") or first_cls.get("course_code") or "Class"
+            c_time = first_cls.get("time", "").split("-")[0].strip()
+            c_room = first_cls.get("room", "G201")
+            parts.append(f"Aaj aapki {len(classes)} classes hain; pehli {c_name} {c_time} par room {c_room} mein hai.")
+        else:
+            parts.append("Aaj aapki koi scheduled classes nahi hain.")
+
+        parts.append(notice_summary)
+        if pending:
+            parts.append(f"Aapke {len(pending)} pending assignments hain.")
+        parts.append(risk_res.get("message", ""))
+
+        spoken = " ".join(parts)
+        if speak:
+            try:
+                speak(spoken)
+            except Exception:
+                pass
+
+        return {
+            "success": True,
+            "action": action,
+            "spoken_summary": spoken,
+            "message": spoken,
+            "today_classes": classes,
+            "pending_assignments": pending,
+            "upcoming_exams": upcoming_exams,
+            "attendance_risk": risk_res,
+            "verified": True
+        }
+
+    elif action in ["miss_class_impact", "miss_class"]:
+        from actions.college_erp import snu_erp_sync
+        target = params.get("course") or ""
+        if not target and query:
+            for c in ["CSD", "SOE", "PHY", "SNS", "MAT", "ECE"]:
+                if c.lower() in query.lower():
+                    target = c
+                    break
+        if not target:
+            target = "CSD"
+        return snu_erp_sync.simulate_miss_class_impact(target)
+
+    elif action in ["attendance_risk", "check_risk"]:
+        from actions.college_erp import snu_erp_sync
+        return snu_erp_sync.check_attendance_risk()
+
+    elif action in ["next_class", "upcoming_class"]:
+        from actions.college_schedule import schedule_query_engine
+        today_info = schedule_query_engine.get_today_schedule()
+        classes = today_info.get("classes", [])
+        if not classes:
+            msg = "Aaj aapki koi further classes scheduled nahi hain, Boss."
+            return {"success": True, "action": action, "has_class": False, "message": msg, "verified": True}
+
+        next_c = classes[0]
+        c_name = next_c.get("course_name") or next_c.get("course_code")
+        c_time = next_c.get("time", "")
+        c_room = next_c.get("room", "")
+        msg = f"Boss, next class {c_name} hai at {c_time} in room {c_room}."
+        return {
+            "success": True,
+            "action": action,
+            "has_class": True,
+            "next_class": next_c,
+            "message": msg,
+            "verified": True
+        }
 
     return {"success": False, "action": action, "message": f"Unknown College Mode action '{action}'.", "verified": False}
