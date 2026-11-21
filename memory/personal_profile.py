@@ -16,8 +16,10 @@ from typing import Dict, Any, Optional, List
 
 logger = logging.getLogger("JARVIS.PersonalProfile")
 
+from core.user_storage import profile_root
+
 BASE_DIR = Path(__file__).resolve().parent.parent
-PROFILE_FILE = BASE_DIR / "memory" / "personal_profile.json"
+PROFILE_FILE = profile_root() / "memory" / "personal_profile.json"
 
 DEFAULT_PROFILE_FIELDS = [
     "name", "nickname", "language_preference", "communication_style",

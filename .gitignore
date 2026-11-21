@@ -77,3 +77,7 @@ venv.bak/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Legacy user memory after explicit profile migration
+/memory/notes.json
+/memory/personal_profile.json

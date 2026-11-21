@@ -22,8 +22,10 @@ from core.storage_security import atomic_write_json, safe_read_json
 
 logger = logging.getLogger("JARVIS.NotesManager")
 
+from core.user_storage import profile_root
+
 BASE_DIR = Path(__file__).resolve().parent.parent
-NOTES_FILE = BASE_DIR / "memory" / "notes.json"
+NOTES_FILE = profile_root() / "memory" / "notes.json"
 
 
 class Note:
