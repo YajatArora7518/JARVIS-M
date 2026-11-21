@@ -35,3 +35,14 @@ def test_invalid_records_leave_destination_absent(tmp_path):
 def test_reject_path_as_profile():
     with pytest.raises(ValueError):
         profile_root("../other")
+
+def test_second_profile_cannot_inherit_environment_or_legacy_provider(monkeypatch):
+    from unittest.mock import patch
+    from config import get_api_key
+    from core.user_storage import vault_service
+    monkeypatch.setenv("JARVIS_PROFILE_ID", str(uuid4()))
+    monkeypatch.setenv("GEMINI_API_KEY", "owner-fixture")
+    with patch("keyring.get_password", return_value=None) as lookup:
+        assert get_api_key() == ""
+        lookup.assert_called_once_with(vault_service(), "GEMINI_API_KEY")
+        assert vault_service() != "JARVIS"

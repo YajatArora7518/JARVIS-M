@@ -24,7 +24,8 @@ def config_exists() -> bool:
 
 def save_api_keys(gemini_api_key: str) -> None:
     import keyring
-    keyring.set_password("JARVIS", "GEMINI_API_KEY", gemini_api_key.strip())
+    from core.user_storage import vault_service
+    keyring.set_password(vault_service(), "GEMINI_API_KEY", gemini_api_key.strip())
 
 
 def load_api_keys() -> dict:

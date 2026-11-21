@@ -2552,27 +2552,12 @@ class MainWindow(QMainWindow):
         self._college_dialog.raise_()
 
     def _on_setup_done(self, key: str, or_key: str, os_name: str):
-        import tempfile
+        from core.user_storage import vault_service
         try:
             import keyring
-            data = json.loads(API_FILE.read_text(encoding="utf-8")) if API_FILE.exists() else {}
-            if not isinstance(data, dict):
-                raise ValueError("Invalid provider settings")
-            keyring.set_password("JARVIS", "GEMINI_API_KEY", key)
-            data.pop("gemini_api_key", None)
+            keyring.set_password(vault_service(), "GEMINI_API_KEY", key)
             if or_key:
-                data["openrouter_api_key"] = or_key
-            data["os_system"] = os_name
-            os.makedirs(CONFIG_DIR, exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CONFIG_DIR, delete=False) as temp:
-                temp_path = Path(temp.name)
-                try:
-                    json.dump(data, temp, indent=4)
-                    temp.close()
-                    os.replace(temp_path, API_FILE)
-                finally:
-                    temp.close()
-                    temp_path.unlink(missing_ok=True)
+                keyring.set_password(vault_service(), "OPENROUTER_API_KEY", or_key)
         except Exception:
             self._on_log_received("SYS: Could not save provider settings. Check Windows Credential Manager.")
             return

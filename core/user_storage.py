@@ -24,3 +24,8 @@ def academic_email(root=None):
     if not settings.exists():
         return ""
     return json.loads(settings.read_text(encoding="utf-8-sig")).get("email", "").strip().casefold()
+
+
+def vault_service():
+    profile = profile_root().name
+    return "JARVIS" if profile == DEFAULT_PROFILE else f"JARVIS.profile.{profile}"

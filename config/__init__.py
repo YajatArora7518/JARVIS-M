@@ -1,5 +1,6 @@
 import json, os
 from pathlib import Path
+from core.user_storage import profile_root, vault_service, DEFAULT_PROFILE
 
 _CONFIG_DIR  = Path(__file__).parent
 _CONFIG_PATH = _CONFIG_DIR / "api_keys.json"
@@ -16,6 +17,8 @@ def get_runtime_config() -> dict:
 
 def get_config() -> dict:
     data = {}
+    if profile_root().name != DEFAULT_PROFILE:
+        return data
     if _CONFIG_PATH.exists():
         try:
             with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -44,11 +47,13 @@ def get_api_key(key_name: str = "gemini_api_key") -> str:
     try:
         import keyring
         vault_name = "GEMINI_API_KEY" if key_name.lower() in ("gemini_api_key", "google_api_key") else env_name
-        vault_val = keyring.get_password("JARVIS", vault_name)
+        vault_val = keyring.get_password(vault_service(), vault_name)
         if vault_val:
             return str(vault_val).strip()
     except Exception:
         pass
+    if profile_root().name != DEFAULT_PROFILE:
+        return ""
     if os.environ.get(env_name):
         return os.environ[env_name].strip()
     if key_name.lower() in ("gemini_api_key", "google_api_key"):
