@@ -1,0 +1,102 @@
+{
+  "settings": {
+    "enabled": true,
+    "casual_per_day": 1,
+    "review_time": "21:00"
+  },
+  "days": {
+    "2026-10-06": {
+      "goals": [],
+      "notes": [
+        {
+          "kind": "review",
+          "text": "C language mein mere ko arrays, functions, loop ye sab karna tha loop tak sara kar liya. Baki arrays abhi chal raha hai finding length of a string pe hun aage kar raha hun.",
+          "at": "2026-10-06T21:09:08",
+          "question": "Aaj ka din kaisa gaya? Jo plan kiya tha, usmein kitna hua aur kya atka?"
+        }
+      ],
+      "delivered": {
+        "review": 1791301108.41543
+      }
+    },
+    "2026-10-07": {
+      "goals": [],
+      "notes": [],
+      "delivered": {
+        "plan": 1791375971.454478,
+        "review": 1791387416.961117
+      }
+    },
+    "2026-10-10": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-10-18": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-10-19": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-10-20": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-10-21": {
+      "goals": [],
+      "notes": [],
+      "delivered": {
+        "return": 1792562985.658474
+      }
+    },
+    "2026-11-04": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-11-06": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-11-07": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-11-12": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-11-15": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-11-19": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-11-20": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    },
+    "2026-11-21": {
+      "goals": [],
+      "notes": [],
+      "delivered": {}
+    }
+  },
+  "last_seen": 1795224551.763674,
+  "paused_until": 0,
+  "pending": null,
+  "last_user_at": 1795179702.6937182
+}

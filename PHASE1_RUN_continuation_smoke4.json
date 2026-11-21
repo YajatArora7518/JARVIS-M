@@ -1,0 +1,260 @@
+{
+  "exit_code": 1,
+  "timeout": false,
+  "cleanup_errors": [],
+  "owned_descendants_cleaned": [],
+  "stdout": "F.........                                                               [100%]\n================================== FAILURES ===================================\n______________________________ test_sdk_methods _______________________________\n\npyfuncitem = <Function test_sdk_methods>\n\n    @pytest.hookimpl(tryfirst=True)\n    def pytest_pyfunc_call(pyfuncitem):\n        \"\"\"CLI-compatible smoke tests return (passed, detail); enforce that result.\"\"\"\n        import inspect\n        signature=inspect.signature(pyfuncitem.obj)\n        annotation=signature.return_annotation\n        if annotation != tuple[bool, str]:\n            return None\n        values={name:pyfuncitem.funcargs[name] for name in pyfuncitem._fixtureinfo.argnames}\n        result=pyfuncitem.obj(**values)\n        assert isinstance(result,tuple) and len(result)==2, 'Malformed smoke-test outcome'\n>       assert result[0] is True, result[1]\nE       AssertionError: call_tool returned error: Bhai, search mili, par actual source page se jawab verify nahi ho paaya.\nE         Sources checked:\nE         [Test documentation](https://example.com/test)\nE       assert False is True\n\ntests\\conftest.py:17: AssertionError\n---------------------------- Captured stdout setup ----------------------------\n\n[WEB] Initializing web search engine...\n[WEB] Google Search : UNAVAILABLE\n[WEB] Serper        : UNAVAILABLE\n[WEB] Brave Search  : UNAVAILABLE\n[WEB] Fallback      : DuckDuckGo (AVAILABLE)\n[WEB] Web Search    : READY (DuckDuckGo fallback)\n\n---------------------------- Captured stdout call -----------------------------\n\\n=============================================\\n        JARVIS SYSTEM CHECK\\n=============================================\\n \\u2713 Python             : v3.14.6\\n \\u2713 Dependencies       : All required packages installed\\n \\u26a0 AI Provider        : api_keys.json missing\\n \\u2713 Voice Hardware     : Microphone & Speaker detected\\n \\u2713 Browser            : Playwright available\\n \\u2713 Windows Control    : Ready (OS: Windows 11 | RAM: 4.92GB / 15.31GB | Admin: False | Py: 3.14.6 | PS: True)\\n \\u2713 Memory Engine      : Persistent memory JSON active\\n=============================================\\n      COMMUNICATION INTEGRATIONS (OPTIONAL)\\n=============================================\\n \\u2139 WhatsApp           : NOT CONFIGURED (OPTIONAL)\\n \\u2139 Instagram          : NOT CONFIGURED (OPTIONAL)\\n \\u2139 Discord            : NOT CONFIGURED (OPTIONAL)\\n=============================================\\n \\u26a0 JARVIS ONLINE WITH WARNINGS \\u2014 (Some features may run degraded)\\n=============================================\\n\\n[Memory] Saved: ['notes']\\n[WEB DEBUG] User query: 'test'\\n[WEB DEBUG] Search intent detected: False\\n[WEB DEBUG] Requested provider: any\\n[WEB DEBUG] Results received: 1\\n[WEB DEBUG] First result URL: https://example.com/test\\n[WEB DEBUG] Search completed: success=True, live_search=True\\n[WEB] Webpage fetch error for https://example.com/test: decode() argument 'encoding' must be str, not Mock\\n[WEB DEBUG] User query: 'test official source'\\n[WEB DEBUG] Search intent detected: False\\n[WEB DEBUG] Requested provider: any\\n[WEB DEBUG] Results received: 0\\n[WEB DEBUG] Search completed: success=False, live_search=False\n------------------------------ Captured log call ------------------------------\nWARNING  actions.web_search_providers:web_search_providers.py:210 DuckDuckGo DDGS search unavailable (DDGSException)\nWARNING  JARVIS.ToolRegistry:tool_registry.py:155 Tool 'web_search' did not complete\n============================== warnings summary ===============================\ntests/test_sdk.py::test_sdk_methods\n  C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\google\\genai\\types.py:42: DeprecationWarning: '_UnionGenericAlias' is deprecated and slated for removal in Python 3.17\n    VersionedUnionType = Union[builtin_types.UnionType, _UnionGenericAlias]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ===========================\nFAILED tests/test_sdk.py::test_sdk_methods - AssertionError: call_tool return...\n1 failed, 9 passed, 1 warning in 14.88s\n",
+  "stderr": "",
+  "seconds": 17.782274600001983,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_cvla75n7\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_sdk.py",
+    "tests/test_voice.py",
+    "tests/test_tools.py",
+    "tests/test_server.py",
+    "tests/test_package.py",
+    "tests/test_communication.py",
+    "tests/test_security.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_sdk.py",
+    "tests/test_voice.py",
+    "tests/test_tools.py",
+    "tests/test_server.py",
+    "tests/test_package.py",
+    "tests/test_communication.py",
+    "tests/test_security.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_sdk.py::test_sdk_methods",
+      "tests/test_voice.py::test_voice_pipeline_state_machine",
+      "tests/test_voice.py::test_desktop_shortcut",
+      "tests/test_tools.py::test_tool_registry_unit",
+      "tests/test_server.py::test_rest_server_app",
+      "tests/test_package.py::test_package_exports",
+      "tests/test_communication.py::test_chrome_profile_tool",
+      "tests/test_communication.py::test_whatsapp_tool",
+      "tests/test_communication.py::test_discord_tool",
+      "tests/test_security.py::test_security_classification"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_sdk.py::test_sdk_methods",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.6318266000016592,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_sdk.py::test_sdk_methods",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 10.170560599988676,
+        "traceback": "pyfuncitem = <Function test_sdk_methods>\n\n    @pytest.hookimpl(tryfirst=True)\n    def pytest_pyfunc_call(pyfuncitem):\n        \"\"\"CLI-compatible smoke tests return (passed, detail); enforce that result.\"\"\"\n        import inspect\n        signature=inspect.signature(pyfuncitem.obj)\n        annotation=signature.return_annotation\n        if annotation != tuple[bool, str]:\n            return None\n        values={name:pyfuncitem.funcargs[name] for name in pyfuncitem._fixtureinfo.argnames}\n        result=pyfuncitem.obj(**values)\n        assert isinstance(result,tuple) and len(result)==2, 'Malformed smoke-test outcome'\n>       assert result[0] is True, result[1]\nE       AssertionError: call_tool returned error: Bhai, search mili, par actual source page se jawab verify nahi ho paaya.\nE         Sources checked:\nE         [Test documentation](https://example.com/test)\nE       assert False is True\n\ntests\\conftest.py:17: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_sdk.py::test_sdk_methods",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0007033000001683831,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_voice.py::test_voice_pipeline_state_machine",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015887999907135963,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_voice.py::test_voice_pipeline_state_machine",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 2.520513800001936,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_voice.py::test_voice_pipeline_state_machine",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0011359999916749075,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_voice.py::test_desktop_shortcut",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0021466000034706667,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_voice.py::test_desktop_shortcut",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014286599995102733,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_voice.py::test_desktop_shortcut",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005092999927001074,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_tools.py::test_tool_registry_unit",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001411400007782504,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_tools.py::test_tool_registry_unit",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0025236999936169013,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_tools.py::test_tool_registry_unit",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006657999911112711,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_server.py::test_rest_server_app",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001663700008066371,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_server.py::test_rest_server_app",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.4631208999926457,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_server.py::test_rest_server_app",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002927000023191795,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_package.py::test_package_exports",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012778999953297898,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_package.py::test_package_exports",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00016929999401327223,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_package.py::test_package_exports",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00018080000882036984,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_chrome_profile_tool",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006980000034673139,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_chrome_profile_tool",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0015908999921521172,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_chrome_profile_tool",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00019419999443925917,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_whatsapp_tool",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014606000040657818,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_whatsapp_tool",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.09308960000635125,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_whatsapp_tool",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023430000874213874,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_discord_tool",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009916999988490716,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_discord_tool",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006046999915270135,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_communication.py::test_discord_tool",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036750000435858965,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security.py::test_security_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001411700010066852,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security.py::test_security_classification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000614699994912371,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security.py::test_security_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024500000290572643,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

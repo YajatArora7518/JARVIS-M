@@ -1,0 +1,1328 @@
+{
+  "exit_code": 0,
+  "timeout": false,
+  "cleanup_errors": [],
+  "owned_descendants_cleaned": [],
+  "stdout": ".............[WEB] Google Search : UNAVAILABLE (Requires GOOGLE_SEARCH_API_KEY and GOOGLE_CSE_ID in config/api_keys.json)\n[WEB] Serper        : UNAVAILABLE\n[WEB] Brave Search  : UNAVAILABLE\n..............................................              [100%]\n============================== warnings summary ===============================\ntests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_20_startup_failure_isolation\n  C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\google\\genai\\types.py:42: DeprecationWarning: '_UnionGenericAlias' is deprecated and slated for removal in Python 3.17\n    VersionedUnionType = Union[builtin_types.UnionType, _UnionGenericAlias]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n59 passed, 1 warning in 7.92s\n",
+  "stderr": "",
+  "seconds": 10.860502199997427,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_sjc_a5rw\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_phase9b_acceptance.py",
+    "tests/test_phase8_production_hardening.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_phase9b_acceptance.py",
+    "tests/test_phase8_production_hardening.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_01_monday_phy_p9_removed",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_02_tuesday_phy_p9_exists_once",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_03_tuesday_phy_room_unverified",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_04_monday_first_class_csd",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_05_timetable_override_persistence",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_06_reimport_preserves_override",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_07_erp_conflict_surfaces_visibly",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_08_no_incorrect_monday_morning_reminder",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_09_tuesday_alert_omits_unverified_room",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_10_gmail_account_mismatch_rejection",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_11_gmail_auth_required_reporting",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_12_incremental_email_detection",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_13_mail_notification_deduplication",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_14_cancellation_classification",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_15_quiz_announcement_extraction",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_16_seating_arrangement_processing",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_17_attendance_percentage_calculation",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_18_official_vs_unverified_attendance",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_19_assignment_reminder_persistence",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_20_phone_call_consent_enforcement",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_21_missing_telephony_fallback",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_22_call_status_tracking",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_23_mobile_push_fallback",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_24_gemini_live_voice_preservation",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_25_exactly_73_registered_tools",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_26_whatsapp_regression",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_27_browser_regression",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_28_youtube_video_regression",
+      "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_29_workflow_engine_regression",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_01_gemini_live_disconnection_resilience",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_02_internet_connection_loss",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_03_internet_restoration_recovery",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_04_microphone_unplugging",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_05_audio_stream_interruption",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_06_windows_sleep_resume",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_07_reminder_due_during_sleep",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_08_scheduler_restart_persistence",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_09_duplicate_reminder_events",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_10_corrupted_persistent_json",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_11_partial_file_writes",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_12_concurrent_memory_writes",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_13_browser_worker_crash",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_14_whatsapp_ui_unavailable",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_15_tool_timeout",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_16_tool_cancellation",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_17_unknown_external_action_outcome",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_18_duplicate_consequential_operation_prevention",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_19_pyqt6_worker_exceptions",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_20_startup_failure_isolation",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_21_graceful_shutdown",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_22_application_restart_state",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_23_provider_rate_limiting",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_24_full_queue_conditions",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_25_bounded_memory_limits",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_26_user_privacy_settings",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_27_authorization_bypass_attempts",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_28_tool_registry_preservation",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_29_voice_configuration_preservation",
+      "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_30_phase4_to_7_functionality_preserved"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_01_monday_phy_p9_removed",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.13723680001567118,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_01_monday_phy_p9_removed",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0021621999912895262,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_01_monday_phy_p9_removed",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00043500002357177436,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_02_tuesday_phy_p9_exists_once",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011791999859269708,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_02_tuesday_phy_p9_exists_once",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0016362000023946166,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_02_tuesday_phy_p9_exists_once",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038109999150037766,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_03_tuesday_phy_room_unverified",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009932999964803457,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_03_tuesday_phy_room_unverified",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0011719000176526606,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_03_tuesday_phy_room_unverified",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002865999995265156,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_04_monday_first_class_csd",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010939999774564058,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_04_monday_first_class_csd",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0020311000116635114,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_04_monday_first_class_csd",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027129999944008887,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_05_timetable_override_persistence",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010381999891251326,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_05_timetable_override_persistence",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005422899994300678,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_05_timetable_override_persistence",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003502999898046255,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_06_reimport_preserves_override",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015433999942615628,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_06_reimport_preserves_override",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006843099981779233,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_06_reimport_preserves_override",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000301499996567145,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_07_erp_conflict_surfaces_visibly",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012586000084411353,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_07_erp_conflict_surfaces_visibly",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003052199986996129,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_07_erp_conflict_surfaces_visibly",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024389999452978373,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_08_no_incorrect_monday_morning_reminder",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009307000145781785,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_08_no_incorrect_monday_morning_reminder",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002673499984666705,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_08_no_incorrect_monday_morning_reminder",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00040779999108053744,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_09_tuesday_alert_omits_unverified_room",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009639999771025032,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_09_tuesday_alert_omits_unverified_room",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003005300008226186,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_09_tuesday_alert_omits_unverified_room",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003873000096064061,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_10_gmail_account_mismatch_rejection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001201000006403774,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_10_gmail_account_mismatch_rejection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003829799999948591,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_10_gmail_account_mismatch_rejection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034749999758787453,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_11_gmail_auth_required_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009775999933481216,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_11_gmail_auth_required_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004079599981196225,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_11_gmail_auth_required_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032890000147745013,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_12_incremental_email_detection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013879000034648925,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_12_incremental_email_detection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005403999995905906,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_12_incremental_email_detection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003561000048648566,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_13_mail_notification_deduplication",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011224000190850347,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_13_mail_notification_deduplication",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.023265099996933714,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_13_mail_notification_deduplication",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000292200013063848,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_14_cancellation_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012538000009953976,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_14_cancellation_classification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0023578999971505255,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_14_cancellation_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002982000005431473,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_15_quiz_announcement_extraction",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0022711000056006014,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_15_quiz_announcement_extraction",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005177400016691536,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_15_quiz_announcement_extraction",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003640000068116933,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_16_seating_arrangement_processing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011663000041153282,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_16_seating_arrangement_processing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0018028999911621213,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_16_seating_arrangement_processing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004684000159613788,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_17_attendance_percentage_calculation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010148999863304198,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_17_attendance_percentage_calculation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00626130000455305,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_17_attendance_percentage_calculation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034669999149627984,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_18_official_vs_unverified_attendance",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002352400013478473,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_18_official_vs_unverified_attendance",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.08996110002044588,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_18_official_vs_unverified_attendance",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00040290001197718084,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_19_assignment_reminder_persistence",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002045299974270165,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_19_assignment_reminder_persistence",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003303199977381155,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_19_assignment_reminder_persistence",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029150000773370266,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_20_phone_call_consent_enforcement",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011184999893885106,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_20_phone_call_consent_enforcement",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.06334910000441596,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_20_phone_call_consent_enforcement",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030360001255758107,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_21_missing_telephony_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0018065999902319163,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_21_missing_telephony_fallback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0015678000054322183,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_21_missing_telephony_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002339000056963414,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_22_call_status_tracking",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013678999966941774,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_22_call_status_tracking",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002498300018487498,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_22_call_status_tracking",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027660001069307327,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_23_mobile_push_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013537000049836934,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_23_mobile_push_fallback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0013558999926317483,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_23_mobile_push_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003369000041857362,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_24_gemini_live_voice_preservation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001889800012577325,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_24_gemini_live_voice_preservation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0020336000015959144,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_24_gemini_live_voice_preservation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024739999207668006,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_25_exactly_73_registered_tools",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012063000176567584,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_25_exactly_73_registered_tools",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003171499993186444,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_25_exactly_73_registered_tools",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002668999950401485,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_26_whatsapp_regression",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014912000042386353,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_26_whatsapp_regression",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.009466599993174896,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_26_whatsapp_regression",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003299000090919435,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_27_browser_regression",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002733300003455952,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_27_browser_regression",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0016131000011228025,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_27_browser_regression",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002719000040087849,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_28_youtube_video_regression",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001353399973595515,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_28_youtube_video_regression",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001736999984132126,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_28_youtube_video_regression",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.001246999978320673,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_29_workflow_engine_regression",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012734999763779342,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_29_workflow_engine_regression",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001211800001328811,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase9b_acceptance.py::TestPhase9BAcceptance::test_29_workflow_engine_regression",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003513999981805682,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_01_gemini_live_disconnection_resilience",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014232999819796532,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_01_gemini_live_disconnection_resilience",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006258899986278266,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_01_gemini_live_disconnection_resilience",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002626999921631068,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_02_internet_connection_loss",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009137999732047319,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_02_internet_connection_loss",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0017250999808311462,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_02_internet_connection_loss",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021890000789426267,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_03_internet_restoration_recovery",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009658999915700406,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_03_internet_restoration_recovery",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00340919999871403,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_03_internet_restoration_recovery",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002941999991890043,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_04_microphone_unplugging",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011061000113841146,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_04_microphone_unplugging",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0020146000024396926,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_04_microphone_unplugging",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003293000045232475,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_05_audio_stream_interruption",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010584000265225768,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_05_audio_stream_interruption",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0028740999987348914,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_05_audio_stream_interruption",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036669999826699495,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_06_windows_sleep_resume",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012112999975215644,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_06_windows_sleep_resume",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0031251000182237476,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_06_windows_sleep_resume",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0014776999887544662,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_07_reminder_due_during_sleep",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014692999830003828,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_07_reminder_due_during_sleep",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.016876599984243512,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_07_reminder_due_during_sleep",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026309999520890415,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_08_scheduler_restart_persistence",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010053000005427748,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_08_scheduler_restart_persistence",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02717980000306852,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_08_scheduler_restart_persistence",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003635000030044466,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_09_duplicate_reminder_events",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00142090002191253,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_09_duplicate_reminder_events",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.013946699997177348,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_09_duplicate_reminder_events",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004091000009793788,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_10_corrupted_persistent_json",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014767000102438033,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_10_corrupted_persistent_json",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.023775600013323128,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_10_corrupted_persistent_json",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005087000026833266,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_11_partial_file_writes",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016805999912321568,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_11_partial_file_writes",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.018375700019532815,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_11_partial_file_writes",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002969999914057553,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_12_concurrent_memory_writes",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015711999731138349,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_12_concurrent_memory_writes",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.20464150002226233,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_12_concurrent_memory_writes",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003231000155210495,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_13_browser_worker_crash",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014582000148948282,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_13_browser_worker_crash",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002420800010440871,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_13_browser_worker_crash",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003316999936942011,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_14_whatsapp_ui_unavailable",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011859999794978648,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_14_whatsapp_ui_unavailable",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03628199998638593,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_14_whatsapp_ui_unavailable",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000670000008540228,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_15_tool_timeout",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014953000063542277,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_15_tool_timeout",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.10915569998905994,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_15_tool_timeout",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003020000003743917,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_16_tool_cancellation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012347000010777265,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_16_tool_cancellation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002068600006168708,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_16_tool_cancellation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025599999935366213,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_17_unknown_external_action_outcome",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013476999884005636,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_17_unknown_external_action_outcome",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004569600016111508,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_17_unknown_external_action_outcome",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003087999939452857,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_18_duplicate_consequential_operation_prevention",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013225000002421439,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_18_duplicate_consequential_operation_prevention",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00716800001100637,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_18_duplicate_consequential_operation_prevention",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032130000181496143,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_19_pyqt6_worker_exceptions",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015423999866470695,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_19_pyqt6_worker_exceptions",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.0088835000060499,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_19_pyqt6_worker_exceptions",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005529999907594174,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_20_startup_failure_isolation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014074999780859798,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_20_startup_failure_isolation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 4.652880400011782,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_20_startup_failure_isolation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041680000140331686,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_21_graceful_shutdown",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001990699995076284,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_21_graceful_shutdown",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00241510002524592,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_21_graceful_shutdown",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005931999767199159,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_22_application_restart_state",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012848000042140484,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_22_application_restart_state",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006008099997416139,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_22_application_restart_state",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00040950000402517617,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_23_provider_rate_limiting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015282999956980348,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_23_provider_rate_limiting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0024133000115398318,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_23_provider_rate_limiting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004715000104624778,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_24_full_queue_conditions",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015464999887626618,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_24_full_queue_conditions",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004259000008460134,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_24_full_queue_conditions",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005330000130925328,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_25_bounded_memory_limits",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.007385100005194545,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_25_bounded_memory_limits",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0023175000096671283,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_25_bounded_memory_limits",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002911000046879053,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_26_user_privacy_settings",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012501000019256026,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_26_user_privacy_settings",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0032662000157870352,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_26_user_privacy_settings",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00047289999201893806,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_27_authorization_bypass_attempts",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012583999778144062,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_27_authorization_bypass_attempts",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002197800000431016,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_27_authorization_bypass_attempts",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032309998641721904,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_28_tool_registry_preservation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016689000185579062,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_28_tool_registry_preservation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0020927000150550157,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_28_tool_registry_preservation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003446000046096742,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_29_voice_configuration_preservation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010132999741472304,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_29_voice_configuration_preservation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003251600021030754,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_29_voice_configuration_preservation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004290000069886446,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_30_phase4_to_7_functionality_preserved",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015516999992541969,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_30_phase4_to_7_functionality_preserved",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0021379000099841505,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase8_production_hardening.py::TestPhase8ProductionHardening::test_30_phase4_to_7_functionality_preserved",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041840001358650625,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

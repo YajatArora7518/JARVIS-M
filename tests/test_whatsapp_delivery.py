@@ -58,8 +58,8 @@ class TestWhatsAppDeliveryUnit(unittest.TestCase):
         res = whatsapp_send_message("Krish", "Test fallback", force_send=True)
         self.assertFalse(res["success"])
         self.assertFalse(res["verified"])
-        self.assertEqual(res["status"], "CDP_UNAVAILABLE")
-        self.assertIn("Cannot send WhatsApp message automatically", res["message"])
+        self.assertEqual(res["status"], "DESKTOP_UNAVAILABLE")
+        self.assertEqual(res["execution_target"], "WINDOWS_INSTALLED_WHATSAPP_DESKTOP")
 
     def test_login_required_detection(self):
         mock_page = AsyncMock()

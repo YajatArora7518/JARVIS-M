@@ -85,11 +85,16 @@ def volume_set(value: int):
             from ctypes import cast, POINTER
             from comtypes import CLSCTX_ALL
             from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
-            devices   = AudioUtilities.GetSpeakers()
-            interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-            vol       = cast(interface, POINTER(IAudioEndpointVolume))
+            devices = AudioUtilities.GetSpeakers()
+            vol = getattr(devices, "EndpointVolume", None)
+            if vol is None:
+                interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+                vol = cast(interface, POINTER(IAudioEndpointVolume))
             vol_db    = -65.25 if value == 0 else max(-65.25, 20 * math.log10(value / 100))
-            vol.SetMasterVolumeLevel(vol_db, None)
+            if hasattr(vol, "SetMasterVolumeLevelScalar"):
+                vol.SetMasterVolumeLevelScalar(value / 100, None)
+            else:
+                vol.SetMasterVolumeLevel(vol_db, None)
             return
         except Exception as e:
             print(f"[Settings] pycaw failed, using keypress fallback: {e}")
@@ -161,6 +166,68 @@ def brightness_down():
             )
         except Exception as e:
             print(f"[Settings] Brightness down failed on Windows: {e}")
+
+
+def _windows_brightness_current() -> int:
+    if _OS != "Windows":
+        raise RuntimeError("Windows monitor brightness is not available on this operating system.")
+    script = (
+        "$m=Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness "
+        "-ErrorAction Stop; [int]$m.CurrentBrightness"
+    )
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, text=True, timeout=5,
+    )
+    if result.returncode != 0:
+        raise RuntimeError((result.stderr or "Monitor brightness capability unavailable.").strip())
+    value = int(result.stdout.strip())
+    if not 0 <= value <= 100:
+        raise RuntimeError("Monitor returned an invalid brightness value.")
+    return value
+
+
+def _windows_brightness_set(value: int) -> dict:
+    if _OS != "Windows":
+        return {"success": False, "status": "UNSUPPORTED_PLATFORM",
+                "message": "Brightness control is only implemented for Windows in this action."}
+    target = max(0, min(100, int(value)))
+    script = (
+        "$m=Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods "
+        "-ErrorAction Stop; $m.WmiSetBrightness(1, %d)" % target
+    )
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, text=True, timeout=5,
+    )
+    if result.returncode != 0:
+        return {"success": False, "status": "BRIGHTNESS_SET_FAILED",
+                "message": (result.stderr or "Monitor brightness could not be changed.").strip()}
+    try:
+        actual = _windows_brightness_current()
+    except (OSError, ValueError, RuntimeError) as exc:
+        return {"success": False, "status": "BRIGHTNESS_VERIFY_FAILED",
+                "message": f"Brightness command completed but verification failed: {exc}"}
+    verified = actual == target
+    return {
+        "success": verified,
+        "status": "BRIGHTNESS_SET" if verified else "BRIGHTNESS_VERIFY_MISMATCH",
+        "brightness_percent": actual,
+        "requested_percent": target,
+        "verified": verified,
+        "message": f"Brightness set to {actual}%." if verified
+                   else f"Requested {target}%, but monitor reports {actual}%.",
+    }
+
+
+def set_brightness(value: int) -> dict:
+    return _windows_brightness_set(value)
+
+
+def adjust_brightness(delta: int) -> dict:
+    current = _windows_brightness_current()
+    return _windows_brightness_set(current + int(delta))
+
 
 def close_app():
     if _OS == "Darwin": pyautogui.hotkey("command", "q")
@@ -694,12 +761,41 @@ def computer_settings(
     if action == "volume_set":
         try:
             vol_val = int(value or 50)
+            if not 0 <= vol_val <= 100:
+                return {"success": False, "verified": False, "status": "INVALID_VOLUME",
+                        "message": "Volume must be between 0 and 100%."}
             volume_set(vol_val)
             from core.verification import verify_volume_changed
             verif = verify_volume_changed(vol_val)
-            return f"Volume set to {vol_val}%."
+            return {"success": bool(verif.get("verified")), "verified": bool(verif.get("verified")),
+                    "status": "VOLUME_SET" if verif.get("verified") else "VOLUME_VERIFY_FAILED",
+                    "message": f"Volume set to {vol_val}%." if verif.get("verified")
+                               else f"Volume command completed but verification failed: {verif.get('reason', 'unknown reason')}",
+                    "verification": verif}
         except Exception as e:
             return f"Could not set volume: {e}"
+
+    if action in ("brightness_set", "set_brightness"):
+        try:
+            requested = int(value)
+        except (TypeError, ValueError):
+            return {"success": False, "status": "INVALID_BRIGHTNESS",
+                    "message": "Brightness must be an integer from 0 to 100.",
+                    "verified": False}
+        if not 0 <= requested <= 100:
+            return {"success": False, "status": "INVALID_BRIGHTNESS",
+                    "message": "Brightness must be between 0 and 100%.",
+                    "verified": False}
+        return set_brightness(requested)
+
+    if action in ("brightness_up", "brightness_down"):
+        try:
+            delta = 10 if action == "brightness_up" else -10
+            return adjust_brightness(delta)
+        except (OSError, ValueError, RuntimeError) as exc:
+            return {"success": False, "status": "BRIGHTNESS_UNAVAILABLE",
+                    "message": f"Brightness control is unavailable: {exc}",
+                    "verified": False}
 
     if action in ("type_text", "write_on_screen", "type", "write"):
         text = str(value or params.get("text", "")).strip()

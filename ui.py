@@ -562,6 +562,10 @@ class HoloBridge(QObject):
             self._win._show_tools_registry_dialog()
 
     @pyqtSlot()
+    def openCollegeIntelligence(self):
+        self._win._show_college_intelligence()
+
+    @pyqtSlot()
     def attachFile(self):
         if hasattr(self._win, "_drop_zone") and hasattr(self._win._drop_zone, "_browse"):
             self._win._drop_zone._browse()
@@ -1293,6 +1297,7 @@ class MainWindow(QMainWindow):
     _capture_sig = pyqtSignal(object)
     _camera_sig = pyqtSignal(bool)
     _model_studio_sig = pyqtSignal(str, object)
+    _health_sig = pyqtSignal(dict)
 
     def __init__(self, face_path: str = "", parent=None):
         super().__init__()
@@ -1320,6 +1325,13 @@ class MainWindow(QMainWindow):
         self._capture_sig.connect(self._capture_analysis_frame)
         self._camera_sig.connect(self._apply_camera_enabled)
         self._model_studio_sig.connect(self._show_model_studio)
+        self._health_sig.connect(self._apply_health_telemetry)
+        # Optional worker stays inactive until the user configures and resumes it.
+        try:
+            from actions.college_intelligence import get_college_intelligence
+            get_college_intelligence().start(hud=lambda text:self._log_sig.emit('COLLEGE: '+text))
+        except Exception:
+            logger.warning('College Intelligence configuration unavailable; existing UI continues.')
 
         try:
             from core.security import default_security_manager
@@ -2508,14 +2520,20 @@ class MainWindow(QMainWindow):
         if hasattr(self, "waveform_widget"):
             self.waveform_widget.set_level(level)
 
+    def _apply_health_telemetry(self, data: dict):
+        """Thread-safe handler for background service health updates."""
+        if not isinstance(data, dict):
+            return
+        state = data.get("state")
+        if state:
+            self._apply_state(state)
+        error = data.get("critical_error")
+        if error:
+            self._on_log_received(f"HEALTH ALERT: {error}")
+
     def _check_config(self) -> bool:
-        if not API_FILE.exists():
-            return False
-        try:
-            d = json.loads(API_FILE.read_text(encoding="utf-8"))
-            return bool(d.get("gemini_api_key"))
-        except Exception:
-            return False
+        from config import get_api_key
+        return bool(get_api_key("gemini_api_key"))
 
     def _show_setup(self):
         ov = SetupOverlay(self.centralWidget())
@@ -2526,9 +2544,38 @@ class MainWindow(QMainWindow):
         ov.show()
         self._overlay = ov
 
+    def _show_college_intelligence(self):
+        from college_ui import CollegeDialog
+        if not hasattr(self,'_college_dialog'):
+            self._college_dialog=CollegeDialog(self)
+        self._college_dialog.show()
+        self._college_dialog.raise_()
+
     def _on_setup_done(self, key: str, or_key: str, os_name: str):
-        os.makedirs(CONFIG_DIR, exist_ok=True)
-        API_FILE.write_text(json.dumps({"gemini_api_key": key, "openrouter_api_key": or_key, "os_system": os_name}, indent=4), encoding="utf-8")
+        import tempfile
+        try:
+            import keyring
+            data = json.loads(API_FILE.read_text(encoding="utf-8")) if API_FILE.exists() else {}
+            if not isinstance(data, dict):
+                raise ValueError("Invalid provider settings")
+            keyring.set_password("JARVIS", "GEMINI_API_KEY", key)
+            data.pop("gemini_api_key", None)
+            if or_key:
+                data["openrouter_api_key"] = or_key
+            data["os_system"] = os_name
+            os.makedirs(CONFIG_DIR, exist_ok=True)
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CONFIG_DIR, delete=False) as temp:
+                temp_path = Path(temp.name)
+                try:
+                    json.dump(data, temp, indent=4)
+                    temp.close()
+                    os.replace(temp_path, API_FILE)
+                finally:
+                    temp.close()
+                    temp_path.unlink(missing_ok=True)
+        except Exception:
+            self._on_log_received("SYS: Could not save provider settings. Check Windows Credential Manager.")
+            return
         self._ready = True
         if self._overlay:
             self._overlay.hide()
@@ -2538,6 +2585,11 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         # Stop all Qt timers
+        try:
+            from actions.college_intelligence import get_college_intelligence
+            get_college_intelligence().shutdown()
+        except Exception:
+            pass
         if hasattr(self, "_clock_tmr") and self._clock_tmr.isActive():
             self._clock_tmr.stop()
         if hasattr(self, "_metric_tmr") and self._metric_tmr.isActive():
@@ -2660,6 +2712,11 @@ class JarvisUI:
 
     def add_recent_action(self, text: str):
         self._win._action_sig.emit(text)
+
+    def update_health(self, data: dict):
+        """Thread-safe health telemetry broadcast to MainWindow."""
+        if hasattr(self._win, "_health_sig"):
+            self._win._health_sig.emit(data)
 
     def wait_for_api_key(self, timeout_sec: float = 5.0):
         start_t = time.time()

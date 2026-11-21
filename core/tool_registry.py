@@ -3,6 +3,8 @@
 
 import time
 import inspect
+import asyncio
+from core.execution_control import bounded_call, ExecutionStopped, result_status
 from core.tool_invocation import invoke_tool
 import logging
 import traceback
@@ -24,6 +26,9 @@ class ToolResult:
     verification: Dict[str, Any] = field(default_factory=dict)
     error: Optional[str] = None
     execution_time_ms: float = 0.0
+    status: str = ""
+
+    lifecycle: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -33,7 +38,9 @@ class ToolResult:
             "data": self.data,
             "verification": self.verification,
             "error": self.error,
+            "lifecycle": list(self.lifecycle),
             "execution_time_ms": round(self.execution_time_ms, 2),
+            "status": self.status or result_status(self),
         }
 
     def __str__(self) -> str:
@@ -94,13 +101,24 @@ class Tool:
             self._cached_accepts_parameters = None
 
     def execute(self, args: Dict[str, Any], player: Any = None, **kwargs) -> ToolResult:
-        start_time = time.time()
-        logger.info(f"Executing tool '{self.name}' with args: {args}")
+        start_time = time.monotonic()
+        logger.info("Executing tool '%s'", self.name)
 
         try:
-            raw_output = invoke_tool(self.execute_func, args, player=player, **kwargs)
+            deadline = min(float(kwargs.pop('_execution_timeout', self.timeout)), float(self.timeout))
+            cancel_event = kwargs.pop('_cancel_event', None)
+            def invoke():
+                output = invoke_tool(self.execute_func, args, player=player, **kwargs)
+                if inspect.isawaitable(output):
+                    async def await_output():
+                        return await asyncio.wait_for(output, timeout=deadline)
+                    return asyncio.run(await_output())
+                return output
+            raw_output = bounded_call(invoke, deadline, cancel_event)
+            if isinstance(raw_output, ToolResult):
+                return raw_output
 
-            exec_time = (time.time() - start_time) * 1000
+            exec_time = (time.monotonic() - start_time) * 1000
 
             # Convert string or dict output to standard format
             if isinstance(raw_output, dict) and "message" in raw_output:
@@ -108,25 +126,36 @@ class Tool:
             elif raw_output is not None:
                 msg = str(raw_output)
             else:
-                msg = "Operation completed."
+                msg = "Tool returned no completion evidence."
 
             data = raw_output if isinstance(raw_output, dict) else {"output": raw_output}
 
             # 2. Run post-execution verification if defined
-            verif_res = {"verified": bool(raw_output.get("verified", raw_output.get("success", True)))} if isinstance(raw_output, dict) else {"verified": True}
+            verif_res = {"verified": raw_output.get("verified", raw_output.get("success", False)) is True} if isinstance(raw_output, dict) else {"verified": False}
             if self.verify_func:
                 try:
-                    verif_res = self.verify_func(args=args, output=raw_output)
+                    verif_res = bounded_call(lambda: self.verify_func(args=args, output=raw_output), max(0, deadline - (time.monotonic() - start_time)), cancel_event)
+                    if not isinstance(verif_res, dict):
+                        verif_res = {"verified": False, "reason": "Malformed verification result"}
+                except ExecutionStopped:
+                    raise
                 except Exception as ve:
                     verif_res = {"verified": False, "reason": f"Verification function error: {ve}"}
 
             if isinstance(raw_output, dict) and "success" in raw_output:
-                success = bool(raw_output["success"]) and (not self.verify_func or verif_res.get("verified", True))
+                success = raw_output["success"] is True and (not self.verify_func or verif_res.get("verified") is True)
             else:
-                success = verif_res.get("verified", True)
+                success = verif_res.get("verified") is True or (not self.verify_func and isinstance(raw_output, str) and bool(raw_output.strip()))
+            status = result_status({"success": success, "verification": verif_res, "status": raw_output.get("status", "") if isinstance(raw_output, dict) else ""})
+            if raw_output is None or not isinstance(raw_output, (dict, str)):
+                status, success = "UNKNOWN", False
+            elif isinstance(raw_output, dict) and not isinstance(raw_output.get('success'), bool) and raw_output.get('verified') is not True:
+                status, success = "UNKNOWN", False
+            if status in {"FAILED", "TIMED_OUT", "CANCELLED", "BLOCKED", "PARTIALLY_COMPLETED"}:
+                success = False
 
             if not success:
-                logger.warning(f"Tool '{self.name}' execution failed or verification failed: {verif_res}")
+                logger.warning("Tool '%s' did not complete", self.name)
 
             return ToolResult(
                 success=success,
@@ -135,13 +164,23 @@ class Tool:
                 data=data,
                 verification=verif_res,
                 error=None if success else (verif_res.get("reason") or msg),
-                execution_time_ms=exec_time,
+                execution_time_ms=(time.monotonic() - start_time) * 1000,
+                status=status,
             )
 
+        except asyncio.CancelledError:
+            return ToolResult(False, self.name, "Handler cancelled.", verification={"verified": False},
+                              error="CANCELLED", status="CANCELLED")
+        except (ExecutionStopped, TimeoutError) as e:
+            status = getattr(e, 'status', 'TIMED_OUT')
+            continuing = getattr(e, 'may_continue', False)
+            return ToolResult(False, self.name, 'Execution wait ended; handler may still be running.' if continuing else status,
+                              data={'execution_may_continue': continuing}, verification={'verified': False},
+                              error=status, execution_time_ms=(time.monotonic()-start_time)*1000, status=status)
         except Exception as e:
-            exec_time = (time.time() - start_time) * 1000
+            exec_time = (time.monotonic() - start_time) * 1000
             err_msg = f"Tool '{self.name}' failed with exception: {e}"
-            logger.error(err_msg, exc_info=True)
+            logger.error("Tool '%s' raised %s", self.name, type(e).__name__)
             return ToolResult(
                 success=False,
                 tool=self.name,
@@ -169,13 +208,27 @@ class ToolRegistry:
         self._required_cache.pop(tool.name, None)
         logger.info(f"Registered tool: {tool.name} (Risk: {tool.risk_level.value})")
 
+    def _ensure_initialized(self) -> None:
+        if not self._tools:
+            try:
+                from core.register_tools import initialize_all_tools
+                initialize_all_tools()
+            except Exception as e:
+                logger.warning(f"Lazy initialize_all_tools failed: {e}")
+
     def get_tool(self, name: str) -> Optional[Tool]:
+        if not self._tools:
+            self._ensure_initialized()
         return self._tools.get(name)
 
     def has_tool(self, name: str) -> bool:
+        if not self._tools:
+            self._ensure_initialized()
         return name in self._tools
 
     def list_tools(self) -> List[str]:
+        if not self._tools:
+            self._ensure_initialized()
         return list(self._tools.keys())
 
     def list_tool_names(self) -> List[str]:
@@ -204,6 +257,52 @@ class ToolRegistry:
         return True, None
 
     def execute_tool(self, name: str, args: Any, player: Any = None, **kwargs) -> ToolResult:
+        from core.receipts_ledger import get_receipts_ledger, ToolExecutionState
+        ledger = get_receipts_ledger()
+        clean_args = args if isinstance(args, dict) else {"query": str(args)}
+
+        # 1. Consequential deduplication guard
+        dup = ledger.check_duplicate_action(name, clean_args)
+        if dup and not kwargs.get("allow_duplicate", False) and not kwargs.get("confirmed", False):
+            logger.warning("Duplicate consequential action '%s' suppressed (recent %s: %s)", name, dup.op_id, dup.status)
+            return ToolResult(
+                success=False,
+                tool=name,
+                message=f"Duplicate consequential action '{name}' suppressed (recent operation {dup.op_id} was {dup.status}).",
+                data={"op_id": dup.op_id, "duplicate_suppressed": True},
+                error="DUPLICATE_ACTION_SUPPRESSED",
+                status="BLOCKED"
+            )
+
+        stages = [ToolExecutionState.REQUESTED]
+        receipt = ledger.create_receipt(name, clean_args)
+
+        cat_lock = ledger._get_category_lock(name)
+        with cat_lock:
+            result = self._dispatch(name, args, player, stages, receipt_id=receipt.op_id, ledger=ledger, **kwargs)
+
+        status = result_status(result)
+        if result.data.get("execution_may_continue") or status in {"UNKNOWN", "PARTIALLY_COMPLETED"}:
+            terminal = ToolExecutionState.UNKNOWN
+        elif status == "SUCCESS":
+            terminal = ToolExecutionState.SUCCEEDED if result.verification.get("verified") is True else ToolExecutionState.UNKNOWN
+        else:
+            terminal = ToolExecutionState.CANCELLED if status == "CANCELLED" else ToolExecutionState.FAILED
+
+        result.lifecycle = [*stages, terminal]
+        result.data["op_id"] = receipt.op_id
+        ledger.update_status(
+            receipt.op_id,
+            terminal,
+            outcome=result.message,
+            error=result.error,
+            verified=result.verification.get("verified", False)
+        )
+        return result
+
+    def _dispatch(self, name, args, player, stages, **kwargs):
+        receipt_id = kwargs.pop("receipt_id", None)
+        ledger = kwargs.pop("ledger", None)
         tool = self.get_tool(name)
         if not tool:
             return ToolResult(
@@ -238,6 +337,20 @@ class ToolRegistry:
             if "app_name" in args and isinstance(args["app_name"], str):
                 args["app_name"] = args["app_name"].strip(" '\"`.,")
 
+        # Normalize existing WhatsApp aliases before required-field validation.
+        # The public required-contact schemas and authorization gates stay intact.
+        if name in {'whatsapp_voice_call','whatsapp_video_call','whatsapp_send_message'}:
+            args['contact']=args.get('contact') or args.get('recipient') or args.get('receiver') or ''
+            if not args['contact']:
+                from actions.whatsapp_automation import parse_whatsapp_command
+                parsed=parse_whatsapp_command(args.get('query') or args.get('text_prompt') or '')
+                args['contact']=parsed.get('contact','')
+                if name=='whatsapp_send_message' and not args.get('message'):
+                    args['message']=parsed.get('message','')
+            if not args['contact']:
+                return ToolResult(False,name,'Kis contact ko WhatsApp message/call karna hai? Exact naam batao.',
+                                  data={'requires_clarification':True,'status':'CONTACT_REQUIRED'},status='CONTACT_REQUIRED')
+
         # Parameter validation
         valid, val_err = self.validate_parameters(tool, args)
         if not valid:
@@ -248,7 +361,15 @@ class ToolRegistry:
                 error=val_err
             )
 
+        stages.append("VALIDATED")
+        if ledger and receipt_id:
+            ledger.update_status(receipt_id, "VALIDATED")
         # Security check
+        if tool.required_permissions:
+            from agent.awareness.permissions import permission_manager
+            if any(not permission_manager.is_granted(permission) for permission in tool.required_permissions):
+                return ToolResult(False, name, "Required permission is not granted.",
+                                  error="PERMISSION_DENIED", status="BLOCKED")
         authorized, sec_err = self.security_manager.validate_and_authorize(
             name,
             args,
@@ -260,10 +381,18 @@ class ToolRegistry:
                 success=False,
                 tool=name,
                 message=sec_err or "Security authorization denied.",
-                error=sec_err
+                error=sec_err,
+                status="BLOCKED"
             )
 
-        # Execute
+        # This exact message has just passed the real security confirmation gate.
+        if name=='send_message' and str(args.get('platform','whatsapp')).lower() in {'whatsapp','wa'}:
+            args['force_send']=True
+
+        stages.extend(("AUTHORIZED", "RUNNING"))
+        if ledger and receipt_id:
+            ledger.update_status(receipt_id, "AUTHORIZED")
+            ledger.update_status(receipt_id, "RUNNING")
         return tool.execute(args=args, player=player, **kwargs)
 
 

@@ -1,0 +1,1599 @@
+{
+  "exit_code": 1,
+  "timeout": false,
+  "owned_descendants_cleaned": [],
+  "stdout": ".F..FFFFFF...............................F...F......F...F.............F  [100%]\n================================== FAILURES ===================================\n_______ TestUniversalMasterControl.test_contextual_follow_up_execution ________\n\nself = <test_universal_control.TestUniversalMasterControl testMethod=test_contextual_follow_up_execution>\n\n    def test_contextual_follow_up_execution(self):\n        ctx = get_conversation_context()\n        ctx[\"last_app\"] = \"discord\"\n    \n        res_conn = process_user_command(\"Connect karo\", source=\"chat\")\n>       self.assertTrue(res_conn[\"success\"])\nE       AssertionError: False is not true\n\ntests\\test_universal_control.py:249: AssertionError\n---------------------------- Captured stdout call -----------------------------\n\n[WEB] Initializing web search engine...\n[WEB] Google Search : UNAVAILABLE\n[WEB] Serper        : UNAVAILABLE\n[WEB] Brave Search  : UNAVAILABLE\n[WEB] Fallback      : DuckDuckGo (AVAILABLE)\n[WEB] Web Search    : READY (DuckDuckGo fallback)\n\n------------------------------ Captured log call ------------------------------\nWARNING  JARVIS.ToolRegistry:tool_registry.py:155 Tool 'discord_connect_voice' did not complete\n____________ TestUniversalMasterControl.test_discord_connect_voice ____________\n\nself = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_connect_voice>\n\n    def test_discord_connect_voice(self):\n        res = discord_provider.join_voice(\"General\")\n>       self.assertTrue(res[\"success\"])\nE       AssertionError: False is not true\n\ntests\\test_universal_control.py:121: AssertionError\n___________ TestUniversalMasterControl.test_discord_deafen_undeafen ___________\n\nself = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_deafen_undeafen>\n\n    def test_discord_deafen_undeafen(self):\n        res_deafen = discord_provider.deafen(True)\n        self.assertTrue(res_deafen[\"success\"])\n>       self.assertTrue(res_deafen[\"deafened\"])\n                        ^^^^^^^^^^^^^^^^^^^^^^\nE       KeyError: 'deafened'\n\ntests\\test_universal_control.py:144: KeyError\n__________ TestUniversalMasterControl.test_discord_disconnect_voice ___________\n\nself = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_disconnect_voice>\n\n    def test_discord_disconnect_voice(self):\n        res = discord_provider.disconnect_voice()\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"status\"], \"VOICE_DISCONNECTED\")\n                         ^^^^^^^^^^^^^\nE       KeyError: 'status'\n\ntests\\test_universal_control.py:128: KeyError\n_____________ TestUniversalMasterControl.test_discord_mute_unmute _____________\n\nself = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_mute_unmute>\n\n    def test_discord_mute_unmute(self):\n        res_mute = discord_provider.mute(True)\n        self.assertTrue(res_mute[\"success\"])\n>       self.assertTrue(res_mute[\"muted\"])\n                        ^^^^^^^^^^^^^^^^^\nE       KeyError: 'muted'\n\ntests\\test_universal_control.py:134: KeyError\n____________ TestUniversalMasterControl.test_discord_read_messages ____________\n\nself = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_read_messages>\n\n    def test_discord_read_messages(self):\n        res = discord_provider.read_messages(\"General\")\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"status\"], \"MESSAGES_READ\")\nE       AssertionError: 'VISIBLE_MESSAGES_READ' != 'MESSAGES_READ'\nE       - VISIBLE_MESSAGES_READ\nE       ? --------\nE       + MESSAGES_READ\n\ntests\\test_universal_control.py:160: AssertionError\n____________ TestUniversalMasterControl.test_discord_send_message _____________\n\nself = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_send_message>\n\n    def test_discord_send_message(self):\n        res = discord_provider.send_message(\"Rahul\", \"Hello meeting at 5pm\")\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"status\"], \"SENT_VERIFIED\")\nE       AssertionError: 'SUBMITTED_UI_VERIFIED' != 'SENT_VERIFIED'\nE       - SUBMITTED_UI_VERIFIED\nE       + SENT_VERIFIED\n\ntests\\test_universal_control.py:154: AssertionError\n____ TestDailyUseReadiness.test_hinglish_and_english_intent_classification ____\n\nself = <test_daily_use_readiness.TestDailyUseReadiness testMethod=test_hinglish_and_english_intent_classification>\n\n    def test_hinglish_and_english_intent_classification(self):\n        \"\"\"Verify natural Hinglish & English voice queries map cleanly to intents.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"Jarvis, time kya hua hai?\"), \"CURRENT_TIME\")\n>       self.assertEqual(_get_intent(\"Mera Gmail check karo.\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_daily_use_readiness.py:49: AssertionError\n________ TestFinalIntegration.test_real_command_intent_classification _________\n\nself = <test_final_integration.TestFinalIntegration testMethod=test_real_command_intent_classification>\n\n    def test_real_command_intent_classification(self):\n        \"\"\"Verify harmless real command intent routing.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"What time is it?\"), \"CURRENT_TIME\")\n        self.assertEqual(_get_intent(\"Open calculator\"), \"WINDOWS_APPLICATION\")\n        self.assertEqual(_get_intent(\"Check my WhatsApp\"), \"WHATSAPP_READ\")\n>       self.assertEqual(_get_intent(\"Check my Gmail\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_final_integration.py:51: AssertionError\n__ TestAndroidWhatsAppAndSystemFixes.test_06_power_command_confirmation_flow __\n\nself = <test_android_whatsapp_and_system_fixes.TestAndroidWhatsAppAndSystemFixes testMethod=test_06_power_command_confirmation_flow>\n\n    def test_06_power_command_confirmation_flow(self):\n        \"\"\"Verify power commands require explicit confirmation, 'Haan' confirms, 'Nahi' cancels, unbound 'Haan' does nothing.\"\"\"\n        from core.command_pipeline import process_user_command, reset_conversation_context\n        reset_conversation_context()\n    \n        # 1. Trigger power action\n        res1 = process_user_command(\"Shutdown laptop\")\n        self.assertEqual(res1.get(\"status\"), \"CONFIRMATION_REQUIRED\")\n        self.assertIn(\"haan\", res1['message'].lower())\n        self.assertIn(\"cancel\", res1['message'].lower())\n    \n        # 2. Confirm power action with \"Haan\"\n        with patch(\"actions.windows_system_controller.execute_system_capability\", return_value={\"success\": True}):\n            res2 = process_user_command(\"Haan\")\n>           self.assertEqual(res2.get(\"status\"), \"POWER_EXECUTED\")\nE           AssertionError: 'POWER_REQUEST_ACCEPTED' != 'POWER_EXECUTED'\nE           - POWER_REQUEST_ACCEPTED\nE           + POWER_EXECUTED\n\ntests\\test_android_whatsapp_and_system_fixes.py:75: AssertionError\n___________ TestUniversalSocialAutomation.test_01_service_discovery ___________\n\nself = <test_universal_social_automation.TestUniversalSocialAutomation testMethod=test_01_service_discovery>\n\n    def test_01_service_discovery(self):\n        \"\"\"Verify dynamic discovery of Windows, Chrome, and Mobile services.\"\"\"\n        discovered = universal_service_registry.discover_services()\n        self.assertGreater(len(discovered), 0)\n        self.assertIn(\"whatsapp\", discovered)\n    \n        wa_service = discovered[\"whatsapp\"]\n        self.assertTrue(wa_service.installed)\n>       self.assertIn(\"SEND_MESSAGE\", wa_service.capabilities)\nE       AssertionError: 'SEND_MESSAGE' not found in ['OPEN_WEBSITE']\n\ntests\\test_universal_social_automation.py:31: AssertionError\n________ TestUniversalAppLauncher.test_06_multi_app_command_execution _________\n\nself = <test_universal_app_launcher.TestUniversalAppLauncher testMethod=test_06_multi_app_command_execution>\n\n    def test_06_multi_app_command_execution(self):\n        \"\"\"Verify sequential execution and verification of multi-app commands.\"\"\"\n        res_multi = process_user_command(\"Open Notepad, Calculator and File Explorer\")\n        self.assertTrue(res_multi[\"success\"], f\"Multi-app command failed: {res_multi.get('message')}\")\n        self.assertEqual(res_multi.get(\"status\"), \"COMPLETED\")\n    \n        # Test multi-app command with a non-existent app failure in sequence\n        res_fail = process_user_command(\"Open Notepad, XYZ_DOES_NOT_EXIST and Calculator\")\n        self.assertFalse(res_fail[\"success\"], \"Multi-app command containing invalid app must fail.\")\n>       self.assertEqual(res_fail.get(\"status\"), \"MULTI_APP_FAILED\")\nE       AssertionError: 'SEQUENCE_STOPPED' != 'MULTI_APP_FAILED'\nE       - SEQUENCE_STOPPED\nE       + MULTI_APP_FAILED\n\ntests\\test_universal_app_launcher.py:137: AssertionError\n---------------------------- Captured stdout call -----------------------------\n[JARVIS][APP] Requested: Open Notepad\n[JARVIS][APP] Intent: LAUNCH_APPLICATION\n[JARVIS][APP][RESOLVE] Normalized target: notepad\n[JARVIS][APP][RESOLVE] Candidate found: Notepad\n[JARVIS][APP][LAUNCH] Launch type: WIN32_EXECUTABLE\n[JARVIS][APP][LAUNCH] Launching...\n[JARVIS][APP][VERIFY] Verification started (Attempt 1)...\n[JARVIS][APP][VERIFY] Process verified\n[JARVIS][APP][VERIFY] Window verified\n[JARVIS][APP][RESULT] FINAL STATUS: COMPLETED\n==================================================\n[COMMAND_TELEMETRY] CMD-00014\nWake: None (Direct)\nTranscript: Open Notepad\nNormalized: Notepad\nIntent: WINDOWS_APPLICATION\nTool: open_app\nArguments: {'app_name': 'Notepad'}\nExecution: SUCCESS\nProcess: FOUND\nWindow: FOUND\nVerification: TRUE\nResponse: Opened Notepad.\nTTS: SENT\n==================================================\n[JARVIS][APP] Requested: Open Calculator\n[JARVIS][APP] Intent: LAUNCH_APPLICATION\n[JARVIS][APP][RESOLVE] Normalized target: calculator\n[JARVIS][APP][RESOLVE] Candidate found: Calculator\n[JARVIS][APP][LAUNCH] Launch type: PACKAGED_APP\n[JARVIS][APP][LAUNCH] Launching...\n[JARVIS][APP][VERIFY] Verification started (Attempt 1)...\n[JARVIS][APP][VERIFY] Process verified\n[JARVIS][APP][VERIFY] Window verified\n[JARVIS][APP][RESULT] FINAL STATUS: COMPLETED\n==================================================\n[COMMAND_TELEMETRY] CMD-00015\nWake: None (Direct)\nTranscript: Open Calculator\nNormalized: Calculator\nIntent: WINDOWS_APPLICATION\nTool: open_app\nArguments: {'app_name': 'Calculator'}\nExecution: SUCCESS\nProcess: FOUND\nWindow: FOUND\nVerification: TRUE\nResponse: Opened Calculator.\nTTS: SENT\n==================================================\n[JARVIS][APP] Requested: Open File Explorer\n[JARVIS][APP] Intent: LAUNCH_APPLICATION\n[JARVIS][APP][RESOLVE] Normalized target: file explorer\n[JARVIS][APP][RESOLVE] Candidate found: File Explorer\n[JARVIS][APP][LAUNCH] Launch type: WIN32_EXECUTABLE\n[JARVIS][APP][LAUNCH] STEP 0: Focused existing running instance of File Explorer\n[JARVIS][APP][VERIFY] Verification started...\n[JARVIS][APP][VERIFY] Process verified\n[JARVIS][APP][VERIFY] Window verified\n[JARVIS][APP][RESULT] FINAL STATUS: COMPLETED\n==================================================\n[COMMAND_TELEMETRY] CMD-00016\nWake: None (Direct)\nTranscript: Open File Explorer\nNormalized: File Explorer\nIntent: WINDOWS_APPLICATION\nTool: open_app\nArguments: {'app_name': 'File Explorer'}\nExecution: SUCCESS\nProcess: FOUND\nWindow: FOUND\nVerification: TRUE\nResponse: Opened File Explorer.\nTTS: SENT\n==================================================\n[JARVIS][APP] Requested: Open Notepad\n[JARVIS][APP] Intent: LAUNCH_APPLICATION\n[JARVIS][APP][RESOLVE] Normalized target: notepad\n[JARVIS][APP][RESOLVE] Candidate found: Notepad\n[JARVIS][APP][LAUNCH] Launch type: WIN32_EXECUTABLE\n[JARVIS][APP][LAUNCH] STEP 0: Focused existing running instance of Notepad\n[JARVIS][APP][VERIFY] Verification started...\n[JARVIS][APP][VERIFY] Process verified\n[JARVIS][APP][VERIFY] Window verified\n[JARVIS][APP][RESULT] FINAL STATUS: COMPLETED\n==================================================\n[COMMAND_TELEMETRY] CMD-00018\nWake: None (Direct)\nTranscript: Open Notepad\nNormalized: Notepad\nIntent: WINDOWS_APPLICATION\nTool: open_app\nArguments: {'app_name': 'Notepad'}\nExecution: SUCCESS\nProcess: FOUND\nWindow: FOUND\nVerification: TRUE\nResponse: Opened Notepad.\nTTS: SENT\n==================================================\n[open_app] Application 'XYZ_DOES_NOT_EXIST' not found locally. Honest failure returned.\n==================================================\n[COMMAND_TELEMETRY] CMD-00019\nWake: None (Direct)\nTranscript: Open XYZ_DOES_NOT_EXIST\nNormalized: XYZ_DOES_NOT_EXIST\nIntent: WINDOWS_APPLICATION\nTool: open_app\nArguments: {'app_name': 'XYZ_DOES_NOT_EXIST'}\nExecution: FAILED\nProcess: NOT_FOUND\nWindow: NOT_FOUND\nVerification: FALSE\nResponse: Xyz_Does_Not_Exist open nahi hua boss. I couldn't find an installed application matching 'XYZ_DOES_NOT_EXIST'.\nTTS: SENT\n==================================================\n[VOICE_DIAGNOSTIC] [CMD-00019] STAGE_I_FAIL (Tool executed but Windows action failed): I couldn't find an installed application matching 'XYZ_DOES_NOT_EXIST'.\n------------------------------ Captured log call ------------------------------\nWARNING  JARVIS.UniversalAppResolver:universal_app_resolver.py:610 [UniversalAppResolver] STEP 9: Application 'XYZ_DOES_NOT_EXIST' could not be resolved locally on this system.\nWARNING  JARVIS.ToolRegistry:tool_registry.py:155 Tool 'open_app' did not complete\nWARNING  JARVIS.CommandPipeline:command_pipeline.py:248 [VOICE_DIAGNOSTIC] [CMD-00019] STAGE_I_FAIL (Tool executed but Windows action failed): I couldn't find an installed application matching 'XYZ_DOES_NOT_EXIST'.\n============================== warnings summary ===============================\ntests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation\n  C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\google\\genai\\types.py:42: DeprecationWarning: '_UnionGenericAlias' is deprecated and slated for removal in Python 3.17\n    VersionedUnionType = Union[builtin_types.UnionType, _UnionGenericAlias]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ===========================\nFAILED tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution\nFAILED tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice\nFAILED tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen\nFAILED tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice\nFAILED tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute\nFAILED tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages\nFAILED tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message\nFAILED tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification\nFAILED tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification\nFAILED tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_06_power_command_confirmation_flow\nFAILED tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery\nFAILED tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution\n12 failed, 59 passed, 1 warning in 36.98s\n",
+  "stderr": "",
+  "seconds": 39.95947800000431,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_s4i7uwcm\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_universal_control.py",
+    "tests/test_daily_use_readiness.py",
+    "tests/test_final_integration.py",
+    "tests/test_android_whatsapp_and_system_fixes.py",
+    "tests/test_universal_social_automation.py",
+    "tests/test_universal_app_launcher.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_universal_control.py",
+    "tests/test_daily_use_readiness.py",
+    "tests/test_final_integration.py",
+    "tests/test_android_whatsapp_and_system_fixes.py",
+    "tests/test_universal_social_automation.py",
+    "tests/test_universal_app_launcher.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+      "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+      "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+      "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+      "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+      "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+      "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_01_ollama_primary_routing_no_cloud_404",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_02_whatsapp_android_exclusive_routing",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_03_whatsapp_duplicate_protection",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_04_ui_outerwiremat_js_declarations",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_05_ui_qfont_integer_point_size",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_06_power_command_confirmation_flow",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_07_device_targeting_resolution",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_08_web_search_provider_fallback",
+      "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_09_windows_privilege_check_honesty",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.04219100000045728,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00036980000732000917,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002891000040108338,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001304999997955747,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 3.3613160000095377,
+        "traceback": "self = <test_universal_control.TestUniversalMasterControl testMethod=test_contextual_follow_up_execution>\n\n    def test_contextual_follow_up_execution(self):\n        ctx = get_conversation_context()\n        ctx[\"last_app\"] = \"discord\"\n    \n        res_conn = process_user_command(\"Connect karo\", source=\"chat\")\n>       self.assertTrue(res_conn[\"success\"])\nE       AssertionError: False is not true\n\ntests\\test_universal_control.py:249: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.509082300006412,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0017738000024110079,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.05012430000351742,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00047679999261163175,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011436999920988455,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04171439999481663,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006554999999934807,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016906000091694295,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 1.374660399989807,
+        "traceback": "self = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_connect_voice>\n\n    def test_discord_connect_voice(self):\n        res = discord_provider.join_voice(\"General\")\n>       self.assertTrue(res[\"success\"])\nE       AssertionError: False is not true\n\ntests\\test_universal_control.py:121: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.3619455000007292,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00139050000871066,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 1.6689290000067558,
+        "traceback": "self = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_deafen_undeafen>\n\n    def test_discord_deafen_undeafen(self):\n        res_deafen = discord_provider.deafen(True)\n        self.assertTrue(res_deafen[\"success\"])\n>       self.assertTrue(res_deafen[\"deafened\"])\n                        ^^^^^^^^^^^^^^^^^^^^^^\nE       KeyError: 'deafened'\n\ntests\\test_universal_control.py:144: KeyError"
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.4879456999915419,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012072999961674213,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 1.3688036000094144,
+        "traceback": "self = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_disconnect_voice>\n\n    def test_discord_disconnect_voice(self):\n        res = discord_provider.disconnect_voice()\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"status\"], \"VOICE_DISCONNECTED\")\n                         ^^^^^^^^^^^^^\nE       KeyError: 'status'\n\ntests\\test_universal_control.py:128: KeyError"
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.46428619998914655,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013128999999025837,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 1.634345200000098,
+        "traceback": "self = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_mute_unmute>\n\n    def test_discord_mute_unmute(self):\n        res_mute = discord_provider.mute(True)\n        self.assertTrue(res_mute[\"success\"])\n>       self.assertTrue(res_mute[\"muted\"])\n                        ^^^^^^^^^^^^^^^^^\nE       KeyError: 'muted'\n\ntests\\test_universal_control.py:134: KeyError"
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.45248870000068564,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013157000066712499,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 1.2635218999930657,
+        "traceback": "self = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_read_messages>\n\n    def test_discord_read_messages(self):\n        res = discord_provider.read_messages(\"General\")\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"status\"], \"MESSAGES_READ\")\nE       AssertionError: 'VISIBLE_MESSAGES_READ' != 'MESSAGES_READ'\nE       - VISIBLE_MESSAGES_READ\nE       ? --------\nE       + MESSAGES_READ\n\ntests\\test_universal_control.py:160: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.357054899999639,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001634500004001893,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 1.5754124999948544,
+        "traceback": "self = <test_universal_control.TestUniversalMasterControl testMethod=test_discord_send_message>\n\n    def test_discord_send_message(self):\n        res = discord_provider.send_message(\"Rahul\", \"Hello meeting at 5pm\")\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"status\"], \"SENT_VERIFIED\")\nE       AssertionError: 'SUBMITTED_UI_VERIFIED' != 'SENT_VERIFIED'\nE       - SUBMITTED_UI_VERIFIED\nE       + SENT_VERIFIED\n\ntests\\test_universal_control.py:154: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.3891128999966895,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013832999975420535,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000821699999505654,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004225000011501834,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014746999950148165,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005235700009507127,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032390000706072897,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009758999949553981,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0022345000033965334,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0007140999950934201,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011743000068236142,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003119000029982999,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002609000075608492,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001396999999997206,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002558999985922128,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035740000021178275,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012436999968485907,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04131500000949018,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00042499999108258635,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010388000082457438,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0007138000073609874,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003271000023232773,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012649000127566978,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 7.097878800006583,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000403900005039759,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011538999970071018,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00023750000400468707,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028730000485666096,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011354000016581267,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000338099998771213,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002945000014733523,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011165000032633543,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001131500001065433,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027720000070985407,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008668000082252547,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006953999982215464,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003559000033419579,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015931000089040026,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006781999982194975,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025889999233186245,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009381999989273027,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.5017406999977538,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038610000046901405,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016640999965602532,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008602000016253442,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026670000806916505,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00109859999793116,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006493299995781854,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033910000638570637,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014899000088917091,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0025673000054666772,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030050000350456685,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010962999949697405,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.4037111999932677,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.3805673999886494,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015198000037344173,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00025400001322850585,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00039080000715330243,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009824000007938594,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00034329999471083283,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002521999995224178,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010813999979291111,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00043250000453554094,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022620000527240336,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010977000056300312,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001167499998700805,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002609999937703833,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013980999938212335,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008445999992545694,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024489998759236187,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008869000012055039,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00018099999579135329,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028079999901819974,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010498000046936795,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00020229999790899456,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024059999850578606,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011778999905800447,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00034020000020973384,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002872000040952116,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014020999951753765,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0025825999910011888,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00037399999564513564,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013101999938953668,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.06057489999511745,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004192000051261857,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001447799993911758,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003395000094315037,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003080000024056062,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014519999967887998,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 3.969579700002214,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0007455000013578683,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0019995999900856987,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001334599990514107,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041980000969488174,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015085000050021335,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.072171799998614,
+        "traceback": "self = <test_daily_use_readiness.TestDailyUseReadiness testMethod=test_hinglish_and_english_intent_classification>\n\n    def test_hinglish_and_english_intent_classification(self):\n        \"\"\"Verify natural Hinglish & English voice queries map cleanly to intents.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"Jarvis, time kya hua hai?\"), \"CURRENT_TIME\")\n>       self.assertEqual(_get_intent(\"Mera Gmail check karo.\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_daily_use_readiness.py:49: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003449000068940222,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012376999948173761,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.044766499995603226,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003786000015679747,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011579999991226941,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02685850000125356,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004352000105427578,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010003999923355877,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02726059999258723,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000381799996830523,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011293999996269122,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.02454820000275504,
+        "traceback": "self = <test_final_integration.TestFinalIntegration testMethod=test_real_command_intent_classification>\n\n    def test_real_command_intent_classification(self):\n        \"\"\"Verify harmless real command intent routing.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"What time is it?\"), \"CURRENT_TIME\")\n        self.assertEqual(_get_intent(\"Open calculator\"), \"WINDOWS_APPLICATION\")\n        self.assertEqual(_get_intent(\"Check my WhatsApp\"), \"WHATSAPP_READ\")\n>       self.assertEqual(_get_intent(\"Check my Gmail\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_final_integration.py:51: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029909999284427613,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009222000080626458,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.025598799998988397,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003188999980920926,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_01_ollama_primary_routing_no_cloud_404",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009494999976595864,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_01_ollama_primary_routing_no_cloud_404",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.024938400005339645,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_01_ollama_primary_routing_no_cloud_404",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006074999982956797,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_02_whatsapp_android_exclusive_routing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001182899999548681,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_02_whatsapp_android_exclusive_routing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.024111399994581006,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_02_whatsapp_android_exclusive_routing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030530001095030457,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_03_whatsapp_duplicate_protection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014082999987294897,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_03_whatsapp_duplicate_protection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 5.304036100002122,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_03_whatsapp_duplicate_protection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005661000031977892,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_04_ui_outerwiremat_js_declarations",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011505000002216548,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_04_ui_outerwiremat_js_declarations",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.09488530000089668,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_04_ui_outerwiremat_js_declarations",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000512500002514571,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_05_ui_qfont_integer_point_size",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001172400006907992,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_05_ui_qfont_integer_point_size",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0013914000010117888,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_05_ui_qfont_integer_point_size",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003129999968223274,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_06_power_command_confirmation_flow",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009179000044241548,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_06_power_command_confirmation_flow",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.027849100006278604,
+        "traceback": "self = <test_android_whatsapp_and_system_fixes.TestAndroidWhatsAppAndSystemFixes testMethod=test_06_power_command_confirmation_flow>\n\n    def test_06_power_command_confirmation_flow(self):\n        \"\"\"Verify power commands require explicit confirmation, 'Haan' confirms, 'Nahi' cancels, unbound 'Haan' does nothing.\"\"\"\n        from core.command_pipeline import process_user_command, reset_conversation_context\n        reset_conversation_context()\n    \n        # 1. Trigger power action\n        res1 = process_user_command(\"Shutdown laptop\")\n        self.assertEqual(res1.get(\"status\"), \"CONFIRMATION_REQUIRED\")\n        self.assertIn(\"haan\", res1['message'].lower())\n        self.assertIn(\"cancel\", res1['message'].lower())\n    \n        # 2. Confirm power action with \"Haan\"\n        with patch(\"actions.windows_system_controller.execute_system_capability\", return_value={\"success\": True}):\n            res2 = process_user_command(\"Haan\")\n>           self.assertEqual(res2.get(\"status\"), \"POWER_EXECUTED\")\nE           AssertionError: 'POWER_REQUEST_ACCEPTED' != 'POWER_EXECUTED'\nE           - POWER_REQUEST_ACCEPTED\nE           + POWER_EXECUTED\n\ntests\\test_android_whatsapp_and_system_fixes.py:75: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_06_power_command_confirmation_flow",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028300000121816993,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_07_device_targeting_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014395000034710392,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_07_device_targeting_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000568500006920658,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_07_device_targeting_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003183999942848459,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_08_web_search_provider_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001265900005819276,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_08_web_search_provider_fallback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.029104600005666725,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_08_web_search_provider_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004571000026771799,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_09_windows_privilege_check_honesty",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00122160000319127,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_09_windows_privilege_check_honesty",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008349999989150092,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_09_windows_privilege_check_honesty",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003941000031773001,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013500000059138983,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.007624200006830506,
+        "traceback": "self = <test_universal_social_automation.TestUniversalSocialAutomation testMethod=test_01_service_discovery>\n\n    def test_01_service_discovery(self):\n        \"\"\"Verify dynamic discovery of Windows, Chrome, and Mobile services.\"\"\"\n        discovered = universal_service_registry.discover_services()\n        self.assertGreater(len(discovered), 0)\n        self.assertIn(\"whatsapp\", discovered)\n    \n        wa_service = discovered[\"whatsapp\"]\n        self.assertTrue(wa_service.installed)\n>       self.assertIn(\"SEND_MESSAGE\", wa_service.capabilities)\nE       AssertionError: 'SEND_MESSAGE' not found in ['OPEN_WEBSITE']\n\ntests\\test_universal_social_automation.py:31: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005041999975219369,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001482499996200204,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0015844000008655712,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004014000005554408,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014753000141354278,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005106999888084829,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004366000066511333,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001039199996739626,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00021379999816417694,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002727000101003796,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010983999964082614,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008728999964660034,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030810000316705555,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011017999931937084,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00926519998756703,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005117999971844256,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014987000031396747,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002614000113680959,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026220000290777534,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010240999981760979,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0019054999866057187,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003209999995306134,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014678000006824732,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04395750000549015,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004602999979397282,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015585000073770061,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002280000044265762,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025540000933688134,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011366999970050529,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004255600011674687,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000312299991492182,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002057500008959323,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.07355029998871032,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006619000050704926,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015847000031499192,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04775620000145864,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006501000025309622,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014192999951774254,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001214500007336028,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0011276000004727393,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0023790999985067174,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.04023919999599457,
+        "traceback": "self = <test_universal_app_launcher.TestUniversalAppLauncher testMethod=test_06_multi_app_command_execution>\n\n    def test_06_multi_app_command_execution(self):\n        \"\"\"Verify sequential execution and verification of multi-app commands.\"\"\"\n        res_multi = process_user_command(\"Open Notepad, Calculator and File Explorer\")\n        self.assertTrue(res_multi[\"success\"], f\"Multi-app command failed: {res_multi.get('message')}\")\n        self.assertEqual(res_multi.get(\"status\"), \"COMPLETED\")\n    \n        # Test multi-app command with a non-existent app failure in sequence\n        res_fail = process_user_command(\"Open Notepad, XYZ_DOES_NOT_EXIST and Calculator\")\n        self.assertFalse(res_fail[\"success\"], \"Multi-app command containing invalid app must fail.\")\n>       self.assertEqual(res_fail.get(\"status\"), \"MULTI_APP_FAILED\")\nE       AssertionError: 'SEQUENCE_STOPPED' != 'MULTI_APP_FAILED'\nE       - SEQUENCE_STOPPED\nE       + MULTI_APP_FAILED\n\ntests\\test_universal_app_launcher.py:137: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035999999090563506,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

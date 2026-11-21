@@ -233,9 +233,12 @@ def verify_volume_changed(target_level: Optional[int] = None) -> Dict[str, Any]:
         from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 
         devices = AudioUtilities.GetSpeakers()
-        interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-        volume = interface.QueryInterface(IAudioEndpointVolume)
-        current_vol = int(round(volume.GetMasterScalarVolume() * 100))
+        volume = getattr(devices, "EndpointVolume", None)
+        if volume is None:
+            interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+            volume = interface.QueryInterface(IAudioEndpointVolume)
+        getter = getattr(volume, "GetMasterVolumeLevelScalar", None)
+        current_vol = int(round((getter() if getter else volume.GetMasterScalarVolume()) * 100))
 
         if target_level is not None:
             # Allow +-3% tolerance due to floating point audio scalars

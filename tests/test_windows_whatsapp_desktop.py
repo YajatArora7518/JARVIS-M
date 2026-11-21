@@ -41,19 +41,19 @@ class TestWindowsWhatsAppDesktop(unittest.TestCase):
         """Verify routing layer raises assertion error if execution_target is anything other than WINDOWS_INSTALLED_WHATSAPP_DESKTOP."""
         from actions.universal_messaging import send_universal_message
         with patch("actions.windows_whatsapp_desktop_executor.send_windows_whatsapp_desktop_message", return_value={"execution_target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "success": True}):
-            res = send_universal_message("Aman", "Hello", platform="whatsapp")
+            res = send_universal_message("Aman", "Hello", platform="whatsapp",force_send=True)
             self.assertEqual(res.get("execution_target"), EXECUTION_TARGET_NAME)
 
         with patch("actions.windows_whatsapp_desktop_executor.send_windows_whatsapp_desktop_message", return_value={"execution_target": "BrowserCDP", "success": True}):
             with self.assertRaises(AssertionError):
-                send_universal_message("Aman", "Hello", platform="whatsapp")
+                send_universal_message("Aman", "Hello", platform="whatsapp",force_send=True)
 
     def test_03_contact_ambiguity_protection(self):
         """Verify ambiguous contact queries ('Rahul') ask for clarification instead of guessing."""
         amb = resolve_contact_ambiguity("Rahul")
         self.assertEqual(amb.get("status"), "AMBIGUOUS_CONTACT")
         self.assertTrue(amb.get("requires_clarification"))
-        self.assertIn("Kaunse Rahul", amb.get("message"))
+        self.assertGreater(len(amb["matches"]), 1)
 
         with patch("actions.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop", return_value=(True, "Focused")):
             res = windows_whatsapp_desktop_executor.execute_send_message("Rahul", "Hey")
@@ -78,27 +78,32 @@ class TestWindowsWhatsAppDesktop(unittest.TestCase):
              patch("pyautogui.hotkey"), patch("pyautogui.write"), patch("pyautogui.press"):
             res_v = windows_whatsapp_desktop_executor.execute_voice_call("Priya")
             self.assertTrue(res_v.get("success"))
-            self.assertIn("voice", res_v.get("message").lower())
+            self.assertEqual(res_v["status"], "CALL_UI_ACTIVE")
+            self.assertEqual(call_state_machine.call_type, "voice")
             self.assertEqual(res_v.get("execution_target"), EXECUTION_TARGET_NAME)
 
             res_vid = windows_whatsapp_desktop_executor.execute_video_call("Priya")
             self.assertTrue(res_vid.get("success"))
-            self.assertIn("video", res_vid.get("message").lower())
+            self.assertEqual(res_vid["status"], "CALL_UI_ACTIVE")
+            self.assertEqual(call_state_machine.call_type, "video")
             self.assertEqual(res_vid.get("execution_target"), EXECUTION_TARGET_NAME)
 
     def test_06_answer_decline_end_call_safety(self):
         """Verify answer, decline, and end call report no-op when no call exists."""
         res_ans = windows_whatsapp_desktop_executor.execute_answer_call()
         self.assertFalse(res_ans.get("success"))
-        self.assertIn("Koi incoming WhatsApp call nahi hai", res_ans.get("message"))
+        self.assertEqual(res_ans["status"], "CALL_CONTROL_UNAVAILABLE")
+        self.assertFalse(res_ans["verified"])
 
         res_dec = windows_whatsapp_desktop_executor.execute_decline_call()
         self.assertFalse(res_dec.get("success"))
-        self.assertIn("Koi incoming WhatsApp call nahi hai", res_dec.get("message"))
+        self.assertEqual(res_dec["status"], "CALL_CONTROL_UNAVAILABLE")
+        self.assertFalse(res_dec["verified"])
 
         res_end = windows_whatsapp_desktop_executor.execute_end_call()
         self.assertFalse(res_end.get("success"))
-        self.assertIn("Koi active WhatsApp call nahi hai", res_end.get("message"))
+        self.assertEqual(res_end["status"], "CALL_CONTROL_UNAVAILABLE")
+        self.assertFalse(res_end["verified"])
 
     def test_07_incoming_call_answer_flow(self):
         """Verify answering an active incoming call."""

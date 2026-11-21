@@ -75,17 +75,7 @@ def run_startup_health_check(base_dir: Path) -> Tuple[bool, List[str]]:
             results["Tool Model"] = (True, f"{provider.tool_model}")
             results["Fallback"] = (True, "Gemini (only when Ollama is unavailable)")
         else:
-            api_config_path = base_dir / "config" / "api_keys.json"
-            if api_config_path.exists():
-                with open(api_config_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    key = data.get("gemini_api_key", "").strip()
-                    if key and not key.startswith("YOUR_"):
-                        results["AI Provider"] = (True, "Gemini API Key configured (Ollama Offline)")
-                    else:
-                        results["AI Provider"] = (False, "Gemini API key empty or default")
-            else:
-                results["AI Provider"] = (False, "api_keys.json missing")
+            results["AI Provider"] = (False, "Local AI unavailable; cloud disabled or credential missing")
     except Exception as e:
         results["AI Provider"] = (False, f"AI diagnostic error: {e}")
 
@@ -161,7 +151,10 @@ def run_startup_health_check(base_dir: Path) -> Tuple[bool, List[str]]:
             else:
                 st_label = st
                 st_symbol = "⚠"
-            line = f" {st_symbol} {prov_name:<18} : {st_label}"
+            label='WhatsApp Cloud API' if prov_name=='WhatsApp' else prov_name
+            line = f" {st_symbol} {label:<18} : {st_label}"
+            if prov_name=='WhatsApp':
+                line+=' — separate from installed WhatsApp Desktop; does not determine desktop sign-in/call support'
             print(line)
             summary_lines.append(line)
     except Exception as e:

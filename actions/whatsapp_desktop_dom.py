@@ -81,18 +81,30 @@ async def open_chat(page, recipient):
     return None
 
 
-async def execute_desktop_page(page, action, recipient="", message="", limit=5):
+async def execute_desktop_page(page, action, recipient="", message="", limit=5, *, current_only=False):
+    from core.execution_control import execution_cancelled
+    if execution_cancelled():return failed('WhatsApp action cancel/timeout hui.','CANCELLED')
     if await page.locator('#side').count() == 0:
         return failed("WhatsApp desktop login/loading complete nahi hai.", "LOGIN_REQUIRED")
     if action in ("send", "read", "open_chat", "voice_call", "video_call") and recipient:
-        error = await open_chat(page, recipient)
-        if error:
-            return error
+        if current_only:
+            header = page.locator('#main header').get_by_text(recipient, exact=True).filter(visible=True)
+            if await header.count() != 1:
+                return failed("Verified web conversation changed.", "RECIPIENT_UNVERIFIED")
+        else:
+            error = await open_chat(page, recipient)
+            if error:
+                return error
     if action in ("send", "voice_call", "video_call") and not recipient:
         return failed("Exact contact name do.", "RECIPIENT_REQUIRED")
     if action == "open_chat":
         return {"success": True, "verified": True, "message": f"{recipient} ki WhatsApp chat khol di."}
     rows = page.locator('#main .message-in .selectable-text, #main .message-out .selectable-text, [data-testid="conversation-panel-messages"] .message-in .selectable-text, [data-testid="conversation-panel-messages"] .message-out .selectable-text')
+    if action=='recent_chats':
+        titles=await page.locator('#pane-side span[title]').filter(visible=True).all_text_contents()
+        names=list(dict.fromkeys(t.strip() for t in titles if t.strip()))[:20]
+        if not names:return failed('Visible recent chats nahi mili.','NO_VISIBLE_CHATS')
+        return {'success':True,'verified':True,'status':'VISIBLE_CHAT_LIST','chats':names,'message':'\n'.join(names)}
     if action == "read":
         texts = [s.strip() for s in await rows.all_text_contents() if s.strip()][-max(1, min(int(limit), 20)):]
         if not texts:
@@ -109,6 +121,9 @@ async def execute_desktop_page(page, action, recipient="", message="", limit=5):
         outgoing = page.locator('#main .message-out, [data-testid="conversation-panel-messages"] .message-out').filter(has=page.locator('.selectable-text').filter(has_text=re.compile(rf"^{re.escape(message)}$")))
         before = await outgoing.count()
         await composer.fill(message)
+        if execution_cancelled():return failed('Request cancel hui; draft send nahi kiya.','CANCELLED')
+        header=page.locator('#main header, [data-testid="conversation-header"]').get_by_text(recipient,exact=True).filter(visible=True)
+        if await header.count()!=1:return failed('Recipient changed; message send nahi kiya.','RECIPIENT_UNVERIFIED')
         await composer.press("Enter")  # At most one send attempt; never retry on uncertainty.
         for _ in range(20):
             if await outgoing.count() > before:
@@ -117,7 +132,9 @@ async def execute_desktop_page(page, action, recipient="", message="", limit=5):
                     return failed("WhatsApp ne send error dikhaya. Automatically dobara nahi bheja.", "SEND_ERROR")
                 ticks = last.locator('[data-icon="msg-check"], [data-icon="msg-dblcheck"], [data-icon="msg-dblcheck-ack"]')
                 if await ticks.count():
-                    return {"success": True, "verified": True, "status": "SENT_UI_VERIFIED", "message": f"{recipient} ko WhatsApp par message bhej diya; sent tick verify hua."}
+                    read=bool(await last.locator('[data-icon="msg-dblcheck-ack"]').count())
+                    delivered=read or bool(await last.locator('[data-icon="msg-dblcheck"]').count())
+                    return {"success": True, "verified": True, "status": "SENT_UI_VERIFIED",'delivery_status':'READ' if read else 'DELIVERED' if delivered else 'SENT','delivered':delivered,'read':read, "message": f"{recipient} ko WhatsApp par message bhej diya; sent tick verify hua."}
             await asyncio.sleep(0.25)
         return failed("Message submit hua, sent tick verify nahi hua. Automatically dobara nahi bheja.", "SEND_UNVERIFIED")
     if action in ("voice_call", "video_call", "answer", "decline", "end_call"):
@@ -127,6 +144,7 @@ async def execute_desktop_page(page, action, recipient="", message="", limit=5):
         button = page.get_by_role("button", name=re.compile(names[action], re.I)).filter(visible=True)
         if await button.count() != 1:
             return failed("WhatsApp call control available nahi hai.", "CALL_CONTROL_UNAVAILABLE")
+        if execution_cancelled():return failed('Call request cancel/timeout hui.','CANCELLED')
         await button.click()
         end_button = page.get_by_role("button", name=re.compile(r"^(End call|Hang up)$", re.I)).filter(visible=True)
         for _ in range(12):
@@ -140,7 +158,7 @@ async def execute_desktop_page(page, action, recipient="", message="", limit=5):
     return failed("Unsupported WhatsApp action.", "UNSUPPORTED")
 
 
-def browser_call_fallback(action, recipient=""):
+def browser_call_fallback(action, recipient="", message="", limit=5):
     """Use only an already signed-in WhatsApp Web session, never a QR flow.
 
     This fallback is allowed only when native controls were unavailable before
@@ -151,9 +169,13 @@ def browser_call_fallback(action, recipient=""):
     if not auth.get("authenticated"):
         return failed("Native call controls unavailable; WhatsApp Web mein bhi signed-in call session nahi mila.", "CALL_CONTROL_UNAVAILABLE")
     async def run():
-        page = await browser_automation_engine.get_or_open_page("web.whatsapp.com", "https://web.whatsapp.com/")
-        result = await execute_desktop_page(page, action, recipient)
-        result["execution_target"] = "SIGNED_IN_WHATSAPP_WEB_CALL_FALLBACK"
+        browser=await browser_automation_engine._get_cdp_browser(allow_launch=False)
+        pages=[page for context in browser.contexts for page in context.pages if urllib.parse.urlparse(page.url).hostname=='web.whatsapp.com']
+        if len(pages)!=1:
+            return failed('Existing WhatsApp Web tab exact unique match nahi hai. Verified chat manually khol sakte ho.','CALL_CONTROL_UNAVAILABLE')
+        page=pages[0]
+        result = await execute_desktop_page(page, action, recipient,message,limit)
+        result["execution_target"] = "SIGNED_IN_WHATSAPP_WEB_CALL_FALLBACK" if action in {'voice_call','video_call','answer','decline','end_call'} else 'SIGNED_IN_WHATSAPP_WEB_FALLBACK'
         return result
     try:
         return browser_automation_engine.run(run(), timeout=25)
@@ -162,21 +184,49 @@ def browser_call_fallback(action, recipient=""):
 
 
 def desktop_action(action, recipient="", message="", limit=5):
+    from actions.whatsapp_number_navigation import international_number, verify_number
+    number = international_number(recipient)
+    if number and action in {"open_chat", "send", "read", "voice_call", "video_call"}:
+        try:
+            identity = verify_number(number, action, message, limit)
+        except Exception as exc:
+            return failed(f"Contact information inspection failed: {type(exc).__name__}", "CONTACT_INFO_REQUIRED")
+        if "header" not in identity or not identity.get("verified") or action == "open_chat":
+            return identity
+        recipient = identity["header"]
+        if action in {"send", "read"}:
+            from actions.whatsapp_desktop_visual import execute_visual
+            return execute_visual(action, recipient, message, limit, current_only=True)
+        from actions.whatsapp_desktop_accessibility import execute_accessible_call
+        result = execute_accessible_call(action, recipient, current_only=True)
+        if result.get("status") == "ACCESSIBILITY_CONTROL_UNAVAILABLE" and action == "voice_call":
+            from actions.whatsapp_desktop_icons import execute_icon_call
+            result = execute_icon_call(action, recipient, current_only=True)
+        return result
+    safe_unavailable={'ACCESSIBILITY_CONTROL_UNAVAILABLE','ICON_CONTROL_UNAVAILABLE','DESKTOP_UNAVAILABLE','SEARCH_UNAVAILABLE','CALL_CONTROL_UNAVAILABLE'}
     if not desktop_connection_ready():
         from actions.whatsapp_desktop_accessibility import CALL_ACTIONS, execute_accessible_call
         if action in CALL_ACTIONS:
             result = execute_accessible_call(action, recipient)
-            if result.get("status") != "ACCESSIBILITY_CONTROL_UNAVAILABLE":
+            if result.get("status") not in safe_unavailable:
                 result["execution_target"] = "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
                 return result
             from actions.whatsapp_desktop_icons import execute_icon_call
             result = execute_icon_call(action, recipient)
-            if result.get("status") != "ICON_CONTROL_UNAVAILABLE":
+            if result.get("status") not in safe_unavailable:
                 result["execution_target"] = "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
                 return result
-            return browser_call_fallback(action, recipient)
+            fallback=browser_call_fallback(action, recipient)
+            if not fallback.get('success') and fallback.get('status')=='CALL_CONTROL_UNAVAILABLE':
+                fallback.update(manual_chat_available=True,manual_action='open_chat')
+                fallback['message']+=' Exact verified chat khol sakta hoon; call manually karni hogi.'
+            return fallback
         from actions.whatsapp_desktop_visual import execute_visual
         result = execute_visual(action, recipient, message, limit)
+        if result.get('status') in {'DESKTOP_UNAVAILABLE','SEARCH_UNAVAILABLE','COMPOSER_NOT_FOUND'}:
+            fallback=browser_call_fallback(action,recipient,message,limit)
+            if fallback.get('execution_target','').startswith('SIGNED_IN_WHATSAPP_WEB'):
+                return fallback
         result["execution_target"] = "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
         return result
     from actions.browser_automation import browser_automation_engine
@@ -196,4 +246,5 @@ def desktop_action(action, recipient="", message="", limit=5):
         result["execution_target"] = "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
         return result
     except Exception as exc:
-        return failed(f"WhatsApp desktop action complete nahi hui: {str(exc)[:150]}")
+        return failed(f"WhatsApp desktop action complete nahi hui: {type(exc).__name__}",
+                      'SEND_UNVERIFIED' if action=='send' else 'CALL_UNVERIFIED' if action in {'voice_call','video_call','answer','end_call','decline'} else 'ACTION_UNAVAILABLE')

@@ -98,9 +98,8 @@ class TestAppRegistryAndLauncher(unittest.TestCase):
 
     # 12. Registry Discovery (Mocked)
     @patch("actions.open_app.find_app_path_in_registry")
-    @patch("actions.open_app.subprocess.Popen")
     @patch("actions.open_app.verify_app_launched")
-    def test_registry_discovery_mocked(self, mock_verify, mock_popen, mock_find_reg):
+    def test_registry_discovery_mocked(self, mock_verify, mock_find_reg):
         mock_find_reg.return_value = r"C:\Program Files\CustomDesktopApp\App.exe"
         mock_verify.return_value = {"verified": True}
         res = open_app_structured("customdesktopapp")
@@ -109,9 +108,8 @@ class TestAppRegistryAndLauncher(unittest.TestCase):
 
     # 13. PATH Discovery (Mocked)
     @patch("actions.open_app.shutil.which")
-    @patch("actions.open_app.subprocess.Popen")
     @patch("actions.open_app.verify_app_launched")
-    def test_path_discovery_mocked(self, mock_verify, mock_popen, mock_which):
+    def test_path_discovery_mocked(self, mock_verify, mock_which):
         mock_which.return_value = r"C:\Windows\System32\notepad.exe"
         mock_verify.return_value = {"verified": True}
         res = open_app_structured("notepad")
@@ -125,9 +123,10 @@ class TestAppRegistryAndLauncher(unittest.TestCase):
     @patch("actions.open_app.find_app_path_in_registry", return_value=None)
     def test_web_fallback_mocked(self, mock_reg, mock_which, mock_running, mock_chrome):
         mock_chrome.return_value = {"success": True, "message": "Opened web fallback"}
-        res = open_app_structured("customdesktopapp")
+        res = open_app_structured("gmail")
         self.assertTrue(res["success"])
         self.assertEqual(res["mode"], "web_fallback")
+        mock_chrome.assert_called_once_with("https://mail.google.com")
 
     # 15. Security Boundaries
     def test_security_boundaries(self):

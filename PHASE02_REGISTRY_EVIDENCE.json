@@ -1,0 +1,1662 @@
+[
+  {
+    "file": "tools/phase02_registry_probe.py",
+    "static_tests": 0,
+    "imports": [
+      "core.register_tools",
+      "importlib",
+      "inspect",
+      "json"
+    ],
+    "calls": [
+      "callable",
+      "closure.get",
+      "default_tool_registry.get_tool",
+      "default_tool_registry.list_tools",
+      "dict",
+      "getattr",
+      "hasattr",
+      "importlib.import_module",
+      "inspect.signature",
+      "json.dumps",
+      "print",
+      "row.update",
+      "rows.append",
+      "str",
+      "type",
+      "zip"
+    ],
+    "exit_code": 0,
+    "stdout": "\n[WEB] Initializing web search engine...\n[WEB] Google Search : UNAVAILABLE\n[WEB] Serper        : UNAVAILABLE\n[WEB] Brave Search  : UNAVAILABLE\n[WEB] Fallback      : DuckDuckGo (AVAILABLE)\n[WEB] Web Search    : READY (DuckDuckGo fallback)\n\n",
+    "stderr": "INFO:JARVIS.ToolRegistry:Registered tool: open_app (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: web_search (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: fetch_webpage (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: weather_report (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: computer_settings (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: computer_control (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: file_controller (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: browser_control (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: code_helper (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: dev_agent (Risk: HIGH)\nINFO:JARVIS.ToolRegistry:Registered tool: reminder (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: social_chat (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: file_processor (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: study_document (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: contact_directory (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: youtube_video (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: desktop_control (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: game_updater (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: flight_finder (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: chrome_profile (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_open (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_search_contact (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_open_chat (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_send_message (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_reply (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_voice_call (Risk: HIGH)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_video_call (Risk: HIGH)\nINFO:JARVIS.ToolRegistry:Registered tool: whatsapp_read_messages (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: send_message (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: telegram (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: discord (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: windows_startup (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: college_mode (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: camera_control (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: assistant_access (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: discord_connect_voice (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: discord_disconnect_voice (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: discord_mute (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: discord_unmute (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: mic_control (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: system_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: cpu_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: memory_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: gpu_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: battery_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: disk_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: network_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: process_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: installed_apps_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: active_windows_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: audio_devices_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: filesystem_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: create_script (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: run_script (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: windows_service_control (Risk: HIGH)\nINFO:JARVIS.ToolRegistry:Registered tool: windows_system_controller (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: capability_info (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: service_discovery (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: read_notifications (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: make_call (Risk: HIGH)\nINFO:JARVIS.ToolRegistry:Registered tool: read_call_log (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: send_sms (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: read_sms (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: social_action (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: mobile_gateway (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: unified_connection_status (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: visual_agent (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: workflow_engine (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: macro_executor (Risk: MEDIUM)\nINFO:JARVIS.ToolRegistry:Registered tool: notes_manager (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: personal_profile (Risk: LOW)\nINFO:JARVIS.ToolRegistry:Registered tool: model_3d (Risk: MEDIUM)\nINFO:JARVIS.RegisterTools:Initialized 73 tools into ToolRegistry.\n",
+    "evidence": {
+      "registry": [
+        {
+          "tool": "open_app",
+          "module": "actions.open_app",
+          "target": "open_app",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "app_name": {
+                "type": "STRING",
+                "description": "Application or web service name"
+              }
+            },
+            "required": [
+              "app_name"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: Dict[str, Any] | str | None = None, response: Any = None, player: Any = None, session_memory: Any = None, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "web_search",
+          "module": "actions.web_search",
+          "target": "web_search_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING",
+                "description": "Search query string"
+              },
+              "num_results": {
+                "type": "INTEGER",
+                "description": "Number of results to retrieve (1-10)"
+              },
+              "fetch_page": {
+                "type": "BOOLEAN",
+                "description": "Set to true to extract top webpage text content"
+              },
+              "browser": {
+                "type": "STRING",
+                "description": "Optional browser preference scope: chrome, edge, firefox, or brave"
+              },
+              "search_engine": {
+                "type": "STRING",
+                "description": "Optional engine or custom search engine identifier"
+              },
+              "action": {
+                "type": "STRING",
+                "description": "Optional: search, show_search_preferences, set_search_preference, reset_browser_search, add_search_engine, update_search_engine, remove_search_engine"
+              },
+              "scope": {
+                "type": "STRING",
+                "description": "global or browser, for preference changes"
+              },
+              "search_url": {
+                "type": "STRING",
+                "description": "HTTPS template URL containing exactly one {query} placeholder"
+              },
+              "display_name": {
+                "type": "STRING",
+                "description": "Display name for a custom search engine"
+              },
+              "enabled": {
+                "type": "BOOLEAN",
+                "description": "Enable or disable a custom search engine"
+              },
+              "browsers": {
+                "type": "ARRAY",
+                "items": {
+                  "type": "STRING"
+                },
+                "description": "Optional browser restrictions for a custom engine"
+              },
+              "preferred_provider": {
+                "type": "STRING",
+                "description": "Optional preferred provider: any, google, serper, brave, duckduckgo, or bing"
+              },
+              "enabled_providers": {
+                "type": "ARRAY",
+                "items": {
+                  "type": "STRING"
+                },
+                "description": "Optional browser-specific provider allowlist"
+              },
+              "fallback": {
+                "type": "BOOLEAN",
+                "description": "Enable provider and browser fallback"
+              },
+              "result_limit": {
+                "type": "INTEGER",
+                "description": "Default result count from 1 to 10"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters=None, player=None, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "fetch_webpage",
+          "module": "actions.fetch_webpage",
+          "target": "fetch_webpage",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "url": {
+                "type": "STRING",
+                "description": "Full webpage URL to fetch"
+              },
+              "max_chars": {
+                "type": "INTEGER",
+                "description": "Maximum characters to extract (default 4000)"
+              }
+            },
+            "required": [
+              "url"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(url: str, max_chars: int = 4000, parameters: Dict[str, Any] | None = None, player: Any = None, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "weather_report",
+          "module": "actions.weather_report",
+          "target": "weather_action",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "city": {
+                "type": "STRING",
+                "description": "City name"
+              }
+            },
+            "required": [
+              "city"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict, player=None, session_memory=None)"
+        },
+        {
+          "tool": "computer_settings",
+          "module": "actions.computer_settings",
+          "target": "computer_settings",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "description": {
+                "type": "STRING"
+              },
+              "value": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict = None, response=None, player=None, session_memory=None) -> str"
+        },
+        {
+          "tool": "computer_control",
+          "module": "actions.computer_control",
+          "target": "computer_control",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: Dict[str, Any] | None = None, response: Any = None, player: Any = None, session_memory: Any = None, speak: Any = None, **kwargs: Any) -> str"
+        },
+        {
+          "tool": "file_controller",
+          "module": "actions.file_controller",
+          "target": "file_controller",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "status": "BLOCKED_IMPORT",
+          "error": "AttributeError: kernel32"
+        },
+        {
+          "tool": "browser_control",
+          "module": "actions.browser_control",
+          "target": "browser_control",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict | None = None, player=None, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "code_helper",
+          "module": "actions.code_helper",
+          "target": "code_helper",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict, response=None, player=None, session_memory=None, speak=None) -> str"
+        },
+        {
+          "tool": "dev_agent",
+          "module": "actions.dev_agent",
+          "target": "dev_agent",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "description": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "description"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict, response=None, player=None, session_memory=None, speak=None) -> str"
+        },
+        {
+          "tool": "reminder",
+          "module": "actions.reminder",
+          "target": "reminder",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "date": {
+                "type": "STRING"
+              },
+              "time": {
+                "type": "STRING"
+              },
+              "message": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict, response=None, player=None, session_memory=None, **kwargs) -> dict"
+        },
+        {
+          "tool": "social_chat",
+          "module": "actions.social_chat",
+          "target": "social_chat",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "platform": {
+                "type": "STRING"
+              },
+              "action": {
+                "type": "STRING"
+              },
+              "recipient": {
+                "type": "STRING"
+              },
+              "message_text": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "platform",
+              "action"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters=None, player=None, **kwargs) -> dict"
+        },
+        {
+          "tool": "file_processor",
+          "module": "actions.file_processor",
+          "target": "file_processor",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "file_path": {
+                "type": "STRING"
+              },
+              "action": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict, player=None, speak=None) -> str"
+        },
+        {
+          "tool": "study_document",
+          "module": "core.study_documents",
+          "target": "study_document",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "file_path": {
+                "type": "STRING"
+              },
+              "query": {
+                "type": "STRING"
+              },
+              "action": {
+                "type": "STRING"
+              }
+            }
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters, **kwargs)"
+        },
+        {
+          "tool": "contact_directory",
+          "module": "actions.contact_directory",
+          "target": "contact_directory",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "file_path": {
+                "type": "STRING"
+              }
+            }
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters, **kwargs)"
+        },
+        {
+          "tool": "youtube_video",
+          "module": "actions.youtube_video",
+          "target": "youtube_video",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "query": {
+                "type": "STRING"
+              },
+              "url": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "BLOCKED_IMPORT",
+          "error": "ImportError: AUDIT_BLOCKED_NATIVE:pyautogui"
+        },
+        {
+          "tool": "desktop_control",
+          "module": "actions.desktop",
+          "target": "desktop_control",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict = None, response=None, player=None, session_memory=None) -> str"
+        },
+        {
+          "tool": "game_updater",
+          "module": "actions.game_updater",
+          "target": "game_updater",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict, player=None, speak=None) -> str"
+        },
+        {
+          "tool": "flight_finder",
+          "module": "actions.flight_finder",
+          "target": "flight_finder",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "origin": {
+                "type": "STRING"
+              },
+              "destination": {
+                "type": "STRING"
+              },
+              "date": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "origin",
+              "destination",
+              "date"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: dict, player=None, speak=None) -> str"
+        },
+        {
+          "tool": "chrome_profile",
+          "module": "actions.chrome_profile",
+          "target": "chrome_profile",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "profile_name": {
+                "type": "STRING"
+              },
+              "url": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(action: str = 'list', profile_name: str | None = None, url: str | None = None, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "whatsapp",
+          "module": "actions.whatsapp",
+          "target": "whatsapp",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "contact": {
+                "type": "STRING"
+              },
+              "message": {
+                "type": "STRING"
+              },
+              "recipient": {
+                "type": "STRING"
+              },
+              "receiver": {
+                "type": "STRING"
+              },
+              "message_text": {
+                "type": "STRING"
+              },
+              "call_type": {
+                "type": "STRING"
+              },
+              "mode": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(action: Any = 'open', contact: str = '', message: str = '', confirm_call: bool = False, force_send: bool = False, call_type: str = 'voice', unread_only: bool = False, enabled: bool = True, template: str | None = None, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "whatsapp_open",
+          "module": "actions.whatsapp",
+          "target": "whatsapp_open_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(**kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "whatsapp_search_contact",
+          "module": "actions.whatsapp",
+          "target": "whatsapp_search_contact_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "contact": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(query: str = '', contact: str = '', **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "whatsapp_open_chat",
+          "module": "actions.whatsapp",
+          "target": "whatsapp_open_chat_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "contact": {
+                "type": "STRING"
+              },
+              "recipient": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(contact: str = '', recipient: str = '', **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "whatsapp_send_message",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "contact": {
+                "type": "STRING"
+              },
+              "message": {
+                "type": "STRING"
+              },
+              "force_send": {
+                "type": "BOOLEAN",
+                "description": "True only after the user authorizes this exact message"
+              }
+            },
+            "required": [
+              "contact",
+              "message"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "whatsapp_reply",
+          "module": "actions.whatsapp",
+          "target": "whatsapp_reply_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "contact": {
+                "type": "STRING"
+              },
+              "message": {
+                "type": "STRING"
+              },
+              "force_send": {
+                "type": "BOOLEAN",
+                "description": "True only after the user authorizes this exact reply"
+              }
+            },
+            "required": [
+              "contact",
+              "message"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(contact: str = '', message: str = '', force_send: bool = False, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "whatsapp_voice_call",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "contact": {
+                "type": "STRING"
+              },
+              "confirm_call": {
+                "type": "BOOLEAN",
+                "description": "True only after user authorization; the security gate still applies"
+              }
+            },
+            "required": [
+              "contact"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "whatsapp_video_call",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "contact": {
+                "type": "STRING"
+              },
+              "confirm_call": {
+                "type": "BOOLEAN",
+                "description": "True only after user authorization; the security gate still applies"
+              }
+            },
+            "required": [
+              "contact"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "whatsapp_read_messages",
+          "module": "actions.whatsapp",
+          "target": "whatsapp_read_messages_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "contact": {
+                "type": "STRING"
+              },
+              "unread_only": {
+                "type": "BOOLEAN"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(contact: str = '', unread_only: bool = False, limit: int = 5, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "send_message",
+          "module": "actions.send_message",
+          "target": "send_message",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "receiver": {
+                "type": "STRING",
+                "description": "Recipient contact name"
+              },
+              "message_text": {
+                "type": "STRING",
+                "description": "The message to send"
+              },
+              "platform": {
+                "type": "STRING",
+                "description": "Platform: WhatsApp, Telegram, etc."
+              }
+            },
+            "required": [
+              "receiver",
+              "message_text"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters=None, response=None, player=None, session_memory=None)"
+        },
+        {
+          "tool": "telegram",
+          "module": "actions.telegram",
+          "target": "telegram",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "message": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(action: str = 'open', contact: str = '', message: str = '', confirm_call: bool = False, force_send: bool = False, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "discord",
+          "module": "actions.discord",
+          "target": "discord",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "target": {
+                "type": "STRING"
+              },
+              "message": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(action: str = 'open', target: str = '', message: str = '', confirm_call: bool = False, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "windows_startup",
+          "module": "actions.windows_startup",
+          "target": "windows_startup",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "'enable' | 'disable' | 'status'"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(action: str = 'status', **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "college_mode",
+          "module": "actions.college_mode",
+          "target": "college_mode",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "schedule | assignments | add_assignment | summarize_notes | generate_flashcards"
+              },
+              "day": {
+                "type": "STRING"
+              },
+              "query": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: Dict[str, Any] | None = None, player: Any = None, speak: Any = None, **kwargs) -> Dict[str, Any]"
+        },
+        {
+          "tool": "camera_control",
+          "module": "actions.camera_control",
+          "target": "camera_control",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "on | off | status | analyze"
+              },
+              "query": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters=None, player=None, **kwargs)"
+        },
+        {
+          "tool": "assistant_access",
+          "module": "actions.assistant_access",
+          "target": "assistant_access",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters=None, **kwargs)"
+        },
+        {
+          "tool": "discord_connect_voice",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "channel": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "discord_disconnect_voice",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(*a, **kw)"
+        },
+        {
+          "tool": "discord_mute",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(*a, **kw)"
+        },
+        {
+          "tool": "discord_unmute",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(*a, **kw)"
+        },
+        {
+          "tool": "mic_control",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "system_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "cpu_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "memory_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "gpu_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "battery_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "disk_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "network_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "process_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "installed_apps_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "active_windows_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "audio_devices_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "filesystem_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING"
+              },
+              "app_name": {
+                "type": "STRING"
+              },
+              "folder": {
+                "type": "STRING"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(parameters=None, **kw)"
+        },
+        {
+          "tool": "create_script",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "content": {
+                "type": "STRING"
+              },
+              "script_type": {
+                "type": "STRING"
+              },
+              "filename": {
+                "type": "STRING"
+              },
+              "directory": {
+                "type": "STRING"
+              }
+            },
+            "required": [
+              "content",
+              "script_type"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "run_script",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "file_path": {
+                "type": "STRING"
+              },
+              "args": {
+                "type": "STRING"
+              },
+              "timeout": {
+                "type": "INTEGER"
+              },
+              "elevated": {
+                "type": "BOOLEAN"
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "windows_service_control",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING"
+              },
+              "service_name": {
+                "type": "STRING"
+              },
+              "elevated": {
+                "type": "BOOLEAN"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "windows_system_controller",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "capability": {
+                "type": "STRING"
+              },
+              "args": {
+                "type": "OBJECT"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "capability_info",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "service_discovery",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params=None)"
+        },
+        {
+          "tool": "read_notifications",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "only_important": {
+                "type": "BOOLEAN",
+                "description": "Filter high and medium priority notifications only"
+              }
+            },
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params=None)"
+        },
+        {
+          "tool": "make_call",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "recipient": {
+                "type": "STRING",
+                "description": "Contact name or phone number"
+              },
+              "call_type": {
+                "type": "STRING",
+                "description": "voice or video"
+              },
+              "confirm_call": {
+                "type": "BOOLEAN",
+                "description": "Set to true after user confirmation"
+              }
+            },
+            "required": [
+              "recipient"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "read_call_log",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params=None)"
+        },
+        {
+          "tool": "send_sms",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "recipient": {
+                "type": "STRING",
+                "description": "Contact name or phone number"
+              },
+              "message_text": {
+                "type": "STRING",
+                "description": "SMS text content"
+              }
+            },
+            "required": [
+              "recipient",
+              "message_text"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "read_sms",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params=None)"
+        },
+        {
+          "tool": "social_action",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "platform": {
+                "type": "STRING",
+                "description": "Target social platform"
+              },
+              "action": {
+                "type": "STRING",
+                "description": "like, comment, share, follow, play_media, pause_media"
+              },
+              "target": {
+                "type": "STRING",
+                "description": "Target profile, post, or media"
+              },
+              "content": {
+                "type": "STRING",
+                "description": "Optional comment or text content"
+              }
+            },
+            "required": [
+              "platform",
+              "action"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "mobile_gateway",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "target_device": {
+                "type": "STRING",
+                "description": "android or pc"
+              },
+              "action": {
+                "type": "STRING",
+                "description": "Action name"
+              },
+              "payload": {
+                "type": "OBJECT",
+                "description": "Action parameters"
+              }
+            },
+            "required": [
+              "target_device",
+              "action"
+            ]
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params)"
+        },
+        {
+          "tool": "unified_connection_status",
+          "module": null,
+          "target": null,
+          "schema": {
+            "type": "OBJECT",
+            "properties": {},
+            "required": []
+          },
+          "status": "WRAPPER_ONLY",
+          "signature": "(params=None)"
+        },
+        {
+          "tool": "visual_agent",
+          "module": "actions.visual_agent",
+          "target": "visual_agent",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "instruction": {
+                "type": "STRING",
+                "description": "Natural language visual task or inspection instruction"
+              },
+              "action": {
+                "type": "STRING",
+                "description": "Action type: click | double_click | right_click | type | hotkey | press | scroll | focus"
+              },
+              "target": {
+                "type": "STRING",
+                "description": "Target UI element name or description to interact with"
+              },
+              "text": {
+                "type": "STRING",
+                "description": "Text to type or key name to press"
+              }
+            },
+            "required": []
+          },
+          "status": "BLOCKED_IMPORT",
+          "error": "ImportError: AUDIT_BLOCKED_NATIVE:cv2"
+        },
+        {
+          "tool": "workflow_engine",
+          "module": "agent.workflow_engine",
+          "target": "workflow_engine",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "Action: create | run | list | delete | cancel"
+              },
+              "name": {
+                "type": "STRING",
+                "description": "Workflow name"
+              },
+              "description": {
+                "type": "STRING",
+                "description": "Workflow description"
+              },
+              "steps": {
+                "type": "ARRAY",
+                "description": "List of step dicts with tool, description, parameters"
+              },
+              "tags": {
+                "type": "ARRAY",
+                "description": "Tags for categorization"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: Dict[str, Any] | None = None, response: Any = None, player: Any = None, session_memory: Any = None, speak: Any = None, **kwargs: Any) -> Dict[str, Any]"
+        },
+        {
+          "tool": "macro_executor",
+          "module": "agent.macros",
+          "target": "macro_executor",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "Action: run | create | list | delete"
+              },
+              "name": {
+                "type": "STRING",
+                "description": "Macro name (e.g. study_mode, coding_setup, morning_routine)"
+              },
+              "description": {
+                "type": "STRING",
+                "description": "Macro description"
+              },
+              "steps": {
+                "type": "ARRAY",
+                "description": "List of step dicts with tool, params, description"
+              },
+              "tags": {
+                "type": "ARRAY",
+                "description": "Tags for categorization"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: Dict[str, Any] | None = None, response: Any = None, player: Any = None, session_memory: Any = None, speak: Any = None, **kwargs: Any) -> Dict[str, Any]"
+        },
+        {
+          "tool": "notes_manager",
+          "module": "memory.notes_manager",
+          "target": "notes_manager_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "Action: create | search | list | get | update | delete | recent"
+              },
+              "title": {
+                "type": "STRING",
+                "description": "Note title"
+              },
+              "content": {
+                "type": "STRING",
+                "description": "Note content / text"
+              },
+              "category": {
+                "type": "STRING",
+                "description": "Category: general | project | study | personal"
+              },
+              "query": {
+                "type": "STRING",
+                "description": "Search query"
+              },
+              "note_id": {
+                "type": "STRING",
+                "description": "Note ID for get/update/delete"
+              },
+              "tags": {
+                "type": "ARRAY",
+                "description": "Tags for the note"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: Dict[str, Any] | None = None, response: Any = None, player: Any = None, session_memory: Any = None, speak: Any = None, **kwargs: Any) -> Dict[str, Any]"
+        },
+        {
+          "tool": "personal_profile",
+          "module": "memory.personal_profile",
+          "target": "personal_profile_tool",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "Action: set | get | summary | delete | clear"
+              },
+              "key": {
+                "type": "STRING",
+                "description": "Profile field name (e.g. name, nickname, hobbies, coding_preferences)"
+              },
+              "value": {
+                "type": "STRING",
+                "description": "Value to set for the field"
+              }
+            },
+            "required": []
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters: Dict[str, Any] | None = None, response: Any = None, player: Any = None, session_memory: Any = None, speak: Any = None, **kwargs: Any) -> Dict[str, Any]"
+        },
+        {
+          "tool": "model_3d",
+          "module": "actions.model_3d",
+          "target": "model_3d",
+          "schema": {
+            "type": "OBJECT",
+            "properties": {
+              "action": {
+                "type": "STRING",
+                "description": "prepare | open | import"
+              },
+              "subject": {
+                "type": "STRING",
+                "description": "Exact object/person for model preparation"
+              },
+              "file_path": {
+                "type": "STRING",
+                "description": "User-specified local .glb path to import"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "status": "RESOLVED",
+          "signature": "(parameters=None, player=None, **kwargs)"
+        }
+      ]
+    },
+    "seconds": 2.294,
+    "command": "python -B tools/phase02_audit.py --child tools/phase02_registry_probe.py"
+  }
+]

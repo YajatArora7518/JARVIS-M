@@ -31,6 +31,7 @@ def _base_dir() -> Path:
 
 
 _BASE         = _base_dir()
+BASE_DIR      = _BASE
 _CONFIG_PATH  = _BASE / "config" / "api_keys.json"
 _MEMORY_PATH  = _BASE / "memory" / "long_term.json"
 

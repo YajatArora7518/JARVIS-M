@@ -1,0 +1,1823 @@
+{
+  "exit_code": 1,
+  "timeout": false,
+  "cleanup_errors": [
+    {
+      "pid": 13576,
+      "error": "TimeoutExpired during wait"
+    }
+  ],
+  "owned_descendants_cleaned": [],
+  "stdout": "........................................................................ [ 88%]\n...F.....                                                                [100%]\n================================== FAILURES ===================================\n___ TestWhatsAppFullActionAutomation.test_tool_registry_whatsapp_execution ____\n\nself = <test_whatsapp_full_action_automation.TestWhatsAppFullActionAutomation testMethod=test_tool_registry_whatsapp_execution>\n\n    def test_tool_registry_whatsapp_execution(self):\n        res = default_tool_registry.execute_tool(\"whatsapp_search_contact\", {\"query\": \"Priya\"})\n        self.assertTrue(res.success)\n        self.assertTrue(res.verification[\"verified\"])\n>       self.assertIn(\"Priya\", res.message)\nE       AssertionError: 'Priya' not found in ' ki WhatsApp chat khol di.'\n\ntests\\test_whatsapp_full_action_automation.py:233: AssertionError\n============================== warnings summary ===============================\ntests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_execution_and_observation\n  C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\google\\genai\\types.py:42: DeprecationWarning: '_UnionGenericAlias' is deprecated and slated for removal in Python 3.17\n    VersionedUnionType = Union[builtin_types.UnionType, _UnionGenericAlias]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ===========================\nFAILED tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_tool_registry_whatsapp_execution\n1 failed, 80 passed, 1 warning in 53.47s\n",
+  "stderr": "",
+  "seconds": 60.26162270000009,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_7ct4x8bt\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_windows_whatsapp_desktop.py",
+    "tests/test_runtime_routing_fixes.py",
+    "tests/test_universal_control.py",
+    "tests/test_universal_app_launcher.py",
+    "tests/test_whatsapp_full_action_automation.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_windows_whatsapp_desktop.py",
+    "tests/test_runtime_routing_fixes.py",
+    "tests/test_universal_control.py",
+    "tests/test_universal_app_launcher.py",
+    "tests/test_whatsapp_full_action_automation.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_command_pipeline_execution",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_intent_routing",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_direct_invocations",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_with_speak_via_tool_registry",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_desktop_app_intent_classification",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_core_evaluator",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_rejects_unsafe_code",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_execution_and_observation",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_intent_classification",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_conversation_multiturn_context",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_settings_direct_launch_completed",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_tool_registry_preserves_73_tools",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_desktop_executor_method_exists",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_structured_no_attribute_error",
+      "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_tool_handler",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+      "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_contact_resolution_safety",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_intent_classification_whatsapp_actions",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_security_manager_authoritative",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_tool_registry_whatsapp_execution",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_video_call_dom_unexposed_controls_reporting",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_dom_unexposed_controls_reporting",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_verified_success",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_open_chat_verified",
+      "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_tool_registry_registration"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.09963459999994484,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 2.339867500000082,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003533999999945081,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0018215999998574262,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00519399999984671,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002426999999443069,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002372700000023542,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003942699999925026,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002450999998018233,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001639699999941513,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.5897400999999718,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00048409999999421416,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0019561999999950785,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 3.8717219000000114,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002868000001399196,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001838099999986298,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 4.827958200000012,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00047370000015689584,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0033938000001398905,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 3.276641500000096,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00046070000007603085,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0017698000001473702,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00022839999996904226,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002199000000473461,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0024879000000055385,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005842000000484404,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024389999998675194,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016411999999945692,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.2951023000000532,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027609999983724265,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_command_pipeline_execution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.007965900000044712,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_command_pipeline_execution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0032118999999966036,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_command_pipeline_execution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002759000001333334,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_intent_routing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009654000000409724,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_intent_routing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0012388000000100874,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computation_intent_routing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023049999981594738,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_direct_invocations",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009099999999762076,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_direct_invocations",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0014906000001246866,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_direct_invocations",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024359999997614068,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_with_speak_via_tool_registry",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014122000000043045,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_with_speak_via_tool_registry",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0018052000000352564,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_computer_control_with_speak_via_tool_registry",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002791000001707289,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_desktop_app_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009961999999177351,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_desktop_app_intent_classification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006057499999997162,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_desktop_app_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002317999999377207,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_core_evaluator",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014403000000129396,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_core_evaluator",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0007051999998566316,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_core_evaluator",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029130000007171475,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_rejects_unsafe_code",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011561999999685213,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_rejects_unsafe_code",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005181999999877007,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_safe_calculator_rejects_unsafe_code",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003026000001682405,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_execution_and_observation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.058794099999886384,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_execution_and_observation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 3.3621155999999246,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_execution_and_observation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003965000000789587,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016273999999611988,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_intent_classification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0012306000000990025,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_analysis_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038580000000365544,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_conversation_multiturn_context",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013171999999030959,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_conversation_multiturn_context",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006197599999950398,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_screen_conversation_multiturn_context",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006589999998141138,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_settings_direct_launch_completed",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010925999999926717,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_settings_direct_launch_completed",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001111600000058388,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_settings_direct_launch_completed",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023880000003373425,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_tool_registry_preserves_73_tools",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010363000001234468,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_tool_registry_preserves_73_tools",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000422500000013315,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_tool_registry_preserves_73_tools",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003466000000571512,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_desktop_executor_method_exists",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001160099999879094,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_desktop_executor_method_exists",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002251000000796921,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_desktop_executor_method_exists",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024869999992915837,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_structured_no_attribute_error",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009575999999924534,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_structured_no_attribute_error",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00042329999996582046,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_structured_no_attribute_error",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022469999998975254,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_tool_handler",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001113000000032116,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_tool_handler",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006393999999545485,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_runtime_routing_fixes.py::TestRuntimeRoutingFixes::test_whatsapp_open_app_tool_handler",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031160000003183086,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010813999999754742,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002737999998316809,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_app_registry_lookups",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002640000000155851,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009866000000329223,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.3229771999999684,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_contextual_follow_up_execution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.3832356999998865,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0017565999999078485,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03570070000000669,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_desktop",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002896000000873755,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011514999998780695,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.05055420000007871,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_disambiguation_user_answer_web",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00042060000009769283,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012667999999393942,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.4146842000000106,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_connect_voice",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.47466770000005454,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011032999998406012,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.4042456999998194,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_deafen_undeafen",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.40383120000001327,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0021053000000392785,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.1224383999999645,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_disconnect_voice",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.41569159999994554,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014628999999786174,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.3511283999998795,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_mute_unmute",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.40385950000018056,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011432999999669846,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.2026988000000074,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_read_messages",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.47972649999996975,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011177999999745225,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.4249918000000434,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_discord_send_message",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.4648855000000367,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001443500000050335,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006126000000676868,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_explicit_command_bypasses_ambiguity",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027139999997416453,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009886000000278727,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0013837000001331035,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_call_message",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023790000000190048,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009421999998266983,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000672800000074858,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_hinglish_intent_open_app",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002848999999969237,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00105729999995674,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002480000000559812,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_alert",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023199999986900366,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001019600000063292,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00022109999986241746,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_deduplication",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025430000005144393,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009529999999813299,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.009808300000031522,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_important_contact_watcher_manage",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036809999983233865,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010187000000314583,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005727999998725863,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_ambiguous_prompt",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022459999991042423,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010566999999355176,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 7.06958950000012,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_discord_scope",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00039370000013150275,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012283999999453954,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00027569999997467676,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_jarvis_scope",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000347300000157702,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001149699999814402,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00030900000001565786,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_mic_control_system_scope",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022730000000592554,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009224000000358501,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00043950000008408097,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_app_preference",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022930000000087603,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008821000001262291,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006058000001303299,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_native_vs_web_ambiguity_prompt",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00040820000003805035,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001715699999977005,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008830000001580629,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_already_running",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002664999999524298,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009813000001486216,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.5023344999999608,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_auto_start_attempt",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00044759999991583754,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001957500000116852,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0014427999999497843,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_model_missing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003640999998424377,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001126000000112981,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00972460000002684,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_lifecycle_startup_failure_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041809999993347446,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013115000001562294,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0023613000000750617,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_ollama_provider_availability",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00047840000001997396,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015253999999913503,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.5754107000000204,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_discord_mute",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.46879280000007384,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011283999999704974,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00021970000011606317,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_process_user_command_empty",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002627999999731401,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009239000000889064,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00038180000001375447,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_protected_ui_assets_exist",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000325299999985873,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00177199999984623,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0010780999998587504,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_provider_failover_both_unavailable",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027410000006966584,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000996900000018286,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008654000000660744,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_no",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023930000020300213,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009184000000459491,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0010095000000092114,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_read_aloud_approval_yes",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032780000015009136,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001025199999958204,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002282000000377593,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_security_confirmation_policy_preserved",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022100000001046283,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010970000000725122,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00021689999994123355,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_discord",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002277000000958651,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009156999999504478,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003477000000202679,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_social_platform_resolver_whatsapp",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002653999999893131,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001046899999892048,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0014315000000806322,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_tool_registry_contains_new_tools",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027100000011159864,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001071899999942616,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.032828399999971225,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unified_command_pipeline_parity",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004937000001064007,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010626000000684144,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000255300000162606,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_unsupported_action_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000230699999974604,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010532000001148845,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.6385158000000501,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_voice_watchdog_non_streaming_isolation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0008018999999421794,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013226000000940985,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006381000000601489,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_control.py::TestUniversalMasterControl::test_web_fallback_when_native_uninstalled",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005268999998406798,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013331999998626998,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002896000000873755,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032749999991210643,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0022884999998495914,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0037334999999529828,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029700000004595495,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011148000000957836,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.06932399999982408,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038749999998799467,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001232600000093953,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.045958200000086435,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036199999999553256,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011312999999972817,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001125000000001819,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002492999999503809,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009709000000839296,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04235740000012811,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038669999980811554,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_contact_resolution_safety",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012644999999338324,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_contact_resolution_safety",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004326199999923119,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_contact_resolution_safety",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002680999998574407,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_intent_classification_whatsapp_actions",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011363000000983448,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_intent_classification_whatsapp_actions",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004625400000122681,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_intent_classification_whatsapp_actions",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005175000001145236,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_security_manager_authoritative",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015491999999994732,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_security_manager_authoritative",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003849900000204798,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_security_manager_authoritative",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00047679999988758937,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_tool_registry_whatsapp_execution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013513000001239561,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_tool_registry_whatsapp_execution",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 1.6769667999999456,
+        "traceback": "self = <test_whatsapp_full_action_automation.TestWhatsAppFullActionAutomation testMethod=test_tool_registry_whatsapp_execution>\n\n    def test_tool_registry_whatsapp_execution(self):\n        res = default_tool_registry.execute_tool(\"whatsapp_search_contact\", {\"query\": \"Priya\"})\n        self.assertTrue(res.success)\n        self.assertTrue(res.verification[\"verified\"])\n>       self.assertIn(\"Priya\", res.message)\nE       AssertionError: 'Priya' not found in ' ki WhatsApp chat khol di.'\n\ntests\\test_whatsapp_full_action_automation.py:233: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_tool_registry_whatsapp_execution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005879000000277301,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_video_call_dom_unexposed_controls_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010394999999334686,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_video_call_dom_unexposed_controls_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.5151878000001489,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_video_call_dom_unexposed_controls_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004656000000977656,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_dom_unexposed_controls_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012762999999722524,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_dom_unexposed_controls_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.5124339999999847,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_dom_unexposed_controls_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000381000000061249,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_verified_success",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010707999999794993,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_verified_success",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 3.014721699999882,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_voice_call_verified_success",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034110000001419394,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_open_chat_verified",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011121000000002823,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_open_chat_verified",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.512670500000013,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_open_chat_verified",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000419899999997142,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_tool_registry_registration",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014038000001619366,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_tool_registry_registration",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0016857000000527478,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_full_action_automation.py::TestWhatsAppFullActionAutomation::test_whatsapp_tool_registry_registration",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029599999993479287,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

@@ -363,11 +363,16 @@ def _web_search_structured_impl(
     is_intent, intent_query, detected_prov = detect_web_search_intent(clean_query)
     from actions.search_preferences import get_search_preferences
     search_prefs = get_search_preferences()
+    chrome_only = search_prefs["global"].get("chrome_google_only") is True
+    if chrome_only:
+        browser, browser_engine = "chrome", "google"
     browser_prefs = search_prefs["browsers"].get(browser, {}) if browser else {}
     requested_prov = (preferred_provider or detected_prov or
                       search_prefs["global"].get("preferred_provider") or
                       ("google" if "google" in clean_query.lower() else "any"))
     fallback_enabled = bool(search_prefs["global"].get("fallback", True))
+    if chrome_only:
+        requested_prov, fallback_enabled = "google", False
     print(f"[WEB DEBUG] Search intent detected: {is_intent}")
     print(f"[WEB DEBUG] Requested provider: {requested_prov}")
 
@@ -383,7 +388,7 @@ def _web_search_structured_impl(
 
     logger.info("Starting web search provider cascade for %s", requested_prov)
     results = None
-    used_provider = "DuckDuckGo"
+    used_provider = "Browser Chrome" if chrome_only else "DuckDuckGo"
     fallback_used = False
     if browser:
         try:
@@ -608,6 +613,9 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
                                              reset_browser_to_global, resolve_search_engine)
     action = str(params.get("action") or "search").lower()
     command_text = str(params.get("query") or params.get("search_query") or "")
+    if action == "sports_intelligence":
+        from actions.sports_intelligence import sports_intelligence
+        return sports_intelligence(params)
     lowered = command_text.casefold()
     browser = str(params.get("browser") or "").lower() or None
     browser_aliases = {"chrome":"chrome", "edge":"edge", "firefox":"firefox", "brave":"brave"}
@@ -631,7 +639,8 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
             global_settings = {}
             browser_values = {}
             if requested_engine:
-                resolve_search_engine(explicit_engine=requested_engine)
+                resolve_search_engine(browser=browser if scope != "global" else None,
+                                     explicit_engine=requested_engine)
                 global_settings["default_engine"] = requested_engine
                 browser_values["default_engine"] = requested_engine
             if params.get("preferred_provider") is not None:
@@ -692,6 +701,7 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
     except (ValueError, TypeError, OSError) as exc:
         return {"success": False, "message": "Search preference was not changed", "error": str(exc), "data": {}}
     question = str(params.get('query') or params.get('search_query') or '').strip()
+    browser_engine = requested_engine
     if browser:
         question = re.sub(rf"^{browser}\s+(?:mein|me|par|on)\s+", "", question, flags=re.I)
         if browser_engine:
@@ -703,7 +713,6 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
     if player and hasattr(player, 'write_log'):
         player.write_log(f'[WEB] Internet par dekh raha hoon: {question}')
     query = _prepare_search_query(question)
-    browser_engine = requested_engine
     if browser:
         data = _web_search_structured_impl(query, num_results=params.get('num_results', get_search_preferences()["global"]["result_limit"]), force_refresh=True,
                                            browser=browser, browser_engine=browser_engine)

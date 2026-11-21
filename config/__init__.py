@@ -41,21 +41,34 @@ def get_config() -> dict:
 
 def get_api_key(key_name: str = "gemini_api_key") -> str:
     env_name = key_name.upper()
+    try:
+        import keyring
+        vault_name = "GEMINI_API_KEY" if key_name.lower() in ("gemini_api_key", "google_api_key") else env_name
+        vault_val = keyring.get_password("JARVIS", vault_name)
+        if vault_val:
+            return str(vault_val).strip()
+    except Exception:
+        pass
     if os.environ.get(env_name):
-        return os.environ[env_name]
+        return os.environ[env_name].strip()
+    if key_name.lower() in ("gemini_api_key", "google_api_key"):
+        for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+            val = os.environ.get(name, "").strip()
+            if val:
+                return val
     cfg = get_config()
     val = cfg.get(key_name, "")
-    if val and not val.lower().startswith(("your_", "replace_")):
-        return val
+    if val and not str(val).lower().startswith(("your_", "replace_")):
+        return str(val).strip()
     return ""
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
 
 def get_model_name() -> str:
     return os.environ.get("GEMINI_MODEL") or get_runtime_config().get("text_model", DEFAULT_GEMINI_MODEL)
 
 def get_live_model_name() -> str:
-    return os.environ.get("GEMINI_LIVE_MODEL") or get_runtime_config().get("live_model", "gemini-3.8-live")
+    return os.environ.get("GEMINI_LIVE_MODEL") or get_runtime_config().get("live_model", "models/gemini-2.5-flash-native-audio-latest")
 
 def get_os() -> str:
     """Returns: 'windows' | 'mac' | 'linux'"""

@@ -28,7 +28,9 @@ class TestUniversalSocialAutomation(unittest.TestCase):
         
         wa_service = discovered["whatsapp"]
         self.assertTrue(wa_service.installed)
-        self.assertIn("SEND_MESSAGE", wa_service.capabilities)
+        self.assertIn("OPEN_WEBSITE", wa_service.capabilities)
+        self.assertFalse(wa_service.logged_in)
+        self.assertFalse(wa_service.send_supported)
 
         summary_res = discover_communication_services()
         self.assertTrue(summary_res.get("success"))
@@ -93,8 +95,9 @@ class TestUniversalSocialAutomation(unittest.TestCase):
     def test_07_social_actions(self):
         """Verify execution of social engagement actions (like, media control)."""
         res_yt = execute_social_action("youtube", "play_media", target="Lo-fi beats")
-        self.assertTrue(res_yt.get("success"))
-        self.assertEqual(res_yt.get("status"), "SUPPORTED")
+        self.assertFalse(res_yt["success"])
+        self.assertFalse(res_yt["verified"])
+        self.assertEqual(res_yt["status"], "TARGET_REQUIRED")
 
     def test_08_tool_registry_integration(self):
         """Verify that new universal tools are registered in ToolRegistry."""

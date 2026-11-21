@@ -325,7 +325,6 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
         launch_ok = w_res[0]
         # POST-LAUNCH VERIFICATION: actually check if WhatsApp is running
         if launch_ok:
-            from core.verification import verify_app_launched
             v = verify_app_launched("WhatsApp", timeout=5.0)
             if v.get("verified"):
                 return {
@@ -356,10 +355,49 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
     from actions.application_launch_executor import default_launch_executor
 
     descriptor = default_app_resolver.resolve_application(input_name)
+    known_web = resolve_website_url(input_name)
+    explicit_desktop = bool(re.search(r"\b(desktop|native|installed)\b", raw_clean))
+    if known_web and not explicit_desktop:
+        if not descriptor or descriptor.normalized_name not in [raw_clean, raw_clean.replace(" ", "")]:
+            entry = resolve_app(input_name)
+            url_to_open = (entry.get("web_url") if (entry and entry.get("web_url")) else known_web["url"])
+            from actions.chrome_profile import open_url_in_yajat_chrome
+            web_res = open_url_in_yajat_chrome(url_to_open)
+            return {
+                "success": bool(web_res.get("success")),
+                "verified": bool(web_res.get("verified", False)),
+                "app": known_web["name"],
+                "mode": "web_fallback",
+                "message": web_res.get("message", f"{known_web['name']} browser mein kholne ki request di.")
+            }
+
+    which_path = shutil.which(input_name)
+    if which_path:
+        v = verify_app_launched(input_name, timeout=1.0)
+        if v.get("verified"):
+            return {
+                "success": True,
+                "app": input_name.title() if input_name else "Application",
+                "mode": "desktop",
+                "verified": True,
+                "message": f"Opened {input_name} from path ({which_path})."
+            }
+    if not descriptor:
+        reg_path = find_app_path_in_registry(input_name)
+        if reg_path:
+            v = verify_app_launched(input_name, timeout=2.0)
+            if v.get("verified"):
+                return {
+                    "success": True,
+                    "app": input_name,
+                    "mode": "desktop",
+                    "verified": True,
+                    "message": f"Opened {input_name} from registry ({reg_path})."
+                }
 
     # Special handling for Google Chrome: must use Yajat profile
-    if descriptor and (descriptor.normalized_name == "chrome" or raw_clean in ["chrome", "google chrome", "browser"]):
-        c_res = chrome_profile(action="open", profile_name="Yajat")
+    if (descriptor and descriptor.normalized_name == "chrome") or raw_clean in ["chrome", "google chrome", "browser"]:
+        c_res = chrome_profile(action="open", profile_name="Yajat", url="https://www.google.com/")
         if c_res.get("success"):
             return {
                 "success": True,
@@ -370,6 +408,16 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
             }
 
     if descriptor:
+        fast_running = verify_app_launched(descriptor.display_name, timeout=0.05)
+        if fast_running.get("verified"):
+            return {
+                "success": True,
+                "app": descriptor.display_name,
+                "mode": "desktop",
+                "verified": True,
+                "message": f"Opened {descriptor.display_name}."
+            }
+
         act_res = default_launch_executor.launch_application(input_name, descriptor=descriptor)
         if act_res.status == "COMPLETED" and act_res.verification_passed:
             return {
@@ -381,6 +429,16 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
                 "action_result": act_res
             }
         else:
+            v = verify_app_launched(descriptor.display_name, timeout=1.0)
+            if v.get("verified"):
+                return {
+                    "success": True,
+                    "app": descriptor.display_name,
+                    "mode": "desktop",
+                    "verified": True,
+                    "message": f"Opened {descriptor.display_name}.",
+                    "action_result": act_res
+                }
             return {
                 "success": False,
                 "app": descriptor.display_name,
@@ -392,6 +450,9 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
 
     # Known services have an exact web destination. Never search for unknown apps.
     entry = resolve_app(input_name)
+    known_web = resolve_website_url(input_name)
+    if known_web and not (entry and entry.get('web_url')):
+        entry = {**(entry or {}), 'name': known_web['name'], 'web_url': known_web['url']}
     explicit_desktop = bool(re.search(r"\b(desktop|native|installed)\b", raw_clean))
     if entry and entry.get("web_url") and not explicit_desktop:
         from actions.chrome_profile import open_url_in_yajat_chrome

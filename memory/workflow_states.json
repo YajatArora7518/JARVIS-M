@@ -1,0 +1,1565 @@
+{
+  "states": {
+    "test_autonomous_pipeline": {
+      "workflow_id": "wf_e164a782",
+      "name": "test_autonomous_pipeline",
+      "description": "Pipeline with interpolation and dependencies",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "capability_info",
+          "description": "",
+          "parameters": {
+            "query": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "UNKNOWN",
+          "result": "{'os': 'Windows', 'os_release': '11', 'os_version': '10.0.26300', 'hostname': 'YajatArora7518', 'is_admin': False, 'python': {'available': True, 'path': 'C:\\\\Users\\\\yajat\\\\AppData\\\\Local\\\\Python\\\\pythoncore-3.14-64\\\\python.exe', 'version': '3.14.6'}, 'powershell': {'available': True, 'path': 'C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.EXE'}, 'node': {'available': True, 'path': 'C:\\\\Program Files\\\\nodejs\\\\node.EXE'}, 'git': {'available': True, 'path': 'C:\\\\Program Files\\\\Git\\\\cmd\\\\git.EXE'}, 'cpu_count': 16, 'total_ram_gb': 15.31, 'available_ram_gb': 0.71, 'drives': ['C:\\\\'], 'workspace_dir': 'C:\\\\Users\\\\yajat\\\\AppData\\\\Local\\\\JARVIS\\\\workspace'}",
+          "output_data": {
+            "os": "Windows",
+            "os_release": "11",
+            "os_version": "10.0.26300",
+            "hostname": "YajatArora7518",
+            "is_admin": false,
+            "python": {
+              "available": true,
+              "path": "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+              "version": "3.14.6"
+            },
+            "powershell": {
+              "available": true,
+              "path": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE"
+            },
+            "node": {
+              "available": true,
+              "path": "C:\\Program Files\\nodejs\\node.EXE"
+            },
+            "git": {
+              "available": true,
+              "path": "C:\\Program Files\\Git\\cmd\\git.EXE"
+            },
+            "cpu_count": 16,
+            "total_ram_gb": 15.31,
+            "available_ram_gb": 0.71,
+            "drives": [
+              "C:\\"
+            ],
+            "workspace_dir": "C:\\Users\\yajat\\AppData\\Local\\JARVIS\\workspace",
+            "op_id": "op_3a2e2c6e3e5a"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "notes_manager",
+          "description": "",
+          "parameters": {
+            "action": "save_note",
+            "title": "Test Pipe",
+            "content": "Result: {{step_1.result}}"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": "previous_success",
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "BLOCKED",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "UNKNOWN",
+      "created_at": 1795197891.610315,
+      "last_run_at": 1795197891.6223059,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "{'os': 'Windows', 'os_release': '11', 'os_version': '10.0.26300', 'hostname': 'YajatArora7518', 'is_admin': False, 'python': {'available': True, 'path': 'C:\\\\Users\\\\yajat\\\\AppData\\\\Local\\\\Python\\\\pythoncore-3.14-64\\\\python.exe', 'version': '3.14.6'}, 'powershell': {'available': True, 'path': 'C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.EXE'}, 'node': {'available': True, 'path': 'C:\\\\Program Files\\\\nodejs\\\\node.EXE'}, 'git': {'available': True, 'path': 'C:\\\\Program Files\\\\Git\\\\cmd\\\\git.EXE'}, 'cpu_count': 16, 'total_ram_gb': 15.31, 'available_ram_gb': 0.71, 'drives': ['C:\\\\'], 'workspace_dir': 'C:\\\\Users\\\\yajat\\\\AppData\\\\Local\\\\JARVIS\\\\workspace'}",
+          "output": {
+            "os": "Windows",
+            "os_release": "11",
+            "os_version": "10.0.26300",
+            "hostname": "YajatArora7518",
+            "is_admin": false,
+            "python": {
+              "available": true,
+              "path": "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+              "version": "3.14.6"
+            },
+            "powershell": {
+              "available": true,
+              "path": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE"
+            },
+            "node": {
+              "available": true,
+              "path": "C:\\Program Files\\nodejs\\node.EXE"
+            },
+            "git": {
+              "available": true,
+              "path": "C:\\Program Files\\Git\\cmd\\git.EXE"
+            },
+            "cpu_count": 16,
+            "total_ram_gb": 15.31,
+            "available_ram_gb": 0.71,
+            "drives": [
+              "C:\\"
+            ],
+            "workspace_dir": "C:\\Users\\yajat\\AppData\\Local\\JARVIS\\workspace",
+            "op_id": "op_3a2e2c6e3e5a"
+          },
+          "status": "UNKNOWN"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_notes_college_pipeline": {
+      "workflow_id": "wf_729d64e0",
+      "name": "test_notes_college_pipeline",
+      "description": "Pipeline with college and notes",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output_data": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "University",
+              "semester": "Fall / Spring Semester",
+              "courses_count": 2,
+              "pending_assignments": 1,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_fca230c23d8e"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "notes_manager",
+          "description": "",
+          "parameters": {
+            "action": "save_note",
+            "title": "College Status",
+            "content": "College info: {{step_1.result}}"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": "previous_success",
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "Note saved: 'College Status'",
+          "output_data": {
+            "success": true,
+            "message": "Note saved: 'College Status'",
+            "note_id": "4af3901c",
+            "op_id": "op_0f34067c43fd"
+          },
+          "error": null
+        }
+      ],
+      "status": "COMPLETED",
+      "created_at": 1795197939.2035344,
+      "last_run_at": 1795197970.0580044,
+      "run_count": 2,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "University",
+              "semester": "Fall / Spring Semester",
+              "courses_count": 2,
+              "pending_assignments": 1,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_fca230c23d8e"
+          },
+          "status": "COMPLETED"
+        },
+        "step_2": {
+          "result": "Note saved: 'College Status'",
+          "output": {
+            "success": true,
+            "message": "Note saved: 'College Status'",
+            "note_id": "4af3901c",
+            "op_id": "op_0f34067c43fd"
+          },
+          "status": "COMPLETED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_pause_resume": {
+      "workflow_id": "wf_aeca866c",
+      "name": "test_pause_resume",
+      "description": "Pause and resume workflow",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "Step 1 done",
+          "output_data": {},
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "attendance"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Attendance Report (Overall: 90.0%):\n• CS101: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))\n• MATH201: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))",
+          "output_data": {
+            "success": true,
+            "action": "attendance",
+            "overall_percentage": 90.0,
+            "details": {
+              "CS101": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0
+              },
+              "MATH201": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0
+              }
+            },
+            "message": "College Attendance Report (Overall: 90.0%):\n• CS101: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))\n• MATH201: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))",
+            "verified": true,
+            "op_id": "op_74b5e5ba4be6"
+          },
+          "error": null
+        },
+        {
+          "step_number": 3,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "semester_progress"
+          },
+          "depends_on": [
+            2
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "Semester Progress (Fall / Spring Semester):\n• Timeline: 81.6% completed (3 weeks remaining)\n• Credits: 16/24 earned\n• Enrolled Courses: 2",
+          "output_data": {
+            "success": true,
+            "action": "semester_progress",
+            "progress_percentage": 81.6,
+            "weeks_left": 3,
+            "credits_earned": 16,
+            "credits_required": 24,
+            "message": "Semester Progress (Fall / Spring Semester):\n• Timeline: 81.6% completed (3 weeks remaining)\n• Credits: 16/24 earned\n• Enrolled Courses: 2",
+            "verified": true,
+            "op_id": "op_d21c36b812bb"
+          },
+          "error": null
+        }
+      ],
+      "status": "COMPLETED",
+      "created_at": 1795197980.1184855,
+      "last_run_at": 1795197980.1354759,
+      "run_count": 0,
+      "tags": [],
+      "context": {
+        "step_1": {
+          "result": "Step 1 done",
+          "output": {},
+          "status": "COMPLETED"
+        },
+        "step_2": {
+          "result": "College Attendance Report (Overall: 90.0%):\n• CS101: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))\n• MATH201: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))",
+          "output": {
+            "success": true,
+            "action": "attendance",
+            "overall_percentage": 90.0,
+            "details": {
+              "CS101": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0
+              },
+              "MATH201": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0
+              }
+            },
+            "message": "College Attendance Report (Overall: 90.0%):\n• CS101: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))\n• MATH201: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es))",
+            "verified": true,
+            "op_id": "op_74b5e5ba4be6"
+          },
+          "status": "COMPLETED"
+        },
+        "step_3": {
+          "result": "Semester Progress (Fall / Spring Semester):\n• Timeline: 81.6% completed (3 weeks remaining)\n• Credits: 16/24 earned\n• Enrolled Courses: 2",
+          "output": {
+            "success": true,
+            "action": "semester_progress",
+            "progress_percentage": 81.6,
+            "weeks_left": 3,
+            "credits_earned": 16,
+            "credits_required": 24,
+            "message": "Semester Progress (Fall / Spring Semester):\n• Timeline: 81.6% completed (3 weeks remaining)\n• Credits: 16/24 earned\n• Enrolled Courses: 2",
+            "verified": true,
+            "op_id": "op_d21c36b812bb"
+          },
+          "status": "COMPLETED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_crash_recovery": {
+      "workflow_id": "wf_9db166b8",
+      "name": "test_crash_recovery",
+      "description": "Crash simulation",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "PENDING",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "PENDING",
+      "created_at": 1795197987.8564258,
+      "last_run_at": null,
+      "run_count": 0,
+      "tags": [],
+      "context": {},
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "goal_research_modern_comp": {
+      "workflow_id": "wf_de7a92ab",
+      "name": "goal_research_modern_comp",
+      "description": "Autonomous workflow for goal: Research modern compiler optimization techniques",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "web_search",
+          "description": "Perform grounded web research on: Research modern compiler optimization techniques",
+          "parameters": {
+            "query": "Research modern compiler optimization techniques"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "PENDING",
+          "result": null,
+          "output_data": {},
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "notes_manager",
+          "description": "Save research summary to personal study notes",
+          "parameters": {
+            "action": "save_note",
+            "title": "Research: Research modern compiler optimization te",
+            "content": "{{step_1.result}}",
+            "tags": [
+              "research",
+              "autonomous_workflow"
+            ]
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": "previous_success",
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "PENDING",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "PENDING",
+      "created_at": 1795224117.901204,
+      "last_run_at": null,
+      "run_count": 0,
+      "tags": [
+        "autonomous",
+        "goal_plan"
+      ],
+      "context": {
+        "goal": "Research modern compiler optimization techniques"
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_multistep_exec": {
+      "workflow_id": "wf_f8d03f11",
+      "name": "test_multistep_exec",
+      "description": "Multi-step sequential execution test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output_data": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_426d9822af84"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "attendance"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+          "output_data": {
+            "success": true,
+            "action": "attendance",
+            "overall_percentage": 87.4,
+            "details": {
+              "CSD 1001": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SOE 4801": {
+                "attended": 14,
+                "total": 15,
+                "percentage": 93.3,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "PHY 1011": {
+                "attended": 16,
+                "total": 20,
+                "percentage": 80.0,
+                "status": "SAFE",
+                "bunk_margin": 1,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SNS 1001": {
+                "attended": 10,
+                "total": 10,
+                "percentage": 100.0,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "MAT 1003": {
+                "attended": 17,
+                "total": 20,
+                "percentage": 85.0,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "ECE 1001": {
+                "attended": 15,
+                "total": 18,
+                "percentage": 83.3,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              }
+            },
+            "message": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+            "provenance": "USER_REPORTED",
+            "is_official": false,
+            "verified": true,
+            "op_id": "op_0137665a160c"
+          },
+          "error": null
+        }
+      ],
+      "status": "COMPLETED",
+      "created_at": 1795224117.9228637,
+      "last_run_at": 1795224117.9369092,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_426d9822af84"
+          },
+          "status": "COMPLETED"
+        },
+        "step_2": {
+          "result": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+          "output": {
+            "success": true,
+            "action": "attendance",
+            "overall_percentage": 87.4,
+            "details": {
+              "CSD 1001": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SOE 4801": {
+                "attended": 14,
+                "total": 15,
+                "percentage": 93.3,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "PHY 1011": {
+                "attended": 16,
+                "total": 20,
+                "percentage": 80.0,
+                "status": "SAFE",
+                "bunk_margin": 1,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SNS 1001": {
+                "attended": 10,
+                "total": 10,
+                "percentage": 100.0,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "MAT 1003": {
+                "attended": 17,
+                "total": 20,
+                "percentage": 85.0,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "ECE 1001": {
+                "attended": 15,
+                "total": 18,
+                "percentage": 83.3,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              }
+            },
+            "message": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+            "provenance": "USER_REPORTED",
+            "is_official": false,
+            "verified": true,
+            "op_id": "op_0137665a160c"
+          },
+          "status": "COMPLETED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_interpolation": {
+      "workflow_id": "wf_692514a7",
+      "name": "test_interpolation",
+      "description": "Interpolation test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output_data": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_10ce49a82940"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "notes_manager",
+          "description": "",
+          "parameters": {
+            "action": "create",
+            "title": "Interpolated Note",
+            "content": "Status from step 1: {{step_1.result}}"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "Note saved: 'Interpolated Note'",
+          "output_data": {
+            "success": true,
+            "message": "Note saved: 'Interpolated Note'",
+            "note_id": "717059b9",
+            "op_id": "op_a6991305225f"
+          },
+          "error": null
+        }
+      ],
+      "status": "COMPLETED",
+      "created_at": 1795224118.0679016,
+      "last_run_at": 1795224118.0832648,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_10ce49a82940"
+          },
+          "status": "COMPLETED"
+        },
+        "step_2": {
+          "result": "Note saved: 'Interpolated Note'",
+          "output": {
+            "success": true,
+            "message": "Note saved: 'Interpolated Note'",
+            "note_id": "717059b9",
+            "op_id": "op_a6991305225f"
+          },
+          "status": "COMPLETED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_dependencies": {
+      "workflow_id": "wf_efabc109",
+      "name": "test_dependencies",
+      "description": "Dependency test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "invalid_nonexistent_action"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "FAILED",
+          "result": "Unknown College Mode action 'invalid_nonexistent_action'.",
+          "output_data": {
+            "success": false,
+            "action": "invalid_nonexistent_action",
+            "message": "Unknown College Mode action 'invalid_nonexistent_action'.",
+            "verified": false,
+            "op_id": "op_7116c6c5ad43"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "BLOCKED",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "FAILED",
+      "created_at": 1795224118.2086291,
+      "last_run_at": 1795224118.2223754,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "Unknown College Mode action 'invalid_nonexistent_action'.",
+          "output": {
+            "success": false,
+            "action": "invalid_nonexistent_action",
+            "message": "Unknown College Mode action 'invalid_nonexistent_action'.",
+            "verified": false,
+            "op_id": "op_7116c6c5ad43"
+          },
+          "status": "FAILED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_conditional": {
+      "workflow_id": "wf_3a7869c6",
+      "name": "test_conditional",
+      "description": "Condition test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "unknown_action_xyz"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "FAILED",
+          "result": "Unknown College Mode action 'unknown_action_xyz'.",
+          "output_data": {
+            "success": false,
+            "action": "unknown_action_xyz",
+            "message": "Unknown College Mode action 'unknown_action_xyz'.",
+            "verified": false,
+            "op_id": "op_2e1ba923c014"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": "previous_success",
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "BLOCKED",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "FAILED",
+      "created_at": 1795224118.2990198,
+      "last_run_at": 1795224118.3134716,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "Unknown College Mode action 'unknown_action_xyz'.",
+          "output": {
+            "success": false,
+            "action": "unknown_action_xyz",
+            "message": "Unknown College Mode action 'unknown_action_xyz'.",
+            "verified": false,
+            "op_id": "op_2e1ba923c014"
+          },
+          "status": "FAILED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_failure_isolation": {
+      "workflow_id": "wf_96768328",
+      "name": "test_failure_isolation",
+      "description": "Failure isolation",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output_data": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_541880cd4d6d"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "bad_action"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "FAILED",
+          "result": "Unknown College Mode action 'bad_action'.",
+          "output_data": {
+            "success": false,
+            "action": "bad_action",
+            "message": "Unknown College Mode action 'bad_action'.",
+            "verified": false,
+            "op_id": "op_26ad395b0fd0"
+          },
+          "error": null
+        }
+      ],
+      "status": "PARTIALLY_COMPLETED",
+      "created_at": 1795224118.3900986,
+      "last_run_at": 1795224118.4045465,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_541880cd4d6d"
+          },
+          "status": "COMPLETED"
+        },
+        "step_2": {
+          "result": "Unknown College Mode action 'bad_action'.",
+          "output": {
+            "success": false,
+            "action": "bad_action",
+            "message": "Unknown College Mode action 'bad_action'.",
+            "verified": false,
+            "op_id": "op_26ad395b0fd0"
+          },
+          "status": "FAILED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_pause": {
+      "workflow_id": "wf_54373c3a",
+      "name": "test_pause",
+      "description": "Pause test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "PAUSED",
+          "result": null,
+          "output_data": {},
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "attendance"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "PENDING",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "PAUSED",
+      "created_at": 1795224118.5201602,
+      "last_run_at": 1795224118.5390816,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1
+      },
+      "pause_requested": true,
+      "interrupted_at": null
+    },
+    "test_resume": {
+      "workflow_id": "wf_e2808abe",
+      "name": "test_resume",
+      "description": "Resume test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "Pre-completed step 1",
+          "output_data": {},
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "attendance"
+          },
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+          "output_data": {
+            "success": true,
+            "action": "attendance",
+            "overall_percentage": 87.4,
+            "details": {
+              "CSD 1001": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SOE 4801": {
+                "attended": 14,
+                "total": 15,
+                "percentage": 93.3,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "PHY 1011": {
+                "attended": 16,
+                "total": 20,
+                "percentage": 80.0,
+                "status": "SAFE",
+                "bunk_margin": 1,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SNS 1001": {
+                "attended": 10,
+                "total": 10,
+                "percentage": 100.0,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "MAT 1003": {
+                "attended": 17,
+                "total": 20,
+                "percentage": 85.0,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "ECE 1001": {
+                "attended": 15,
+                "total": 18,
+                "percentage": 83.3,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              }
+            },
+            "message": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+            "provenance": "USER_REPORTED",
+            "is_official": false,
+            "verified": true,
+            "op_id": "op_d87332aa6aca"
+          },
+          "error": null
+        }
+      ],
+      "status": "COMPLETED",
+      "created_at": 1795224118.5946379,
+      "last_run_at": 1795224118.6175551,
+      "run_count": 0,
+      "tags": [],
+      "context": {
+        "step_1": {
+          "result": "Pre-completed step 1",
+          "output": {},
+          "status": "COMPLETED"
+        },
+        "step_2": {
+          "result": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+          "output": {
+            "success": true,
+            "action": "attendance",
+            "overall_percentage": 87.4,
+            "details": {
+              "CSD 1001": {
+                "attended": 18,
+                "total": 20,
+                "percentage": 90.0,
+                "status": "SAFE",
+                "bunk_margin": 4,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SOE 4801": {
+                "attended": 14,
+                "total": 15,
+                "percentage": 93.3,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "PHY 1011": {
+                "attended": 16,
+                "total": 20,
+                "percentage": 80.0,
+                "status": "SAFE",
+                "bunk_margin": 1,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "SNS 1001": {
+                "attended": 10,
+                "total": 10,
+                "percentage": 100.0,
+                "status": "SAFE",
+                "bunk_margin": 3,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "MAT 1003": {
+                "attended": 17,
+                "total": 20,
+                "percentage": 85.0,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              },
+              "ECE 1001": {
+                "attended": 15,
+                "total": 18,
+                "percentage": 83.3,
+                "status": "SAFE",
+                "bunk_margin": 2,
+                "classes_needed": 0,
+                "provenance": "USER_REPORTED"
+              }
+            },
+            "message": "College Attendance Report (Overall: 87.4% — USER_REPORTED):\n• CSD 1001: 90.0% (18/20) — SAFE (Bunk margin: 4 class(es)) [USER_REPORTED]\n• SOE 4801: 93.3% (14/15) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• PHY 1011: 80.0% (16/20) — SAFE (Bunk margin: 1 class(es)) [USER_REPORTED]\n• SNS 1001: 100.0% (10/10) — SAFE (Bunk margin: 3 class(es)) [USER_REPORTED]\n• MAT 1003: 85.0% (17/20) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]\n• ECE 1001: 83.3% (15/18) — SAFE (Bunk margin: 2 class(es)) [USER_REPORTED]",
+            "provenance": "USER_REPORTED",
+            "is_official": false,
+            "verified": true,
+            "op_id": "op_d87332aa6aca"
+          },
+          "status": "COMPLETED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_cancel": {
+      "workflow_id": "wf_25236cbd",
+      "name": "test_cancel",
+      "description": "Cancel test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "PENDING",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "CANCELLED",
+      "created_at": 1795224118.7066383,
+      "last_run_at": null,
+      "run_count": 0,
+      "tags": [],
+      "context": {},
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_recovery": {
+      "workflow_id": "wf_871c7158",
+      "name": "test_recovery",
+      "description": "Recovery test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "PENDING",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "PAUSED",
+      "created_at": 1795224118.735894,
+      "last_run_at": null,
+      "run_count": 0,
+      "tags": [],
+      "context": {},
+      "pause_requested": true,
+      "interrupted_at": 1795224118.7709692
+    },
+    "test_hud_progress": {
+      "workflow_id": "wf_22694ff4",
+      "name": "test_hud_progress",
+      "description": "HUD test",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output_data": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_001aa0b0b598"
+          },
+          "error": null
+        }
+      ],
+      "status": "COMPLETED",
+      "created_at": 1795224118.9070013,
+      "last_run_at": 1795224118.9293442,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "Shiv Nadar University",
+              "semester": "Monsoon Semester 2026",
+              "courses_count": 6,
+              "pending_assignments": 2,
+              "upcoming_exams": 1
+            },
+            "op_id": "op_001aa0b0b598"
+          },
+          "status": "COMPLETED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test_hud_progress_debug": {
+      "workflow_id": "wf_7dc7433e",
+      "name": "test_hud_progress_debug",
+      "description": "HUD debug",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "college_mode",
+          "description": "",
+          "parameters": {
+            "action": "status"
+          },
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "COMPLETED",
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output_data": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "University",
+              "semester": "Fall / Spring Semester",
+              "courses_count": 2,
+              "pending_assignments": 6,
+              "upcoming_exams": 3
+            },
+            "op_id": "op_66af83c651c0"
+          },
+          "error": null
+        }
+      ],
+      "status": "COMPLETED",
+      "created_at": 1795198317.9524503,
+      "last_run_at": 1795198317.9643292,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+          "output": {
+            "success": true,
+            "action": "status",
+            "message": "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready.",
+            "verified": true,
+            "config": {
+              "university": "University",
+              "semester": "Fall / Spring Semester",
+              "courses_count": 2,
+              "pending_assignments": 6,
+              "upcoming_exams": 3
+            },
+            "op_id": "op_66af83c651c0"
+          },
+          "status": "COMPLETED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "test": {
+      "workflow_id": "wf_1102436f",
+      "name": "test",
+      "description": "",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "slow",
+          "description": "",
+          "parameters": {},
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 0.03,
+          "status": "TIMED_OUT",
+          "result": "Execution wait ended; handler may still be running.",
+          "output_data": {
+            "execution_may_continue": true,
+            "op_id": "op_be64414c1380"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "next",
+          "description": "",
+          "parameters": {},
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "BLOCKED",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "TIMED_OUT",
+      "created_at": 1795224048.615385,
+      "last_run_at": 1795224048.6318898,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "Execution wait ended; handler may still be running.",
+          "output": {
+            "execution_may_continue": true,
+            "op_id": "op_be64414c1380"
+          },
+          "status": "TIMED_OUT"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    },
+    "fixture": {
+      "workflow_id": "wf_4578d127",
+      "name": "fixture",
+      "description": "",
+      "steps": [
+        {
+          "step_number": 1,
+          "tool_name": "slow",
+          "description": "",
+          "parameters": {},
+          "depends_on": [],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "CANCELLED",
+          "result": "Execution wait ended; handler may still be running.",
+          "output_data": {
+            "execution_may_continue": true,
+            "op_id": "op_8c4f68ba3798"
+          },
+          "error": null
+        },
+        {
+          "step_number": 2,
+          "tool_name": "next",
+          "description": "",
+          "parameters": {},
+          "depends_on": [
+            1
+          ],
+          "condition": null,
+          "max_retries": 1,
+          "timeout_seconds": 30.0,
+          "status": "CANCELLED",
+          "result": null,
+          "output_data": {},
+          "error": null
+        }
+      ],
+      "status": "CANCELLED",
+      "created_at": 1795224055.555938,
+      "last_run_at": 1795224055.573359,
+      "run_count": 1,
+      "tags": [],
+      "context": {
+        "run_count": 1,
+        "step_1": {
+          "result": "Execution wait ended; handler may still be running.",
+          "output": {
+            "execution_may_continue": true,
+            "op_id": "op_8c4f68ba3798"
+          },
+          "status": "CANCELLED"
+        }
+      },
+      "pause_requested": false,
+      "interrupted_at": null
+    }
+  }
+}

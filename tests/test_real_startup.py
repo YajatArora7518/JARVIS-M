@@ -44,7 +44,8 @@ class TestRealStartup(unittest.TestCase):
 
         QTimer.singleShot(500, _cleanup)
         app.exec()
-        os._exit(0)
+        if __name__ == "__main__":
+            os._exit(0)
 
 
 if __name__ == "__main__":

@@ -134,8 +134,10 @@ class TestUniversalAppLauncher(unittest.TestCase):
         # Test multi-app command with a non-existent app failure in sequence
         res_fail = process_user_command("Open Notepad, XYZ_DOES_NOT_EXIST and Calculator")
         self.assertFalse(res_fail["success"], "Multi-app command containing invalid app must fail.")
-        self.assertEqual(res_fail.get("status"), "MULTI_APP_FAILED")
-        self.assertIn("failed to launch", res_fail["message"].lower())
+        self.assertEqual(res_fail.get("status"), "SEQUENCE_STOPPED")
+        self.assertIn("Calculator", str(res_fail["remaining_commands"]))
+        self.assertEqual(len(res_fail["steps"]), 2)
+        self.assertFalse(res_fail["steps"][-1]["result"]["success"])
 
         print("[TEST] Multi-app sequential execution and partial failure handling passed.")
 

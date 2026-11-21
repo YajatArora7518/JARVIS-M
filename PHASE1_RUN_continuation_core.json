@@ -1,0 +1,5154 @@
+{
+  "exit_code": 0,
+  "timeout": false,
+  "cleanup_errors": [],
+  "owned_descendants_cleaned": [],
+  "stdout": "........................................................................ [ 45%]\n........................................................................ [ 91%]\n..............                                                           [100%]\n============================== warnings summary ===============================\ntests/test_optimization_repairs.py::test_cached_live_command_restores_state_without_executing_again\n  C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\google\\genai\\types.py:42: DeprecationWarning: '_UnionGenericAlias' is deprecated and slated for removal in Python 3.17\n    VersionedUnionType = Union[builtin_types.UnionType, _UnionGenericAlias]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n158 passed, 1 warning in 25.94s\n",
+  "stderr": "",
+  "seconds": 28.542398899999966,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_5u_j3jtt\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_phase1_continuation.py",
+    "tests/test_phase1_registry.py",
+    "tests/test_phase1_reliability.py",
+    "tests/test_dashboard_acceptance.py",
+    "tests/test_single_execution_guarantee.py",
+    "tests/test_optimization_repairs.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_phase1_continuation.py",
+    "tests/test_phase1_registry.py",
+    "tests/test_phase1_reliability.py",
+    "tests/test_dashboard_acceptance.py",
+    "tests/test_single_execution_guarantee.py",
+    "tests/test_optimization_repairs.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_phase1_continuation.py::test_explicit_app_list_keeps_unknown_middle_target_and_stops",
+      "tests/test_phase1_continuation.py::test_quoted_message_is_not_an_app_list",
+      "tests/test_phase1_continuation.py::test_ollama_invalidation_clears_cached_health",
+      "tests/test_phase1_continuation.py::test_hinglish_whatsapp_read_keeps_current_tool_contract",
+      "tests/test_phase1_registry.py::test_registry_has_73_unique_public_names",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[open_app]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[web_search]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[fetch_webpage]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[weather_report]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_settings]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_control]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_controller]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[browser_control]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[code_helper]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[dev_agent]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[reminder]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_chat]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_processor]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[study_document]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[contact_directory]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[youtube_video]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[desktop_control]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[game_updater]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[flight_finder]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[chrome_profile]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_search_contact]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open_chat]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_send_message]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_reply]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_voice_call]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_video_call]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_read_messages]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_message]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[telegram]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_startup]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[college_mode]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[camera_control]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[assistant_access]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_connect_voice]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_disconnect_voice]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_mute]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_unmute]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mic_control]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[system_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[cpu_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[memory_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[gpu_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[battery_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[disk_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[network_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[process_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[installed_apps_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[active_windows_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[audio_devices_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[filesystem_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[create_script]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[run_script]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_service_control]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_system_controller]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[capability_info]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[service_discovery]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_notifications]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[make_call]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_call_log]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_sms]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_sms]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_action]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mobile_gateway]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[unified_connection_status]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[visual_agent]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[workflow_engine]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[macro_executor]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[notes_manager]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[personal_profile]",
+      "tests/test_phase1_registry.py::test_handler_and_schema_resolve[model_3d]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-Requested; completion not established-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-Requested; completion not established-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+      "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+      "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+      "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+      "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+      "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+      "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+      "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+      "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+      "tests/test_phase1_reliability.py::test_permission_revocation_blocks_next_dispatch",
+      "tests/test_phase1_reliability.py::test_tool_result_object_failure_stays_failed",
+      "tests/test_phase1_reliability.py::test_async_cancellation_is_a_result",
+      "tests/test_phase1_reliability.py::test_repeated_dispatch_resource_measurement",
+      "tests/test_phase1_reliability.py::test_safe_retry_exhaustion",
+      "tests/test_phase1_reliability.py::test_workflow_cancel_during_handler",
+      "tests/test_phase1_reliability.py::test_malformed_verifier_cannot_confirm_success",
+      "tests/test_phase1_reliability.py::test_dispatch_does_not_log_private_arguments",
+      "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[22-10-False-False]",
+      "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-99-False-False]",
+      "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-True-False]",
+      "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-False-True]",
+      "tests/test_dashboard_acceptance.py::test_running_app_cannot_claim_opened_when_os_rejects_focus",
+      "tests/test_dashboard_acceptance.py::test_actual_qt_webchannel_executes_each_chat_input_once",
+      "tests/test_dashboard_acceptance.py::test_dashboard_displays_message_html_as_literal_text_and_bounds_history",
+      "tests/test_dashboard_acceptance.py::test_holographic_memory_stats_use_saved_data_without_legacy_labels",
+      "tests/test_dashboard_acceptance.py::test_app_tool_does_not_promote_unverified_launch_to_verified",
+      "tests/test_dashboard_acceptance.py::test_structured_desktop_launch_retains_actual_verification",
+      "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_app_close_command_counts",
+      "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_deterministic_command_counts",
+      "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_whatsapp_call_command_counts",
+      "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\n]",
+      "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[]",
+      "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\nthermo,5\\n]",
+      "tests/test_optimization_repairs.py::test_google_contact_without_name_keeps_phone",
+      "tests/test_optimization_repairs.py::test_incomplete_export_preserves_existing_directory",
+      "tests/test_optimization_repairs.py::test_valid_export_commits_contacts_and_scope_together",
+      "tests/test_optimization_repairs.py::test_full_document_with_whitespace_is_not_marked_partial",
+      "tests/test_optimization_repairs.py::test_specific_question_does_not_replace_whole_document_plan",
+      "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938 PDF \\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0938\\u092e\\u091d\\u093e\\u0913-analyze]",
+      "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u093e \\u092a\\u094d\\u0932\\u093e\\u0928 \\u092c\\u0928\\u093e\\u0913-plan]",
+      "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0915\\u0947 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u0922\\u0942\\u0902\\u0922\\u094b-resources]",
+      "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[\\u0925\\u0930\\u094d\\u092e\\u094b \\u0914\\u0930 \\u0915\\u0947\\u091f\\u0940\\u091c\\u0940 \\u0915\\u0940 \\u0939\\u093f\\u0902\\u0917\\u094d\\u0932\\u093f\\u0936 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u091a\\u0932\\u093e]",
+      "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[thermo ki video chala do]",
+      "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://[invalid/watch?v=JAvi2K_DbbI]",
+      "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://youtube.com:444/watch?v=JAvi2K_DbbI]",
+      "tests/test_optimization_repairs.py::test_document_stops_extracting_pages_when_preview_is_full",
+      "tests/test_optimization_repairs.py::test_failed_csv_selection_never_reimports_previous_file",
+      "tests/test_optimization_repairs.py::test_contacts_remain_readable_during_network_sync",
+      "tests/test_optimization_repairs.py::test_browser_initialization_failure_is_immediate_and_closes_unsubmitted_task",
+      "tests/test_optimization_repairs.py::test_search_cache_is_bounded_and_result_mutations_are_isolated",
+      "tests/test_optimization_repairs.py::test_browser_search_looks_past_irrelevant_early_results",
+      "tests/test_optimization_repairs.py::test_same_contact_phone_format_from_two_sources_is_not_ambiguous",
+      "tests/test_optimization_repairs.py::test_uploading_csv_clears_previous_document_context",
+      "tests/test_optimization_repairs.py::test_ai_unavailable_keeps_real_extracted_text",
+      "tests/test_optimization_repairs.py::test_expired_cache_entries_are_cleaned_on_new_queries",
+      "tests/test_optimization_repairs.py::test_cached_live_command_restores_state_without_executing_again",
+      "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New\\n]",
+      "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New,123,extra\\n]",
+      "tests/test_optimization_repairs.py::test_document_changed_during_extraction_is_rejected",
+      "tests/test_optimization_repairs.py::test_concurrent_browser_requests_share_one_initialized_loop"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_explicit_app_list_keeps_unknown_middle_target_and_stops",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.019801399999892055,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_explicit_app_list_keeps_unknown_middle_target_and_stops",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.25404330000003483,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_explicit_app_list_keeps_unknown_middle_target_and_stops",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003819999999450374,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_quoted_message_is_not_an_app_list",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011236999999937325,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_quoted_message_is_not_an_app_list",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008320999999114065,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_quoted_message_is_not_an_app_list",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032180000005155307,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_ollama_invalidation_clears_cached_health",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015270999999756896,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_ollama_invalidation_clears_cached_health",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0012219000000186497,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_ollama_invalidation_clears_cached_health",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003754000000526503,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_hinglish_whatsapp_read_keeps_current_tool_contract",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010043999999425068,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_hinglish_whatsapp_read_keeps_current_tool_contract",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005126199999949677,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_continuation.py::test_hinglish_whatsapp_read_keeps_current_tool_contract",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004672000000027765,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_registry_has_73_unique_public_names",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009850000000142245,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_registry_has_73_unique_public_names",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00016900000002806337,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_registry_has_73_unique_public_names",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024970000004032045,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[open_app]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001345099999980448,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[open_app]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0036321999999699983,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[open_app]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004512000000431726,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[web_search]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015786000000161948,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[web_search]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.19339370000000145,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[web_search]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002918999999792504,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[fetch_webpage]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010287000000062108,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[fetch_webpage]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014034999999921638,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[fetch_webpage]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027890000001207227,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[weather_report]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009403999999904045,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[weather_report]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007715800000028139,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[weather_report]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027899999997771374,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_settings]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009407999999666572,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_settings]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01618699999994533,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_settings]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036649999992732774,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_control]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001226000000087879,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_control]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.017444399999931193,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[computer_control]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034110000001419394,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_controller]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013744999999971697,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_controller]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0669082999999091,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_controller]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002829999999676147,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[browser_control]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010029999999687789,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[browser_control]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.028059399999960988,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[browser_control]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003673999999591615,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[code_helper]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012964000000010856,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[code_helper]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04410429999995813,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[code_helper]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00048230000004423346,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[dev_agent]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012298999999984517,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[dev_agent]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02792850000003,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[dev_agent]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002633999999943626,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[reminder]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000908000000094944,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[reminder]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.019505799999933515,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[reminder]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026800000000548607,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_chat]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010583000000679021,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_chat]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004675799999972696,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_chat]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028069999996205297,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_processor]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000926599999957034,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_processor]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04055740000001151,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[file_processor]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038180000001375447,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[study_document]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009958000000551692,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[study_document]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01470700000004399,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[study_document]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003763999999364387,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[contact_directory]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014372000000548724,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[contact_directory]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.06076569999993353,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[contact_directory]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003000000000383807,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[youtube_video]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001063399999907233,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[youtube_video]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.053793400000017755,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[youtube_video]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002901000000292697,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[desktop_control]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009346000000505228,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[desktop_control]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03604080000002341,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[desktop_control]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028090000000702275,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[game_updater]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010084000000460946,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[game_updater]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04578130000004421,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[game_updater]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002705000000560176,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[flight_finder]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008956000000353015,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[flight_finder]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03875249999998687,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[flight_finder]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002612999999200838,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[chrome_profile]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016871999999921172,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[chrome_profile]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014385400000037407,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[chrome_profile]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027000000000043656,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010228000001006876,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.032919300000003204,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002951999999822874,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000983199999950557,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.015277699999955985,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002918999999792504,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_search_contact]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009268999999676453,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_search_contact]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014056700000082856,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_search_contact]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030720000006567716,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open_chat]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011621999999533728,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open_chat]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.013890699999933531,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_open_chat]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032499999997526174,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_send_message]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011319999999841457,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_send_message]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.07603050000000167,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_send_message]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0007388999999875523,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_reply]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011316999999735344,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_reply]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.018605100000058883,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_reply]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004314000000249507,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_voice_call]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011950000000524597,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_voice_call]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01954560000001493,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_voice_call]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004144000000678716,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_video_call]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001212499999951433,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_video_call]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.022662800000034622,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_video_call]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0008277999999108943,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_read_messages]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004025999999953456,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_read_messages]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02510610000001634,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[whatsapp_read_messages]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005010000000993386,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_message]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009977999999364329,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_message]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.017853000000059183,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_message]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026879999995799153,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[telegram]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009187000000565604,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[telegram]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.021051100000022416,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[telegram]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033449999989443313,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010552999999617896,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.044381599999951504,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003754999999046049,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_startup]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0028706999999030813,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_startup]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0281975999999986,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_startup]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003076000000419299,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[college_mode]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010316999999986365,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[college_mode]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03735729999993964,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[college_mode]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005535999999892738,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[camera_control]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0021010000000387663,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[camera_control]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.054638400000044385,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[camera_control]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003139000000373926,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[assistant_access]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016857000000527478,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[assistant_access]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03476320000004307,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[assistant_access]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003431000000091444,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_connect_voice]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011050000000523141,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_connect_voice]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.031630100000029415,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_connect_voice]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000557200000002922,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_disconnect_voice]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002438000000097418,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_disconnect_voice]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.017848999999955595,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_disconnect_voice]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003027999999858366,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_mute]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009648000000197499,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_mute]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01631930000007742,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_mute]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002594999999701031,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_unmute]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001118900000051326,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_unmute]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01768420000007609,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[discord_unmute]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00043949999997039413,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mic_control]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012073999999984153,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mic_control]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0230544999999438,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mic_control]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003045999999358173,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[system_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0017647000000806656,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[system_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01712770000006003,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[system_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002554999999802021,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[cpu_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00138830000003054,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[cpu_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.013902700000016921,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[cpu_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025490000007266644,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[memory_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012919000000692904,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[memory_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.018674899999950867,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[memory_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00048419999995985563,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[gpu_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011706000000231143,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[gpu_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.018378800000050433,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[gpu_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002931999999873369,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[battery_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011357000000771222,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[battery_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.018921499999919433,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[battery_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031490000003486784,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[disk_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013969000000315646,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[disk_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.017642000000023472,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[disk_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00044740000009824143,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[network_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010347999999567037,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[network_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.015935600000034356,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[network_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004502000000456974,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[process_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010700999999926353,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[process_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01629000000002634,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[process_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002974000000222077,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[installed_apps_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012523000000328466,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[installed_apps_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01658939999992981,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[installed_apps_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0009939999999915017,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[active_windows_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002148299999930714,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[active_windows_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.024918999999954394,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[active_windows_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003023000000439424,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[audio_devices_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001272700000072291,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[audio_devices_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.019324699999970107,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[audio_devices_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031409999996867555,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[filesystem_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001630800000043564,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[filesystem_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.018835299999977906,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[filesystem_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005051000000548811,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[create_script]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001095500000019456,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[create_script]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.038821800000050644,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[create_script]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031019999994441605,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[run_script]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012720999999373817,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[run_script]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01572929999997541,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[run_script]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002631999999493928,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_service_control]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009841999999480322,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_service_control]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.021223400000053516,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_service_control]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003019000000676897,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_system_controller]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010673000000451793,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_system_controller]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03605210000000625,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[windows_system_controller]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028720000000248547,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[capability_info]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012330000000702057,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[capability_info]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01978170000006685,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[capability_info]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027710000006209157,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[service_discovery]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013710000000628497,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[service_discovery]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03604660000007698,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[service_discovery]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026830000001609733,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_notifications]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010313999999880252,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_notifications]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.022605900000030488,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_notifications]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028459999998631247,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[make_call]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011429999999563734,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[make_call]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.037335299999995186,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[make_call]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029489999997167615,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_call_log]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010333999999829757,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_call_log]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.015473600000063925,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_call_log]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027650000004086905,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_sms]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009314999999787688,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_sms]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.015181600000005346,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[send_sms]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036920000002282904,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_sms]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015872000000172193,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_sms]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.019545500000049287,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[read_sms]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002835999999888372,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_action]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000988399999982903,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_action]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03432180000004337,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[social_action]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004316000000699205,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mobile_gateway]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010126000000809654,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mobile_gateway]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04322290000004614,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[mobile_gateway]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003100000000131331,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[unified_connection_status]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0017973999999867374,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[unified_connection_status]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014935599999944316,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[unified_connection_status]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002766000000065105,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[visual_agent]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010116999999354448,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[visual_agent]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03462849999993978,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[visual_agent]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027529999999842403,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[workflow_engine]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010694000000057713,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[workflow_engine]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014258199999972021,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[workflow_engine]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002607000000125481,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[macro_executor]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012791000000333952,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[macro_executor]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014971400000035828,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[macro_executor]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003100999999787746,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[notes_manager]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009172000000035041,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[notes_manager]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03955710000002455,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[notes_manager]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002712000000428816,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[personal_profile]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012248999998973886,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[personal_profile]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01968150000004698,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[personal_profile]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029549999999289867,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[model_3d]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009193000000777829,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[model_3d]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.016544500000009066,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_registry.py::test_handler_and_schema_resolve[model_3d]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002738000000590546,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.013719600000058563,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0076311999999916225,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029869999991660734,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003908400000000256,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006197799999995368,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032380000004650356,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.020582600000011553,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006064899999955742,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030209999999897263,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003958299999908377,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004816399999981513,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006209000000581,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00352999999995518,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00470159999997577,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000269599999910497,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004339500000014596,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004814900000042144,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003834000000324522,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-Requested; completion not established-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004412500000057662,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-Requested; completion not established-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004693900000006579,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-Requested; completion not established-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003080000000181826,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004052600000022721,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007965899999931025,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028870000005554175,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003712600000085331,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00782389999994848,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002906999999368054,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004021999999963555,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007741099999975631,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028279999992264493,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003623199999992721,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.008898799999997209,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028269999995700346,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00347969999995712,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.024131300000021838,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029810000000907166,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003706500000021151,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00872720000006666,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031599999999798456,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-Requested; completion not established-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003902499999981046,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-Requested; completion not established-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00763629999994464,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-Requested; completion not established-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002973000000565662,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003366300000038791,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007191700000021228,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026230000003124587,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010134999999991123,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.036361200000101235,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026560000003428286,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0033161999999720138,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03779339999994136,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026630000002114684,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009761000000025888,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00024479999990489887,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021190000006754417,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005869999999958964,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002410000000054424,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021359999993819656,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006047000000535263,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002234400000020287,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002341000000569693,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0033464000000549277,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.027573399999937465,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002769000000171218,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004662099999904967,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005632300000002033,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027280000006157934,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0034593999999970038,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004943000000025677,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002743000000009488,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0038435999999819614,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004498200000057295,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003144999999449283,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003374099999973623,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006925600000045051,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00040820000003805035,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003437800000028801,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0041668000000072425,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003255000000308428,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008695000000216169,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0019684999999753927,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000226199999929122,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0031615999999985434,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.030960499999991953,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027330000000347354,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006473000000823959,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.014241400000059912,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002570000000332584,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_permission_revocation_blocks_next_dispatch",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008730999999215783,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_permission_revocation_blocks_next_dispatch",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0009798000000955653,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_permission_revocation_blocks_next_dispatch",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002251000000796921,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_tool_result_object_failure_stays_failed",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006024000000479646,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_tool_result_object_failure_stays_failed",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0010194999999839638,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_tool_result_object_failure_stays_failed",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002084000000195374,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_cancellation_is_a_result",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006133999999065054,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_cancellation_is_a_result",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002234899999962181,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_cancellation_is_a_result",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002524999999877764,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_repeated_dispatch_resource_measurement",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006097000000409025,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_repeated_dispatch_resource_measurement",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.07813720000001467,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_repeated_dispatch_resource_measurement",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026260000004185713,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_safe_retry_exhaustion",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0034822000000076514,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_safe_retry_exhaustion",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.0126706999999442,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_safe_retry_exhaustion",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004432000000633707,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_cancel_during_handler",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0035518000000820393,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_cancel_during_handler",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.036158000000000357,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_cancel_during_handler",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036040000009052164,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_malformed_verifier_cannot_confirm_success",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000838400000020556,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_malformed_verifier_cannot_confirm_success",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0019796000000269487,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_malformed_verifier_cannot_confirm_success",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036940000006779883,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_dispatch_does_not_log_private_arguments",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009504999999307984,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_dispatch_does_not_log_private_arguments",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0013913000000229658,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_dispatch_does_not_log_private_arguments",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002583000000413449,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[22-10-False-False]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011345000000346772,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[22-10-False-False]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.058415399999944384,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[22-10-False-False]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033519999999498395,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-99-False-False]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010614000000259693,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-99-False-False]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00270860000000539,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-99-False-False]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003680999999460255,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-True-False]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012242000000242115,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-True-False]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002803900000003523,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-True-False]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026050000008126517,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-False-True]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0018539000000146189,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-False-True]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0029614000000037777,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_open_app_requires_foreground_owned_window[7-10-False-True]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031799999999293505,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_running_app_cannot_claim_opened_when_os_rejects_focus",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013218000000279062,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_running_app_cannot_claim_opened_when_os_rejects_focus",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001280899999983376,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_running_app_cannot_claim_opened_when_os_rejects_focus",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003815000000031432,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_actual_qt_webchannel_executes_each_chat_input_once",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001013899999975365,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_actual_qt_webchannel_executes_each_chat_input_once",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 13.22453930000006,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_actual_qt_webchannel_executes_each_chat_input_once",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033439999992879166,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_dashboard_displays_message_html_as_literal_text_and_bounds_history",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001147400000036214,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_dashboard_displays_message_html_as_literal_text_and_bounds_history",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.8444785000001502,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_dashboard_displays_message_html_as_literal_text_and_bounds_history",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00047840000001997396,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_holographic_memory_stats_use_saved_data_without_legacy_labels",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.020270500000151515,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_holographic_memory_stats_use_saved_data_without_legacy_labels",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.16664409999998497,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_holographic_memory_stats_use_saved_data_without_legacy_labels",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030639999999948486,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_app_tool_does_not_promote_unverified_launch_to_verified",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012636000001293723,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_app_tool_does_not_promote_unverified_launch_to_verified",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0028294999999616266,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_app_tool_does_not_promote_unverified_launch_to_verified",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003209999999853608,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_structured_desktop_launch_retains_actual_verification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009465000000545842,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_structured_desktop_launch_retains_actual_verification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006761999998161627,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_dashboard_acceptance.py::test_structured_desktop_launch_retains_actual_verification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026989999992110825,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_app_close_command_counts",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011164000000007945,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_app_close_command_counts",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.8370046999998522,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_app_close_command_counts",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002620000000206346,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_deterministic_command_counts",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001147899999978108,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_deterministic_command_counts",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0034535000002051675,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_deterministic_command_counts",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038209999979699205,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_whatsapp_call_command_counts",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010221000000001368,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_whatsapp_call_command_counts",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003219799999897077,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_single_execution_guarantee.py::TestSingleExecutionGuarantee::test_whatsapp_call_command_counts",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002603000000362954,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\n]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004442500000095606,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\n]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.016304400000080932,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\n]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00042740000003504974,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004397599999947488,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.017095500000095853,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041910000004463654,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\nthermo,5\\n]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00427969999986999,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\nthermo,5\\n]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01692389999993793,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_invalid_csv_preserves_existing_directory[topic,count\\nthermo,5\\n]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003740999998171901,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_google_contact_without_name_keeps_phone",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0046687999999903695,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_google_contact_without_name_keeps_phone",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01712879999990946,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_google_contact_without_name_keeps_phone",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031039999998938583,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_incomplete_export_preserves_existing_directory",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.005028399999901012,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_incomplete_export_preserves_existing_directory",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03518100000019331,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_incomplete_export_preserves_existing_directory",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041020000003300083,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_valid_export_commits_contacts_and_scope_together",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0038670000001275184,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_valid_export_commits_contacts_and_scope_together",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01643770000009681,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_valid_export_commits_contacts_and_scope_together",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003991999999470863,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_full_document_with_whitespace_is_not_marked_partial",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0042129999999360734,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_full_document_with_whitespace_is_not_marked_partial",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0028560999999172054,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_full_document_with_whitespace_is_not_marked_partial",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026479999996809056,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_specific_question_does_not_replace_whole_document_plan",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.005778099999815822,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_specific_question_does_not_replace_whole_document_plan",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0037230999998882908,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_specific_question_does_not_replace_whole_document_plan",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002549999999246211,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938 PDF \\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0938\\u092e\\u091d\\u093e\\u0913-analyze]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0071625000000494765,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938 PDF \\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0938\\u092e\\u091d\\u093e\\u0913-analyze]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0008518999998159416,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938 PDF \\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0938\\u092e\\u091d\\u093e\\u0913-analyze]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026260000004185713,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u093e \\u092a\\u094d\\u0932\\u093e\\u0928 \\u092c\\u0928\\u093e\\u0913-plan]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009581000001617213,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u093e \\u092a\\u094d\\u0932\\u093e\\u0928 \\u092c\\u0928\\u093e\\u0913-plan]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00030579999997826235,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u093e \\u092a\\u094d\\u0932\\u093e\\u0928 \\u092c\\u0928\\u093e\\u0913-plan]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003569000000425149,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0915\\u0947 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u0922\\u0942\\u0902\\u0922\\u094b-resources]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014186000000790955,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0915\\u0947 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u0922\\u0942\\u0902\\u0922\\u094b-resources]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002220000001216249,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_hindi_document_followup_uses_shared_attachment[\\u0907\\u0938\\u0915\\u0947 \\u091f\\u0949\\u092a\\u093f\\u0915\\u094d\\u0938 \\u0915\\u0947 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u0922\\u0942\\u0902\\u0922\\u094b-resources]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032129999999597203,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[\\u0925\\u0930\\u094d\\u092e\\u094b \\u0914\\u0930 \\u0915\\u0947\\u091f\\u0940\\u091c\\u0940 \\u0915\\u0940 \\u0939\\u093f\\u0902\\u0917\\u094d\\u0932\\u093f\\u0936 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u091a\\u0932\\u093e]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015165999998316693,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[\\u0925\\u0930\\u094d\\u092e\\u094b \\u0914\\u0930 \\u0915\\u0947\\u091f\\u0940\\u091c\\u0940 \\u0915\\u0940 \\u0939\\u093f\\u0902\\u0917\\u094d\\u0932\\u093f\\u0936 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u091a\\u0932\\u093e]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002087200000005396,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[\\u0925\\u0930\\u094d\\u092e\\u094b \\u0914\\u0930 \\u0915\\u0947\\u091f\\u0940\\u091c\\u0940 \\u0915\\u0940 \\u0939\\u093f\\u0902\\u0917\\u094d\\u0932\\u093f\\u0936 \\u0935\\u0940\\u0921\\u093f\\u092f\\u094b \\u091a\\u0932\\u093e]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023960000021361338,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[thermo ki video chala do]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009997999998176965,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[thermo ki video chala do]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002610000001368462,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_spoken_video_request_preserves_both_academic_topics[thermo ki video chala do]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034110000001419394,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://[invalid/watch?v=JAvi2K_DbbI]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009399000000485103,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://[invalid/watch?v=JAvi2K_DbbI]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0001724999999623833,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://[invalid/watch?v=JAvi2K_DbbI]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021779999997306732,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://youtube.com:444/watch?v=JAvi2K_DbbI]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008673999998336512,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://youtube.com:444/watch?v=JAvi2K_DbbI]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00020130000007156923,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_or_nonstandard_video_urls_are_rejected_without_crash[https://youtube.com:444/watch?v=JAvi2K_DbbI]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022730000000592554,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_document_stops_extracting_pages_when_preview_is_full",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003868000000011307,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_document_stops_extracting_pages_when_preview_is_full",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.19317819999992025,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_document_stops_extracting_pages_when_preview_is_full",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034219999997731065,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_failed_csv_selection_never_reimports_previous_file",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003698700000086319,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_failed_csv_selection_never_reimports_previous_file",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00152909999997064,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_failed_csv_selection_never_reimports_previous_file",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002801000000545173,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_contacts_remain_readable_during_network_sync",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004214700000147786,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_contacts_remain_readable_during_network_sync",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.017713599999979124,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_contacts_remain_readable_during_network_sync",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003059999999095453,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_browser_initialization_failure_is_immediate_and_closes_unsubmitted_task",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009637999999085878,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_browser_initialization_failure_is_immediate_and_closes_unsubmitted_task",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00271470000006957,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_browser_initialization_failure_is_immediate_and_closes_unsubmitted_task",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028699999984382885,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_search_cache_is_bounded_and_result_mutations_are_isolated",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009617000000616827,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_search_cache_is_bounded_and_result_mutations_are_isolated",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.009921899999881134,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_search_cache_is_bounded_and_result_mutations_are_isolated",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003257999999277672,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_browser_search_looks_past_irrelevant_early_results",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008702000000084809,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_browser_search_looks_past_irrelevant_early_results",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007911300000159827,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_browser_search_looks_past_irrelevant_early_results",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002866999998332176,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_same_contact_phone_format_from_two_sources_is_not_ambiguous",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0035590999998476036,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_same_contact_phone_format_from_two_sources_is_not_ambiguous",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03370940000013434,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_same_contact_phone_format_from_two_sources_is_not_ambiguous",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00045600000021295273,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_uploading_csv_clears_previous_document_context",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003998400000000402,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_uploading_csv_clears_previous_document_context",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001465399999915462,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_uploading_csv_clears_previous_document_context",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002644999999574793,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_ai_unavailable_keeps_real_extracted_text",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004404999999906067,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_ai_unavailable_keeps_real_extracted_text",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.011087600000109887,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_ai_unavailable_keeps_real_extracted_text",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031869999997979903,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_expired_cache_entries_are_cleaned_on_new_queries",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009032000000388507,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_expired_cache_entries_are_cleaned_on_new_queries",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0007048999998460204,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_expired_cache_entries_are_cleaned_on_new_queries",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024600000006103073,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_cached_live_command_restores_state_without_executing_again",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008944000001065433,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_cached_live_command_restores_state_without_executing_again",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 3.163195999999971,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_cached_live_command_restores_state_without_executing_again",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005329999999048596,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New\\n]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.012847299999975803,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New\\n]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.021410800000012387,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New\\n]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005701000000044587,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New,123,extra\\n]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.007195500000079846,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New,123,extra\\n]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02867530000003171,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_malformed_csv_rows_do_not_replace_contacts[New,123,extra\\n]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00040310000008503266,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_document_changed_during_extraction_is_rejected",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.005261399999881178,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_document_changed_during_extraction_is_rejected",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004073399999924732,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_document_changed_during_extraction_is_rejected",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003089000001637032,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_concurrent_browser_requests_share_one_initialized_loop",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008926000000428758,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_concurrent_browser_requests_share_one_initialized_loop",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03394820000016807,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_optimization_repairs.py::test_concurrent_browser_requests_share_one_initialized_loop",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005889999999908468,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  },
+  "registry": {
+    "open_app": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.open_app.open_app"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "app_name": {
+            "type": "STRING",
+            "description": "Application or web service name"
+          }
+        },
+        "required": [
+          "app_name"
+        ]
+      }
+    },
+    "web_search": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.web_search.web_search_tool"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING",
+            "description": "Search query string"
+          },
+          "num_results": {
+            "type": "INTEGER",
+            "description": "Number of results to retrieve (1-10)"
+          },
+          "fetch_page": {
+            "type": "BOOLEAN",
+            "description": "Set to true to extract top webpage text content"
+          },
+          "browser": {
+            "type": "STRING",
+            "description": "Optional browser preference scope: chrome, edge, firefox, or brave"
+          },
+          "search_engine": {
+            "type": "STRING",
+            "description": "Optional engine or custom search engine identifier"
+          },
+          "action": {
+            "type": "STRING",
+            "description": "Optional: search, show_search_preferences, set_search_preference, reset_browser_search, add_search_engine, update_search_engine, remove_search_engine"
+          },
+          "scope": {
+            "type": "STRING",
+            "description": "global or browser, for preference changes"
+          },
+          "search_url": {
+            "type": "STRING",
+            "description": "HTTPS template URL containing exactly one {query} placeholder"
+          },
+          "display_name": {
+            "type": "STRING",
+            "description": "Display name for a custom search engine"
+          },
+          "enabled": {
+            "type": "BOOLEAN",
+            "description": "Enable or disable a custom search engine"
+          },
+          "browsers": {
+            "type": "ARRAY",
+            "items": {
+              "type": "STRING"
+            },
+            "description": "Optional browser restrictions for a custom engine"
+          },
+          "preferred_provider": {
+            "type": "STRING",
+            "description": "Optional preferred provider: any, google, serper, brave, duckduckgo, or bing"
+          },
+          "enabled_providers": {
+            "type": "ARRAY",
+            "items": {
+              "type": "STRING"
+            },
+            "description": "Optional browser-specific provider allowlist"
+          },
+          "fallback": {
+            "type": "BOOLEAN",
+            "description": "Enable provider and browser fallback"
+          },
+          "result_limit": {
+            "type": "INTEGER",
+            "description": "Default result count from 1 to 10"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    "fetch_webpage": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.fetch_webpage.fetch_webpage"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "url": {
+            "type": "STRING",
+            "description": "Full webpage URL to fetch"
+          },
+          "max_chars": {
+            "type": "INTEGER",
+            "description": "Maximum characters to extract (default 4000)"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    "weather_report": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.weather_report.weather_action"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "city": {
+            "type": "STRING",
+            "description": "City name"
+          }
+        },
+        "required": [
+          "city"
+        ]
+      }
+    },
+    "computer_settings": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.computer_settings.computer_settings"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "description": {
+            "type": "STRING"
+          },
+          "value": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "computer_control": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.computer_control.computer_control"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    "file_controller": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.file_controller.file_controller"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    "browser_control": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.browser_control.browser_control"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    "code_helper": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.code_helper.code_helper"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    "dev_agent": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.dev_agent.dev_agent"
+      ],
+      "risk": "HIGH",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "description": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "description"
+        ]
+      }
+    },
+    "reminder": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.reminder.reminder"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "date": {
+            "type": "STRING"
+          },
+          "time": {
+            "type": "STRING"
+          },
+          "message": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "social_chat": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.social_chat.social_chat"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "platform": {
+            "type": "STRING"
+          },
+          "action": {
+            "type": "STRING"
+          },
+          "recipient": {
+            "type": "STRING"
+          },
+          "message_text": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "platform",
+          "action"
+        ]
+      }
+    },
+    "file_processor": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.file_processor.file_processor"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "file_path": {
+            "type": "STRING"
+          },
+          "action": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "study_document": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "core.study_documents.study_document"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "file_path": {
+            "type": "STRING"
+          },
+          "query": {
+            "type": "STRING"
+          },
+          "action": {
+            "type": "STRING"
+          }
+        }
+      }
+    },
+    "contact_directory": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.contact_directory.contact_directory"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "file_path": {
+            "type": "STRING"
+          }
+        }
+      }
+    },
+    "youtube_video": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.youtube_video.youtube_video"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "query": {
+            "type": "STRING"
+          },
+          "url": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "desktop_control": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.desktop.desktop_control"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    "game_updater": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.game_updater.game_updater"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "flight_finder": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.flight_finder.flight_finder"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "origin": {
+            "type": "STRING"
+          },
+          "destination": {
+            "type": "STRING"
+          },
+          "date": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "origin",
+          "destination",
+          "date"
+        ]
+      }
+    },
+    "chrome_profile": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.chrome_profile.chrome_profile"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "profile_name": {
+            "type": "STRING"
+          },
+          "url": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "whatsapp": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.whatsapp.whatsapp"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "contact": {
+            "type": "STRING"
+          },
+          "message": {
+            "type": "STRING"
+          },
+          "recipient": {
+            "type": "STRING"
+          },
+          "receiver": {
+            "type": "STRING"
+          },
+          "message_text": {
+            "type": "STRING"
+          },
+          "call_type": {
+            "type": "STRING"
+          },
+          "mode": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "whatsapp_open": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.whatsapp.whatsapp_open_tool"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "whatsapp_search_contact": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.whatsapp.whatsapp_search_contact_tool"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "contact": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "whatsapp_open_chat": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.whatsapp.whatsapp_open_chat_tool"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "contact": {
+            "type": "STRING"
+          },
+          "recipient": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "whatsapp_send_message": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.whatsapp.whatsapp_send_message_tool",
+        "actions.whatsapp_automation.parse_whatsapp_command"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "contact": {
+            "type": "STRING"
+          },
+          "message": {
+            "type": "STRING"
+          },
+          "force_send": {
+            "type": "BOOLEAN",
+            "description": "True only after the user authorizes this exact message"
+          }
+        },
+        "required": [
+          "contact",
+          "message"
+        ]
+      }
+    },
+    "whatsapp_reply": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.whatsapp.whatsapp_reply_tool"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "contact": {
+            "type": "STRING"
+          },
+          "message": {
+            "type": "STRING"
+          },
+          "force_send": {
+            "type": "BOOLEAN",
+            "description": "True only after the user authorizes this exact reply"
+          }
+        },
+        "required": [
+          "contact",
+          "message"
+        ]
+      }
+    },
+    "whatsapp_voice_call": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.whatsapp.whatsapp_voice_call_tool",
+        "actions.whatsapp_automation.parse_whatsapp_command"
+      ],
+      "risk": "HIGH",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "contact": {
+            "type": "STRING"
+          },
+          "confirm_call": {
+            "type": "BOOLEAN",
+            "description": "True only after user authorization; the security gate still applies"
+          }
+        },
+        "required": [
+          "contact"
+        ]
+      }
+    },
+    "whatsapp_video_call": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.whatsapp.whatsapp_video_call_tool",
+        "actions.whatsapp_automation.parse_whatsapp_command"
+      ],
+      "risk": "HIGH",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "contact": {
+            "type": "STRING"
+          },
+          "confirm_call": {
+            "type": "BOOLEAN",
+            "description": "True only after user authorization; the security gate still applies"
+          }
+        },
+        "required": [
+          "contact"
+        ]
+      }
+    },
+    "whatsapp_read_messages": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.whatsapp.whatsapp_read_messages_tool"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "contact": {
+            "type": "STRING"
+          },
+          "unread_only": {
+            "type": "BOOLEAN"
+          }
+        },
+        "required": []
+      }
+    },
+    "send_message": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.send_message.send_message"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "receiver": {
+            "type": "STRING",
+            "description": "Recipient contact name"
+          },
+          "message_text": {
+            "type": "STRING",
+            "description": "The message to send"
+          },
+          "platform": {
+            "type": "STRING",
+            "description": "Platform: WhatsApp, Telegram, etc."
+          }
+        },
+        "required": [
+          "receiver",
+          "message_text"
+        ]
+      }
+    },
+    "telegram": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.telegram.telegram"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "message": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "discord": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.discord.discord"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "target": {
+            "type": "STRING"
+          },
+          "message": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "windows_startup": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.windows_startup.windows_startup"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "'enable' | 'disable' | 'status'"
+          }
+        },
+        "required": []
+      }
+    },
+    "college_mode": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.college_mode.college_mode"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "schedule | assignments | add_assignment | summarize_notes | generate_flashcards"
+          },
+          "day": {
+            "type": "STRING"
+          },
+          "query": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "camera_control": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.camera_control.camera_control"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "on | off | status | analyze"
+          },
+          "query": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "assistant_access": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.assistant_access.assistant_access"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "discord_connect_voice": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.discord_automation.discord_provider"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "channel": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "discord_disconnect_voice": {
+      "signature": "(*a, **kw)",
+      "targets": [
+        "actions.discord_automation.discord_provider"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "discord_mute": {
+      "signature": "(*a, **kw)",
+      "targets": [
+        "actions.discord_automation.discord_provider"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "discord_unmute": {
+      "signature": "(*a, **kw)",
+      "targets": [
+        "actions.discord_automation.discord_provider"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "mic_control": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.mic_control.handle_mic_command"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "system_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "cpu_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "memory_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "gpu_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "battery_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "disk_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "network_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "process_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "installed_apps_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "active_windows_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "audio_devices_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "filesystem_info": {
+      "signature": "(parameters=None, **kw)",
+      "targets": [
+        "actions.system_telemetry.execute_system_telemetry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "query": {
+            "type": "STRING"
+          },
+          "app_name": {
+            "type": "STRING"
+          },
+          "folder": {
+            "type": "STRING"
+          }
+        },
+        "required": []
+      }
+    },
+    "create_script": {
+      "signature": "(params)",
+      "targets": [
+        "actions.script_executor.create_script"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "content": {
+            "type": "STRING"
+          },
+          "script_type": {
+            "type": "STRING"
+          },
+          "filename": {
+            "type": "STRING"
+          },
+          "directory": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "content",
+          "script_type"
+        ]
+      }
+    },
+    "run_script": {
+      "signature": "(params)",
+      "targets": [
+        "actions.script_executor.run_script"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "file_path": {
+            "type": "STRING"
+          },
+          "args": {
+            "type": "STRING"
+          },
+          "timeout": {
+            "type": "INTEGER"
+          },
+          "elevated": {
+            "type": "BOOLEAN"
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      }
+    },
+    "windows_service_control": {
+      "signature": "(params)",
+      "targets": [
+        "actions.windows_services.list_services",
+        "actions.windows_services.get_service_status",
+        "actions.windows_services.start_service",
+        "actions.windows_services.stop_service",
+        "actions.windows_services.restart_service"
+      ],
+      "risk": "HIGH",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING"
+          },
+          "service_name": {
+            "type": "STRING"
+          },
+          "elevated": {
+            "type": "BOOLEAN"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    "windows_system_controller": {
+      "signature": "(params)",
+      "targets": [
+        "actions.windows_system_controller.execute_system_capability"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "capability": {
+            "type": "STRING"
+          },
+          "args": {
+            "type": "OBJECT"
+          }
+        },
+        "required": [
+          "capability"
+        ]
+      }
+    },
+    "capability_info": {
+      "signature": "(params)",
+      "targets": [
+        "core.capability_discovery.capability_registry"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "service_discovery": {
+      "signature": "(params=None)",
+      "targets": [
+        "actions.service_discovery.discover_communication_services"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "read_notifications": {
+      "signature": "(params=None)",
+      "targets": [
+        "actions.notification_engine.read_aggregated_notifications"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "only_important": {
+            "type": "BOOLEAN",
+            "description": "Filter high and medium priority notifications only"
+          }
+        },
+        "required": []
+      }
+    },
+    "make_call": {
+      "signature": "(params)",
+      "targets": [
+        "actions.universal_calls_sms.make_call"
+      ],
+      "risk": "HIGH",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "recipient": {
+            "type": "STRING",
+            "description": "Contact name or phone number"
+          },
+          "call_type": {
+            "type": "STRING",
+            "description": "voice or video"
+          },
+          "confirm_call": {
+            "type": "BOOLEAN",
+            "description": "Set to true after user confirmation"
+          }
+        },
+        "required": [
+          "recipient"
+        ]
+      }
+    },
+    "read_call_log": {
+      "signature": "(params=None)",
+      "targets": [
+        "actions.universal_calls_sms.read_call_log"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "send_sms": {
+      "signature": "(params)",
+      "targets": [
+        "actions.universal_calls_sms.send_sms_message"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "recipient": {
+            "type": "STRING",
+            "description": "Contact name or phone number"
+          },
+          "message_text": {
+            "type": "STRING",
+            "description": "SMS text content"
+          }
+        },
+        "required": [
+          "recipient",
+          "message_text"
+        ]
+      }
+    },
+    "read_sms": {
+      "signature": "(params=None)",
+      "targets": [
+        "actions.universal_calls_sms.read_sms_messages"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "social_action": {
+      "signature": "(params)",
+      "targets": [
+        "actions.social_actions.execute_social_action"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "platform": {
+            "type": "STRING",
+            "description": "Target social platform"
+          },
+          "action": {
+            "type": "STRING",
+            "description": "like, comment, share, follow, play_media, pause_media"
+          },
+          "target": {
+            "type": "STRING",
+            "description": "Target profile, post, or media"
+          },
+          "content": {
+            "type": "STRING",
+            "description": "Optional comment or text content"
+          }
+        },
+        "required": [
+          "platform",
+          "action"
+        ]
+      }
+    },
+    "mobile_gateway": {
+      "signature": "(params)",
+      "targets": [
+        "actions.mobile_pc_gateway.handle_mobile_gateway_command"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "target_device": {
+            "type": "STRING",
+            "description": "android or pc"
+          },
+          "action": {
+            "type": "STRING",
+            "description": "Action name"
+          },
+          "payload": {
+            "type": "OBJECT",
+            "description": "Action parameters"
+          }
+        },
+        "required": [
+          "target_device",
+          "action"
+        ]
+      }
+    },
+    "unified_connection_status": {
+      "signature": "(params=None)",
+      "targets": [
+        "actions.mobile_pc_gateway.get_unified_connection_status"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {},
+        "required": []
+      }
+    },
+    "visual_agent": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.visual_agent.visual_agent"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "instruction": {
+            "type": "STRING",
+            "description": "Natural language visual task or inspection instruction"
+          },
+          "action": {
+            "type": "STRING",
+            "description": "Action type: click | double_click | right_click | type | hotkey | press | scroll | focus"
+          },
+          "target": {
+            "type": "STRING",
+            "description": "Target UI element name or description to interact with"
+          },
+          "text": {
+            "type": "STRING",
+            "description": "Text to type or key name to press"
+          }
+        },
+        "required": []
+      }
+    },
+    "workflow_engine": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "agent.workflow_engine.workflow_engine"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "Action: create | run | list | delete | cancel"
+          },
+          "name": {
+            "type": "STRING",
+            "description": "Workflow name"
+          },
+          "description": {
+            "type": "STRING",
+            "description": "Workflow description"
+          },
+          "steps": {
+            "type": "ARRAY",
+            "description": "List of step dicts with tool, description, parameters"
+          },
+          "tags": {
+            "type": "ARRAY",
+            "description": "Tags for categorization"
+          }
+        },
+        "required": []
+      }
+    },
+    "macro_executor": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "agent.macros.macro_executor"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "Action: run | create | list | delete"
+          },
+          "name": {
+            "type": "STRING",
+            "description": "Macro name (e.g. study_mode, coding_setup, morning_routine)"
+          },
+          "description": {
+            "type": "STRING",
+            "description": "Macro description"
+          },
+          "steps": {
+            "type": "ARRAY",
+            "description": "List of step dicts with tool, params, description"
+          },
+          "tags": {
+            "type": "ARRAY",
+            "description": "Tags for categorization"
+          }
+        },
+        "required": []
+      }
+    },
+    "notes_manager": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "memory.notes_manager.notes_manager_tool"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "Action: create | search | list | get | update | delete | recent"
+          },
+          "title": {
+            "type": "STRING",
+            "description": "Note title"
+          },
+          "content": {
+            "type": "STRING",
+            "description": "Note content / text"
+          },
+          "category": {
+            "type": "STRING",
+            "description": "Category: general | project | study | personal"
+          },
+          "query": {
+            "type": "STRING",
+            "description": "Search query"
+          },
+          "note_id": {
+            "type": "STRING",
+            "description": "Note ID for get/update/delete"
+          },
+          "tags": {
+            "type": "ARRAY",
+            "description": "Tags for the note"
+          }
+        },
+        "required": []
+      }
+    },
+    "personal_profile": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "memory.personal_profile.personal_profile_tool"
+      ],
+      "risk": "LOW",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "Action: set | get | summary | delete | clear"
+          },
+          "key": {
+            "type": "STRING",
+            "description": "Profile field name (e.g. name, nickname, hobbies, coding_preferences)"
+          },
+          "value": {
+            "type": "STRING",
+            "description": "Value to set for the field"
+          }
+        },
+        "required": []
+      }
+    },
+    "model_3d": {
+      "signature": "(*args, **kwargs)",
+      "targets": [
+        "actions.model_3d.model_3d"
+      ],
+      "risk": "MEDIUM",
+      "schema": {
+        "type": "OBJECT",
+        "properties": {
+          "action": {
+            "type": "STRING",
+            "description": "prepare | open | import"
+          },
+          "subject": {
+            "type": "STRING",
+            "description": "Exact object/person for model preparation"
+          },
+          "file_path": {
+            "type": "STRING",
+            "description": "User-specified local .glb path to import"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  },
+  "performance": {
+    "dispatch_count": 100,
+    "mean_ms": 0.7343579999906069,
+    "max_ms": 1.1984999999867796,
+    "allocated_growth_bytes": 12272,
+    "peak_bytes": 20096,
+    "remaining_tool_workers": []
+  }
+}

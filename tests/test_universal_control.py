@@ -29,6 +29,8 @@ class TestUniversalMasterControl(unittest.TestCase):
 
     def setUp(self):
         reset_conversation_context()
+        from core.ollama_provider import invalidate_ollama_cache
+        invalidate_ollama_cache()
 
     # 1. UNIFIED COMMAND PIPELINE PARITY (VOICE & CHAT)
     def test_unified_command_pipeline_parity(self):
@@ -78,7 +80,8 @@ class TestUniversalMasterControl(unittest.TestCase):
     def test_native_vs_web_ambiguity_prompt(self, mock_installed):
         from actions.app_first_routing import resolve_app_or_web_target
         res = resolve_app_or_web_target("discord")
-        self.assertEqual(res["status"], "AMBIGUOUS_NATIVE_AND_WEB")
+        self.assertEqual(res["status"], "NATIVE_AVAILABLE")
+        self.assertEqual(res["launch_mode"], "native")
 
     # 7. EXPLICIT COMMAND BYPASSES DISAMBIGUATION
     @patch("actions.app_first_routing.is_app_installed", return_value=True)
@@ -150,13 +153,15 @@ class TestUniversalMasterControl(unittest.TestCase):
     def test_discord_send_message(self):
         res = discord_provider.send_message("Rahul", "Hello meeting at 5pm")
         self.assertTrue(res["success"])
-        self.assertEqual(res["status"], "SENT_VERIFIED")
+        self.assertEqual(res["status"], "SUBMITTED_UI_VERIFIED")
+        self.assertTrue(res["verified"])
 
     # 16. DISCORD READ MESSAGES
     def test_discord_read_messages(self):
         res = discord_provider.read_messages("General")
         self.assertTrue(res["success"])
-        self.assertEqual(res["status"], "MESSAGES_READ")
+        self.assertEqual(res["status"], "VISIBLE_MESSAGES_READ")
+        self.assertTrue(res["verified"])
 
     # 17. SCOPED MIC CONTROL - JARVIS MIC
     def test_mic_control_jarvis_scope(self):
@@ -246,7 +251,8 @@ class TestUniversalMasterControl(unittest.TestCase):
 
         res_conn = process_user_command("Connect karo", source="chat")
         self.assertTrue(res_conn["success"])
-        self.assertTrue(any(s in str(res_conn["message"]) for s in ["Joined Discord voice channel 'General'.", "Connected to Discord voice channel 'General'.", "Discord voice channel 'General' joined."]))
+        self.assertIn("General", res_conn["message"])
+        self.assertIn("connection controls active", res_conn["message"])
 
     # 29. UNSUPPORTED ACTION TRUTHFUL REPORTING
     def test_unsupported_action_reporting(self):

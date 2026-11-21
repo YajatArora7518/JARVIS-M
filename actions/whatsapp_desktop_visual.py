@@ -79,6 +79,8 @@ class WhatsAppObservation:
     def click_line(self, line):
         import pyautogui
         import win32gui
+        from core.execution_control import execution_cancelled
+        if execution_cancelled(): raise RuntimeError('WhatsApp action cancelled before input.')
         if win32gui.GetForegroundWindow() != self.hwnd or win32gui.GetWindowRect(self.hwnd) != self.rect:
             raise RuntimeError("WhatsApp focus/layout changed; action stopped.")
         words = line["words"]
@@ -130,9 +132,14 @@ class WhatsAppObservation:
             crop = self.image.crop((min(w["x"] for w in words), min(w["y"] for w in words),
                 max(w["x"] + w["width"] for w in words), max(w["y"] + w["height"] for w in words)))
             pixels = np.asarray(crop.convert("L"))
-            text_pixels = pixels[pixels > 110]
-            if not len(text_pixels) or float(np.median(text_pixels)) > 195:
-                return None
+            background=float(np.median(pixels))
+            if background>180:
+                # Light theme: placeholders are grey; typed drafts are dark.
+                text_pixels=pixels[pixels<background-40]
+                if not len(text_pixels) or float(np.percentile(text_pixels,15))<45:return None
+            else:
+                text_pixels = pixels[pixels > 110]
+                if not len(text_pixels) or float(np.median(text_pixels)) > 195:return None
         return matches[0] if len(matches) == 1 else None
 
     def messages(self):
@@ -148,6 +155,8 @@ def _paste(text, hwnd):
     import pyautogui
     import pyperclip
     import win32gui
+    from core.execution_control import execution_cancelled
+    if execution_cancelled():raise RuntimeError('WhatsApp action cancelled before typing.')
     if win32gui.GetForegroundWindow() != hwnd:
         raise RuntimeError("WhatsApp lost focus before typing.")
     previous = pyperclip.paste()
@@ -159,7 +168,7 @@ def _paste(text, hwnd):
         pyperclip.copy(previous)
 
 
-def execute_visual(action, recipient="", message="", limit=5):
+def execute_visual(action, recipient="", message="", limit=5, *, current_only=False):
     # The Qt process and its worker may use different Windows DPI contexts.
     # OCR pixel coordinates and cursor coordinates must use the same space.
     import ctypes
@@ -169,6 +178,8 @@ def execute_visual(action, recipient="", message="", limit=5):
     setter.restype = wintypes.HANDLE
     previous = setter(wintypes.HANDLE(-4))  # Per-monitor aware V2, this thread only.
     try:
+        if current_only:
+            return _execute_visual(action, recipient, message, limit, current_only=True)
         return _execute_visual(action, recipient, message, limit)
     finally:
         if previous:
@@ -200,7 +211,7 @@ def _search_query_matches(recipient, hwnd):
     return _focused_text_matches(recipient, hwnd)
 
 
-def _execute_visual(action, recipient="", message="", limit=5):
+def _execute_visual(action, recipient="", message="", limit=5, *, current_only=False):
     from actions.windows_whatsapp_desktop_executor import focus_installed_whatsapp_desktop, win32_find_whatsapp_hwnd
     import pyautogui
     import win32gui
@@ -208,17 +219,52 @@ def _execute_visual(action, recipient="", message="", limit=5):
     if not focused:
         return failed(reason, "DESKTOP_UNAVAILABLE")
     hwnd = win32_find_whatsapp_hwnd()
+    if not hwnd:
+        return failed("WhatsApp Desktop window not found.", "DESKTOP_UNAVAILABLE")
     attempted = False
     try:
         state = WhatsAppObservation(hwnd)
+        if any(normalize(line['text']) in {'log into whatsapp','log in to whatsapp','scan qr code','link a device'} for line in state.lines):
+            return failed('WhatsApp mein sign in/link device karo; authentication automatically bypass nahi hogi.','LOGIN_REQUIRED')
         if action in ("send", "voice_call", "video_call", "open_chat") and not recipient.strip():
             return failed("Exact WhatsApp contact name do.", "RECIPIENT_REQUIRED")
         if recipient and not state.chat_header_matches(recipient):
+            if current_only:
+                return failed("Verified conversation changed.", "RECIPIENT_UNVERIFIED")
             # The observed search label gives the click location, never Tab order.
-            search = state.search_control()
-            if search is None:
-                return failed("WhatsApp search control visible nahi hai.", "SEARCH_UNAVAILABLE")
-            state.click_line(search)
+            from actions.whatsapp_number_navigation import native_search
+            focused = False
+            for shortcut in (False, True):
+                try:
+                    focused = native_search(hwnd, shortcut)
+                except (RuntimeError, OSError, ImportError):
+                    focused = False
+                if focused:
+                    break
+            if not focused:
+                state = WhatsAppObservation(hwnd)
+                search = state.search_control()
+                if search is None:
+                    return failed("Named search, shortcut focus and visual search control unavailable.", "SEARCH_UNAVAILABLE")
+                state.click_line(search)
+                import pyautogui as gui
+                point = gui.position()
+                import ctypes
+                from ctypes import wintypes
+                class GuiInfo(ctypes.Structure):
+                    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD)] + [
+                        (name, wintypes.HWND) for name in ("active","focus","capture","menu","move","caret")
+                    ] + [("rect", wintypes.RECT)]
+                info = GuiInfo()
+                info.cbSize = ctypes.sizeof(info)
+                if not ctypes.windll.user32.GetGUIThreadInfo(0, ctypes.byref(info)) or not info.caret:
+                    return failed("Search caret could not be verified.", "SEARCH_INPUT_UNVERIFIED")
+                caret = win32gui.ClientToScreen(info.caret, (info.rect.left, info.rect.top))
+                if abs(caret[1] - point.y) > 22 or caret[0] > state.rect[0] + state.chat_left:
+                    return failed("Search caret outside observed field.", "SEARCH_INPUT_UNVERIFIED")
+            from core.execution_control import execution_cancelled
+            if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
+                return failed("Search cancelled or focus changed.", "CANCELLED")
             pyautogui.hotkey("ctrl", "a")
             _paste(recipient, hwnd)
             if not _search_query_matches(recipient, hwnd):
@@ -245,6 +291,11 @@ def _execute_visual(action, recipient="", message="", limit=5):
                 return failed("WhatsApp selected recipient verify nahi hua.", "RECIPIENT_UNVERIFIED")
         if action == "open_chat":
             return {"success": True, "verified": True, "message": f"{recipient} ki WhatsApp chat khol di."}
+        if action=='recent_chats':
+            lines=[line['text'] for line in state.lines if line['words'][0]['x']<state.chat_left and line['words'][0]['y']>180][:30]
+            if not lines:return failed('Visible recent chat list nahi mili.','NO_VISIBLE_CHATS')
+            return {'success':True,'verified':True,'status':'VISIBLE_CHAT_LIST','visible_sidebar_text':lines,
+                    'message':'Visible WhatsApp chat list (OCR; names aur previews):\n'+'\n'.join(lines)}
         if action == "read":
             messages = [line["text"] for line in state.messages()][-max(1, min(int(limit), 20)):]
             if not messages:
@@ -264,6 +315,8 @@ def _execute_visual(action, recipient="", message="", limit=5):
             # A blinking caret or OCR spacing must not reject the real draft.
             if not state.chat_header_matches(recipient) or not _focused_text_matches(message, hwnd):
                 return failed("Draft/recipient verify nahi hua; Send press nahi kiya.", "DRAFT_UNVERIFIED")
+            from core.execution_control import execution_cancelled
+            if execution_cancelled():return failed('Message request cancel/timeout hui; Send press nahi kiya.','CANCELLED')
             if win32gui.GetForegroundWindow() != hwnd:
                 return failed("WhatsApp lost focus; send nahi kiya.")
             attempted = True

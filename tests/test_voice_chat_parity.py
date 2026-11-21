@@ -159,10 +159,10 @@ def test_explicit_new_send_replaces_previous_pending_recipient():
 @pytest.mark.parametrize("source", ["chat", "voice"])
 def test_explicit_native_call_reaches_exact_recipient_once(source):
     from core.command_pipeline import process_user_command
-    with patch("actions.whatsapp.whatsapp", return_value={"success": False, "verified": False, "message": "fixture", "status": "CALL_UNVERIFIED"}) as call:
+    with patch("core.security.default_security_manager.confirmation_callback", return_value=True), patch("actions.whatsapp.whatsapp", return_value={"success": False, "verified": False, "message": "fixture", "status": "CALL_UNVERIFIED"}) as call:
         result = process_user_command("Jarvis, WhatsApp par Fixture ko call karo", source=source)
     assert not result["verified"]
-    call.assert_called_once_with(action="call", contact="Fixture", confirm_call=True)
+    call.assert_called_once_with(action="call", contact="Fixture", call_type="voice", confirm_call=True)
 
 
 @pytest.mark.parametrize("source", ["chat", "voice"])
@@ -395,7 +395,8 @@ def test_whatsapp_contact_open_waits_for_header_without_sending(eventual_match):
     search_results.lines = [contact]
     loading.chat_header_matches.return_value = False
     final.chat_header_matches.return_value = eventual_match
-    with patch('actions.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop', return_value=(True, 'fixture')), patch('actions.windows_whatsapp_desktop_executor.win32_find_whatsapp_hwnd', return_value=42), patch('actions.whatsapp_desktop_visual.WhatsAppObservation', side_effect=[initial, search_results, loading, final]), patch('actions.whatsapp_desktop_visual._paste'), patch('actions.whatsapp_desktop_visual._search_query_matches', return_value=True), patch('actions.whatsapp_desktop_visual.time.sleep'), patch('pyautogui.hotkey'), patch('pyautogui.press') as press:
+    # The fixture models a focused search edit in the fixture WhatsApp window.
+    with patch('actions.whatsapp_number_navigation.native_search', return_value=True), patch('win32gui.GetForegroundWindow', return_value=42), patch('actions.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop', return_value=(True, 'fixture')), patch('actions.windows_whatsapp_desktop_executor.win32_find_whatsapp_hwnd', return_value=42), patch('actions.whatsapp_desktop_visual.WhatsAppObservation', side_effect=[initial, search_results, loading, final]), patch('actions.whatsapp_desktop_visual._paste'), patch('actions.whatsapp_desktop_visual._search_query_matches', return_value=True), patch('actions.whatsapp_desktop_visual.time.sleep'), patch('pyautogui.hotkey'), patch('pyautogui.press') as press:
         result = _execute_visual('open_chat', 'Fixture')
     assert result['success'] is eventual_match
     assert result['verified'] is eventual_match

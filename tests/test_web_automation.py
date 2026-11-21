@@ -65,7 +65,8 @@ class TestWebAutomationEngine(unittest.TestCase):
         # Without CDP, the fallback opens WhatsApp Web but does NOT claim verified success
         self.assertEqual(res["action"], "whatsapp_send")
         self.assertFalse(res["verified"])
-        self.assertIn("manual", res.get("message", "").lower())
+        self.assertFalse(res["success"])
+        self.assertEqual(res["status"], "DESKTOP_UNAVAILABLE")
 
     @patch("actions.whatsapp_automation.open_url_in_yajat_chrome")
     def test_whatsapp_read_messages_without_cdp(self, mock_open):
@@ -110,7 +111,7 @@ class TestWebAutomationEngine(unittest.TestCase):
     def test_communication_intent_priority_routing(self):
         res1 = classify_intent("Krish ko WhatsApp par Hello bhej")
         self.assertEqual(res1["intent"], "WHATSAPP_MESSAGE")
-        self.assertEqual(res1["tool"], "whatsapp")
+        self.assertEqual(res1["tool"], "whatsapp_send_message")
 
         res2 = classify_intent("Rahul ko WhatsApp call karo")
         self.assertEqual(res2["intent"], "WHATSAPP_CALL")

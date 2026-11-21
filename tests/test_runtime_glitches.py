@@ -68,6 +68,8 @@ def test_local_provider_health_recovers_without_waiting_for_recovery_cooldown():
 def live_fixture():
     from main import JarvisLive
     live = JarvisLive.__new__(JarvisLive)
+    from core.voice_foundation import ConversationState
+    live._conversation_state = ConversationState()
     live.ui = MagicMock(muted=False)
     live.audio_in_queue = asyncio.Queue()
     live._mic_stats = {'transcript_events': 0, 'speech_segments': 0}

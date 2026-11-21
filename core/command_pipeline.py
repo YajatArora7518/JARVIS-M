@@ -56,6 +56,7 @@ _CONVERSATION_CONTEXT: Dict[str, Any] = {
     "last_timestamp": 0.0,      # time.time()
     "last_social_target": None,  # Exact verified platform/contact, shared by voice and chat.
     "pending_send_details": None,
+    "pending_whatsapp_call": None,
 }
 
 
@@ -87,6 +88,7 @@ def reset_conversation_context() -> None:
             "last_timestamp": 0.0,
             "last_social_target": None,
             "pending_send_details": None,
+            "pending_whatsapp_call": None,
         })
 
 
@@ -124,6 +126,10 @@ def _resolve_social_follow_up(text: str) -> tuple[Optional[dict], Optional[dict]
     text = normalize_command_prefix(text)
     from actions.social_chat import parse_social_command
     explicit = parse_social_command(text, include_whatsapp=True)
+    if not explicit and re.fullmatch(r'.+?\s+ko\s+(?:message|msg)\s+(?:bhej|bhejo|kar|karo)(?:\s+(?:do|de))?[.!।]?',text,re.I):
+        from actions.whatsapp_automation import parse_whatsapp_command
+        parsed=parse_whatsapp_command(text)
+        explicit={'platform':'whatsapp','action':'send','recipient':parsed['contact'],'message_text':''}
     reference = re.match(r"^(?:(?P<platform>discord|instagram|insta|ig|whatsapp)\s+(?:(?:p|pe|par|on)\s+)?)?(?P<pronoun>usko|usse|uske|uska|uski|same contact|same person)\b\s*", text, re.I)
     if reference and not re.search(r"\b(chat|messages?|msg|dm|send|bhej(?:o)?|reply|call|padh|padho?|bol(?:o)?)\b", text[reference.end():], re.I):
         reference = None  # Ordinary conversation is not a contact action.
@@ -152,6 +158,60 @@ def _resolve_social_follow_up(text: str) -> tuple[Optional[dict], Optional[dict]
     if resolved and resolved.get("recipient") == target["recipient"]:
         return resolved, None
     return None, {"success": False, "verified": False, "status": "FOLLOW_UP_DETAILS_REQUIRED", "requires_clarification": True, "message": "Us contact ke liye kya karna hai? Message ka text ya exact action bata do."}
+
+
+def _whatsapp_call_request(text,progress=None):
+    """Resolve missing/ambiguous call slots before dispatch; never infer consent."""
+    clean=normalize_command_prefix(text).strip().rstrip(' .!?।')
+    is_call=bool(re.search(r'\bcall\b|कॉल',clean,re.I))
+    has_other=bool(re.search(r'\b(discord|instagram|telegram|phone|mobile|sms)\b',clean,re.I))
+    with _CONTEXT_LOCK:
+        pending=_CONVERSATION_CONTEXT.get('pending_whatsapp_call')
+        _CONVERSATION_CONTEXT['pending_whatsapp_call']=None
+    if is_call and re.search(r'\b(?:can you|could you|possible|sakta|sakti|able to)\b|सकते|सकता',text,re.I):
+        return {'success':True,'verified':False,'status':'CAPABILITY_INFORMATION','message':'WhatsApp call tabhi kar sakta hoon jab exact contact, tumhari confirmation aur verified call controls available hon. Abhi koi call nahi ki.'}
+    if is_call and re.search(r'\b(?:mere|my|mera)\s+(?:phone|mobile)\b',clean,re.I):
+        return {'success':False,'verified':False,'status':'SELF_CALL_NOT_CONFIGURED','message':'Apne phone par incoming call chahiye? Is WhatsApp repair mein mobile calling configure nahi ki gayi. Kisi contact ko outgoing WhatsApp call ke liye exact naam do.'}
+    if clean.casefold() in {'cancel','stop','nahi','no','rehne do'} and pending:
+        return {'success':False,'verified':False,'status':'CANCELLED','message':'WhatsApp call request cancel kar di.'}
+    from actions.whatsapp_automation import parse_whatsapp_command
+    if is_call and not has_other and not re.search(r'\b(answer|receive|utha|uthao|end|kaat|cut|reject|decline|disconnect|hang)\b',clean,re.I):
+        parsed=parse_whatsapp_command(clean);contact=parsed.get('contact','')
+        call_type='video' if re.search(r'\bvideo\b|वीडियो',clean,re.I) else 'voice'
+        if re.search(r'\b(usko|usse|same contact|same person)\b',clean,re.I):
+            follow,error=_resolve_social_follow_up(clean)
+            if error:return error
+            if not follow or follow.get('platform')!='whatsapp':return None
+            contact=follow.get('recipient','')
+    elif pending and time.monotonic()-pending['time']<120 and not is_call:
+        names=pending.get('matches',[])
+        selected=next((n for n in names if ' '.join(n.casefold().split())==' '.join(clean.casefold().split())),None)
+        if names and not selected:return None
+        if not names and (classify_intent(clean).get('intent')!='OTHER' or re.search(r'[?!]|\b(yes|haan|what|why|kya)\b',clean,re.I)):return None
+        contact=selected or clean;call_type=pending['call_type']
+    else:return None
+    from actions.windows_whatsapp_desktop_executor import resolve_contact_ambiguity
+    if progress:progress('Resolving WhatsApp contact. ')
+    resolution=resolve_contact_ambiguity(contact) if contact else {'status':'EMPTY'}
+    if resolution.get('status') in {'EMPTY','AMBIGUOUS_CONTACT'}:
+        with _CONTEXT_LOCK:
+            _CONVERSATION_CONTEXT['pending_whatsapp_call']={'call_type':call_type,'time':time.monotonic(),'matches':resolution.get('matches',[])}
+        return {'success':False,'verified':False,'status':'CONTACT_REQUIRED' if not contact else 'AMBIGUOUS_CONTACT',
+                'requires_clarification':True,'matches':resolution.get('matches',[]),
+                'message':resolution.get('message') or 'Kis contact ko WhatsApp call karna hai? Exact naam batao.'}
+    contact=resolution.get('contact',contact)
+    tool='whatsapp_video_call' if call_type=='video' else 'whatsapp_voice_call'
+    from actions.windows_whatsapp_desktop_executor import set_whatsapp_user_action_requested
+    set_whatsapp_user_action_requested(True)
+    if progress:progress('WhatsApp call ke liye confirmation aur available controls check kar raha hoon. ')
+    result=default_tool_registry.execute_tool(tool,{'contact':contact,'confirm_call':True})
+    verified=result.verification.get('verified',False)
+    _remember_social_target({'platform':'whatsapp','recipient':contact},result.success,verified)
+    return {'success':result.success,'verified':verified,'status':result.status,'action':tool,
+            'intent':'WHATSAPP_VIDEO_CALL' if call_type=='video' else 'WHATSAPP_CALL',
+            'canonical_intent':'WHATSAPP_VIDEO_CALL' if call_type=='video' else 'WHATSAPP_VOICE_CALL',
+            'recipient':contact,'message':result.message,'data':result.data,
+            'execution_target':result.data.get('execution_target') if isinstance(result.data,dict) else None}
 
 
 def _collect_send_details(text: str, explicit: Optional[dict]) -> tuple[Optional[dict], Optional[dict]]:
@@ -561,6 +621,9 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
 
     # -------------------------------------------------------------
     # Voice and chat share verified short-term recipient context.
+    call_request=_whatsapp_call_request(raw_text,stream_callback)
+    if call_request is not None:
+        return {**call_request,'source':source,'command_id':command_id}
     communication_command, context_error = _resolve_social_follow_up(raw_text)
     if context_error:
         return {**context_error, "source": source, "command_id": command_id}
@@ -587,7 +650,13 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             call_action = "video_call" if whatsapp_command.get("call_type") == "video" else "call"
             if whatsapp_command["action"] != "call":
                 call_action = whatsapp_command["action"]
-            result = whatsapp(action=call_action, contact=whatsapp_command.get("recipient", ""), confirm_call=True)
+            # Outgoing calls use the same registry confirmation gate as tools.
+            if whatsapp_command['action']=='call':
+                tool='whatsapp_video_call' if call_action=='video_call' else 'whatsapp_voice_call'
+                call_result=default_tool_registry.execute_tool(tool,{'contact':whatsapp_command.get('recipient',''),'confirm_call':True})
+                result={**call_result.data,'success':call_result.success,'verified':call_result.verification.get('verified',False),'message':call_result.message}
+            else:
+                result = whatsapp(action=call_action, contact=whatsapp_command.get("recipient", ""), confirm_call=True)
             _remember_social_target(whatsapp_command, result.get("success", False), result.get("verified", False))
             return {**result, "source": source, "command_id": command_id}
         tool = "whatsapp_send_message" if whatsapp_command["action"] == "send" else "whatsapp_read_messages"
@@ -888,6 +957,8 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                 return {
                     "success": res.get("success", False),
                     "action": f"whatsapp_{ctype}_call",
+                    "intent": "WHATSAPP_CALL" if ctype == "voice" else "WHATSAPP_VIDEO_CALL",
+                    "canonical_intent": f"WHATSAPP_{ctype.upper()}_CALL",
                     "recipient": target_contact,
                     "message": res.get("message", ""),
                     "call_state": res.get("call_state"),
@@ -1126,6 +1197,24 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     # -------------------------------------------------------------
     # STEP 3.6: SCREEN OBSERVATION & VISION ANALYSIS DISPATCH
     # -------------------------------------------------------------
+    if intent in {'EMAIL_READ','CALENDAR_READ'}:
+        from core.execution_control import bounded_call
+        from agent.awareness.permissions import permission_manager, privacy_mode_manager
+        if privacy_mode_manager.is_privacy_mode_active() or not permission_manager.is_granted(intent):
+            return {'success':False,'verified':False,'intent':intent,'status':'PERMISSION_REQUIRED',
+                    'message':'Read permission enable karo; private account abhi access nahi kiya.'}
+        from agent.awareness.email_provider import email_provider
+        from agent.awareness.calendar_provider import calendar_provider
+        try:
+            data=bounded_call(email_provider.check_inbox if intent=='EMAIL_READ' else calendar_provider.check_events,15)
+        except Exception as exc:
+            return {'success':False,'verified':False,'intent':intent,'status':getattr(exc,'status','PROVIDER_UNAVAILABLE'),
+                    'message':'Account read complete nahi hua.'}
+        # Login detection alone does not establish mailbox/calendar contents.
+        verified=data.get('status')=='OK' and data.get('source')!='chrome_session'
+        return {'success':verified,'verified':verified,'intent':intent,'data':data,
+                'status':'COMPLETED' if verified else 'PROVIDER_UNAVAILABLE',
+                'message':data.get('message') or (str(data.get('important_emails') or data.get('upcoming') or 'No entries returned by the configured provider.') if verified else 'Account contents verify nahi hue; configured read provider check karo.')}
     if intent == "SCREEN_ANALYSIS":
         from actions.screen_processor import analyze_screen_vision, is_screen_cache_valid
         angle = classification.get("angle", "screen")
@@ -1220,7 +1309,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     # -------------------------------------------------------------
     if intent == "AMBIGUOUS":
         target = classification.get("target", "command")
-        clarify_msg = f"Boss, '{target}' thoda ambiguous hai. Please batayein aap specifically kya karna chahte hain?"
+        clarify_msg = classification.get("clarification") or f"Boss, '{target}' thoda ambiguous hai. Please batayein aap specifically kya karna chahte hain?"
         return {
             "success": True,
             "action": "clarification",

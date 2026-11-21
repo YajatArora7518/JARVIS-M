@@ -27,9 +27,8 @@ from pathlib import Path
 _CACHED_GENAI_CLIENT = None
 
 def _get_api_key() -> str:
-    config_path = Path(__file__).resolve().parent.parent / "config" / "api_keys.json"
-    with open(config_path, "r", encoding="utf-8") as f:
-        return json.load(f)["gemini_api_key"]
+    from config import get_api_key
+    return get_api_key()
 
 
 def _call_gemini(prompt: str, image_obj=None, audio_bytes=None, mime_type=None) -> str:

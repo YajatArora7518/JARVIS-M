@@ -22,7 +22,7 @@ from actions.chrome_profile import resolve_chrome_profile, get_chrome_executable
 logger = logging.getLogger("JARVIS.BrowserCDP")
 
 CDP_PORT = 9222
-CDP_URL  = f"http://localhost:{CDP_PORT}"
+CDP_URL  = f"http://127.0.0.1:{CDP_PORT}"
 
 # Structured CDP Logging Helper
 def _log_cdp(msg: str):
@@ -221,7 +221,7 @@ class BrowserAutomationEngine:
         
         for attempt in range(1, 3):
             try:
-                browser = await self._playwright.chromium.connect_over_cdp(CDP_URL)
+                browser = await self._playwright.chromium.connect_over_cdp(CDP_URL, timeout=7000)
                 self._browser = browser
                 _log_cdp("Browser attached")
                 return browser
@@ -262,6 +262,34 @@ class BrowserAutomationEngine:
         self._service_pages[url_pattern] = page
         await page.bring_to_front()
         return page
+
+    async def list_existing_pages(self) -> List[Dict[str, Any]]:
+        """Return metadata for pages in an already-connected CDP session."""
+        browser = await self._get_cdp_browser(allow_launch=False)
+        pages = []
+        for context_index, context in enumerate(browser.contexts):
+            for page_index, page in enumerate(context.pages):
+                if page.is_closed():
+                    continue
+                pages.append({
+                    "context": context_index,
+                    "index": page_index,
+                    "url": page.url,
+                    "title": await page.title(),
+                    "active": page is context.pages[-1],
+                })
+        return pages
+
+    async def get_existing_page(self, index: int = 0) -> Page:
+        """Get a page from the current CDP session without opening or navigating."""
+        browser = await self._get_cdp_browser(allow_launch=False)
+        pages = [page for context in browser.contexts for page in context.pages
+                 if not page.is_closed()]
+        if not pages:
+            raise RuntimeError("No open pages are available in the Chrome CDP session.")
+        if index < 0 or index >= len(pages):
+            raise ValueError(f"Tab index {index} is out of range.")
+        return pages[index]
 
     async def find_element(
         self,

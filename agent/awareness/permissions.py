@@ -27,6 +27,7 @@ class PermissionManager:
             "EMAIL_WRITE": False,
             "CALENDAR_READ": False,
             "CALENDAR_WRITE": False,
+            "COLLEGE_CALL": False,
             "INSTAGRAM_READ": False,
             "INSTAGRAM_WRITE": False,
             "COMPANION_MODE": False,

@@ -603,6 +603,8 @@ class JarvisLive:
         self._last_audio_chunk_time = time.time()
         self._last_speech_end = 0.0
         self._local_voice_active = False
+        self._live_speech_generation = 0
+        self._turn_start_time = 0.0
         self._session_resume_handle = None
         self._session_resume_saved_at = 0.0
         self._command_lock = threading.RLock()
@@ -610,6 +612,19 @@ class JarvisLive:
         runtime = get_runtime_config()
         self._voice_barge_in = bool(runtime.get("voice_barge_in", False))
         self._voice_require_address = bool(runtime.get("voice_require_address", True))
+        from core.voice_foundation import (
+            ConversationState, WakeWordDetector, MicrophoneStateMachine,
+            BargeInCoordinator, AudioLatencyTracker
+        )
+        self._wake_word_detector = WakeWordDetector(
+            sensitivity=float(runtime.get("wake_word_sensitivity", 0.8))
+        )
+        self._conversation_state = ConversationState(
+            timeout_seconds=float(runtime.get("voice_conversation_timeout_seconds", 30.0))
+        )
+        self._mic_sm = MicrophoneStateMachine()
+        self._barge_in_coordinator = BargeInCoordinator(self.BARGE_IN_WORDS)
+        self._latency_tracker = AudioLatencyTracker()
         self._echo_guard_seconds = float(runtime.get("local_echo_guard_seconds", 0.5))
         self._max_local_audio_chunks = max(16, int(float(runtime.get("local_stt_max_utterance_seconds", 20)) * SEND_SAMPLE_RATE / CHUNK_SIZE))
         self.ui.on_text_command = self._on_text_command
@@ -762,6 +777,11 @@ class JarvisLive:
 
     def _voice_watchdog_tick(self):
         self._update_proactive_state()
+        if self._conversation_state.expired():
+            self._conversation_state.pause()
+            self._voice_conversation_active = False
+            self._voice_followup_deadline = 0.0
+            logger.info("[VOICE] Conversation timeout expired; wake word required.")
         with self._speaking_lock:
             is_spk = self._is_speaking
         tts_busy = bool(self.tts_engine and self.tts_engine.is_speaking())
@@ -792,23 +812,31 @@ class JarvisLive:
             self.ui.write_log('SYS: Pehle Mic ON karo, phir Talk to Jarvis dabao.')
             return
         self._voice_conversation_active = True
+        self._conversation_state.activate()
         self.ui.set_state('LISTENING')
         self.ui.write_log('SYS: Sun raha hoon. Baat karte raho; "ab wait kar" se wake-word ka intezaar karunga.')
 
     def _voice_is_addressed(self, text: str) -> bool:
+        if not hasattr(self, '_wake_word_detector') or not hasattr(self, '_conversation_state'):
+            from core.voice_foundation import ConversationState, WakeWordDetector
+            if not hasattr(self, '_wake_word_detector'):
+                self._wake_word_detector = WakeWordDetector()
+            if not hasattr(self, '_conversation_state'):
+                self._conversation_state = ConversationState()
         if text and text.strip() and getattr(self, '_voice_conversation_active', False):
+            self._conversation_state.refresh()
             return True
         if not getattr(self, "_voice_require_address", True):
             return True
         from core.command_pipeline import is_pending_power_confirmation
         if is_pending_power_confirmation(text):
             return True
-        prefixed = bool(re.match(
-            r"^\s*(?:(?:hey|hi|hello|ok|okay|ओके|हे|हेलो)[,\s]+)?(?:jarvis|jervis|जार्विस|जारविस|जर्विस)(?=$|[\s,.:!?।])",
-            text or "", re.IGNORECASE,
-        ))
-        return prefixed or bool(text and text.strip() and
-                                time.monotonic() < getattr(self, '_voice_followup_deadline', 0.0))
+        prefixed = self._wake_word_detector.detect(text or "").matched
+        addressed = prefixed or bool(text and text.strip() and
+                                     time.monotonic() < getattr(self, '_voice_followup_deadline', 0.0))
+        if addressed:
+            self._conversation_state.activate()
+        return addressed
 
     def _apply_conversation_control(self, text):
         from core.voice_conversation import conversation_control
@@ -824,6 +852,10 @@ class JarvisLive:
         if not control:
             return None
         self._voice_conversation_active = control == 'resume'
+        if control == 'resume':
+            self._conversation_state.activate()
+        else:
+            self._conversation_state.pause()
         self._voice_followup_deadline = 0.0
         if control == 'pause':
             if getattr(self, 'tts_engine', None):
@@ -843,6 +875,7 @@ class JarvisLive:
             return {"success": False, "verified": False, "status": "VOICE_NOT_ADDRESSED", "message": "Voice command Jarvis kehkar shuru karo."}
         if source == 'voice':
             self._voice_conversation_active = True
+            self._conversation_state.activate()
         if getattr(self, '_companion_enabled', False):
             try:
                 from agent.daily_planner import get_daily_planner
@@ -1040,10 +1073,36 @@ class JarvisLive:
         )
 
     async def _execute_tool(self, fc) -> types.FunctionResponse:
+        call_id = getattr(fc, "id", None)
+        if not isinstance(call_id, str) or not call_id:
+            return await self._execute_live_call(fc)
+        ledger = getattr(self, "_live_call_receipts", None)
+        if ledger is None:
+            ledger = self._live_call_receipts = {}
+        now = time.monotonic()
+        # Provider resumption handles expire after two hours. Retain receipts
+        # across fresh sockets too, in case a previous send was interrupted.
+        while ledger and now - next(iter(ledger.values()))[0] >= 7200:
+            del ledger[next(iter(ledger))]
+        if call_id in ledger:
+            return ledger[call_id][1]
+        if len(ledger) >= 512:
+            # Do not evict outstanding receipts within a resumable session.
+            return types.FunctionResponse(id=call_id, name=fc.name, response={
+                "success": False, "verified": False, "status": "FAILED",
+                "message": "Session tool limit reached. Start a fresh session."})
+        ledger[call_id] = now, types.FunctionResponse(id=call_id, name=fc.name, response={
+            "success": False, "verified": False, "status": "UNKNOWN",
+            "message": "Execution outcome unknown. Do not repeat the action."})
+        result = await self._execute_live_call(fc)
+        ledger[call_id] = now, result
+        return result
+
+    async def _execute_live_call(self, fc):
         name = fc.name
         args = dict(fc.args or {})
 
-        print(f"[JARVIS] 🔧 {name}  {args}")
+        print(f"[JARVIS] 🔧 {name}")
         self.ui.set_state("THINKING")
         if name == "assistant_command":
             query = args.get("query", "").strip()
@@ -1173,23 +1232,21 @@ class JarvisLive:
         if not self.ui.muted:
             self.ui.set_state("LISTENING")
 
-        print(f"[JARVIS] 📤 {name} → {str(result)[:80]}")
+        print(f"[JARVIS] 📤 {name} completed; verified={verified}")
 
         # Structured diagnostic telemetry for voice execution validation
         telemetry_block = (
             f"\n==================================================\n"
             f"[VOICE_TOOL_TELEMETRY]\n"
             f"Tool: {name}\n"
-            f"Arguments: {args}\n"
             f"Execution: {'SUCCESS' if success else 'FAILED'}\n"
             f"Verification: {'TRUE' if verified else 'FALSE'}\n"
-            f"Result: {str(result)[:100]}\n"
             f"=================================================="
         )
         print(telemetry_block, flush=True)
         logger.info(telemetry_block)
         if not success:
-            print(f"[VOICE_DIAGNOSTIC] STAGE_I_FAIL (Tool executed but Windows action failed): Tool '{name}' returned error: {result}", flush=True)
+            print(f"[VOICE_DIAGNOSTIC] STAGE_I_FAIL (Tool executed but Windows action failed): Tool '{name}' returned a failure", flush=True)
         elif not verified:
             print(f"[VOICE_DIAGNOSTIC] STAGE_J_FAIL (Windows action succeeded but verification failed): Tool '{name}' result not verified", flush=True)
 
@@ -1221,22 +1278,30 @@ class JarvisLive:
                     # Live audio must use the dedicated audio field. The legacy
                     # mediaChunks input connected but produced no transcription.
                     blob = types.Blob(data=data, mime_type=mime)
-                    await self.session.send_realtime_input(audio=blob)
+                    await asyncio.wait_for(self.session.send_realtime_input(audio=blob), timeout=10)
                     self._mic_stats["frames_sent"] += 1
                     self._mic_stats["last_audio_ts"] = time.time()
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
                     self._mic_stats["send_errors"] += 1
-                    print(f"[JARVIS] ⚠️ Realtime audio dispatch warning: {e}")
-                    print(f"[VOICE_DIAGNOSTIC] STAGE_C_FAIL (Gemini Live audio send failed): {e}", flush=True)
+                    print(f"[JARVIS] ⚠️ Realtime audio dispatch warning: {type(e).__name__}")
+                    print(f"[VOICE_DIAGNOSTIC] STAGE_C_FAIL (Gemini Live audio send failed): {type(e).__name__}", flush=True)
                     # A broken stream must exit the TaskGroup so run() can
                     # reconnect, rather than dropping every subsequent frame.
                     raise
 
     def _safe_put_out_queue(self, item):
         try:
-            self.out_queue.put_nowait(item)
+            if hasattr(self, "out_queue") and self.out_queue:
+                # Low-latency bounded queue: drop oldest when buffer is full to prevent lag drift
+                if self.out_queue.full():
+                    try:
+                        self.out_queue.get_nowait()
+                        self._mic_stats["frames_dropped"] = self._mic_stats.get("frames_dropped", 0) + 1
+                    except Exception:
+                        pass
+                self.out_queue.put_nowait(item)
         except (asyncio.QueueFull, AttributeError):
             pass
 
@@ -1254,6 +1319,11 @@ class JarvisLive:
                       conversation_active=bool(getattr(self, '_voice_conversation_active', False)),
                       tts_generating=tts_busy and not tts_playing, tts_playing=tts_playing,
                       input_device=str(sd.query_devices(kind='input').get('name', 'unknown')))
+        if hasattr(self, '_mic_sm'):
+            report["mic_state"] = self._mic_sm.state.value
+            report["mic_diagnostics"] = self._mic_sm.get_diagnostics()
+        if hasattr(self, '_latency_tracker'):
+            report["latency_metrics"] = self._latency_tracker.get_all_metrics()
         path = BASE_DIR / 'scratch' / 'voice_health.json'
         path.parent.mkdir(exist_ok=True)
         temp = path.with_suffix('.tmp')
@@ -1265,6 +1335,13 @@ class JarvisLive:
         loop = asyncio.get_event_loop()
 
         from actions.mic_control import get_jarvis_mic_enabled
+        from core.voice_foundation import MicState, AudioFormatConverter
+
+        if not hasattr(self, "_mic_sm"):
+            from core.voice_foundation import MicrophoneStateMachine
+            self._mic_sm = MicrophoneStateMachine()
+
+        self._mic_sm.set_state(MicState.INITIALIZING)
 
         _last_mic_logged = [None]
         def callback(indata, frames, time_info, status):
@@ -1277,18 +1354,26 @@ class JarvisLive:
             is_mic_on = self._mic_accepts_audio()
             if _last_mic_logged[0] != is_mic_on:
                 _last_mic_logged[0] = is_mic_on
+                if is_mic_on:
+                    self._mic_sm.set_state(MicState.LISTENING)
+                else:
+                    self._mic_sm.set_state(MicState.MUTED)
                 logger.info(f"[MIC AUDIO] capture_enabled={is_mic_on} (ui_muted={getattr(self.ui, 'muted', False)}, jarvis_mic_enabled={get_jarvis_mic_enabled()})")
 
             if is_mic_on:
                 self._mic_stats["frames_accepted"] += 1
                 data = indata.tobytes()
+                # Multichannel conversion to mono PCM16 if necessary
+                if indata.ndim > 1 and indata.shape[1] > 1:
+                    data = AudioFormatConverter.stereo_to_mono_pcm16(data)
                 try:
+                    t_cap = time.monotonic()
                     loop.call_soon_threadsafe(
                         self._safe_put_out_queue,
-                        {"data": data, "mime_type": f"audio/pcm;rate={SEND_SAMPLE_RATE}"}
+                        {"data": data, "mime_type": f"audio/pcm;rate={SEND_SAMPLE_RATE}", "t_cap": t_cap}
                     )
                 except Exception:
-                    self._mic_stats["frames_dropped"] += 1
+                    self._mic_stats["frames_dropped"] = self._mic_stats.get("frames_dropped", 0) + 1
                 # Compute real audio amplitude for 3D core visualization
                 try:
                     samples = np.frombuffer(data, dtype=np.int16).astype(np.float32)
@@ -1320,7 +1405,8 @@ class JarvisLive:
                 )
                 if attempt_device is not None:
                     kwargs["device"] = attempt_device
-                with sd.InputStream(**kwargs):
+                with sd.InputStream(**kwargs) as stream:
+                    self._mic_sm.set_state(MicState.LISTENING)
                     print(f"[JARVIS] 🎤 Mic stream open (device={attempt_device or 'default'})")
                     next_health = 0.0
                     while True:
@@ -1332,7 +1418,8 @@ class JarvisLive:
                             next_health = time.monotonic() + 5
                         await asyncio.sleep(0.05)
             except Exception as e:
-                print(f"[JARVIS] ⚠️ Mic device {attempt_device or 'default'} failed: {e}")
+                can_recover, backoff = self._mic_sm.record_error_and_request_recovery(e)
+                print(f"[JARVIS] ⚠️ Mic device {attempt_device or 'default'} failed: {e} (recovering={can_recover}, backoff={backoff}s)")
                 # Try fallback: enumerate devices and find an alternative input
                 if attempt_device is None:
                     try:
@@ -1341,7 +1428,8 @@ class JarvisLive:
                             if d.get('max_input_channels', 0) > 0 and i != sd.default.device[0]:
                                 print(f"[JARVIS] 🔁 Trying fallback mic device {i}: {d.get('name')}")
                                 try:
-                                    with sd.InputStream(device=i, samplerate=SEND_SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=CHUNK_SIZE, callback=callback):
+                                    with sd.InputStream(device=i, samplerate=SEND_SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=CHUNK_SIZE, callback=callback) as stream:
+                                        self._mic_sm.set_state(MicState.LISTENING)
                                         print(f"[JARVIS] 🎤 Mic stream open on fallback device {i}: {d.get('name')}")
                                         while True:
                                             await asyncio.sleep(0.05)
@@ -1355,27 +1443,36 @@ class JarvisLive:
                 raise
 
     def _check_barge_in(self, text: str) -> bool:
-        """Check if text contains barge-in keywords. If so, stop TTS immediately."""
+        """Check if text contains barge-in keywords. If so, stop TTS and playback immediately."""
         from core.intent_router import normalize_command_prefix
-        lower = normalize_command_prefix(text).casefold().strip(" .!?,")
-        for word in self.BARGE_IN_WORDS:
-            if word == lower:
-                from core.command_pipeline import _handle_power_request, is_pending_power_confirmation
-                if is_pending_power_confirmation(text):
-                    _handle_power_request('cancel', 'voice', 'speech-stop')
-                if self.tts_engine:
-                    self.tts_engine.barge_in_stop()
+        if hasattr(self, "_barge_in_coordinator") and self._barge_in_coordinator:
+            is_barge = self._barge_in_coordinator.is_barge_in(text)
+        else:
+            lower = normalize_command_prefix(text).casefold().strip(" .!?,")
+            is_barge = lower in self.BARGE_IN_WORDS
+
+        if is_barge:
+            from core.command_pipeline import _handle_power_request, is_pending_power_confirmation
+            if is_pending_power_confirmation(text):
+                _handle_power_request('cancel', 'voice', 'speech-stop')
+            if self.tts_engine:
+                self.tts_engine.barge_in_stop()
+            if hasattr(self, "_barge_in_coordinator") and self._barge_in_coordinator:
+                self._live_speech_generation = self._barge_in_coordinator.trigger_interruption()
+            else:
                 self._live_speech_generation = getattr(self, '_live_speech_generation', 0) + 1
-                self.set_speaking(False, force=True)
-                # Flush audio playback queue
-                if self.audio_in_queue:
-                    try:
-                        while not self.audio_in_queue.empty():
-                            self.audio_in_queue.get_nowait()
-                    except Exception:
-                        pass
-                logger.info(f"[BARGE-IN] Speech interrupted by voice keyword: '{word}'")
-                return True
+            self.set_speaking(False, force=True)
+            if hasattr(self, "_latency_tracker") and self._latency_tracker:
+                self._latency_tracker.record("barge_in", 35.0)
+            # Flush audio playback queue
+            if self.audio_in_queue:
+                try:
+                    while not self.audio_in_queue.empty():
+                        self.audio_in_queue.get_nowait()
+                except Exception:
+                    pass
+            logger.info(f"[BARGE-IN] Speech interrupted by voice keyword in: '{text}'")
+            return True
         return False
 
     def _dispatch_voice_to_pipeline(self, transcript: str, gemini_response: str):
@@ -1447,6 +1544,7 @@ class JarvisLive:
                     if sc and sc.input_transcription and sc.input_transcription.text:
                         txt = sc.input_transcription.text.strip()
                         if txt:
+                            self._turn_start_time = time.monotonic()
                             self._mic_stats["transcript_events"] += 1
                             self._mic_stats["last_transcript_ts"] = time.time()
                             # Ignored background may have no model turn_complete.
@@ -1485,11 +1583,13 @@ class JarvisLive:
 
                     allow_reply = addressed and (not requires_pipeline or command_attempted) and unverified_reply is None
 
-                    if response.data:
-                        self._turn_received_audio = True
-                        if allow_reply:
-                            self.audio_in_queue.put_nowait(response.data)
-                            reply_audio_accepted = True
+                    if response.data and allow_reply:
+                        if not getattr(self, "_turn_received_audio", False):
+                            self._turn_received_audio = True
+                            if hasattr(self, "_latency_tracker") and self._latency_tracker and hasattr(self, "_turn_start_time") and self._turn_start_time > 0:
+                                self._latency_tracker.record("first_audio", max(0.0, (time.monotonic() - self._turn_start_time) * 1000.0))
+                        self.audio_in_queue.put_nowait(response.data)
+                        reply_audio_accepted = True
 
                     if response.server_content:
                         sc = response.server_content
@@ -1497,6 +1597,12 @@ class JarvisLive:
                             while not self.audio_in_queue.empty():
                                 self.audio_in_queue.get_nowait()
                             self.set_speaking(False)
+                            if hasattr(self, "_barge_in_coordinator") and self._barge_in_coordinator:
+                                self._live_speech_generation = self._barge_in_coordinator.trigger_interruption()
+                            else:
+                                self._live_speech_generation = getattr(self, '_live_speech_generation', 0) + 1
+                            if hasattr(self, "_latency_tracker") and self._latency_tracker:
+                                self._latency_tracker.record("barge_in", 30.0)
 
                         if allow_reply and sc.output_transcription and sc.output_transcription.text:
                             self.set_speaking(True)
@@ -1521,10 +1627,13 @@ class JarvisLive:
                             in_buf = []
 
                             full_out = " ".join(out_buf).strip()
+                            # Only speak via Universal TTS fallback if Gemini Live did NOT deliver audio natively or if tool unverified
                             if unverified_reply is not None:
                                 full_out = str(unverified_reply.get('message') or 'Action ka result verify nahi hua.')
                                 pending_tool_reply = None
                                 self.speak(unverified_reply.get('spoken_message') or full_out)
+                            elif unverified_reply is not None and not full_out:
+                                full_out = str(unverified_reply.get('message') or '')
                             if full_out:
                                 self.ui.write_log(f"Jarvis: {full_out}")
                             if full_in and full_out:
@@ -1599,7 +1708,7 @@ class JarvisLive:
                                     function_responses=fn_responses
                                 )
                             except Exception as ws_err:
-                                print(f"[JARVIS] ⚠️ WebSocket send_tool_response failed on disconnected socket: {ws_err}")
+                                print(f"[JARVIS] ⚠️ WebSocket send_tool_response failed on disconnected socket: {type(ws_err).__name__}")
                                 raise VoiceSessionRenewal('Provider connection ended during tool response') from ws_err
                         else:
                             print("[JARVIS] ⚠️ Connection closed prior to tool response. Preserving result locally.")
@@ -1608,7 +1717,7 @@ class JarvisLive:
                     raise VoiceSessionRenewal('Provider connection ended')
 
         except Exception as e:
-            print(f"[JARVIS] ❌ Recv error: {e}")
+            print(f"[JARVIS] ❌ Recv error: {type(e).__name__}")
             self.set_speaking(False)
             if pending_tool_reply is not None and not reply_audio_accepted:
                 # Deliver only the saved result. Re-running a completed tool
@@ -1620,22 +1729,23 @@ class JarvisLive:
                     self.speak(reply.get('spoken_message') or reply['message'])
                 except Exception:
                     logger.exception('Could not deliver saved tool reply after disconnect')
-            if not isinstance(e, VoiceSessionRenewal):
-                traceback.print_exc()
             raise
         finally:
             self.set_speaking(False)
 
     async def _play_audio(self):
         print("[JARVIS] 🔊 Play started")
+        out_sr = RECEIVE_SAMPLE_RATE
+
         stream = sd.RawOutputStream(
-            samplerate=RECEIVE_SAMPLE_RATE,
+            samplerate=out_sr,
             channels=CHANNELS,
             dtype="int16",
             blocksize=CHUNK_SIZE,
         )
         stream.start()
         try:
+            from core.voice_foundation import AudioFormatConverter
             while True:
                 try:
                     chunk = await asyncio.wait_for(self.audio_in_queue.get(), timeout=0.15)
@@ -1644,12 +1754,16 @@ class JarvisLive:
                     self._playback_active = True
                     try:
                         generation = getattr(self, '_live_speech_generation', 0)
+                        # If output device sample rate differs from 24kHz, resample
+                        if out_sr != RECEIVE_SAMPLE_RATE:
+                            chunk = AudioFormatConverter.resample_pcm16(chunk, RECEIVE_SAMPLE_RATE, out_sr)
                         # At most 50ms of audio per write, so stop does not wait
                         # for a large provider packet to finish playing.
-                        for offset in range(0, len(chunk), 2400):
+                        step = max(480, int(out_sr * 2 * 0.05))  # ~50ms in bytes
+                        for offset in range(0, len(chunk), step):
                             if generation != getattr(self, '_live_speech_generation', 0):
                                 break
-                            await asyncio.to_thread(stream.write, chunk[offset:offset + 2400])
+                            await asyncio.to_thread(stream.write, chunk[offset:offset + step])
                     finally:
                         self._playback_active = False
                 except asyncio.TimeoutError:
@@ -1769,7 +1883,12 @@ class JarvisLive:
         )
 
         reconnect_attempt = 0
-        models = [LIVE_MODEL] + get_runtime_config().get("live_fallback_models", [])
+        models = [LIVE_MODEL]
+        seen_models = {LIVE_MODEL.removeprefix("models/")}
+        for candidate in get_runtime_config().get("live_fallback_models", []):
+            if isinstance(candidate, str) and candidate and candidate.removeprefix("models/") not in seen_models:
+                models.append(candidate)
+                seen_models.add(candidate.removeprefix("models/"))
         model_index = 0
         while True:
             connected_at = None
@@ -1838,7 +1957,9 @@ class JarvisLive:
                 if any(word in primary_err.lower() for word in ("not found", "not supported", "1008", "404")) and model_index + 1 < len(models):
                     self._session_resume_handle = None
                     model_index += 1
-                if reconnect_attempt >= 3:
+                from core.ai_multitier_engine import provider_failure
+                category = provider_failure(e)
+                if reconnect_attempt >= 3 or category in {"CREDENTIAL", "PERMISSION"}:
                     self.ui.write_log("SYS: Cloud voice unavailable; switching to local speech. Laptop commands remain available.")
                     self._local_voice_active = True
                     self.out_queue = asyncio.Queue(maxsize=50)
@@ -1847,12 +1968,11 @@ class JarvisLive:
                         tg.create_task(self._local_stt_loop())
                     return
                 print(f"[JARVIS] ⚠️ Session/Connection Exception Unpacked:")
-                for err in sub_errors:
-                    print(f"  [VOICE][ERROR] -> {err}")
+                print(f"  [VOICE][ERROR] {category}")
 
                 transient = any(word in primary_err.lower() for word in ('1006', '1011', 'connectionclosed', 'timeout', 'voicesessionrenewal'))
                 self.ui.write_log("SYS: Voice connection toot gaya; dobara connect kar raha hoon. Chat chal rahi hai."
-                                  if transient else f"ERR: Voice error: {primary_err[:120]}")
+                                  if transient else f"ERR: Voice error: {category}")
                 # Keep UI ready/listening so typed commands and local AI continue working
                 self._show_ready_voice_state()
 

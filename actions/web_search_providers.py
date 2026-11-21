@@ -142,6 +142,17 @@ def _result(title, url, snippet, source, date=None, provider=None):
 _PROVIDERS_INITIALIZED = False
 
 
+def _test_google_connectivity(g_key: str, g_cx: str) -> bool:
+    """Verifies real connectivity to Google Custom Search API with a 1-result probe query."""
+    try:
+        url = "https://www.googleapis.com/customsearch/v1"
+        params = {"key": g_key, "cx": g_cx, "q": "ping", "num": 1}
+        res = _session_get(url, params=params, timeout=4.0)
+        return res.status_code == 200 and "items" in res.json()
+    except Exception:
+        return False
+
+
 def init_search_providers(force: bool = False) -> Dict[str, str]:
     """Initializes and logs availability of all web search providers."""
     global _PROVIDERS_INITIALIZED
@@ -152,8 +163,19 @@ def init_search_providers(force: bool = False) -> Dict[str, str]:
 
     g_key = _get_env_key("GOOGLE_SEARCH_API_KEY")
     g_cx  = _get_env_key("GOOGLE_CSE_ID")
-    g_status = "AVAILABLE" if (g_key and g_cx) else ("AUTH_REQUIRED" if (g_key or g_cx) else "UNAVAILABLE")
-    _PROVIDER_STATUS["google"] = (g_status == "AVAILABLE")
+    if g_key and g_cx:
+        if _test_google_connectivity(g_key, g_cx):
+            g_status = "AVAILABLE"
+            _PROVIDER_STATUS["google"] = True
+        else:
+            g_status = "AUTH_FAILED (Invalid Key or CSE ID)"
+            _PROVIDER_STATUS["google"] = False
+    elif g_key or g_cx:
+        g_status = "AUTH_REQUIRED (Both GOOGLE_SEARCH_API_KEY and GOOGLE_CSE_ID required)"
+        _PROVIDER_STATUS["google"] = False
+    else:
+        g_status = "UNAVAILABLE (Requires GOOGLE_SEARCH_API_KEY and GOOGLE_CSE_ID in config/api_keys.json)"
+        _PROVIDER_STATUS["google"] = False
 
     serper_key = _get_env_key("SERPER_API_KEY")
     s_status = "AVAILABLE" if serper_key else "UNAVAILABLE"
@@ -170,7 +192,11 @@ def init_search_providers(force: bool = False) -> Dict[str, str]:
     print(f"[WEB] Google Search : {g_status}")
     print(f"[WEB] Serper        : {s_status}")
     print(f"[WEB] Brave Search  : {b_status}")
-    print(f"[WEB] Fallback      : DuckDuckGo (AVAILABLE)")
+    from actions.search_preferences import get_search_preferences
+    if get_search_preferences()["global"].get("chrome_google_only"):
+        active_provider = "Google in Chrome"
+    else:
+        print("[WEB] Fallback      : DuckDuckGo (AVAILABLE)")
     print(f"[WEB] Web Search    : READY ({active_provider})\n")
 
     _PROVIDERS_INITIALIZED = True

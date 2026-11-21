@@ -39,7 +39,7 @@ class TestWebFirstMasterArchitecture(unittest.TestCase):
     # 2. ALL KNOWN WEB & SOCIAL PLATFORMS ROUTE TO YAJAT CHROME PROFILE
     def test_social_media_and_web_platforms_resolution(self):
         platforms = [
-            ("whatsapp", "https://web.whatsapp.com/"),
+            ("whatsapp web", "https://web.whatsapp.com/"),
             ("telegram", "https://web.telegram.org/"),
             ("instagram", "https://www.instagram.com/"),
             ("facebook", "https://www.facebook.com/"),
@@ -107,7 +107,7 @@ class TestWebFirstMasterArchitecture(unittest.TestCase):
         self.assertEqual(classify_intent("Open YouTube")["intent"], "WINDOWS_APPLICATION")
 
         # Search commands -> WEB_SEARCH
-        self.assertEqual(classify_intent("Search YouTube for Virat Kohli")["intent"], "WEB_SEARCH")
+        self.assertEqual(classify_intent("Search YouTube for Virat Kohli")["intent"], "YOUTUBE_VIDEO")
         self.assertEqual(classify_intent("Search Instagram for latest posts")["intent"], "WEB_SEARCH")
         self.assertEqual(classify_intent("Google latest cricket news")["intent"], "WEB_SEARCH")
         self.assertEqual(classify_intent("Online check karo")["intent"], "WEB_SEARCH")

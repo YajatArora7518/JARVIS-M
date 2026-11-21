@@ -17,7 +17,7 @@ def video_id(url):
     if host == 'youtu.be':
         value = parts.path.strip('/').split('/')[0]
     elif host in ('youtube.com', 'www.youtube.com', 'm.youtube.com'):
-        value = parse_qs(parts.query).get('v', [''])[0] if parts.path == '/watch' else parts.path.split('/')[-1] if parts.path.startswith(('/embed/', '/shorts/', '/v/')) else ''
+        value = parse_qs(parts.query).get('v', [''])[0] if parts.path == '/watch' else parts.path.split('/')[-1] if parts.path.startswith(('/embed/', '/shorts/', '/v/', '/live/')) else ''
     else:
         return None
     return value if re.fullmatch(r'[A-Za-z0-9_-]{11}', value) else None
@@ -43,26 +43,91 @@ def preferred_query(query):
 def parse_youtube_request(text):
     raw = text.strip()
     low = raw.casefold()
-    if not re.search(r'\b(?:youtube|yt|video|videos|lecture|lectures)\b|वीडियो|यूट्यूब', low):
+    if not re.search(r'\b(?:youtube|yt|video|videos|lecture|lectures|livestream|live\s*stream|stream|twitch)\b|वीडियो|यूट्यूब|स्ट्रीम|लाइव', low):
         return None
-    if not re.search(r'\b(?:search|find|play|chala|chalao|dhund|dhoond|khol|kholo|open|recommend|best|bata|dikha|chahiye)\w*\b|चला|खोल|ढूंढ|ढूँढ|चाहिए|सर्च|सबसे अच्छा', low):
+    if not re.search(r'\b(?:search|find|play|chala|chalao|dhund|dhoond|khol|kholo|open|recommend|best|bata|dikha|chahiye|samjha|explain|notes|timestamp|timestamps|summary|summarize|live|livestream|stream|monitor|monitoring|check|status|stop|band|start|shuru|chat|analyze)\w*\b|चला|खोल|ढूंढ|ढूँढ|चाहिए|सर्च|सबसे अच्छा|समझा|नोट्स|समरी|स्ट्रीम|लाइव|मॉनिटर|चेक', low):
         return None
     if re.fullmatch(r'(?:open|khol|kholo)\s+(?:youtube|yt)|(?:youtube|yt)\s+(?:khol|kholo)(?:\s+do)?', low):
         return None  # Preserve opening the homepage.
     if re.fullmatch(r'(?:open|khol|kholo)\s+(?:https?://)?(?:www\.)?youtube\.com/?|(?:https?://)?(?:www\.)?youtube\.com/?\s+(?:khol|kholo)(?:\s+do)?', low):
         return None
-    url = re.search(r'https://(?:www\.)?(?:youtube\.com|youtu\.be)/\S+', raw)
-    if url and video_id(url[0].rstrip('.,')):
-        return {'action': 'play', 'url': url[0].rstrip('.,'), 'query': raw}
-    query = re.sub(r'\b(?:youtube|yt|videos?|lectures?|par|pe|on|for|search|find|play|chalao?|open|kholo?|dhund|dhoond|recommend|best|batao?|dikhao?|please|mujhe|mere|ki|ka|ke|karo?|do|chahiye)\b', ' ', raw, flags=re.I)
-    query = re.sub(r'यूट्यूब|वीडियो|लेक्चर|ढूंढो?|ढूँढो?|चलाओ?|खोलो?|चाहिए|सर्च|सबसे अच्छा|(?:^|\s)(?:की|का|के|पर|पे|और|मुझे|कर|दो)(?=\s|$)', ' ', query)
+    url = re.search(r'https?://(?:www\.)?(?:youtube\.com|youtu\.be)/\S+', raw)
+    url_str = url[0].rstrip('.,') if url else ''
+
+    # Specific action detection
+    action = 'play'
+    # Phase 6: Live stream voice commands
+    if re.search(r'\b(?:stream|live)\b.*\b(?:abhi|now|currently|kya\s+chal|update)\b|\b(?:abhi|now)\b.*\b(?:stream|live)\b.*\b(?:kya|what)\b', low):
+        action = 'live_summary'
+    elif re.search(r'\b(?:live\s*stream|livestream|stream)\b.*\b(?:check|status|dekh|dekhna|online\s+hai)\b|\b(?:check|status|dekh)\b.*\b(?:live\s*stream|livestream|stream)\b|स्ट्रीम.*(?:चेक|देख)', low):
+        action = 'live_status'
+    elif re.search(r'\b(?:last|pichhle?|pichle)\b.*\b(?:\d+)\b.*\b(?:minute|min|minut)\b.*\b(?:summarize|summary|bata|batao)\b|\b(?:summarize|summary)\b.*\b(?:last|pichhle?)\b.*\bminut', low):
+        action = 'live_rolling_summary'
+    elif re.search(r'\b(?:live|stream)\b.*\b(?:monitoring|monitor)\b.*\b(?:band|stop|ruk|roko)\b|\b(?:stop|band|ruk)\b.*\b(?:monitoring|monitor)\b', low):
+        action = 'stop_monitoring'
+    elif re.search(r'\b(?:live|stream)\b.*\b(?:monitor|watch|track)\b.*\b(?:start|shuru|chalu)\b|\b(?:start|shuru)\b.*\b(?:monitor|monitoring)\b', low):
+        action = 'start_monitoring'
+    elif re.search(r'\b(?:live\s*chat|chat)\b.*\b(?:analyze|analysis|dekh|check)\b', low):
+        action = 'chat_analysis'
+    elif re.search(r'\b(?:summary|summarize)\b|समरी', low):
+        action = 'summarize'
+    elif re.search(r'\b(?:timestamps?|chapters?)\b|टाइमस्टैम्प', low):
+        action = 'timestamps'
+    elif re.search(r'\b(?:notes|revision)\b|नोट्स', low):
+        action = 'study_notes'
+    elif re.search(r'\bcode\b.*\b(?:samjha|explain)\b|\b(?:samjha|explain)\b.*\bcode\b', low):
+        action = 'explain_code'
+    elif re.search(r'\b(?:explain|samjha)\b|समझा', low):
+        action = 'explain_part'
+    elif re.search(r'\b(?:best|recommend)\b|सबसे अच्छा', low):
+        action = 'recommend'
+    elif re.search(r'\b(?:sirf|only)\b.*\b(?:search|results)\b', low):
+        action = 'search_only'
+
+    # Timestamp extraction (e.g. 5 minute, 3:20, 3 minute 20 second)
+    timestamp_sec = 0.0
+    time_m = re.search(r'(\d+)\s*(?:minute|min|m)\b(?:\s*(\d+)\s*(?:second|sec|s)?)?', low)
+    if time_m:
+        mins = float(time_m.group(1))
+        secs = float(time_m.group(2) or 0)
+        timestamp_sec = mins * 60 + secs
+    elif re.search(r'(\d{1,2}):(\d{2})', low):
+        parts = [float(p) for p in re.search(r'(\d{1,2}):(\d{2})', low).groups()]
+        timestamp_sec = parts[0] * 60 + parts[1]
+
+    # Language extraction
+    lang = None
+    if re.search(r'\bhinglish\b|हिंग्लिश', low):
+        lang = 'Hinglish'
+    elif re.search(r'\bhindi\b|हिंदी|हिन्दी', low):
+        lang = 'Hindi'
+    elif re.search(r'\benglish\b|इंग्लिश', low):
+        lang = 'English'
+    elif re.search(r'\b(?:karo|kar|bana|banao|bhai|ye|iss|chalao|dikhao|samjha|khol|kholo|dhoond|dhund|chahiye|do)\b', low):
+        lang = 'Hinglish'
+    else:
+        lang = 'English'
+
+    if url_str and video_id(url_str):
+        res = {'action': action, 'url': url_str, 'query': raw}
+        if timestamp_sec > 0:
+            res['timestamp_seconds'] = timestamp_sec
+        if lang:
+            res['language'] = lang
+        return res
+
+    query = re.sub(r'\b(?:youtube|yt|videos?|lectures?|par|pe|on|for|search|find|play|chalao?|open|kholo?|dhund|dhoond|recommend|best|batao?|dikhao?|please|mujhe|mere|ki|ka|ke|karo?|do|chahiye|samjha|explain|notes|summary|timestamps?)\b', ' ', raw, flags=re.I)
+    query = re.sub(r'यूट्यूब|वीडियो|लेक्चर|ढूंढो?|ढूँढो?|चलाओ?|खोलो?|चाहिए|सर्च|सबसे अच्छा|समझा|नोट्स|(?:^|\s)(?:की|का|के|पर|पे|और|मुझे|कर|दो)(?=\s|$)', ' ', query)
     query = re.sub(r'\s+', ' ', query).strip(' .,:?!')
     if not query:
-        return {'action': 'play', 'query': ''}
-    action = 'recommend' if re.search(r'\b(?:best|recommend)\b|सबसे अच्छा', low) else 'play'
-    if re.search(r'\b(?:sirf|only)\b.*\b(?:search|results)\b', low):
-        action = 'search_only'
-    return {'action': action, 'query': expand_query(query)}
+        return {'action': action, 'query': ''}
+
+    res = {'action': action, 'query': expand_query(query)}
+    if timestamp_sec > 0:
+        res['timestamp_seconds'] = timestamp_sec
+    if lang:
+        res['language'] = lang
+    return res
 
 
 def _terms(query):

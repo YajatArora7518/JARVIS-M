@@ -18,7 +18,10 @@ def find_voice_icon(state):
         glyph = cv2.resize(template, None, fx=scale, fy=scale)
         if glyph.shape[0] >= region.shape[0] or glyph.shape[1] >= region.shape[1]:
             continue
-        score = cv2.matchTemplate(region, glyph, cv2.TM_CCOEFF_NORMED)
+        # The shipped glyph is light-on-dark; Windows WhatsApp also has a
+        # dark-on-light theme. Match both polarities, with the same threshold.
+        score = np.maximum(cv2.matchTemplate(region, glyph, cv2.TM_CCOEFF_NORMED),
+                           cv2.matchTemplate(region,255-glyph,cv2.TM_CCOEFF_NORMED))
         _, confidence, _, point = cv2.minMaxLoc(score)
         if confidence >= .90:
             masked = score.copy()
@@ -137,7 +140,7 @@ def execute_call_control(action):
     return failed("Call control click hua, state verify nahi hui; dobara attempt nahi kiya.", "CALL_UNVERIFIED")
 
 
-def execute_icon_call(action, recipient=""):
+def execute_icon_call(action, recipient="", *, current_only=False):
     from actions.whatsapp_desktop_dom import failed
     if action in ("answer", "decline", "end_call"):
         try:
@@ -152,7 +155,7 @@ def execute_icon_call(action, recipient=""):
         import pyautogui
         from actions.whatsapp_desktop_visual import execute_visual, WhatsAppObservation, normalize
         from actions.windows_whatsapp_desktop_executor import win32_find_whatsapp_hwnd
-        selected = execute_visual("open_chat", recipient)
+        selected = execute_visual("open_chat", recipient, current_only=True) if current_only else execute_visual("open_chat", recipient)
         if not selected.get("success") or not selected.get("verified"):
             return selected
         hwnd = win32_find_whatsapp_hwnd()
@@ -162,6 +165,8 @@ def execute_icon_call(action, recipient=""):
             return failed("Exact unique phone icon verify nahi hua.", "ICON_CONTROL_UNAVAILABLE")
         if not state.chat_header_matches(recipient) or win32gui.GetForegroundWindow() != hwnd or win32gui.GetWindowRect(hwnd) != state.rect:
             return failed("WhatsApp recipient/window badal gaya; call nahi ki.", "RECIPIENT_UNVERIFIED")
+        from core.execution_control import execution_cancelled
+        if execution_cancelled():return failed('Call request cancel/timeout hui; call nahi ki.','CANCELLED')
         attempted = True
         pyautogui.click(state.rect[0] + icon["x"], state.rect[1] + icon["y"])
         time.sleep(.5)
@@ -175,7 +180,8 @@ def execute_icon_call(action, recipient=""):
             pending = any(normalize(text) in ("calling...", "calling…", "ringing...", "ringing…") for text in texts)
             counter = any(re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", text) for text in texts)
             if caller_verified and popup != hwnd and (pending or counter):
-                return {"success": True, "verified": True, "status": "CALL_UI_ACTIVE", "message": f"{recipient} ki WhatsApp call window verify hui. Peer connection {'confirm nahi hai' if pending else 'duration counter dikh raha hai'}.", "verification_method": "observed icon and offline call OCR"}
+                phase='RINGING' if any(normalize(t).startswith('ringing') for t in texts) else 'INITIATING_CALL' if pending else 'CONNECTED'
+                return {"success": True, "verified": True, "status": "CALL_UI_ACTIVE", "call_phase":phase,"peer_connected":bool(counter and not pending),"message": f"{recipient} ki WhatsApp call window verify hui. Peer connection {'confirm nahi hai' if pending else 'duration counter dikh raha hai'}.", "verification_method": "observed icon and offline call OCR"}
             if time.monotonic() >= deadline:
                 break
             time.sleep(.25)

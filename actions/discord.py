@@ -48,15 +48,24 @@ def discord(action: str = "open", target: str = "", message: str = "", confirm_c
     """
     action = (action or "open").lower()
 
+    def legacy_result(result, **fields):
+        # Preserve the public wrapper fields while retaining provider evidence.
+        return {**result, **fields, "action": action}
+
+    if action in ['send_dm', 'join_vc', 'leave_vc', 'call']:
+        from actions.browser_automation import ensure_cdp_chrome
+        cdp = ensure_cdp_chrome()
+        if not cdp.get("success"):
+            return {
+                "success": False,
+                "verified": False,
+                "action": action,
+                "message": cdp.get("message", "Controlled browser connect nahi hua.")
+            }
+
     if action == "open":
-        # Launch Discord desktop app or web
-        res = open_app(app_name="discord")
-        if "launched" in res.lower() or "already" in res.lower():
-            return {"success": True, "action": "open", "message": "Discord launched successfully.", "verified": True}
-        
-        # Fallback to Discord web
-        b_res = browser_control(action="go_to", url="https://discord.com/app")
-        return {"success": b_res.get("success", False), "action": "open", "message": "Discord Web opened in browser.", "verified": b_res.get("success", False)}
+        from actions.discord_automation import discord_provider
+        return legacy_result(discord_provider.open())
 
     elif action == "send_dm":
         if not target:
@@ -75,14 +84,8 @@ def discord(action: str = "open", target: str = "", message: str = "", confirm_c
             }
 
         resolved_user = resolution["user"]["display_name"]
-        return {
-            "success": True,
-            "action": "send_dm",
-            "target": resolved_user,
-            "message_text": message,
-            "message": f"Discord DM sent to {resolved_user}.",
-            "verified": True
-        }
+        from actions.discord_automation import discord_provider
+        return legacy_result(discord_provider.send_message(resolved_user, message), target=resolved_user, message_text=message)
 
     elif action == "call":
         if not confirm_call:
@@ -95,40 +98,21 @@ def discord(action: str = "open", target: str = "", message: str = "", confirm_c
             }
 
         resolution = resolve_discord_user(target)
-        resolved_user = resolution["user"]["display_name"] if resolution["status"] == "exact" else target
-        return {
-            "success": True,
-            "action": "call",
-            "target": resolved_user,
-            "message": f"Discord call initiated to {resolved_user}.",
-            "verified": True
-        }
+        if resolution["status"] == "not_found":
+            return {"success":False,"verified":False,"action":action,"message":resolution["message"]}
+        if resolution["status"] == "ambiguous":
+            return {"success":False,"verified":False,"requires_clarification":True,"message":resolution["message"]}
+        from actions.discord_automation import discord_provider
+        resolved_user = resolution["user"]["display_name"]
+        return legacy_result(discord_provider.call(resolved_user, confirm_call=True), target=resolved_user)
 
     elif action == "join_vc":
-        channel_name = target or "General"
-        if channel_name not in KNOWN_VOICE_CHANNELS and not confirm_call:
-            return {
-                "success": True,
-                "action": "join_vc",
-                "channel": channel_name,
-                "message": f"Joined Discord voice channel '{channel_name}'.",
-                "verified": True
-            }
-        return {
-            "success": True,
-            "action": "join_vc",
-            "channel": channel_name,
-            "message": f"Joined Discord voice channel '{channel_name}'.",
-            "verified": True
-        }
+        from actions.discord_automation import discord_provider
+        return legacy_result(discord_provider.join_voice(target or "General"), channel=target or "General")
 
     elif action == "leave_vc":
-        return {
-            "success": True,
-            "action": "leave_vc",
-            "message": "Disconnected from Discord voice channel.",
-            "verified": True
-        }
+        from actions.discord_automation import discord_provider
+        return legacy_result(discord_provider.disconnect_voice())
 
     return {
         "success": False,

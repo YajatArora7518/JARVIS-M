@@ -76,7 +76,8 @@ class TestUserAddressingSafetyAndInvariance(unittest.TestCase):
     # 2. TOOL RESPONSE OUTPUT ADDRESSING SAFETY
     def test_open_app_response_addressing(self):
         res1 = open_app(parameters={"app_name": "notepad"})
-        self._assert_no_forbidden_addressing(res1)
+        self.assertIsInstance(res1, dict)
+        self._assert_no_forbidden_addressing(res1['message'])
 
     def test_whatsapp_response_addressing(self):
         res = whatsapp(action="open")

@@ -39,7 +39,7 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
             self.assertTrue(res.get("success"))
             self.assertEqual(res.get("app"), "WhatsApp")
             self.assertEqual(res.get("mode"), "desktop")
-            self.assertIn("Focused", res.get("message"))
+            self.assertTrue(res["verified"])
 
     def test_whatsapp_open_app_tool_handler(self):
         """Verify open_app tool handler returns structured response for WhatsApp."""
@@ -192,7 +192,7 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
     def test_screen_analysis_execution_and_observation(self):
         """Verify screen_process executes screenshot capture, vision reasoning, and structured return."""
         mock_gemini_resp = MagicMock()
-        mock_gemini_resp.text = "Boss, VS Code mein Python code visible hai. Kya main code structure inspect karun?"
+        mock_gemini_resp.text = '{"view":"other","readable":true,"claims":[{"text":"VS Code Python code visible","quote":"VS Code Python code visible"}]}'
 
         with patch("google.genai.Client") as mock_client_cls:
             mock_client = MagicMock()
@@ -203,7 +203,9 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
             self.assertTrue(res.get("success"))
             self.assertTrue(res.get("screenshot_available"))
             self.assertIn("VS Code", res.get("observation"))
-            self.assertEqual(res.get("confidence"), 1.0)
+            self.assertIsNone(res["confidence"])
+            self.assertTrue(res["evidence_verified"])
+            self.assertTrue(res["capture_id"])
 
     # -------------------------------------------------------------
     # 6. Multi-turn Screen Context Resolution Tests
@@ -211,7 +213,7 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
     def test_screen_conversation_multiturn_context(self):
         """Verify multi-turn screen conversation preserves context when user answers 'Haan'."""
         mock_gemini_resp = MagicMock()
-        mock_gemini_resp.text = "Boss, VS Code mein AttributeError dikh raha hai. Kya root cause identify karun?"
+        mock_gemini_resp.text = '{"view":"other","readable":true,"claims":[{"text":"VS Code AttributeError visible","quote":"VS Code AttributeError visible"}]}'
 
         with patch("google.genai.Client") as mock_client_cls:
             mock_client = MagicMock()
@@ -233,12 +235,15 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
             self.assertIsNone(get_conversation_context().get("pending_screen_context"))
 
     # -------------------------------------------------------------
-    # 7. Tool Registry 62 Tools Invariance Test
+    # 7. Tool Registry 73 Tools Invariance Test
     # -------------------------------------------------------------
-    def test_tool_registry_preserves_62_tools(self):
-        """Verify exactly 62 tools remain registered in default_tool_registry."""
+    def test_tool_registry_preserves_73_tools(self):
+        """Verify exactly 73 tools remain registered in default_tool_registry."""
         tools = default_tool_registry.list_tools()
-        self.assertEqual(len(tools), 62)
+        self.assertEqual(len(tools), 73)
+        self.assertEqual(len(set(tools)), 73)
+        for name in tools:
+            self.assertTrue(callable(default_tool_registry.get_tool(name).execute_func))
 
 
 if __name__ == "__main__":

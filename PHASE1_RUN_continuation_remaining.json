@@ -1,0 +1,1006 @@
+{
+  "exit_code": 1,
+  "timeout": false,
+  "cleanup_errors": [],
+  "owned_descendants_cleaned": [],
+  "stdout": "F...F....FF.......F.........................                             [100%]\n================================== FAILURES ===================================\n____ TestDailyUseReadiness.test_hinglish_and_english_intent_classification ____\n\nself = <test_daily_use_readiness.TestDailyUseReadiness testMethod=test_hinglish_and_english_intent_classification>\n\n    def test_hinglish_and_english_intent_classification(self):\n        \"\"\"Verify natural Hinglish & English voice queries map cleanly to intents.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"Jarvis, time kya hua hai?\"), \"CURRENT_TIME\")\n>       self.assertEqual(_get_intent(\"Mera Gmail check karo.\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_daily_use_readiness.py:49: AssertionError\n________ TestFinalIntegration.test_real_command_intent_classification _________\n\nself = <test_final_integration.TestFinalIntegration testMethod=test_real_command_intent_classification>\n\n    def test_real_command_intent_classification(self):\n        \"\"\"Verify harmless real command intent routing.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"What time is it?\"), \"CURRENT_TIME\")\n        self.assertEqual(_get_intent(\"Open calculator\"), \"WINDOWS_APPLICATION\")\n        self.assertEqual(_get_intent(\"Check my WhatsApp\"), \"WHATSAPP_READ\")\n>       self.assertEqual(_get_intent(\"Check my Gmail\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_final_integration.py:51: AssertionError\n_______ TestAppFirstAndWhatsAppRouting.test_open_whatsapp_web_fallback ________\n\nself = <test_app_first_whatsapp_routing.TestAppFirstAndWhatsAppRouting testMethod=test_open_whatsapp_web_fallback>\nmock_chrome = <MagicMock name='open_url_in_yajat_chrome' id='2054229112688'>\nmock_launch = <MagicMock name='_launch_desktop_windows' id='2054230098672'>\nmock_running = <MagicMock name='_is_process_running' id='2054230098336'>\n\n    @patch(\"actions.open_app._is_process_running\", return_value=False)\n    @patch(\"actions.open_app._launch_desktop_windows\", return_value=(False, \"\", \"Desktop app not found\"))\n    @patch(\"actions.chrome_profile.open_url_in_yajat_chrome\")\n    def test_open_whatsapp_web_fallback(self, mock_chrome, mock_launch, mock_running):\n        mock_chrome.return_value = {\"success\": True, \"message\": \"Opened web fallback in Yajat Chrome\"}\n        res = open_app_structured(\"WhatsApp\")\n>       self.assertTrue(res[\"success\"])\nE       AssertionError: False is not true\n\ntests\\test_app_first_whatsapp_routing.py:39: AssertionError\n------------------------------ Captured log call ------------------------------\nWARNING  JARVIS.WindowsWhatsAppDesktop:windows_whatsapp_desktop_executor.py:371 [WindowsWhatsAppDesktop] WhatsApp Desktop is not installed.\n_____ TestAppFirstAndWhatsAppRouting.test_running_process_window_focusing _____\n\nself = <test_app_first_whatsapp_routing.TestAppFirstAndWhatsAppRouting testMethod=test_running_process_window_focusing>\nmock_focus = <MagicMock name='_focus_existing_window' id='2054229113024'>\nmock_running = <MagicMock name='_is_process_running' id='2054230100688'>\n\n    @patch(\"actions.open_app._is_process_running\", return_value=True)\n    @patch(\"actions.open_app._focus_existing_window\", return_value=True)\n    def test_running_process_window_focusing(self, mock_focus, mock_running):\n        res = open_app_structured(\"chrome\")\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"mode\"], \"desktop\")\nE       AssertionError: 'web_fallback' != 'desktop'\nE       - web_fallback\nE       + desktop\n\ntests\\test_app_first_whatsapp_routing.py:129: AssertionError\n------------------------------ Captured log call ------------------------------\nWARNING  JARVIS.UniversalAppResolver:universal_app_resolver.py:610 [UniversalAppResolver] STEP 9: Application 'chrome' could not be resolved locally on this system.\n_ TestWebFirstMasterArchitecture.test_open_app_interception_for_web_services __\n\nself = <test_web_first_master.TestWebFirstMasterArchitecture testMethod=test_open_app_interception_for_web_services>\n\n    def test_open_app_interception_for_web_services(self):\n        web_services = [\"instagram\", \"telegram\", \"github\", \"discord\", \"youtube\", \"gmail\"]\n        for service in web_services:\n            res = open_app_structured(service)\n>           self.assertTrue(res.get(\"success\"), f\"Failed for open_app: {service}\")\nE           AssertionError: False is not true : Failed for open_app: github\n\ntests\\test_web_first_master.py:134: AssertionError\n---------------------------- Captured stdout call -----------------------------\n[open_app] Application 'github' not found locally. Honest failure returned.\n------------------------------ Captured log call ------------------------------\nWARNING  JARVIS.UniversalAppResolver:universal_app_resolver.py:610 [UniversalAppResolver] STEP 9: Application 'instagram' could not be resolved locally on this system.\nWARNING  JARVIS.UniversalAppResolver:universal_app_resolver.py:610 [UniversalAppResolver] STEP 9: Application 'telegram' could not be resolved locally on this system.\nWARNING  JARVIS.UniversalAppResolver:universal_app_resolver.py:610 [UniversalAppResolver] STEP 9: Application 'github' could not be resolved locally on this system.\n=========================== short test summary info ===========================\nFAILED tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification\nFAILED tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification\nFAILED tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_web_fallback\nFAILED tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_running_process_window_focusing\nFAILED tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_app_interception_for_web_services\n5 failed, 39 passed in 5.68s\n",
+  "stderr": "",
+  "seconds": 7.801217599999973,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_bvfq4x56\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_daily_use_readiness.py",
+    "tests/test_final_integration.py",
+    "tests/test_app_first_whatsapp_routing.py",
+    "tests/test_web_first_master.py",
+    "tests/test_universal_social_automation.py",
+    "tests/test_whatsapp_upgrade.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_daily_use_readiness.py",
+    "tests/test_final_integration.py",
+    "tests/test_app_first_whatsapp_routing.py",
+    "tests/test_web_first_master.py",
+    "tests/test_universal_social_automation.py",
+    "tests/test_whatsapp_upgrade.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+      "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+      "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+      "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+      "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+      "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_contact_resolution_ambiguity",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_explicit_whatsapp_web_request",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_app_first_native",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_web_fallback",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_running_process_window_focusing",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_search_vs_open_intent_classification",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_calling_confirmation_policy",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_messaging_confirmation_policy",
+      "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_natural_command_parser",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_chrome_yajat_profile_resolution",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_intent_routing_priority_chain",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_missing_yajat_profile_safety",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_app_interception_for_web_services",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_vs_search_disambiguation",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_sanitize_web_url_rejections",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_secret_redaction",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_social_media_and_web_platforms_resolution",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_time_sensitive_web_search_triggers",
+      "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_web_launch_normal_mode_guarantee",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+      "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_configuration_disabled_by_default",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_loop_protection",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_contact_resolution",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_send_message_routes_to_whatsapp",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_sent_unverified_no_auto_resend",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_call_confirmation",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_intent_routing",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_read_cdp_unavailable_fallback",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_cdp_unavailable_fallback",
+      "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_requires_confirmation"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.059020599999939805,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.24185929999998734,
+        "traceback": "self = <test_daily_use_readiness.TestDailyUseReadiness testMethod=test_hinglish_and_english_intent_classification>\n\n    def test_hinglish_and_english_intent_classification(self):\n        \"\"\"Verify natural Hinglish & English voice queries map cleanly to intents.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"Jarvis, time kya hua hai?\"), \"CURRENT_TIME\")\n>       self.assertEqual(_get_intent(\"Mera Gmail check karo.\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_daily_use_readiness.py:49: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_hinglish_and_english_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003984999998465355,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010156999999253458,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.09481689999984155,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_privacy_mode_absolute_suppression",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035720000005312613,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013623000002098706,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03279960000008941,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_daily_use_readiness.py::TestDailyUseReadiness::test_single_state_provider_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035299999990456854,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012492000000747794,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.025338700000020253,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_privacy_mode_pause_and_resume",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003039000000626402,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010472999999819876,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.03159770000002027,
+        "traceback": "self = <test_final_integration.TestFinalIntegration testMethod=test_real_command_intent_classification>\n\n    def test_real_command_intent_classification(self):\n        \"\"\"Verify harmless real command intent routing.\"\"\"\n        def _get_intent(cmd: str) -> str:\n            res = classify_intent(cmd)\n            return res['intent'] if isinstance(res, dict) else str(res)\n    \n        self.assertEqual(_get_intent(\"What time is it?\"), \"CURRENT_TIME\")\n        self.assertEqual(_get_intent(\"Open calculator\"), \"WINDOWS_APPLICATION\")\n        self.assertEqual(_get_intent(\"Check my WhatsApp\"), \"WHATSAPP_READ\")\n>       self.assertEqual(_get_intent(\"Check my Gmail\"), \"EMAIL_READ\")\nE       AssertionError: 'OTHER' != 'EMAIL_READ'\nE       - OTHER\nE       + EMAIL_READ\n\ntests\\test_final_integration.py:51: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_real_command_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003794000001562381,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011532000000897824,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.023840600000085033,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_final_integration.py::TestFinalIntegration::test_single_state_provider_reporting",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006367000000864209,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_contact_resolution_ambiguity",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.007623799999919356,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_contact_resolution_ambiguity",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.06705710000005638,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_contact_resolution_ambiguity",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041660000010779186,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_explicit_whatsapp_web_request",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015505999999732012,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_explicit_whatsapp_web_request",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006267999999636231,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_explicit_whatsapp_web_request",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025550000009388896,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_app_first_native",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010445999998864863,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_app_first_native",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001464199999873017,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_app_first_native",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002847000000656408,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_web_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010354999999435677,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_web_fallback",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.001173099999959959,
+        "traceback": "self = <test_app_first_whatsapp_routing.TestAppFirstAndWhatsAppRouting testMethod=test_open_whatsapp_web_fallback>\nmock_chrome = <MagicMock name='open_url_in_yajat_chrome' id='2054229112688'>\nmock_launch = <MagicMock name='_launch_desktop_windows' id='2054230098672'>\nmock_running = <MagicMock name='_is_process_running' id='2054230098336'>\n\n    @patch(\"actions.open_app._is_process_running\", return_value=False)\n    @patch(\"actions.open_app._launch_desktop_windows\", return_value=(False, \"\", \"Desktop app not found\"))\n    @patch(\"actions.chrome_profile.open_url_in_yajat_chrome\")\n    def test_open_whatsapp_web_fallback(self, mock_chrome, mock_launch, mock_running):\n        mock_chrome.return_value = {\"success\": True, \"message\": \"Opened web fallback in Yajat Chrome\"}\n        res = open_app_structured(\"WhatsApp\")\n>       self.assertTrue(res[\"success\"])\nE       AssertionError: False is not true\n\ntests\\test_app_first_whatsapp_routing.py:39: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_open_whatsapp_web_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003911999999672844,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_running_process_window_focusing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011970999998993648,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_running_process_window_focusing",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.09237329999996291,
+        "traceback": "self = <test_app_first_whatsapp_routing.TestAppFirstAndWhatsAppRouting testMethod=test_running_process_window_focusing>\nmock_focus = <MagicMock name='_focus_existing_window' id='2054229113024'>\nmock_running = <MagicMock name='_is_process_running' id='2054230100688'>\n\n    @patch(\"actions.open_app._is_process_running\", return_value=True)\n    @patch(\"actions.open_app._focus_existing_window\", return_value=True)\n    def test_running_process_window_focusing(self, mock_focus, mock_running):\n        res = open_app_structured(\"chrome\")\n        self.assertTrue(res[\"success\"])\n>       self.assertEqual(res[\"mode\"], \"desktop\")\nE       AssertionError: 'web_fallback' != 'desktop'\nE       - web_fallback\nE       + desktop\n\ntests\\test_app_first_whatsapp_routing.py:129: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_running_process_window_focusing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003658000000541506,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_search_vs_open_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0017828000000008615,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_search_vs_open_intent_classification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007445700000062061,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_search_vs_open_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003592000000480766,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_calling_confirmation_policy",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011555000000953441,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_calling_confirmation_policy",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0015440999998190819,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_calling_confirmation_policy",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024180000013984682,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_messaging_confirmation_policy",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009726999999202235,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_messaging_confirmation_policy",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0022268999998686922,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_messaging_confirmation_policy",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032039999996413826,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_natural_command_parser",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010649000000739761,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_natural_command_parser",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0009368999999423977,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_app_first_whatsapp_routing.py::TestAppFirstAndWhatsAppRouting::test_whatsapp_natural_command_parser",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024959999996099214,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_chrome_yajat_profile_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011074000001372042,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_chrome_yajat_profile_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0011058999998567742,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_chrome_yajat_profile_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022829999988971394,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_intent_routing_priority_chain",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009918999999172229,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_intent_routing_priority_chain",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0038038000000142347,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_intent_routing_priority_chain",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003294000000551023,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_missing_yajat_profile_safety",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010526999999456166,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_missing_yajat_profile_safety",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.015588400000069669,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_missing_yajat_profile_safety",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003392999999505264,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_app_interception_for_web_services",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001251700000011624,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_app_interception_for_web_services",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.10808160000010503,
+        "traceback": "self = <test_web_first_master.TestWebFirstMasterArchitecture testMethod=test_open_app_interception_for_web_services>\n\n    def test_open_app_interception_for_web_services(self):\n        web_services = [\"instagram\", \"telegram\", \"github\", \"discord\", \"youtube\", \"gmail\"]\n        for service in web_services:\n            res = open_app_structured(service)\n>           self.assertTrue(res.get(\"success\"), f\"Failed for open_app: {service}\")\nE           AssertionError: False is not true : Failed for open_app: github\n\ntests\\test_web_first_master.py:134: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_app_interception_for_web_services",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003161000001909997,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_vs_search_disambiguation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010538999999880616,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_vs_search_disambiguation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0035275000000183354,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_open_vs_search_disambiguation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030230000015762926,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_sanitize_web_url_rejections",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011508000000048924,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_sanitize_web_url_rejections",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00040840000019670697,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_sanitize_web_url_rejections",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000427700000045661,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_secret_redaction",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015235999999276828,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_secret_redaction",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001402399999960835,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_secret_redaction",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0007353000000875909,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_social_media_and_web_platforms_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014002000000346015,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_social_media_and_web_platforms_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00047100000006139453,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_social_media_and_web_platforms_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002474000000347587,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_time_sensitive_web_search_triggers",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009648000000197499,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_time_sensitive_web_search_triggers",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004244100000050821,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_time_sensitive_web_search_triggers",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006565000001046428,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_web_launch_normal_mode_guarantee",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011700000000018917,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_web_launch_normal_mode_guarantee",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0014607999999043386,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_web_first_master.py::TestWebFirstMasterArchitecture::test_web_launch_normal_mode_guarantee",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002717999998367304,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010252999998101586,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.015291899999965608,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_01_service_discovery",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035259999981462897,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011485999998512852,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001029000000016822,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_02_importance_filter_and_notification_aggregator",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028510000015558035,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010631000000103086,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00042419999999765423,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_03_recipient_ambiguity_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002438000001347973,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014693000000534084,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00022059999992052326,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_04_no_fake_success_guardrail",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022659999990537472,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010586000000785134,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00089309999998477,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_05_multilingual_intent_classification",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002804999999170832,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010606000000734639,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007137300000067626,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_06_mobile_pc_gateway_offline_handling",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002570999999988999,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002354100000047765,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00024080000002868474,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_07_social_actions",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025539999978718697,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009402000000591215,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03516130000002704,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_08_tool_registry_integration",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003337000000556145,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0020277000000987755,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03761389999999665,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_social_automation.py::TestUniversalSocialAutomation::test_09_unified_connection_status",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000378400000045076,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_configuration_disabled_by_default",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010846000000128697,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_configuration_disabled_by_default",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00803160000009484,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_configuration_disabled_by_default",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000461399999949208,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_loop_protection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013231999998879473,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_loop_protection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.05994230000010248,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_auto_reply_loop_protection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003225999998903717,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_contact_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010267000000112603,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_contact_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007899400000042078,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_contact_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004179000000021915,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_send_message_routes_to_whatsapp",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.023697500000025684,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_send_message_routes_to_whatsapp",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 2.5977181999999175,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_send_message_routes_to_whatsapp",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034700000014709076,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_sent_unverified_no_auto_resend",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010308000000804896,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_sent_unverified_no_auto_resend",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0075683999998545914,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_sent_unverified_no_auto_resend",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003404999999929714,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_call_confirmation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014787000000069384,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_call_confirmation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007647700000006807,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_call_confirmation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00040560000002187735,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_intent_routing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010697000000163825,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_intent_routing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.008196899999802554,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_intent_routing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000453599999900689,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_read_cdp_unavailable_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001335200000085024,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_read_cdp_unavailable_fallback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006649299999935465,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_read_cdp_unavailable_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002827000000706903,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_cdp_unavailable_fallback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009950000001026638,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_cdp_unavailable_fallback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0397078999999394,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_cdp_unavailable_fallback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003158999998049694,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_requires_confirmation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015650999998797488,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_requires_confirmation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.011680099999921367,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_upgrade.py::TestWhatsAppUpgrade::test_whatsapp_send_requires_confirmation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00038059999997130944,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

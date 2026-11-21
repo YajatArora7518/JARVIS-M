@@ -57,13 +57,15 @@ class TestWhatsAppUpgrade(unittest.TestCase):
         self.assertEqual(res_unk["status"], "exact")
         self.assertEqual(res_unk["contact"]["name"], "Unknown Person")
 
-    @patch("actions.whatsapp.whatsapp")
-    def test_send_message_routes_to_whatsapp(self, mock_whatsapp):
-        """Verify send_message tool delegates WhatsApp platform requests to actions.whatsapp."""
-        mock_whatsapp.return_value = {"success": True, "message": "Done, Boss. Sent message."}
-        res = send_message({"receiver": "Rahul Sharma", "message_text": "Hello", "platform": "whatsapp"})
-        self.assertEqual(res, "Done, Boss. Sent message.")
-        mock_whatsapp.assert_called_once_with(action="send_message", contact="Rahul Sharma", message="Hello", force_send=True)
+    @patch("actions.whatsapp_desktop_dom.desktop_action", return_value={"success": True, "verified": True, "status": "SENT_UI_VERIFIED", "recipient": "Rahul Sharma", "execution_target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"})
+    def test_send_message_routes_to_whatsapp(self, mock_action):
+        """Registry entry point uses the installed executor and verifies a sent tick."""
+        res = send_message({"receiver": "Rahul Sharma", "message_text": "Hello", "platform": "whatsapp","force_send":True})
+        self.assertTrue(res["success"])
+        self.assertTrue(res["verified"])
+        self.assertEqual(res["status"], "SENT_UI_VERIFIED")
+        self.assertEqual(res["recipient"], "Rahul Sharma")
+        self.assertEqual(res["execution_target"], "WINDOWS_INSTALLED_WHATSAPP_DESKTOP")
 
     def test_whatsapp_send_requires_confirmation(self):
         """Verify force_send=False asks for user confirmation."""
@@ -82,8 +84,8 @@ class TestWhatsAppUpgrade(unittest.TestCase):
         res = whatsapp_send_message("Rahul Sharma", "Test Msg", force_send=True)
         self.assertFalse(res["success"])
         self.assertFalse(res["verified"])
-        self.assertEqual(res["status"], "CDP_UNAVAILABLE")
-        self.assertIn("Cannot send WhatsApp message automatically", res["message"])
+        self.assertEqual(res["status"], "DESKTOP_UNAVAILABLE")
+        self.assertEqual(res["execution_target"], "WINDOWS_INSTALLED_WHATSAPP_DESKTOP")
 
     @patch("actions.whatsapp_automation.ensure_cdp_chrome")
     @patch("actions.whatsapp_automation.is_cdp_active", return_value=False)

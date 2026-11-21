@@ -161,6 +161,8 @@ def test_explicit_talk_button_starts_continuous_voice_input_and_respects_mute(mu
     from main import JarvisLive
     from ui import HoloBridge
     live = JarvisLive.__new__(JarvisLive)
+    from core.voice_foundation import ConversationState
+    live._conversation_state = ConversationState()
     live.ui = MagicMock()
     live.ui.muted = muted
     window = SimpleNamespace(on_voice_wake=live._request_voice_followup)

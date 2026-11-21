@@ -1,0 +1,1218 @@
+{
+  "exit_code": 1,
+  "timeout": false,
+  "stdout": "FFFF..................................................                   [100%]\n================================== FAILURES ===================================\n_________ test_modern_whatsapp_search_header_send_tick_read_and_draft _________\n\n    def test_modern_whatsapp_search_header_send_tick_read_and_draft():\n        from actions.whatsapp_desktop_dom import execute_desktop_page\n        async def run(page):\n            await page.set_content('''<div id=\"side\"><input aria-label=\"Search or start a new chat\"></div>\n            <div id=\"pane-side\"><span title=\"Fixture\">Fixture</span></div>\n            <header data-testid=\"conversation-header\"><span id=\"name\">Other</span></header>\n            <div data-testid=\"conversation-panel-messages\"></div>\n            <div data-testid=\"conversation-compose-box-input\" contenteditable=\"true\" role=\"textbox\"></div>\n            <script>\n            document.querySelector('[title=\"Fixture\"]').onclick=()=>document.querySelector('#name').textContent='Fixture';\n            document.querySelector('[contenteditable]').onkeydown=e=>{if(e.key==='Enter'){\n            e.preventDefault();window.sends=(window.sends||0)+1;\n            const row=document.createElement('div');row.className='message-out';\n            const text=document.createElement('span');text.className='selectable-text';text.textContent=e.target.textContent;\n            const tick=document.createElement('span');tick.dataset.icon='msg-dblcheck';row.append(text,tick);\n            document.querySelector('[data-testid=\"conversation-panel-messages\"]').append(row);e.target.textContent='';}};\n            </script>''')\n            result = await execute_desktop_page(page, \"send\", \"Fixture\", \"\\u0928\\u092e\\u0938\\u094d\\u0924\\u0947 exact payload\")\n            assert result[\"status\"] == \"SENT_UI_VERIFIED\", result\n            assert await page.evaluate(\"window.sends\") == 1\n            assert await page.locator('#side input').input_value() == \"Fixture\"\n            assert (await execute_desktop_page(page, \"read\", \"Fixture\"))[\"messages\"] == [\"\\u0928\\u092e\\u0938\\u094d\\u0924\\u0947 exact payload\"]\n            await page.locator('[contenteditable]').fill(\"Personal unsent draft\")\n            assert (await execute_desktop_page(page, \"send\", \"Fixture\", \"Different text\"))[\"status\"] == \"EXISTING_DRAFT\"\n            assert await page.evaluate(\"window.sends\") == 1\n            assert await page.locator('[contenteditable]').inner_text() == \"Personal unsent draft\"\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:47: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BA84EE40>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BA98C250>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-8GpmZY --remote-debugging-pipe --no-startup-window\nE           <launched> pid=6888\nE           [pid=6888][err] \nE           [pid=6888][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-8GpmZY --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=6888\nE             - [pid=6888][err]\nE             - [pid=6888][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=6888] <gracefully close start>\nE             - [pid=6888] <kill>\nE             - [pid=6888] <will force kill>\nE             - [pid=6888] taskkill stderr: ERROR: The process \"6888\" not found.\nE             - [pid=6888] <process did exit: exitCode=0, signal=null>\nE             - [pid=6888] starting temporary directories cleanup\nE             - [pid=6888] finished temporary directories cleanup\nE             - [pid=6888] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError\n_ test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[False] _\n\nduplicate = False\n\n    @pytest.mark.parametrize(\"duplicate\", [False, True])\n    def test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks(duplicate):\n        from actions.social_actions import execute_social_page\n        async def run(page):\n            await page.goto(\"https://www.instagram.com/p/fixture/\")\n            await page.set_content('''<button id=\"like\">Like</button><script>\n            document.querySelector('#like').onclick=e=>{window.clicks=(window.clicks||0)+1;e.target.textContent='Unlike';};\n            </script>''')\n            if duplicate:\n                await page.evaluate(\"document.body.appendChild(document.querySelector('button').cloneNode(true))\")\n                result = await execute_social_page(page, \"instagram\", \"like\")\n                assert result[\"status\"] == \"POST_NOT_RESOLVED\"\n                assert await page.evaluate(\"window.clicks || 0\") == 0\n            else:\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"LIKE_UI_VERIFIED\"\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"ALREADY_LIKED\"\n                assert await page.evaluate(\"window.clicks\") == 1\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:67: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BA967250>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BABF94E0>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-4qfxLk --remote-debugging-pipe --no-startup-window\nE           <launched> pid=22236\nE           [pid=22236][err] \nE           [pid=22236][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-4qfxLk --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=22236\nE             - [pid=22236][err]\nE             - [pid=22236][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=22236] <gracefully close start>\nE             - [pid=22236] <kill>\nE             - [pid=22236] <will force kill>\nE             - [pid=22236] taskkill stderr: ERROR: The process \"22236\" not found.\nE             - [pid=22236] <process did exit: exitCode=0, signal=null>\nE             - [pid=22236] starting temporary directories cleanup\nE             - [pid=22236] finished temporary directories cleanup\nE             - [pid=22236] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError\n_ test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[True] _\n\nduplicate = True\n\n    @pytest.mark.parametrize(\"duplicate\", [False, True])\n    def test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks(duplicate):\n        from actions.social_actions import execute_social_page\n        async def run(page):\n            await page.goto(\"https://www.instagram.com/p/fixture/\")\n            await page.set_content('''<button id=\"like\">Like</button><script>\n            document.querySelector('#like').onclick=e=>{window.clicks=(window.clicks||0)+1;e.target.textContent='Unlike';};\n            </script>''')\n            if duplicate:\n                await page.evaluate(\"document.body.appendChild(document.querySelector('button').cloneNode(true))\")\n                result = await execute_social_page(page, \"instagram\", \"like\")\n                assert result[\"status\"] == \"POST_NOT_RESOLVED\"\n                assert await page.evaluate(\"window.clicks || 0\") == 0\n            else:\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"LIKE_UI_VERIFIED\"\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"ALREADY_LIKED\"\n                assert await page.evaluate(\"window.clicks\") == 1\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:67: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BACF9450>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BACC56F0>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-J43PB3 --remote-debugging-pipe --no-startup-window\nE           <launched> pid=18448\nE           [pid=18448][err] \nE           [pid=18448][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-J43PB3 --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=18448\nE             - [pid=18448][err]\nE             - [pid=18448][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=18448] <gracefully close start>\nE             - [pid=18448] <kill>\nE             - [pid=18448] <will force kill>\nE             - [pid=18448] taskkill stderr: ERROR: The process \"18448\" not found.\nE             - [pid=18448] <process did exit: exitCode=0, signal=null>\nE             - [pid=18448] starting temporary directories cleanup\nE             - [pid=18448] finished temporary directories cleanup\nE             - [pid=18448] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError\n______ test_youtube_requests_desired_state_instead_of_toggling_playback _______\n\n    def test_youtube_requests_desired_state_instead_of_toggling_playback():\n        from actions.social_actions import execute_social_page\n        async def run(page):\n            await page.goto(\"https://www.youtube.com/watch?v=fixture\")\n            await page.set_content('<video style=\"width:320px;height:180px\"></video>')\n            # No media/network is required: the DOM exposes the same player state.\n            await page.evaluate('''()=>{const v=document.querySelector('video');v.fixturePaused=true;\n            Object.defineProperty(v,'paused',{get:()=>v.fixturePaused});\n            v.play=async()=>{v.fixturePaused=false;window.plays=(window.plays||0)+1;};\n            v.pause=()=>{v.fixturePaused=true;};}''')\n            for _ in range(2):\n                assert (await execute_social_page(page, \"youtube\", \"play_media\"))[\"verified\"]\n            assert await page.evaluate(\"window.plays\") == 1\n            assert (await execute_social_page(page, \"youtube\", \"pause_media\"))[\"verified\"]\n            assert await page.locator('video').evaluate('v=>v.paused') is True\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:85: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BA986650>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BACC4930>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-YxjdTv --remote-debugging-pipe --no-startup-window\nE           <launched> pid=28228\nE           [pid=28228][err] \nE           [pid=28228][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-YxjdTv --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=28228\nE             - [pid=28228][err]\nE             - [pid=28228][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=28228] <gracefully close start>\nE             - [pid=28228] <kill>\nE             - [pid=28228] <will force kill>\nE             - [pid=28228] taskkill stderr: ERROR: The process \"28228\" not found.\nE             - [pid=28228] <process did exit: exitCode=0, signal=null>\nE             - [pid=28228] starting temporary directories cleanup\nE             - [pid=28228] finished temporary directories cleanup\nE             - [pid=28228] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError\n=========================== short test summary info ===========================\nFAILED tests/test_extended_browser_controls.py::test_modern_whatsapp_search_header_send_tick_read_and_draft\nFAILED tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[False]\nFAILED tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[True]\nFAILED tests/test_extended_browser_controls.py::test_youtube_requests_desired_state_instead_of_toggling_playback\n4 failed, 50 passed in 21.34s\n",
+  "stderr": "",
+  "seconds": 22.911468599995715,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_extended_browser_controls.py",
+    "tests/test_model_3d.py",
+    "tests/test_camera_access.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_extended_browser_controls.py",
+    "tests/test_model_3d.py",
+    "tests/test_camera_access.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_extended_browser_controls.py::test_modern_whatsapp_search_header_send_tick_read_and_draft",
+      "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[False]",
+      "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[True]",
+      "tests/test_extended_browser_controls.py::test_youtube_requests_desired_state_instead_of_toggling_playback",
+      "tests/test_model_3d.py::test_subject_and_model_intent[Virat Kohli ka 3d model banao-Virat Kohli]",
+      "tests/test_model_3d.py::test_subject_and_model_intent[make a realistic full body 3D model of Iron Man-Iron Man]",
+      "tests/test_model_3d.py::test_subject_and_model_intent[Tony Stark ka crazy 3d model bana de-Tony Stark]",
+      "tests/test_model_3d.py::test_subject_and_model_intent[ironman ka 3d model bna-ironman]",
+      "tests/test_model_3d.py::test_subject_and_model_intent[\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940 \\u0915\\u093e 3\\u0921\\u0940 \\u092e\\u0949\\u0921\\u0932 \\u092c\\u0928\\u093e\\u0913-\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940]",
+      "tests/test_model_3d.py::test_other_commands_are_not_hijacked[explain 3D geometry]",
+      "tests/test_model_3d.py::test_other_commands_are_not_hijacked[what is a 3D model]",
+      "tests/test_model_3d.py::test_other_commands_are_not_hijacked[open Discord]",
+      "tests/test_model_3d.py::test_other_commands_are_not_hijacked[send Divyansh a WhatsApp message saying create a 3D model]",
+      "tests/test_model_3d.py::test_import_path_preserved",
+      "tests/test_model_3d.py::test_not_a_glb_rejected[fake image]",
+      "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}  ]",
+      "tests/test_model_3d.py::test_not_a_glb_rejected[XXXX\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+      "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x01\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+      "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources0]",
+      "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources1]",
+      "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources2]",
+      "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources3]",
+      "tests/test_model_3d.py::test_import_is_content_addressed_and_persistent",
+      "tests/test_model_3d.py::test_server_only_exposes_curated_assets",
+      "tests/test_model_3d.py::test_import_requires_same_origin_and_secret",
+      "tests/test_model_3d.py::test_prepare_never_claims_generated_model",
+      "tests/test_model_3d.py::test_free_generator_uses_allowed_site_only",
+      "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[[]]",
+      "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":null}]",
+      "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":[],\"references\":null}]",
+      "tests/test_model_3d.py::test_bad_reference_links_are_skipped",
+      "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[superseded]",
+      "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[error]",
+      "tests/test_model_3d.py::test_glb_attachment_goes_to_studio_and_preserves_document_flow",
+      "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[voice]",
+      "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[chat]",
+      "tests/test_camera_access.py::test_camera_enable_checks_hardware_and_preserves_settings",
+      "tests/test_camera_access.py::test_camera_failure_never_claims_active",
+      "tests/test_camera_access.py::test_camera_off_disables_provider_and_persists",
+      "tests/test_camera_access.py::test_analysis_returns_actual_result_not_pretend_acknowledgement",
+      "tests/test_camera_access.py::test_corrupt_permission_file_is_preserved_with_rollback",
+      "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[Jarvis camera on-on]",
+      "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[cam band karo-off]",
+      "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[\\u0915\\u0948\\u092e\\u0930\\u093e \\u091a\\u093e\\u0932\\u0942 \\u0915\\u0930\\u094b-on]",
+      "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[camera status-status]",
+      "tests/test_camera_access.py::test_camera_button_dispatches_without_pretending_hardware_success",
+      "tests/test_camera_access.py::test_camera_pipeline_updates_registered_ui_when_no_player_is_passed",
+      "tests/test_camera_access.py::test_existing_hand_tracking_is_explicit_and_can_stop",
+      "tests/test_camera_access.py::test_privacy_pause_blocks_direct_camera_observation_without_capture",
+      "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[open]",
+      "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[read]",
+      "tests/test_camera_access.py::test_access_status_lists_registered_tools_without_granting_or_probing",
+      "tests/test_camera_access.py::test_camera_detection_works_on_legacy_console_and_keeps_credentials_untouched",
+      "tests/test_camera_access.py::test_missing_camera_never_saves_guessed_index"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_modern_whatsapp_search_header_send_tick_read_and_draft",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.008224099990911782,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_modern_whatsapp_search_header_send_tick_read_and_draft",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 4.3491030000004685,
+        "traceback": "def test_modern_whatsapp_search_header_send_tick_read_and_draft():\n        from actions.whatsapp_desktop_dom import execute_desktop_page\n        async def run(page):\n            await page.set_content('''<div id=\"side\"><input aria-label=\"Search or start a new chat\"></div>\n            <div id=\"pane-side\"><span title=\"Fixture\">Fixture</span></div>\n            <header data-testid=\"conversation-header\"><span id=\"name\">Other</span></header>\n            <div data-testid=\"conversation-panel-messages\"></div>\n            <div data-testid=\"conversation-compose-box-input\" contenteditable=\"true\" role=\"textbox\"></div>\n            <script>\n            document.querySelector('[title=\"Fixture\"]').onclick=()=>document.querySelector('#name').textContent='Fixture';\n            document.querySelector('[contenteditable]').onkeydown=e=>{if(e.key==='Enter'){\n            e.preventDefault();window.sends=(window.sends||0)+1;\n            const row=document.createElement('div');row.className='message-out';\n            const text=document.createElement('span');text.className='selectable-text';text.textContent=e.target.textContent;\n            const tick=document.createElement('span');tick.dataset.icon='msg-dblcheck';row.append(text,tick);\n            document.querySelector('[data-testid=\"conversation-panel-messages\"]').append(row);e.target.textContent='';}};\n            </script>''')\n            result = await execute_desktop_page(page, \"send\", \"Fixture\", \"\u0928\u092e\u0938\u094d\u0924\u0947 exact payload\")\n            assert result[\"status\"] == \"SENT_UI_VERIFIED\", result\n            assert await page.evaluate(\"window.sends\") == 1\n            assert await page.locator('#side input').input_value() == \"Fixture\"\n            assert (await execute_desktop_page(page, \"read\", \"Fixture\"))[\"messages\"] == [\"\u0928\u092e\u0938\u094d\u0924\u0947 exact payload\"]\n            await page.locator('[contenteditable]').fill(\"Personal unsent draft\")\n            assert (await execute_desktop_page(page, \"send\", \"Fixture\", \"Different text\"))[\"status\"] == \"EXISTING_DRAFT\"\n            assert await page.evaluate(\"window.sends\") == 1\n            assert await page.locator('[contenteditable]').inner_text() == \"Personal unsent draft\"\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:47: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BA84EE40>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BA98C250>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-8GpmZY --remote-debugging-pipe --no-startup-window\nE           <launched> pid=6888\nE           [pid=6888][err] \nE           [pid=6888][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-8GpmZY --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=6888\nE             - [pid=6888][err]\nE             - [pid=6888][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=6888] <gracefully close start>\nE             - [pid=6888] <kill>\nE             - [pid=6888] <will force kill>\nE             - [pid=6888] taskkill stderr: ERROR: The process \"6888\" not found.\nE             - [pid=6888] <process did exit: exitCode=0, signal=null>\nE             - [pid=6888] starting temporary directories cleanup\nE             - [pid=6888] finished temporary directories cleanup\nE             - [pid=6888] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError"
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_modern_whatsapp_search_header_send_tick_read_and_draft",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000264599992078729,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[False]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0007407000084640458,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[False]",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 2.6723040000069886,
+        "traceback": "duplicate = False\n\n    @pytest.mark.parametrize(\"duplicate\", [False, True])\n    def test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks(duplicate):\n        from actions.social_actions import execute_social_page\n        async def run(page):\n            await page.goto(\"https://www.instagram.com/p/fixture/\")\n            await page.set_content('''<button id=\"like\">Like</button><script>\n            document.querySelector('#like').onclick=e=>{window.clicks=(window.clicks||0)+1;e.target.textContent='Unlike';};\n            </script>''')\n            if duplicate:\n                await page.evaluate(\"document.body.appendChild(document.querySelector('button').cloneNode(true))\")\n                result = await execute_social_page(page, \"instagram\", \"like\")\n                assert result[\"status\"] == \"POST_NOT_RESOLVED\"\n                assert await page.evaluate(\"window.clicks || 0\") == 0\n            else:\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"LIKE_UI_VERIFIED\"\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"ALREADY_LIKED\"\n                assert await page.evaluate(\"window.clicks\") == 1\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:67: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BA967250>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BABF94E0>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-4qfxLk --remote-debugging-pipe --no-startup-window\nE           <launched> pid=22236\nE           [pid=22236][err] \nE           [pid=22236][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-4qfxLk --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=22236\nE             - [pid=22236][err]\nE             - [pid=22236][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=22236] <gracefully close start>\nE             - [pid=22236] <kill>\nE             - [pid=22236] <will force kill>\nE             - [pid=22236] taskkill stderr: ERROR: The process \"22236\" not found.\nE             - [pid=22236] <process did exit: exitCode=0, signal=null>\nE             - [pid=22236] starting temporary directories cleanup\nE             - [pid=22236] finished temporary directories cleanup\nE             - [pid=22236] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError"
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[False]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003321999975014478,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[True]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000927500004763715,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[True]",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 2.8136419000074966,
+        "traceback": "duplicate = True\n\n    @pytest.mark.parametrize(\"duplicate\", [False, True])\n    def test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks(duplicate):\n        from actions.social_actions import execute_social_page\n        async def run(page):\n            await page.goto(\"https://www.instagram.com/p/fixture/\")\n            await page.set_content('''<button id=\"like\">Like</button><script>\n            document.querySelector('#like').onclick=e=>{window.clicks=(window.clicks||0)+1;e.target.textContent='Unlike';};\n            </script>''')\n            if duplicate:\n                await page.evaluate(\"document.body.appendChild(document.querySelector('button').cloneNode(true))\")\n                result = await execute_social_page(page, \"instagram\", \"like\")\n                assert result[\"status\"] == \"POST_NOT_RESOLVED\"\n                assert await page.evaluate(\"window.clicks || 0\") == 0\n            else:\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"LIKE_UI_VERIFIED\"\n                assert (await execute_social_page(page, \"instagram\", \"like\"))[\"status\"] == \"ALREADY_LIKED\"\n                assert await page.evaluate(\"window.clicks\") == 1\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:67: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BACF9450>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BACC56F0>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-J43PB3 --remote-debugging-pipe --no-startup-window\nE           <launched> pid=18448\nE           [pid=18448][err] \nE           [pid=18448][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-J43PB3 --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=18448\nE             - [pid=18448][err]\nE             - [pid=18448][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=18448] <gracefully close start>\nE             - [pid=18448] <kill>\nE             - [pid=18448] <will force kill>\nE             - [pid=18448] taskkill stderr: ERROR: The process \"18448\" not found.\nE             - [pid=18448] <process did exit: exitCode=0, signal=null>\nE             - [pid=18448] starting temporary directories cleanup\nE             - [pid=18448] finished temporary directories cleanup\nE             - [pid=18448] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError"
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_instagram_like_has_verified_state_and_no_ambiguous_or_repeat_clicks[True]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027319999935571104,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_youtube_requests_desired_state_instead_of_toggling_playback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006806000019423664,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_youtube_requests_desired_state_instead_of_toggling_playback",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 2.7496758999914164,
+        "traceback": "def test_youtube_requests_desired_state_instead_of_toggling_playback():\n        from actions.social_actions import execute_social_page\n        async def run(page):\n            await page.goto(\"https://www.youtube.com/watch?v=fixture\")\n            await page.set_content('<video style=\"width:320px;height:180px\"></video>')\n            # No media/network is required: the DOM exposes the same player state.\n            await page.evaluate('''()=>{const v=document.querySelector('video');v.fixturePaused=true;\n            Object.defineProperty(v,'paused',{get:()=>v.fixturePaused});\n            v.play=async()=>{v.fixturePaused=false;window.plays=(window.plays||0)+1;};\n            v.pause=()=>{v.fixturePaused=true;};}''')\n            for _ in range(2):\n                assert (await execute_social_page(page, \"youtube\", \"play_media\"))[\"verified\"]\n            assert await page.evaluate(\"window.plays\") == 1\n            assert (await execute_social_page(page, \"youtube\", \"pause_media\"))[\"verified\"]\n            assert await page.locator('video').evaluate('v=>v.paused') is True\n>       asyncio.run(isolated_page(run))\n\ntests\\test_extended_browser_controls.py:85: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:205: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\runners.py:128: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\asyncio\\base_events.py:719: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_extended_browser_controls.py:10: in isolated_page\n    browser = await playwright.chromium.launch(executable_path=get_chrome_executable(), headless=True)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\async_api\\_generated.py:16731: in launch\n    await self._impl_obj.launch(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_browser_type.py:97: in launch\n    await self._channel.send(\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:76: in send\n    return await self._connection.wrap_api_call(\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <playwright._impl._connection.Connection object at 0x000002C2BA986650>\ncb = <function Channel.send.<locals>.<lambda> at 0x000002C2BACC4930>\nis_internal = False, title = None\n\n    async def wrap_api_call(\n        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None\n    ) -> Any:\n        if self._api_zone.get():\n            return await cb()\n        task = asyncio.current_task(self._loop)\n        parsed_st = _attach_api_call_information(\n            getattr(task, \"__pw_stack__\", None) or _capture_stack_trace(),\n            is_internal,\n            title,\n        )\n        self._api_zone.set(parsed_st)\n        try:\n            return await cb()\n        except Exception as error:\n>           raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nE           playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed\nE           Browser logs:\nE           \nE           <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-YxjdTv --remote-debugging-pipe --no-startup-window\nE           <launched> pid=28228\nE           [pid=28228][err] \nE           [pid=28228][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE           Call log:\nE             - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_2osqg7nu\\playwright_chromiumdev_profile-YxjdTv --remote-debugging-pipe --no-startup-window\nE             - <launched> pid=28228\nE             - [pid=28228][err]\nE             - [pid=28228][err] DevTools remote debugging requires a non-default data directory. Specify this using --user-data-dir.\nE             - [pid=28228] <gracefully close start>\nE             - [pid=28228] <kill>\nE             - [pid=28228] <will force kill>\nE             - [pid=28228] taskkill stderr: ERROR: The process \"28228\" not found.\nE             - [pid=28228] <process did exit: exitCode=0, signal=null>\nE             - [pid=28228] starting temporary directories cleanup\nE             - [pid=28228] finished temporary directories cleanup\nE             - [pid=28228] <gracefully close end>\n\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\playwright\\_impl\\_connection.py:632: TargetClosedError"
+      },
+      {
+        "nodeid": "tests/test_extended_browser_controls.py::test_youtube_requests_desired_state_instead_of_toggling_playback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024449999909847975,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[Virat Kohli ka 3d model banao-Virat Kohli]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0007360000017797574,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[Virat Kohli ka 3d model banao-Virat Kohli]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.1551478000037605,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[Virat Kohli ka 3d model banao-Virat Kohli]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002108999906340614,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[make a realistic full body 3D model of Iron Man-Iron Man]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000691299996105954,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[make a realistic full body 3D model of Iron Man-Iron Man]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002246000076411292,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[make a realistic full body 3D model of Iron Man-Iron Man]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0001657999964663759,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[Tony Stark ka crazy 3d model bana de-Tony Stark]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010343999892938882,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[Tony Stark ka crazy 3d model bana de-Tony Stark]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00019859999883919954,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[Tony Stark ka crazy 3d model bana de-Tony Stark]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0001647000026423484,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[ironman ka 3d model bna-ironman]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005964000010862947,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[ironman ka 3d model bna-ironman]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00031119999766815454,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[ironman ka 3d model bna-ironman]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00019910000264644623,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940 \\u0915\\u093e 3\\u0921\\u0940 \\u092e\\u0949\\u0921\\u0932 \\u092c\\u0928\\u093e\\u0913-\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006854999955976382,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940 \\u0915\\u093e 3\\u0921\\u0940 \\u092e\\u0949\\u0921\\u0932 \\u092c\\u0928\\u093e\\u0913-\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002775000029942021,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_subject_and_model_intent[\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940 \\u0915\\u093e 3\\u0921\\u0940 \\u092e\\u0949\\u0921\\u0932 \\u092c\\u0928\\u093e\\u0913-\\u0935\\u093f\\u0930\\u093e\\u091f \\u0915\\u094b\\u0939\\u0932\\u0940]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00017179999849759042,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[explain 3D geometry]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005731999990530312,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[explain 3D geometry]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.055863700006739236,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[explain 3D geometry]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031010000384412706,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[what is a 3D model]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006654999888269231,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[what is a 3D model]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005143000016687438,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[what is a 3D model]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0001841000048443675,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[open Discord]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000618900012341328,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[open Discord]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004514600004767999,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[open Discord]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00017300000763498247,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[send Divyansh a WhatsApp message saying create a 3D model]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005624999903375283,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[send Divyansh a WhatsApp message saying create a 3D model]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0009870000067166984,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_other_commands_are_not_hijacked[send Divyansh a WhatsApp message saying create a 3D model]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00018629999249242246,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_path_preserved",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005216999998083338,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_path_preserved",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0001841000048443675,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_path_preserved",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00015029999485705048,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[fake image]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.014378099993336946,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[fake image]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00032330000249203295,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[fake image]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023689999943599105,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}  ]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0033730000141076744,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}  ]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002466000005370006,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}  ]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002911999908974394,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[XXXX\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.009188399999402463,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[XXXX\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00024820001272019,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[XXXX\\x02\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002111999929184094,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x01\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.005365100005292334,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x01\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003301000106148422,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_not_a_glb_rejected[glTF\\x01\\x00\\x00\\x00\\x88\\x00\\x00\\x00t\\x00\\x00\\x00JSON{\"asset\": {\"version\": \"2.0\"}, \"scenes\": [{\"nodes\": [0]}], \"nodes\": [{\"mesh\": 0}], \"meshes\": [{\"primitives\": []}]}   ]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002806999982567504,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources0]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004213799998979084,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources0]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0004959000070812181,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources0]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041849999979604036,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources1]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003876599992509,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources1]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000291000003926456,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources1]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025800000003073364,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources2]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004969899993739091,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources2]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00030270000570453703,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources2]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000218700006371364,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources3]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0037717999948654324,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources3]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002500000118743628,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_external_and_unsupported_resources_rejected[resources3]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00018300001102034003,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_is_content_addressed_and_persistent",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003917499998351559,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_is_content_addressed_and_persistent",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.024131699989084154,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_is_content_addressed_and_persistent",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021830000332556665,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_server_only_exposes_curated_assets",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004184799996437505,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_server_only_exposes_curated_assets",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.40144359999976587,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_server_only_exposes_curated_assets",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.5108710000058636,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_requires_same_origin_and_secret",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0033936999971047044,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_requires_same_origin_and_secret",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.06201599999621976,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_requires_same_origin_and_secret",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.47985389998939354,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_prepare_never_claims_generated_model",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003956000000471249,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_prepare_never_claims_generated_model",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.353036799991969,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_prepare_never_claims_generated_model",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.49276360000658315,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_free_generator_uses_allowed_site_only",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00388179998844862,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_free_generator_uses_allowed_site_only",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.025936399993952364,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_free_generator_uses_allowed_site_only",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.4825490999937756,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[[]]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004259699999238364,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[[]]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004934299999149516,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[[]]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.5007219000108307,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":null}]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003771099989535287,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":null}]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006741899996995926,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":null}]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.49850790000346024,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":[],\"references\":null}]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0038398000033339486,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":[],\"references\":null}]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006181899996590801,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_saved_metadata_does_not_break_studio[{\"models\":[],\"references\":null}]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.4876120999979321,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_reference_links_are_skipped",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003313599998364225,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_reference_links_are_skipped",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005166200004168786,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_bad_reference_links_are_skipped",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.49329840000427794,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[superseded]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003838799995719455,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[superseded]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04263000001083128,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[superseded]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.45943000000261236,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[error]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003413500002352521,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[error]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03270660000271164,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_import_never_verifies_other_model_or_failed_renderer[error]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.5120931999990717,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_glb_attachment_goes_to_studio_and_preserves_document_flow",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003794700009166263,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_glb_attachment_goes_to_studio_and_preserves_document_flow",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0004352999967522919,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_glb_attachment_goes_to_studio_and_preserves_document_flow",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00016740000864956528,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[voice]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005565999890677631,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[voice]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.3119821000000229,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[voice]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031800000579096377,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[chat]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000800199995865114,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[chat]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0014859999937471002,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_model_3d.py::test_both_input_paths_dispatch_same_tool[chat]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029009999707341194,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_enable_checks_hardware_and_preserves_settings",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.018979700005729683,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_enable_checks_hardware_and_preserves_settings",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.10092209999857005,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_enable_checks_hardware_and_preserves_settings",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029630000062752515,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_failure_never_claims_active",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.010271799998008646,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_failure_never_claims_active",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0010998999932780862,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_failure_never_claims_active",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002708999963942915,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_off_disables_provider_and_persists",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.006942499996512197,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_off_disables_provider_and_persists",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.011157300003105775,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_off_disables_provider_and_persists",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002730999985942617,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_analysis_returns_actual_result_not_pretend_acknowledgement",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.007283899991307408,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_analysis_returns_actual_result_not_pretend_acknowledgement",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0011243000044487417,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_analysis_returns_actual_result_not_pretend_acknowledgement",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022260000696405768,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_corrupt_permission_file_is_preserved_with_rollback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.006933800003025681,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_corrupt_permission_file_is_preserved_with_rollback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.003996699990238994,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_corrupt_permission_file_is_preserved_with_rollback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000222400005441159,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[Jarvis camera on-on]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008461999968858436,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[Jarvis camera on-on]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00031689999741502106,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[Jarvis camera on-on]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00017689999367576092,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[cam band karo-off]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006607999966945499,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[cam band karo-off]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00036380000528879464,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[cam band karo-off]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033149999217130244,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[\\u0915\\u0948\\u092e\\u0930\\u093e \\u091a\\u093e\\u0932\\u0942 \\u0915\\u0930\\u094b-on]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008131000067805871,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[\\u0915\\u0948\\u092e\\u0930\\u093e \\u091a\\u093e\\u0932\\u0942 \\u0915\\u0930\\u094b-on]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002994999958900735,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[\\u0915\\u0948\\u092e\\u0930\\u093e \\u091a\\u093e\\u0932\\u0942 \\u0915\\u0930\\u094b-on]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0001804999919841066,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[camera status-status]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0006446999905165285,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[camera status-status]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000222100003156811,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_controls_route_through_shared_pipeline[camera status-status]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0001706000039121136,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_button_dispatches_without_pretending_hardware_success",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00046460000157821923,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_button_dispatches_without_pretending_hardware_success",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.21608040000137407,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_button_dispatches_without_pretending_hardware_success",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003119000029982999,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_pipeline_updates_registered_ui_when_no_player_is_passed",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.007014499991782941,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_pipeline_updates_registered_ui_when_no_player_is_passed",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0038960999954724684,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_pipeline_updates_registered_ui_when_no_player_is_passed",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00020400001085363328,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_existing_hand_tracking_is_explicit_and_can_stop",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.01252040000690613,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_existing_hand_tracking_is_explicit_and_can_stop",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004638300000806339,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_existing_hand_tracking_is_explicit_and_can_stop",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0007656999950995669,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_privacy_pause_blocks_direct_camera_observation_without_capture",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0089185999968322,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_privacy_pause_blocks_direct_camera_observation_without_capture",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001640300004510209,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_privacy_pause_blocks_direct_camera_observation_without_capture",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0009559000027365983,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[open]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008489000028930604,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[open]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0012255999899934977,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[open]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00017690000822767615,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[read]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005964000010862947,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[read]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0014090999902691692,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_hardware_is_released_even_on_failure[read]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023700000019744039,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_access_status_lists_registered_tools_without_granting_or_probing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.006907399991177954,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_access_status_lists_registered_tools_without_granting_or_probing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007752700010314584,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_access_status_lists_registered_tools_without_granting_or_probing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003218000056222081,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_detection_works_on_legacy_console_and_keeps_credentials_untouched",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0033485999883851036,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_detection_works_on_legacy_console_and_keeps_credentials_untouched",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.013973100009025075,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_camera_detection_works_on_legacy_console_and_keeps_credentials_untouched",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00020560000848490745,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_missing_camera_never_saves_guessed_index",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003279099997598678,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_missing_camera_never_saves_guessed_index",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002882899992982857,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_camera_access.py::test_missing_camera_never_saves_guessed_index",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035110001044813544,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

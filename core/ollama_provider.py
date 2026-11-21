@@ -49,10 +49,13 @@ _MODELS_CACHE_TTL: float = 15.0
 def invalidate_ollama_cache() -> None:
     """Explicitly invalidate the availability cache (e.g. after restart attempt)."""
     global _AVAIL_CACHE_RESULT, _AVAIL_CACHE_TIME, _MODELS_CACHE_RESULT, _MODELS_CACHE_TIME
+    global _CACHED_HEALTH_RESULT, _LAST_HEALTH_CHECK_TIME
     _AVAIL_CACHE_RESULT = None
     _AVAIL_CACHE_TIME = 0.0
     _MODELS_CACHE_RESULT = None
     _MODELS_CACHE_TIME = 0.0
+    _CACHED_HEALTH_RESULT = None
+    _LAST_HEALTH_CHECK_TIME = 0.0
 
 
 def is_ollama_available(base_url: str = OLLAMA_BASE_URL) -> bool:

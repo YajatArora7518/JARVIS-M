@@ -407,6 +407,135 @@ def youtube_video(
 ) -> str:
     params = parameters or {}
     action = params.get("action", "play").lower().strip()
+
+    # Phase 6: Live stream intelligence actions routed to live_stream_intelligence
+    live_stream_actions = {
+        "live_status", "live_metadata", "live_chat",
+        "start_monitoring", "stop_monitoring", "monitoring_status",
+        "chat_analysis", "chat_highlights",
+        "live_summary", "live_rolling_summary", "live_timeline",
+        "live_highlights", "capture_live_frame",
+        "speech_process", "speech_summary",
+        "pipeline_stats", "pipeline_events", "cleanup_frames",
+    }
+
+    if action in live_stream_actions:
+        from actions.live_stream_intelligence import live_stream_action
+        if player:
+            try:
+                player.write_log(f"[YouTube] Live Stream Action: {action}")
+            except Exception:
+                pass
+        return live_stream_action({**params, "action": action})
+
+    intelligence_actions = {
+        "metadata", "get_metadata", "transcript", "timestamp", "search_metadata",
+        "timestamps", "important_timestamps", "chapters",
+        "explain_part", "timestamp_explain",
+        "explain_code", "code_explain",
+        "study_notes", "revision_notes", "lecture_notes", "notes",
+        "timeline", "multimodal_timeline",
+        "qa", "ask", "question",
+        "analyze_video_file", "sample_keyframes",
+        "analyze_frame", "frame_analysis",
+        "load_user_transcript", "user_transcript",
+        "parse_url", "parse_request",
+    }
+
+    if action in intelligence_actions:
+        from actions.youtube_intelligence import (
+            fetch_video_metadata, fetch_transcript, transcript_at, search_video_metadata,
+            parse_youtube_url, parse_timestamp_seconds, load_user_transcript,
+            extract_video_file_metadata, extract_frame_at_timestamp, sample_video_keyframes,
+            analyze_visual_frame, build_multimodal_timeline, query_multimodal_timeline,
+            generate_study_notes, explain_video_code, extract_important_timestamps,
+            answer_video_qa
+        )
+        if player:
+            try:
+                player.write_log(f"[YouTube] Intelligence Action: {action}")
+            except Exception:
+                pass
+
+        try:
+            if action == "search_metadata":
+                return {"success": True, "status": "RESULTS_FOUND",
+                        "videos": search_video_metadata(str(params.get("query", "")), params.get("limit", 8))}
+            if action == "parse_url":
+                return parse_youtube_url(str(params.get("url", "")))
+            if action == "parse_request":
+                from actions.youtube_browser import parse_youtube_request
+                return parse_youtube_request(str(params.get("query", params.get("text", ""))))
+            if action in {"load_user_transcript", "user_transcript"}:
+                return load_user_transcript(str(params.get("file_path", params.get("path", ""))))
+            if action == "analyze_video_file":
+                return extract_video_file_metadata(str(params.get("file_path", params.get("path", ""))))
+            if action == "sample_keyframes":
+                return sample_video_keyframes(
+                    str(params.get("file_path", params.get("path", ""))),
+                    params.get("max_frames", 10),
+                    params.get("interval_seconds", 30.0)
+                )
+            if action in {"analyze_frame", "frame_analysis"}:
+                return analyze_visual_frame(
+                    str(params.get("frame_path", "")),
+                    params.get("query", ""),
+                    params.get("timestamp_seconds", 0.0),
+                    params.get("cleanup", True)
+                )
+
+            # Operations that accept url or pre-built video_data:
+            url = params.get("url", "")
+            video_data = params.get("video_data")
+            if not video_data and url:
+                try:
+                    meta = fetch_video_metadata(url)
+                    trans = fetch_transcript(url)
+                    video_data = {
+                        **meta,
+                        "transcript": trans.get("transcript", ""),
+                        "segments": trans.get("segments", []),
+                    }
+                except Exception as meta_err:
+                    video_data = {"url": url, "error": str(meta_err)}
+            video_data = video_data or {}
+
+            if action in {"metadata", "get_metadata"}:
+                return fetch_video_metadata(url)
+            if action == "timestamp":
+                return transcript_at(url, params.get("timestamp_seconds", params.get("timestamp", 0)))
+            if action == "transcript":
+                return fetch_transcript(url)
+            if action in {"timestamps", "important_timestamps", "chapters"}:
+                return {"success": True, "status": "TIMESTAMPS_FOUND", "timestamps": extract_important_timestamps(video_data)}
+            if action in {"study_notes", "revision_notes", "lecture_notes", "notes"}:
+                res = generate_study_notes(video_data, save_to_notes=bool(params.get("save_notes", False)))
+                if speak and res.get("notes"):
+                    summary_preview = f"{res.get('title', 'Notes')}. Generated study notes."
+                    speak(summary_preview)
+                return res
+            if action in {"explain_code", "code_explain"}:
+                t_sec = parse_timestamp_seconds(params.get("timestamp_seconds", params.get("timestamp", 0)))
+                return explain_video_code(video_data, timestamp_seconds=t_sec, code_input=params.get("code", ""))
+            if action in {"explain_part", "timestamp_explain"}:
+                t_sec = parse_timestamp_seconds(params.get("timestamp_seconds", params.get("timestamp", 0)))
+                t_line = video_data.get("timeline") or build_multimodal_timeline(video_data, video_data)
+                return query_multimodal_timeline(t_line, target_seconds=t_sec, query=params.get("query", ""))
+            if action in {"timeline", "multimodal_timeline"}:
+                t_line = video_data.get("timeline") or build_multimodal_timeline(video_data, video_data)
+                if params.get("timestamp_seconds") or params.get("query"):
+                    t_sec = parse_timestamp_seconds(params.get("timestamp_seconds", 0))
+                    return query_multimodal_timeline(t_line, target_seconds=t_sec, query=params.get("query", ""))
+                return {"success": True, "status": "TIMELINE_READY", "timeline": t_line}
+            if action in {"qa", "ask", "question"}:
+                res = answer_video_qa(params.get("query", ""), video_data)
+                if speak and res.get("answer"):
+                    speak(res["answer"])
+                return res
+        except (ValueError, TypeError) as exc:
+            return {"success": False, "status": "YOUTUBE_REQUEST_INVALID", "error": str(exc)}
+        except Exception as exc:
+            return {"success": False, "status": "YOUTUBE_INTELLIGENCE_FAILED", "error": str(exc)}
     if action in ('play', 'search', 'search_only', 'recommend'):
         from actions.youtube_browser import youtube_browser
         return youtube_browser({**params, 'action': 'play' if action == 'search' else action}, player=player)

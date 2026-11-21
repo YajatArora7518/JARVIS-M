@@ -18,9 +18,8 @@ class TestAndroidWhatsAppAndSystemFixes(unittest.TestCase):
         from or_client import client
         with patch("core.ollama_provider.is_ollama_available", return_value=False), \
              patch("core.ollama_provider.auto_start_ollama", return_value=False):
-            res = client._call_with_fallback([], [{"role": "user", "content": "hello"}])
-            self.assertIn("Ollama", res)
-            self.assertIn("offline or unreachable", res)
+            with self.assertRaisesRegex(RuntimeError, 'AI providers are unavailable'):
+                client._call_with_fallback([], [{"role": "user", "content": "hello"}])
 
     def test_02_whatsapp_android_exclusive_routing(self):
         """Verify WhatsApp message requests route strictly to AndroidWhatsAppExecutor with assertion."""
@@ -67,12 +66,13 @@ class TestAndroidWhatsAppAndSystemFixes(unittest.TestCase):
         # 1. Trigger power action
         res1 = process_user_command("Shutdown laptop")
         self.assertEqual(res1.get("status"), "CONFIRMATION_REQUIRED")
-        self.assertIn("confirm", res1.get("message", "").lower())
+        self.assertIn("haan", res1['message'].lower())
+        self.assertIn("cancel", res1['message'].lower())
 
         # 2. Confirm power action with "Haan"
         with patch("actions.windows_system_controller.execute_system_capability", return_value={"success": True}):
             res2 = process_user_command("Haan")
-            self.assertEqual(res2.get("status"), "POWER_EXECUTED")
+            self.assertEqual(res2.get("status"), "POWER_REQUEST_ACCEPTED")
 
         # 3. Unbound "Haan" without pending confirmation
         reset_conversation_context()

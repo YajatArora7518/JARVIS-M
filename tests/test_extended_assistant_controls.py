@@ -205,7 +205,7 @@ def test_broken_live_audio_exits_for_reconnect_after_one_failed_frame():
 def test_explicit_message_reaches_native_executor_once_with_exact_text():
     from core.command_pipeline import process_user_command
     from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
-    with patch("actions.whatsapp_automation.resolve_contact", return_value={}), patch("actions.windows_whatsapp_desktop_executor.resolve_contact_ambiguity", return_value={}), patch.object(windows_whatsapp_desktop_executor, "execute_send_message", return_value={"success": True, "verified": True, "message": "fixture"}) as send:
+    with patch("core.security.default_security_manager.confirmation_callback", return_value=True), patch("actions.whatsapp_automation.resolve_contact", return_value={}), patch("actions.windows_whatsapp_desktop_executor.resolve_contact_ambiguity", return_value={}), patch.object(windows_whatsapp_desktop_executor, "execute_send_message", return_value={"success": True, "verified": True, "message": "fixture"}) as send:
         result = process_user_command("WhatsApp pe Fixture ko message bhejo Exact नमस्ते")
     assert result["success"] and result["verified"]
     send.assert_called_once_with(recipient="Fixture", message="Exact नमस्ते")

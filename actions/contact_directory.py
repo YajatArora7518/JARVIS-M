@@ -61,10 +61,20 @@ def import_contacts(contacts, source, *, complete=False, method=None):
 def resolve_saved_contact(query):
     with LOCK:
         people = _read(DIRECTORY).get('contacts', [])
-    q = str(query).strip().casefold()
-    matches = [c for c in people if c['name'].casefold() == q]
+    import unicodedata
+    from difflib import SequenceMatcher
+    def normalized(value):
+        return ' '.join(unicodedata.normalize('NFKC',str(value)).casefold().split())
+    q = normalized(query)
+    matches = [c for c in people if normalized(c.get('name','')) == q]
     if not matches:
-        return None
+        # Partial/spoken matches are suggestions only, never an automatic choice.
+        suggestions=[c for c in people if q and (normalized(c.get('name','')).startswith(q+' ')
+                     or SequenceMatcher(None,q,normalized(c.get('name',''))).ratio()>=.82)]
+        if not suggestions:return None
+        names=list(dict.fromkeys(c['name'] for c in suggestions))[:8]
+        return {'status':'AMBIGUOUS_CONTACT','requires_clarification':True,'matches':names,
+                'message':'Exact contact choose karo: '+', '.join(names)+'. Fuzzy match par message/call nahi ki.'}
     # Two different phone identities with the same name must not become one recipient.
     def identity(contact):
         # Strip display punctuation only. Never guess a country code or merge
@@ -72,7 +82,7 @@ def resolve_saved_contact(query):
         phones = contact.get('phones')
         values = [re.sub(r'[\s().-]', '', value) for value in phones] if phones else [v.casefold() for v in contact.get('emails', [])]
         return tuple(sorted(set(values or [contact['id']])))
-    identities = {(c['name'].casefold(), identity(c)) for c in matches}
+    identities = {(normalized(c['name']), identity(c)) for c in matches}
     if len(identities) > 1:
         return {'status': 'AMBIGUOUS_CONTACT', 'requires_clarification': True,
                 'matches': [c['name'] for c in matches],

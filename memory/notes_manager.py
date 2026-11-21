@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
 
+from core.storage_security import atomic_write_json, safe_read_json
+
 logger = logging.getLogger("JARVIS.NotesManager")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -79,20 +81,18 @@ class NotesManager:
 
     def _load(self):
         try:
-            if NOTES_FILE.exists():
-                data = json.loads(NOTES_FILE.read_text(encoding="utf-8"))
-                for note_data in data.get("notes", []):
-                    note = Note.from_dict(note_data)
-                    self._notes[note.note_id] = note
-                logger.info(f"[NotesManager] Loaded {len(self._notes)} notes.")
+            data = safe_read_json(NOTES_FILE, default={"notes": []})
+            for note_data in data.get("notes", []):
+                note = Note.from_dict(note_data)
+                self._notes[note.note_id] = note
+            logger.info(f"[NotesManager] Loaded {len(self._notes)} notes.")
         except Exception as e:
             logger.warning(f"[NotesManager] Could not load: {e}")
 
     def _save(self):
         try:
-            NOTES_FILE.parent.mkdir(parents=True, exist_ok=True)
             data = {"notes": [n.to_dict() for n in self._notes.values()]}
-            NOTES_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            atomic_write_json(NOTES_FILE, data, indent=2)
         except Exception as e:
             logger.error(f"[NotesManager] Save failed: {e}")
 
@@ -181,7 +181,7 @@ def notes_manager_tool(
     action = params.get("action", "list").lower()
     mgr = get_notes_manager()
 
-    if action == "create":
+    if action in ("create", "add", "save", "save_note"):
         title = params.get("title", "Untitled Note")
         content = params.get("content", params.get("text", ""))
         category = params.get("category", "general")

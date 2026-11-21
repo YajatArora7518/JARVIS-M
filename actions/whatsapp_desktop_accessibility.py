@@ -56,8 +56,9 @@ def _inventory():
         pythoncom.CoInitialize()
         try:
             result.extend(_collect_inventory())
-        except Exception:
-            pass  # The observed native backend may still be available.
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).debug('WhatsApp UIA inventory unavailable: %s',type(exc).__name__)
         finally:
             pythoncom.CoUninitialize()
     with _inventory_lock:
@@ -75,7 +76,7 @@ def _buttons(windows, action):
     return [(entry, button) for entry in windows for button in entry["buttons"] if _name(button) in names]
 
 
-def execute_accessible_call(action, recipient=""):
+def execute_accessible_call(action, recipient="", *, current_only=False):
     from actions.whatsapp_desktop_dom import failed
     if action not in CALL_ACTIONS:
         return failed("Unsupported native call action.", "UNSUPPORTED")
@@ -88,7 +89,7 @@ def execute_accessible_call(action, recipient=""):
             if not recipient.strip():
                 return failed("Exact WhatsApp contact name do.", "RECIPIENT_REQUIRED")
             from actions.whatsapp_desktop_visual import execute_visual
-            selected = execute_visual("open_chat", recipient)
+            selected = execute_visual("open_chat", recipient, current_only=True) if current_only else execute_visual("open_chat", recipient)
             if not selected.get("success") or not selected.get("verified"):
                 return selected
         windows = _inventory()
@@ -104,6 +105,8 @@ def execute_accessible_call(action, recipient=""):
             from actions.whatsapp_desktop_visual import WhatsAppObservation
             if not WhatsAppObservation(win32_find_whatsapp_hwnd()).chat_header_matches(recipient):
                 return failed("Call recipient badal gaya; call nahi ki.", "RECIPIENT_UNVERIFIED")
+        from core.execution_control import execution_cancelled
+        if execution_cancelled():return failed('Call request cancel/timeout hui; call nahi ki.','CANCELLED')
         attempted = True
         button.invoke()
         for _ in range(12):

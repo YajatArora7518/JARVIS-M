@@ -251,8 +251,13 @@ class UnifiedTaskManager:
             return "Boss, koi pending task nahi hai. Everything is up to date!"
 
         # 2. "Pending tasks batao" / "Show pending tasks" / "What tasks do I have"
-        if any(w in lower for w in ["pending tasks", "tasks batao", "kya kaam hai", "what do i need to do", "pending kaam"]):
+        if any(w in lower for w in ["pending tasks", "tasks batao", "kya kaam hai", "what do i need to do", "pending kaam", "लंबित काम"]):
             pending = self.get_pending_tasks()
+            if re.search(r"\b(?:kal|tomorrow)\b|कल", lower):
+                due = (datetime.now() + timedelta(days=1)).date().isoformat()
+                pending = [task for task in pending if str(task.due_at or "")[:10] == due]
+                if not pending:
+                    return "Kal ke liye koi pending task due nahi hai."
             if not pending:
                 return "Boss, filhaal koi pending tasks nahi hain."
             lines = [f"Aapke {len(pending)} pending tasks hain:"]

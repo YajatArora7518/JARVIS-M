@@ -18,6 +18,7 @@ class ImportantContactWatcher:
     """Manages high-priority contact alerts with read-aloud confirmation and deduplication."""
 
     def __init__(self):
+        self.contact_aliases: Dict[str, Any] = {}
         self.important_contacts: List[str] = self._load_contacts()
         self.seen_messages: Set[str] = set()
 
@@ -26,9 +27,11 @@ class ImportantContactWatcher:
             try:
                 with open(CONFIG_PATH, "r", encoding="utf-8") as f:
                     data = json.load(f)
+                    self.contact_aliases = data.get("contact_aliases", {})
                     return data.get("important_contacts", DEFAULT_IMPORTANT_CONTACTS)
             except Exception as e:
                 logger.warning(f"Failed to load important contacts: {e}")
+        self.contact_aliases = {}
         return DEFAULT_IMPORTANT_CONTACTS.copy()
 
     def _save_contacts(self) -> bool:
@@ -67,7 +70,15 @@ class ImportantContactWatcher:
 
     def is_important_contact(self, contact_name: str) -> bool:
         c_lower = (contact_name or "").strip().lower()
-        return any(imp.lower() in c_lower or c_lower in imp.lower() for imp in self.important_contacts)
+        if not c_lower:
+            return False
+        if any(imp.lower() in c_lower or c_lower in imp.lower() for imp in self.important_contacts):
+            return True
+        for key, info in getattr(self, "contact_aliases", {}).items():
+            aliases = [a.lower() for a in info.get("aliases", [])] + [key.lower()]
+            if c_lower in aliases or any(a in c_lower for a in aliases):
+                return True
+        return False
 
     def process_incoming_message(self, platform: str, contact: str, message_text: str, timestamp: str = "") -> Optional[Dict[str, Any]]:
         """

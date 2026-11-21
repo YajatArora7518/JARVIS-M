@@ -157,7 +157,26 @@ def whatsapp(
                 "verified": False
             }
 
-    if action_str in ("read", "read_messages", "open_chat", "search_contact"):
+    if action_str=='recent_chats':
+        from actions.whatsapp_desktop_dom import desktop_action
+        return desktop_action('recent_chats')
+
+    if action_str == "search_contact":
+        from actions.whatsapp_automation import resolve_contact
+        res = resolve_contact(contact)
+        if res.get("success"):
+            contact_name = res.get("contact", {}).get("name", contact)
+            return {
+                "success": True,
+                "action": "search_contact",
+                "status": "EXACT_MATCH",
+                "contact": res.get("contact"),
+                "verified": True,
+                "message": f"Found WhatsApp contact: {contact_name}"
+            }
+        return res
+
+    if action_str in ("read", "read_messages", "open_chat"):
         from actions.whatsapp_desktop_dom import desktop_action
         if unread_only:
             return {"success": False, "verified": False, "message": "Unread-only desktop reading abhi available nahi hai. Visible chat messages padh sakta hoon."}
@@ -169,6 +188,8 @@ def whatsapp(
                 "success": False,
                 "action": "send_message",
                 "message": f"Sending WhatsApp message to '{contact}' requires confirmation. Pass force_send=True to confirm.",
+                "status": "CONFIRMATION_REQUIRED",
+                "verified": False,
                 "requires_confirmation": True
             }
         from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
@@ -180,6 +201,8 @@ def whatsapp(
                 "success": False,
                 "action": "call",
                 "message": f"WhatsApp call to '{contact}' requires confirmation. Pass confirm_call=True to confirm.",
+                "status": "CONFIRMATION_REQUIRED",
+                "verified": False,
                 "requires_confirmation": True
             }
         from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
@@ -191,6 +214,8 @@ def whatsapp(
                 "success": False,
                 "action": "video_call",
                 "message": f"WhatsApp video call to '{contact}' requires confirmation. Pass confirm_call=True to confirm.",
+                "status": "CONFIRMATION_REQUIRED",
+                "verified": False,
                 "requires_confirmation": True
             }
         from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor

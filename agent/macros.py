@@ -11,6 +11,7 @@ import time
 import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional
+from core.execution_control import result_status, execution_cancelled
 
 logger = logging.getLogger("JARVIS.Macros")
 
@@ -123,9 +124,16 @@ class MacroManager:
 
         steps = macro.get("steps", [])
         results = []
+        failure_status = None
+        failed_step = None
 
         for i, step in enumerate(steps):
             tool_name = step.get("tool", "")
+            if failure_status or execution_cancelled():
+                failure_status = failure_status or "CANCELLED"
+                failed_step = failed_step or i + 1
+                results.append({"step": i + 1, "tool": tool_name, "status": "BLOCKED", "message": "Prior step did not complete or execution cancelled"})
+                continue
             params = step.get("params", step.get("parameters", {}))
             desc = step.get("description", f"Step {i + 1}")
 
@@ -135,18 +143,24 @@ class MacroManager:
                 if tool:
                     res = default_tool_registry.execute_tool(tool_name, params, player=player, speak=speak_fn)
                     result_msg = res.message if hasattr(res, "message") else str(res)
-                    results.append({"step": i + 1, "tool": tool_name, "status": "COMPLETED", "message": result_msg[:200]})
+                    status = result_status(res)
+                    results.append({"step": i + 1, "tool": tool_name, "status": "COMPLETED" if status == "SUCCESS" else status, "message": result_msg[:200]})
                 else:
                     results.append({"step": i + 1, "tool": tool_name, "status": "FAILED", "message": f"Tool '{tool_name}' not found"})
             except Exception as e:
                 results.append({"step": i + 1, "tool": tool_name, "status": "FAILED", "message": str(e)[:200]})
+            if results[-1]["status"] != "COMPLETED":
+                failure_status = results[-1]["status"]
+                failed_step = i + 1
 
         completed = sum(1 for r in results if r["status"] == "COMPLETED")
         summary = f"Macro '{macro.get('name', name)}': {completed}/{len(results)} steps completed."
         if speak_fn:
             speak_fn(summary)
 
-        return {"success": completed == len(results), "message": summary, "steps": results}
+        return {"success": failure_status is None, "message": summary, "steps": results,
+                "status": "SUCCESS" if failure_status is None else "PARTIALLY_COMPLETED" if completed else failure_status,
+                "failure_status": failure_status, "failed_step": failed_step}
 
 
 # Global singleton

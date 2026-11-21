@@ -120,7 +120,18 @@ class SleepWakeMonitor:
         except Exception as se:
             recovery_report["supervisor_healing"] = {"error": str(se)}
 
-        # 4. Invoke Registered Callbacks
+        # 4. Resume Eligible Reminders and Detect Missed Reminders
+        try:
+            from core.reminder_scheduler import get_reminder_scheduler
+            sched = get_reminder_scheduler()
+            missed = sched.catchup_missed_reminders()
+            recovery_report["missed_reminders"] = [m.to_dict() for m in missed]
+            if missed:
+                logger.info(f"[SleepWake] Handled {len(missed)} missed reminders upon system wake.")
+        except Exception as re:
+            recovery_report["missed_reminders_error"] = str(re)
+
+        # 5. Invoke Registered Callbacks
         for cb in callbacks:
             try:
                 cb(elapsed_sleep_sec)

@@ -25,7 +25,7 @@ Global settings can also set a preferred provider, fallback policy, and default 
 
 ## URL rules
 
-Custom templates must use HTTPS, contain exactly one `{query}` or `{searchTerms}` placeholder, and use a public host. `javascript:`, local/private IP addresses, localhost, and local/internal hostnames are rejected. Query text is encoded with `quote_plus` before substitution.
+Custom templates must use HTTPS, contain exactly one `{query}` or `{searchTerms}` placeholder, and use a public host. `javascript:`, local/private IP addresses, localhost, and local/internal hostnames are rejected. Query text is encoded with `quote_plus` before substitution. Invalid browser templates and custom-engine updates are rejected before the existing configuration is changed; a rejected update cannot silently delete a valid definition.
 
 Example:
 

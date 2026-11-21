@@ -1,0 +1,36 @@
+{
+  "contact": {
+    "success": true,
+    "verified": true,
+    "status": "NUMBER_VERIFIED"
+  },
+  "previous_hyy_visible_outgoing": false,
+  "message": {
+    "success": true,
+    "verified": true,
+    "status": "SUBMITTED_UI_VERIFIED",
+    "message": "Vedant ki WhatsApp chat mein message appear ho gaya. Delivery/read receipt confirm nahi hai.",
+    "verification_method": "Windows offline OCR",
+    "action": "whatsapp_send",
+    "recipient": "+918169552516",
+    "command_id": null,
+    "correlation_id": null
+  },
+  "voice": {
+    "success": true,
+    "verified": true,
+    "status": "CALL_UI_ACTIVE",
+    "call_phase": "INITIATING_CALL",
+    "peer_connected": false,
+    "message": "Vedant ki WhatsApp call window verify hui. Peer connection confirm nahi hai.",
+    "verification_method": "observed icon and offline call OCR",
+    "call_state": {
+      "state": "OUTGOING",
+      "contact": "+918169552516",
+      "call_type": "voice",
+      "duration_sec": 0.0,
+      "phase": "INITIATING_CALL",
+      "peer_connected": false
+    }
+  }
+}

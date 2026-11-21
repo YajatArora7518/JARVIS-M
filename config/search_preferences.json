@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "global": {
+    "default_engine": "google",
+    "behavior": "web",
+    "preferred_provider": "any",
+    "result_limit": 5,
+    "freshness": "automatic",
+    "fallback": true,
+    "chrome_google_only": false
+  },
+  "browsers": {
+    "chrome": {
+      "enabled": true,
+      "default_engine": null,
+      "custom_url": null,
+      "enabled_providers": [],
+      "behavior": "inherit",
+      "preferences": {}
+    },
+    "edge": {
+      "enabled": true,
+      "default_engine": null,
+      "custom_url": null,
+      "enabled_providers": [],
+      "behavior": "inherit",
+      "preferences": {}
+    },
+    "firefox": {
+      "enabled": true,
+      "default_engine": null,
+      "custom_url": null,
+      "enabled_providers": [],
+      "behavior": "inherit",
+      "preferences": {}
+    },
+    "brave": {
+      "enabled": true,
+      "default_engine": null,
+      "custom_url": null,
+      "enabled_providers": [],
+      "behavior": "inherit",
+      "preferences": {}
+    }
+  },
+  "custom_engines": {}
+}

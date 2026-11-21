@@ -22,6 +22,29 @@ _AI_ENGINE_LOCK = threading.Lock()
 _EXHAUSTED_GEMINI_MODELS: Dict[str, float] = {}
 
 
+def provider_failure(exc):
+    """Classify transport failures without forwarding provider error bodies."""
+    for child in getattr(exc, "exceptions", ()):
+        kind = provider_failure(child)
+        if kind != "PROVIDER_ERROR":
+            return kind
+    detail = str(exc).upper()
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if code == 401 or "API_KEY_INVALID" in detail or "API KEY NOT VALID" in detail or "API KEY EXPIRED" in detail:
+        return "CREDENTIAL"
+    if code == 403:
+        return "PERMISSION"
+    if code == 404:
+        return "MODEL"
+    if code == 429 or "RESOURCE_EXHAUSTED" in detail:
+        return "QUOTA"
+    if code in (408, 504) or "DEADLINE_EXCEEDED" in detail or isinstance(exc, TimeoutError):
+        return "TIMEOUT"
+    if isinstance(exc, OSError) or type(exc).__name__ in {"ConnectError", "NetworkError"}:
+        return "NETWORK"
+    return "PROVIDER_ERROR"
+
+
 def get_ai_engine() -> 'MultiTierAIEngine':
     """Thread-safe accessor for the MultiTierAIEngine singleton."""
     global _GLOBAL_AI_ENGINE
@@ -117,6 +140,8 @@ class MultiTierAIEngine:
         self.gemini_api_key = get_api_key("gemini_api_key")
         self.openrouter_api_key = get_api_key("openrouter_api_key")
         self.cloud_model = get_model_name()
+        self.openrouter_model = (os.environ.get("OPENROUTER_MODEL") or get_runtime_config().get("openrouter_model") or "openrouter/free").strip()
+        self._router_retry_after = 0.0
         self.prefer_cloud = bool(get_runtime_config().get("prefer_cloud", False))
         if self.config_path.exists():
             try:
@@ -389,24 +414,27 @@ class MultiTierAIEngine:
                     ge_str = str(ge)
                     if "429" in ge_str or "RESOURCE_EXHAUSTED" in ge_str:
                         _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 60.0
-                    logger.warning(f"[AIBrain] [Tier 2: Gemini] Model '{model_name}' failed: {ge}. Trying fallback candidate...")
+                    category = provider_failure(ge)
+                    if category in {"TIMEOUT", "NETWORK", "CREDENTIAL", "PERMISSION", "MODEL"}:
+                        _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 30
+                    logger.warning("[AIBrain] Gemini fallback: %s", category)
                     try:
                         from core.runtime_supervisor import get_runtime_supervisor
-                        get_runtime_supervisor().record_failure("CLOUD_PROVIDER", offline=False, error_msg=str(ge), category="GEMINI_FAILOVER")
+                        get_runtime_supervisor().record_failure("CLOUD_PROVIDER", offline=False, error_msg=category, category="GEMINI_FAILOVER")
                     except Exception:
                         pass
 
         # -------------------------------------------------------------
         # TIER 3: OpenRouter Fallback
         # -------------------------------------------------------------
-        if self.openrouter_api_key:
+        if self.openrouter_api_key and time.monotonic() >= self._router_retry_after:
             try:
                 ai_policy.assert_cloud_ai_allowed("OpenRouter Conversation")
                 logger.info("[AIBrain] [Tier 3: OpenRouter] Querying fallback provider...")
                 import urllib.request
                 t0 = time.time()
                 payload = {
-                    "model": "meta-llama/llama-3.3-70b-instruct:free",
+                    "model": self.openrouter_model,
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": prompt}
@@ -430,18 +458,22 @@ class MultiTierAIEngine:
                     choices = data.get("choices", [])
                     if choices:
                         reply = choices[0].get("message", {}).get("content", "").strip()
+                        if not reply:
+                            raise ValueError("Empty OpenRouter completion")
                         if record_history: self.add_turn("assistant", reply)
                         duration_ms = int((time.time() - t0) * 1000)
                         logger.info(f"[AIBrain] [Tier 3: OpenRouter] Generated response in {duration_ms}ms")
                         return {
                             "success": True,
                             "tier": "TIER_3_OPENROUTER",
-                            "model": "openrouter-free",
+                            "model": data.get("model") or self.openrouter_model,
                             "text": reply,
                             "duration_ms": duration_ms
                         }
             except Exception as ore:
-                logger.error(f"[AIBrain] [Tier 3: OpenRouter] Call failed: {ore}")
+                category = provider_failure(ore)
+                self._router_retry_after = time.monotonic() + (60 if category in {"MODEL", "CREDENTIAL", "QUOTA", "PERMISSION"} else 10)
+                logger.warning("[AIBrain] OpenRouter fallback: %s", category)
 
 
 

@@ -4,6 +4,8 @@
 
 Stage 2.2 implementation and offline acceptance checks passed. Browser search preferences are now managed by JARVIS in a versioned local configuration. The feature never edits native browser settings, cookies, profile files, or Windows default-browser settings.
 
+The final verification also fixed two confirmed issues without changing public tool signatures: invalid custom URL updates are rejected before persistence, and browser-targeted web searches now pass their selected engine through the existing fallback path correctly.
+
 Preference precedence is: explicit command engine → selected browser preference → global JARVIS engine. A global change leaves explicit browser choices intact. A browser can be reset to inherit the global choice.
 
 The existing `web_search` tool handles preference display, engine selection, reset, and custom-engine add/update/remove actions. It remains the same registered tool and handler. Its public web search function signatures are preserved.
@@ -22,10 +24,25 @@ Preferences are written to `config/search_preferences.json` only when a preferen
 
 ## Verification
 
-- New Stage 2.2 and Stage 3 focused coverage plus existing Stage 2 provider tests: **42 passed**.
+- New Stage 2.2 and Stage 3 focused coverage plus existing Stage 2 provider tests: **44 passed**.
 - Full relevant browser/search/intent regression selection: **138 passed, 5 failed, 1 warning**. The failures are existing app/WhatsApp routing and local window-verification assertions; see [BROWSER_SEARCH_TEST_RESULTS.md](BROWSER_SEARCH_TEST_RESULTS.md).
 - Runtime registry: exactly **73 tools**, with dictionary schemas and handlers present. `web_search` remains registered.
 - No browser session was opened or modified; CDP status was checked read-only.
+
+## Files inspected and modified
+
+Inspected the existing preference store, `web_search` handler, Chrome CDP automation, browser search adapter, intent/tool registration, and Stage 2.2 tests.
+
+Modified:
+
+- `actions/search_preferences.py`
+- `actions/web_search.py`
+- `tests/test_search_preferences_stage22.py`
+- This report and the three companion Stage 2.2 reports.
+
+## Rollback
+
+Revert only the Stage 2.2 implementation/test/report changes listed above. Do not remove `config/search_preferences.json`, its `.bak`, or `.corrupt` recovery artifacts unless the operator explicitly wants to reset JARVIS-managed preferences.
 
 ## Modified implementation files
 

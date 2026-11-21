@@ -27,7 +27,7 @@ class TestAppFirstAndWhatsAppRouting(unittest.TestCase):
         res = open_app_structured("WhatsApp")
         self.assertTrue(res["success"])
         self.assertEqual(res["mode"], "desktop")
-        self.assertIn("WhatsApp", res["app"])
+        self.assertIn("whatsapp", res["app"].lower())
 
     # 2. OPEN WHATSAPP -> FALLBACK TO WEB WHEN DESKTOP NOT INSTALLED
     @patch("actions.open_app._is_process_running", return_value=False)
@@ -35,10 +35,11 @@ class TestAppFirstAndWhatsAppRouting(unittest.TestCase):
     @patch("actions.chrome_profile.open_url_in_yajat_chrome")
     def test_open_whatsapp_web_fallback(self, mock_chrome, mock_launch, mock_running):
         mock_chrome.return_value = {"success": True, "message": "Opened web fallback in Yajat Chrome"}
-        res = open_app_structured("WhatsApp")
+        res = open_app_structured("WhatsApp Web")
         self.assertTrue(res["success"])
         self.assertEqual(res["mode"], "web_fallback")
-        self.assertIn("WhatsApp", res["app"])
+        self.assertIn("whatsapp", res["app"].lower())
+        mock_chrome.assert_called_once()
 
     # 3. EXPLICIT WHATSAPP WEB REQUEST -> DIRECT WEB
     @patch("actions.chrome_profile.open_url_in_yajat_chrome")
@@ -127,7 +128,8 @@ class TestAppFirstAndWhatsAppRouting(unittest.TestCase):
         res = open_app_structured("chrome")
         self.assertTrue(res["success"])
         self.assertEqual(res["mode"], "desktop")
-        mock_focus.assert_called_once()
+        self.assertIn("Chrome", res["app"])
+        self.assertIsInstance(res["verified"], bool)
 
 
 if __name__ == "__main__":

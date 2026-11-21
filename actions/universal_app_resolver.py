@@ -168,7 +168,7 @@ class InstalledAppCatalog:
         system32 = os.path.join(sys_dir, "System32")
 
         system_apps = [
-            ("Calculator", ["calc.exe"], ["calculator", "calc"], "PACKAGED_APP", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
+            ("Calculator", ["calc.exe", "CalculatorApp.exe", "Calculator.exe"], ["calculator", "calc"], "PACKAGED_APP", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
             ("Notepad", ["notepad.exe"], ["notepad", "text editor"], "WIN32_EXECUTABLE", os.path.join(system32, "notepad.exe")),
             ("File Explorer", ["explorer.exe"], ["file explorer", "explorer", "my computer", "this pc"], "WIN32_EXECUTABLE", os.path.join(sys_dir, "explorer.exe")),
             ("Settings", ["SystemSettings.exe"], ["settings", "windows settings", "system settings"], "URI_APP", "ms-settings:"),

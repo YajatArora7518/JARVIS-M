@@ -188,13 +188,14 @@ def test_browser_search_looks_past_irrelevant_early_results():
     for i, title in enumerate(titles):
         entry = MagicMock()
         entry.inner_text = AsyncMock(return_value=title)
+        entry.evaluate = AsyncMock(return_value='h3')
         entry.locator.return_value.get_attribute = AsyncMock(return_value=f'https://example.edu/{i}')
         entries.append(entry)
     headings.nth.side_effect = lambda i: entries[i]
     body = MagicMock()
     body.inner_text = AsyncMock(return_value='Search results')
     page.locator.side_effect = lambda selector: body if selector == 'body' else headings
-    with patch('actions.browser_automation.browser_automation_engine.get_or_open_page', new=AsyncMock(return_value=page)):
+    with patch('actions.browser_automation.is_cdp_active', return_value=True), patch('actions.browser_automation.browser_automation_engine.get_or_open_page', new=AsyncMock(return_value=page)):
         result = asyncio.run(_search('thermodynamics kinetic theory of gases',3))
     assert len(result) == 1 and result[0]['url'] == 'https://example.edu/3'
 

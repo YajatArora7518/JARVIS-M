@@ -43,13 +43,13 @@ class TestDailyUseReadiness(unittest.TestCase):
         """Verify natural Hinglish & English voice queries map cleanly to intents."""
         def _get_intent(cmd: str) -> str:
             res = classify_intent(cmd)
-            return res.get("primary", str(res)) if isinstance(res, dict) else str(res)
+            return res['intent'] if isinstance(res, dict) else str(res)
 
-        self.assertEqual(_get_intent("Jarvis, time kya hua hai?"), "GENERAL_QUERY")
+        self.assertEqual(_get_intent("Jarvis, time kya hua hai?"), "CURRENT_TIME")
         self.assertEqual(_get_intent("Mera Gmail check karo."), "EMAIL_READ")
         self.assertEqual(_get_intent("Mera next meeting kab hai?"), "CALENDAR_READ")
         self.assertEqual(_get_intent("WhatsApp check karo."), "WHATSAPP_READ")
-        self.assertEqual(_get_intent("Calculator kholo."), "APP_LAUNCH")
+        self.assertEqual(_get_intent("Calculator kholo."), "WINDOWS_APPLICATION")
 
     def test_privacy_mode_absolute_suppression(self):
         """Verify Privacy Mode suppresses all awareness contexts."""

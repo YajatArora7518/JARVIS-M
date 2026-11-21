@@ -10,6 +10,8 @@ import pytest
 def test_conversation_continues_until_explicit_pause_and_stop_keeps_it_open():
     from main import JarvisLive
     live = JarvisLive.__new__(JarvisLive)
+    from core.voice_foundation import ConversationState
+    live._conversation_state = ConversationState()
     live.ui = MagicMock(muted=False)
     live.tts_engine = MagicMock()
     with patch('actions.mic_control.get_jarvis_mic_enabled', return_value=True):

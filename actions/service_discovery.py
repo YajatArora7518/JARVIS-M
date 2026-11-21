@@ -122,7 +122,7 @@ class UniversalServiceRegistry:
                         break
 
                 if found_desc:
-                    caps = ["OPEN_APP", "SEARCH"]
+                    caps = ["OPEN_APP", "OPEN_WEBSITE", "SEARCH"]
                     read_sup = False
                     send_sup = False
                     call_sup = False
@@ -130,7 +130,7 @@ class UniversalServiceRegistry:
                     if s_id == "whatsapp":
                         caps.extend(["READ_VISIBLE_MESSAGES", "SEND_MESSAGE"])
                         read_sup = True
-                        send_sup = True
+                        send_sup = False
 
                     discovered[s_id] = ServiceDescriptor(
                         service_id=s_id,

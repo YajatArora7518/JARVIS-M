@@ -12,7 +12,7 @@ def invoke_tool(function, parameters, player=None, **extras):
     optional = {"player": player, **extras}
     if not variadic:
         optional = {k: v for k, v in optional.items() if k in names}
-    if "parameters" in names or variadic:
+    if "parameters" in names or (variadic and not any(key in names for key in parameters)):
         arguments = {"parameters": parameters, **optional}
         signature.bind(**arguments)
         return function(**arguments)
@@ -20,7 +20,7 @@ def invoke_tool(function, parameters, player=None, **extras):
     if positional and positional[0].name in ("params", "args", "p", "arguments"):
         signature.bind(parameters, **optional)
         return function(parameters, **optional)
-    arguments = {k: v for k, v in parameters.items() if k in names}
+    arguments = {k: v for k, v in parameters.items() if variadic or k in names}
     arguments.update(optional)
     signature.bind(**arguments)
     return function(**arguments)

@@ -88,7 +88,7 @@ class TestWebSearchSystem(unittest.TestCase):
     # 6. Webpage Extraction & HTML Stripping
     def test_webpage_extraction_sanitization(self):
         raw_html = "<html><head><script>alert('xss');</script></head><body><h1>Header</h1><p>Main content text here.</p></body></html>"
-        with patch("actions.fetch_webpage.requests.get") as mock_get:
+        with patch("actions.fetch_webpage.socket.getaddrinfo", return_value=[(2,1,6,'',('93.184.216.34',443))]), patch("actions.fetch_webpage.requests.get") as mock_get:
             mock_resp = MagicMock()
             mock_resp.status_code = 200
             mock_resp.encoding = "utf-8"

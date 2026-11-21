@@ -18,3 +18,10 @@ The browser search fallback checks the current CDP endpoint before running. When
 ## Limitation
 
 The current adapter only automates Chrome through CDP. Secondary browsers have independent JARVIS preferences and validated search URLs, but do not yet have browser-specific live adapters. Chrome session reuse could not be observed because port 9222 was inactive during verification.
+
+## Verification snapshot
+
+- Browser detection: Chrome and Edge installed; Firefox and Brave not installed.
+- CDP endpoint `localhost:9222`: inactive.
+- No browser was launched, no profile was modified, and no live navigation/session reuse is claimed.
+- Edge, Firefox, and Brave preference persistence is covered by mocked/offline tests only.

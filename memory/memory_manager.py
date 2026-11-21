@@ -243,15 +243,8 @@ def update_memory(memory_update: dict | str = None, key: Optional[str] = None, v
 
 
 def _load_gemini_key() -> str:
-    api_file = BASE_DIR / "config" / "api_keys.json"
-    if api_file.exists():
-        try:
-            d = json.loads(api_file.read_text(encoding="utf-8"))
-            return str(d.get("gemini_api_key", "")).strip()
-        except Exception:
-            pass
-    import os
-    return os.environ.get("GEMINI_API_KEY", "").strip()
+    from config import get_api_key
+    return get_api_key("gemini_api_key")
 
 
 def _call_llm_for_memory(prompt: str, system: str = "", max_tokens: int = 512, temperature: float = 0.2) -> str:

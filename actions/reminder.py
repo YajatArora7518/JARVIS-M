@@ -6,6 +6,9 @@ import sys
 from datetime import datetime
 from xml.sax.saxutils import escape
 import uuid
+from typing import Dict, Any, Optional
+
+from core.reminder_scheduler import get_reminder_scheduler, ReminderItem, ReminderStatus
 
 
 def _schedule_reminder(
@@ -77,7 +80,7 @@ try:
     import win32com.client
     win32com.client.Dispatch("WScript.Shell").Popup(message, 15, "JARVIS Reminder", 0x40)
 except Exception:
-    pass  # Speech/beeps remain available; never leave an indefinite modal task.
+    pass
 
 time.sleep(3)
 try:
@@ -159,13 +162,77 @@ except Exception:
 
 
 def reminder(parameters: dict, response=None, player=None, session_memory=None, **kwargs) -> dict:
+    """Primary reminder tool interface: schedules, lists, or cancels reminders with durable persistence."""
     p = dict(parameters or {})
+    scheduler = get_reminder_scheduler()
+
+    # 1. Parse natural query if date/time or action not explicitly supplied
     if not p.get("date") or not p.get("time"):
+        query = p.get("query", "")
         from core.reminder_parser import parse_reminder_query
         try:
-            p.update(parse_reminder_query(p.get("query", "")))
+            parsed = parse_reminder_query(query)
+            p.update(parsed)
         except ValueError as exc:
             return {"success": False, "verified": False, "requires_details": True, "message": str(exc)}
-    message = _schedule_reminder(p, response=response, player=player, session_memory=session_memory)
-    success = message.startswith("Reminder set for")
-    return {"success": success, "verified": success, "message": message, "date": p.get("date"), "time": p.get("time")}
+
+    action = p.get("action", "set")
+
+    # 2. LIST ACTION: "meri pending reminders bata"
+    if action == "list":
+        pending = scheduler.list_reminders(status=ReminderStatus.PENDING)
+        if not pending:
+            return {
+                "success": True,
+                "verified": True,
+                "message": "Aapka koi pending reminder nahi hai, Sir.",
+                "reminders": []
+            }
+        lines = []
+        for i, r in enumerate(pending, 1):
+            recur_str = f" ({r.recurrence})" if r.recurrence != "none" else ""
+            lines.append(f"{i}. '{r.message}' at {r.scheduled_time}{recur_str} [ID: {r.reminder_id}]")
+        msg = f"Aapke {len(pending)} pending reminders hain:\n" + "\n".join(lines)
+        return {"success": True, "verified": True, "message": msg, "reminders": [r.to_dict() for r in pending]}
+
+    # 3. CANCEL ACTION: "wo reminder cancel kar"
+    if action == "cancel":
+        target = p.get("reminder_id") or p.get("query") or ""
+        cancelled = scheduler.cancel_reminder(target)
+        if cancelled:
+            msg = f"Reminder '{cancelled.message}' cancel kar diya gaya hai, Sir."
+            return {"success": True, "verified": True, "message": msg, "cancelled_id": cancelled.reminder_id}
+        return {"success": False, "verified": False, "message": f"Matching reminder '{target}' nahi mila jise cancel kar sakein."}
+
+    # 4. SET ACTION: schedule in durable scheduler + Windows Task Scheduler
+    date_str = p.get("date")
+    time_str = p.get("time")
+    msg_text = p.get("message", "Reminder")
+    recurrence = p.get("recurrence", "none")
+
+    try:
+        target_dt = datetime.fromisoformat(f"{date_str}T{time_str}")
+        durable_item = scheduler.schedule_reminder(
+            message=msg_text,
+            target_dt=target_dt,
+            recurrence=recurrence,
+            day_of_week=p.get("day_of_week")
+        )
+        # Attempt OS Task Scheduler registration (graceful fallback if restricted)
+        try:
+            _schedule_reminder(p, response=response, player=player, session_memory=session_memory)
+        except Exception:
+            pass
+
+        recur_info = f" ({recurrence})" if recurrence != "none" else ""
+        formatted_msg = f"Reminder set for {target_dt.strftime('%B %d at %I:%M %p')}{recur_info}."
+        return {
+            "success": True,
+            "verified": True,
+            "message": formatted_msg,
+            "date": date_str,
+            "time": time_str,
+            "reminder_id": durable_item.reminder_id
+        }
+    except Exception as e:
+        return {"success": False, "verified": False, "message": f"Reminder schedule karne mein error aayi: {str(e)[:80]}"}

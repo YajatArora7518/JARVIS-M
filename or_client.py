@@ -42,8 +42,9 @@ TEXT_MODELS: list[str] = [
 ]
 
 VISION_MODELS: list[str] = [
-    "google/gemma-2-9b-it:free",
-    "meta-llama/llama-3.3-70b-instruct:free",
+    # These IDs are image-capable entries in the current OpenRouter catalog.
+    "particle-ai/particle-1:free",
+    "openrouter/free",
 ]
 
 API_URL               = "https://openrouter.ai/api/v1/chat/completions"
@@ -117,7 +118,13 @@ class OpenRouterClient:
                     data = resp.json()
                     choices = data.get("choices", [])
                     if choices:
-                        return choices[0]["message"]["content"].strip()
+                        content = (choices[0].get("message") or {}).get("content")
+                        if isinstance(content, str) and content.strip():
+                            return content.strip()
+                        logger.warning(
+                            f"[OpenRouter] {model} returned no textual content "
+                            "(possibly exhausted its reasoning token budget)"
+                        )
                 elif resp.status_code in (429, 403):
                     self._set_rate_limited(model)
                     return None

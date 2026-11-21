@@ -34,6 +34,12 @@ class SecurityManager:
         name = tool_name.lower()
         action = str(parameters.get("action", "")).lower()
         elevated = bool(parameters.get("elevated", False))
+        if name in {'whatsapp_send_message','whatsapp_reply','whatsapp_voice_call','whatsapp_video_call'}:
+            return RiskLevel.HIGH
+        if name=='send_message' and str(parameters.get('platform','whatsapp')).lower() in {'whatsapp','wa'}:
+            return RiskLevel.HIGH
+        if name=='whatsapp' and action in {'send','send_message','reply','call','voice_call','video_call'}:
+            return RiskLevel.HIGH
 
         # Critical actions: drive formatting, system destruction, security bypass
         if action in ["format_drive", "delete_all", "disable_defender", "disable_firewall"] or "format" in action:
@@ -112,6 +118,10 @@ class SecurityManager:
                 raise ActionConfirmationNeeded(f"Explicit user confirmation required for {risk.value}-risk tool '{tool_name}'.")
 
     def _build_confirmation_prompt(self, tool_name: str, parameters: Dict[str, Any], risk: RiskLevel) -> str:
+        if tool_name.startswith('whatsapp') or tool_name=='send_message' and str(parameters.get('platform','whatsapp')).lower() in {'whatsapp','wa'}:
+            contact=parameters.get('contact') or parameters.get('recipient') or parameters.get('receiver') or '(contact missing)'
+            message=parameters.get('message') or parameters.get('message_text')
+            return f"Confirm WhatsApp action '{tool_name}' to '{contact}'"+(f" with this exact message: {message}" if message else '')+'?'
         action = parameters.get("action", tool_name)
         target = parameters.get("path") or parameters.get("app_name") or parameters.get("value") or ""
         return f"Confirm {risk.value}-risk action '{tool_name}' ({action} {target})?"

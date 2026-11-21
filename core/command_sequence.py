@@ -6,6 +6,15 @@ from core.intent_router import classify_intent
 def split_sequence(text):
     if text.startswith('[FILE_UPLOADED] '):
         return None
+    # Expand an explicit comma-separated application list, preserving every
+    # requested target so an unknown middle app cannot be silently dropped.
+    app_list = re.fullmatch(r'(open|launch|start)\s+([^;\n]+,[^;\n]+)', text, re.I)
+    if app_list and not re.search(r'["\x27]|\b(?:then|phir|fir)\b', app_list[2], re.I):
+        targets = re.split(r'\s*,\s*|\s+(?:and|aur)\s+', app_list[2], flags=re.I)
+        if all(target.strip() for target in targets) and not any(
+                re.match(r'(?:open|launch|start|send|call|delete|close|calculate)\s+', target, re.I)
+                for target in targets):
+            return [f'{app_list[1]} {target.strip()}' for target in targets]
     quoted = list(re.finditer(r'"(?:\\.|[^"\\])*"|\x27[^\x27]*\x27', text))
     cuts = [m for m in re.finditer(r'\s*(?:;|\b(?:and then|then|phir|fir|aur|and|फिर|उसके बाद)\b)\s*', text, re.I)
             if not any(q.start() <= m.start() < q.end() for q in quoted)]

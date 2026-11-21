@@ -1,49 +1,244 @@
 {
-    "college_mode_enabled": true,
-    "university_name": "University",
-    "semester": "Fall / Spring Semester",
-    "courses": [
-        {
-            "code": "CS101",
-            "name": "Computer Science Principles",
-            "instructor": "Dr. Smith",
-            "credits": 4
-        },
-        {
-            "code": "MATH201",
-            "name": "Linear Algebra & Calculus",
-            "instructor": "Dr. Johnson",
-            "credits": 3
-        }
-    ],
-    "timetable": {
-        "Monday": [
-            {"time": "09:00 - 10:30", "course": "CS101", "room": "Hall A"},
-            {"time": "11:00 - 12:30", "course": "MATH201", "room": "Room 302"}
-        ],
-        "Tuesday": [],
-        "Wednesday": [
-            {"time": "09:00 - 10:30", "course": "CS101", "room": "Lab 1"}
-        ],
-        "Thursday": [
-            {"time": "14:00 - 15:30", "course": "MATH201", "room": "Room 302"}
-        ],
-        "Friday": []
+  "college_mode_enabled": true,
+  "university_name": "Shiv Nadar University",
+  "semester": "Monsoon Semester 2026",
+  "student_email": "ya927@snu.edu.in",
+  "attendance_official": false,
+  "attendance_source": "USER_REPORTED",
+  "courses": [
+    {
+      "code": "CSD 1001",
+      "name": "Introduction to Computing and Programming",
+      "instructor": "",
+      "credits": 4
     },
-    "assignments": [
-        {
-            "id": "ASG-1",
-            "course": "CS101",
-            "title": "Data Structures Assignment",
-            "due_date": "2026-08-20",
-            "status": "Pending"
-        }
+    {
+      "code": "SOE 4801",
+      "name": "Engineering Economics and Project Management",
+      "instructor": "",
+      "credits": 3
+    },
+    {
+      "code": "PHY 1011",
+      "name": "Physics for Engineers",
+      "instructor": "",
+      "credits": 4
+    },
+    {
+      "code": "SNS 1001",
+      "name": "Environmental Studies",
+      "instructor": "",
+      "credits": 2
+    },
+    {
+      "code": "MAT 1003",
+      "name": "Linear Algebra and Calculus",
+      "instructor": "",
+      "credits": 4
+    },
+    {
+      "code": "ECE 1001",
+      "name": "Basic Electrical and Electronics Engineering",
+      "instructor": "",
+      "credits": 4
+    }
+  ],
+  "timetable": {
+    "Monday": [
+      {
+        "time": "12:45 - 14:10",
+        "course": "CSD 1001",
+        "session": "L4",
+        "room": "G201",
+        "room_verified": true
+      },
+      {
+        "time": "14:10 - 15:05",
+        "course": "SOE 4801",
+        "session": "L2",
+        "room": "B315",
+        "room_verified": true
+      },
+      {
+        "time": "15:10 - 16:35",
+        "course": "PHY 1011",
+        "session": "L4",
+        "room": "G201",
+        "room_verified": true
+      },
+      {
+        "time": "17:15 - 18:10",
+        "course": "SNS 1001",
+        "session": "L2",
+        "room": "B315",
+        "room_verified": true
+      }
     ],
-    "exams": [
-        {
-            "course": "MATH201",
-            "title": "Midterm Examination",
-            "date": "2026-09-15"
-        }
+    "Tuesday": [
+      {
+        "time": "11:10 - 12:35",
+        "course": "MAT 1003",
+        "session": "L2",
+        "room": "B315",
+        "room_verified": true
+      },
+      {
+        "time": "14:00 - 16:00",
+        "course": "PHY 1011",
+        "session": "P9",
+        "room": "ROOM UNVERIFIED",
+        "room_verified": false
+      },
+      {
+        "time": "16:45 - 17:40",
+        "course": "ECE 1001",
+        "session": "L4",
+        "room": "G201",
+        "room_verified": true
+      }
+    ],
+    "Wednesday": [
+      {
+        "time": "08:00 - 08:55",
+        "course": "SNS 1001",
+        "session": "L2",
+        "room": "B315",
+        "room_verified": true
+      },
+      {
+        "time": "09:35 - 11:00",
+        "course": "PHY 1011",
+        "session": "L4",
+        "room": "G201",
+        "room_verified": true
+      },
+      {
+        "time": "13:00 - 14:25",
+        "course": "MAT 1003",
+        "session": "L2",
+        "room": "B315",
+        "room_verified": true
+      }
+    ],
+    "Thursday": [
+      {
+        "time": "08:00 - 09:55",
+        "course": "CSD 1001",
+        "session": "P9",
+        "room": "D315",
+        "room_verified": true
+      },
+      {
+        "time": "11:10 - 12:05",
+        "course": "MAT 1003",
+        "session": "T9",
+        "room": "D003",
+        "room_verified": true
+      },
+      {
+        "time": "14:05 - 16:00",
+        "course": "ECE 1001",
+        "session": "P9",
+        "room": "B103",
+        "room_verified": true
+      }
+    ],
+    "Friday": [
+      {
+        "time": "09:05 - 10:00",
+        "course": "PHY 1011",
+        "session": "T9",
+        "room": "A312",
+        "room_verified": true
+      },
+      {
+        "time": "12:45 - 14:10",
+        "course": "CSD 1001",
+        "session": "L4",
+        "room": "G201",
+        "room_verified": true
+      },
+      {
+        "time": "16:45 - 17:40",
+        "course": "ECE 1001",
+        "session": "L4",
+        "room": "G201",
+        "room_verified": true
+      }
     ]
+  },
+  "user_overrides": {
+    "source": "USER_OVERRIDE",
+    "locked": true,
+    "last_updated": "2026-11-21T02:00:00Z",
+    "timetable_locked": true,
+    "schedule_applicability_established": false,
+    "overrides": {
+      "Monday": {
+        "remove": [
+          "08:00 - 10:00 PHY Practicum"
+        ],
+        "first_class": "CSD 1001 L4 at 12:45"
+      },
+      "Tuesday": {
+        "deduplicate": true,
+        "classes": [
+          "MAT 1003 L2",
+          "PHY 1011 P9",
+          "ECE 1001 L4"
+        ]
+      }
+    }
+  },
+  "assignments": [
+    {
+      "id": "ASG-1",
+      "course": "CSD 1001",
+      "title": "Python Basics & Algorithms Lab",
+      "due_date": "2026-11-26",
+      "status": "Pending"
+    },
+    {
+      "id": "ASG-2",
+      "course": "MAT 1003",
+      "title": "Eigenvalues and Orthogonal Projections",
+      "due_date": "2026-11-28",
+      "status": "Pending"
+    }
+  ],
+  "exams": [
+    {
+      "id": "EXAM-1",
+      "course": "PHY 1011",
+      "title": "Physics Midterm Evaluation",
+      "date": "2026-12-05",
+      "room": "G201"
+    }
+  ],
+  "attendance": {
+    "CSD 1001": {
+      "attended": 18,
+      "total": 20
+    },
+    "SOE 4801": {
+      "attended": 14,
+      "total": 15
+    },
+    "PHY 1011": {
+      "attended": 16,
+      "total": 20
+    },
+    "SNS 1001": {
+      "attended": 10,
+      "total": 10
+    },
+    "MAT 1003": {
+      "attended": 17,
+      "total": 20
+    },
+    "ECE 1001": {
+      "attended": 15,
+      "total": 18
+    }
+  }
 }

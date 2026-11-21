@@ -43,10 +43,10 @@ class TestFinalIntegration(unittest.TestCase):
         """Verify harmless real command intent routing."""
         def _get_intent(cmd: str) -> str:
             res = classify_intent(cmd)
-            return res.get("primary", str(res)) if isinstance(res, dict) else str(res)
+            return res['intent'] if isinstance(res, dict) else str(res)
 
-        self.assertEqual(_get_intent("What time is it?"), "GENERAL_QUERY")
-        self.assertEqual(_get_intent("Open calculator"), "APP_LAUNCH")
+        self.assertEqual(_get_intent("What time is it?"), "CURRENT_TIME")
+        self.assertEqual(_get_intent("Open calculator"), "WINDOWS_APPLICATION")
         self.assertEqual(_get_intent("Check my WhatsApp"), "WHATSAPP_READ")
         self.assertEqual(_get_intent("Check my Gmail"), "EMAIL_READ")
 

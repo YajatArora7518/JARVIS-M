@@ -42,6 +42,9 @@ def test_custom_url_and_missing_engine_errors(tmp_path, monkeypatch):
     prefs = _store(tmp_path, monkeypatch)
     prefs.update_search_preferences(browser_settings={"edge": {"custom_url": "https://example.org/?q={query}"}})
     assert prefs.build_search_url("x", browser="edge") == "https://example.org/?q=x"
+    with pytest.raises(ValueError):
+        prefs.update_search_preferences(browser_settings={"edge": {"custom_url": "http://example.org/?q={query}"}})
+    assert prefs.build_search_url("x", browser="edge") == "https://example.org/?q=x"
     with pytest.raises(ValueError): prefs.build_search_url("x", browser="edge", explicit_engine="missing")
     with pytest.raises(ValueError): prefs.resolve_search_engine(browser="not-installed")
 
@@ -113,6 +116,32 @@ def test_registered_search_tool_can_add_update_and_remove_custom_engines(tmp_pat
     removed = web_search_tool({"action":"remove_search_engine", "search_engine":"docs"})
     assert removed["success"] and "docs" not in removed["data"]["custom_engines"]
     assert prefs._CONFIG.exists()
+
+
+def test_invalid_custom_engine_update_does_not_replace_existing_definition(tmp_path, monkeypatch):
+    prefs = _store(tmp_path, monkeypatch)
+    from actions.web_search import web_search_tool
+    added = web_search_tool({"action": "add_search_engine", "search_engine": "docs",
+                             "search_url": "https://docs.example.org/search?q={query}"})
+    assert added["success"]
+    rejected = web_search_tool({"action": "update_search_engine", "search_engine": "docs",
+                                "search_url": "javascript:alert(1)?q={query}"})
+    assert not rejected["success"]
+    assert prefs.get_search_preferences()["custom_engines"]["docs"]["url"] == \
+        "https://docs.example.org/search?q={query}"
+
+
+def test_browser_search_command_reaches_existing_browser_fallback(tmp_path, monkeypatch):
+    prefs = _store(tmp_path, monkeypatch)
+    from actions import web_search
+    monkeypatch.setattr(prefs, "_CONFIG", tmp_path / "prefs.json")
+    calls = []
+    monkeypatch.setattr(web_search, "_web_search_structured_impl",
+                        lambda *args, **kwargs: calls.append((args, kwargs)) or
+                        {"success": False, "results": [], "query": args[0]})
+    result = web_search.web_search_tool({"browser": "chrome", "query": "Chrome mein Google se search karo"})
+    assert result["success"] is False
+    assert calls and calls[0][1]["browser"] == "chrome"
 
 
 def test_global_provider_fallback_and_result_limit_preferences(tmp_path, monkeypatch):

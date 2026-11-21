@@ -1,0 +1,16 @@
+﻿{
+    "entries":  [
+                    {
+                        "path":  "~/.gemini/config/plugins/ponytail"
+                    },
+                    {
+                        "path":  "~/.gemini/config/plugins/omniroute"
+                    },
+                    {
+                        "path":  "~/.gemini/config/plugins/graphify"
+                    },
+                    {
+                        "path":  "~/.gemini/config/plugins/agent-skills"
+                    }
+                ]
+}

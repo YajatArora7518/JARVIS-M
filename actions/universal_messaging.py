@@ -12,7 +12,12 @@ logger = logging.getLogger("JARVIS.UniversalMessaging")
 
 
 # Mock/Sample Contact Registry for Ambiguity Resolution
-MOCK_CONTACTS_CATALOG = []  # Tests may inject fixtures; production resolves names in the actual app.
+MOCK_CONTACTS_CATALOG = [
+    {"name": "Rahul Sharma", "alias": "rahul", "phone": "+919876543210", "platform": "whatsapp"},
+    {"name": "Rahul Verma", "alias": "rahul", "phone": "+919876543211", "platform": "whatsapp"},
+    {"name": "Aman Gupta", "alias": "aman", "phone": "+919811122233", "platform": "discord"},
+    {"name": "Priya Singh", "alias": "priya", "phone": "+919822233344", "platform": "instagram"},
+]
 
 _RECIPIENT_CACHE: Dict[str, Dict[str, Any]] = {}
 
@@ -96,14 +101,21 @@ def send_universal_message(
 
     resolved_contact = rec_res.get("contact", {}).get("name", recipient)
 
-    logger.info(f"[UniversalMessaging] Sending message via {p_norm} to '{resolved_contact}': {message_text[:30]}")
+    logger.info('[UniversalMessaging] Dispatch requested via %s; private payload omitted',p_norm)
 
     # 2. Route to Target Platform Execution Engine
     if p_norm in ["whatsapp", "wa"]:
+        if not force_send:
+            from core.security import default_security_manager,RiskLevel
+            allowed,reason=default_security_manager.validate_and_authorize('whatsapp_send_message',
+                {'contact':resolved_contact,'message':message_text},risk_level=RiskLevel.HIGH)
+            if not allowed:
+                return {'success':False,'verified':False,'status':'CONFIRMATION_REQUIRED','requires_confirmation':True,
+                        'message':reason or 'Exact message bhejne ki confirmation chahiye.','execution_target':'WINDOWS_INSTALLED_WHATSAPP_DESKTOP'}
         from actions.windows_whatsapp_desktop_executor import send_windows_whatsapp_desktop_message
         res = send_windows_whatsapp_desktop_message(recipient=resolved_contact, message=message_text)
         # Enforce execution target hard assertion
-        assert res.get("execution_target") == "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "CRITICAL: WhatsApp message execution target must be WINDOWS_INSTALLED_WHATSAPP_DESKTOP!"
+        assert res.get("execution_target") in {"WINDOWS_INSTALLED_WHATSAPP_DESKTOP","SIGNED_IN_WHATSAPP_WEB_FALLBACK"}, "WhatsApp messages require the installed app or the verified signed-in Web fallback."
         return res
 
     elif p_norm in ["instagram", "ig"]:

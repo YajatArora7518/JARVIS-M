@@ -46,6 +46,8 @@ WHATSAPP_AUTOREPLY_PATTERNS = [
 ]
 
 WHATSAPP_READ_PATTERNS = [
+    r"\bwhatsapp\s+(?:message|msg)\s+(?:batao|bata|sunao)\b",
+    r"\bcheck\s+(?:my\s+)?whatsapp\b",
     r"\bwhatsapp\b.*\b(read|unread|last message|messages|padh)\b",
     r"\b(read|unread|last message)\b.*\bwhatsapp\b",
     r"\bunread whatsapp messages\b",
@@ -176,6 +178,10 @@ def classify_intent(text: str) -> Dict[str, Any]:
         clean_raw = raw_text.rstrip(".?!,;: ")
     lower_text = clean_raw.casefold()
 
+    if re.fullmatch(r"(?:mera|mere) code (?:ko )?dekh(?:o)? aur (?:bata|batao) (?:ki )?error kya hai", lower_text):
+        return {"intent": "AMBIGUOUS", "target": "code", "query": raw_text,
+                "clarification": "Kaunsa code check karun? File ya code snippet aur error message share karo."}
+
     from agent.task_manager import parse_assignment
     if parse_assignment(clean_raw):
         return {'intent': 'TASK_MANAGER', 'query': clean_raw, 'target': '', 'tool': 'task_manager'}
@@ -205,6 +211,16 @@ def classify_intent(text: str) -> Dict[str, Any]:
     youtube = parse_youtube_request(clean_raw) if not communication else None
     if youtube:
         return {'intent': 'YOUTUBE_VIDEO', 'tool': 'youtube_video', **youtube}
+    from actions.sports_intelligence import classify_sports_query
+    sports = classify_sports_query(clean_raw) if not communication else {"is_sports": False}
+    if sports.get("is_sports"):
+        return {
+            "intent": "WEB_SEARCH",
+            "query": raw_text,
+            "tool": "web_search",
+            "action": "sports_intelligence",
+            "sports": sports,
+        }
     contacts_control = re.fullmatch(r'(connect|sync|refresh|import|status) (?:google |gmail )?contacts(?: (?:karo|kar))?|(?:google |gmail )?contacts (connect|sync|refresh|import|status)(?: (?:karo|kar))?', lower_text)
     if contacts_control:
         action = contacts_control[1] or contacts_control[2]
@@ -255,7 +271,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
     screen_vision_patterns = [
         "screen dekh", "screen dekho", "screen dekhna", "screen analyze", "screen pe kya", "screen par kya",
         "screen check", "look at my screen", "look at the screen", "what's on my screen", "what is on my screen",
-        "analyze my screen", "analyze screen", "can you see my screen", "ye screen pe kya", "screen par dekho",
+        "analyze my screen", "analyze screen", "can you see my screen", "see my screen", "ye screen pe kya", "screen par dekho",
         "dekh screen pe", "screen pe dekh", "screen dikhao", "read my screen", "screen reading", "screen observe",
         "webcam dekh", "camera dekh", "cam dekh", "camera check", "look at camera", "what do you see in camera"
     ]
@@ -351,7 +367,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     # SCREENSHOT INTENTS
     if any(k in lower_text for k in ["screenshot le", "screenshot lo", "take screenshot", "capture screen", "screen shot"]):
-        return {"intent": "SCREENSHOT", "query": raw_text, "tool": "computer_control"}
+        return {"intent": "SCREENSHOT", "query": raw_text, "tool": "computer_control", "action": "screenshot"}
 
     # VISUAL AGENT INTENTS (screen interaction, click, UI inspection, error debugging)
     visual_agent_patterns = [
@@ -420,12 +436,32 @@ def classify_intent(text: str) -> Dict[str, Any]:
         return {"intent": "WINDOW_CONTROL", "query": raw_text, "tool": "windows_system_controller"}
 
     # 0.8 SAFE COMPUTER CONTROL / SETTINGS CHECKS
-    if any(k in lower_text for k in ["brightness up", "brightness down", "brightness badhao", "brightness badha", "brightness kam", "brightness kam karo", "brightness increase", "brightness decrease"]):
-        act = "brightness_up" if any(x in lower_text for x in ["up", "badha", "increase"]) else "brightness_down"
+    brightness_percent = re.search(
+        r"\b(?:brightness|display brightness)\s*(?:to|at|=)?\s*(\d{1,3})\s*(?:%|percent|प्रतिशत)?\b",
+        lower_text,
+    )
+    if brightness_percent:
+        return {
+            "intent": "COMPUTER_SETTINGS", "query": raw_text,
+            "action": "brightness_set", "value": brightness_percent.group(1),
+            "tool": "computer_settings",
+        }
+    if any(k in lower_text for k in ["brightness up", "brightness down", "brightness badhao", "brightness badha", "brightness kam", "brightness kam karo", "brightness increase", "brightness decrease", "display brightness maximum"]):
+        act = "brightness_up" if any(x in lower_text for x in ["up", "badha", "increase", "maximum"]) else "brightness_down"
         return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "computer_settings"}
 
+    volume_percent = re.search(
+        r"\b(?:volume|awaz|sound)\s*(?:to|at|=)?\s*(\d{1,3})\s*(?:%|percent|प्रतिशत)?\b",
+        lower_text,
+    )
+    if volume_percent:
+        return {
+            "intent": "COMPUTER_SETTINGS", "query": raw_text,
+            "action": "volume_set", "value": volume_percent.group(1),
+            "tool": "computer_settings",
+        }
     if any(k in lower_text for k in ["volume up", "volume down", "volume badhao", "volume badha", "volume kam", "volume kam karo", "awaz badhao", "awaz badha", "awaz kam", "awaz kam karo", "volume increase", "volume decrease", "increase volume", "decrease volume", "turn volume up", "turn volume down", "mute system", "unmute system", "open wifi settings", "open bluetooth settings", "open windows settings"]):
-        act = "volume_up" if any(x in lower_text for x in ["up", "badha", "increase"]) else ("volume_down" if any(x in lower_text for x in ["down", "kam", "decrease"]) else ("mute" if "mute" in lower_text else "open_settings"))
+        act = "volume_up" if any(x in lower_text for x in ["up", "badha", "increase"]) else ("volume_down" if any(x in lower_text for x in ["down", "kam", "decrease"]) else ("unmute" if "unmute" in lower_text else ("mute" if "mute" in lower_text else "open_settings")))
         return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "computer_settings"}
 
     if any(k in lower_text for k in ["wifi on", "wifi off", "turn on wifi", "turn off wifi", "wifi chalu", "wifi band", "bluetooth on", "bluetooth off", "turn on bluetooth", "turn off bluetooth"]):
@@ -474,7 +510,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
         }
 
     # 1. SPECIAL CASE: GOOGLE WEBSITE OPEN
-    if any(lower_text == k or lower_text.startswith(k + " ") for k in ["google kholo", "google khol", "google chala", "google chalao", "open google", "google open karo", "google open kar", "open google in chrome"]):
+    if not lower_text.startswith("open google chrome") and any(lower_text == k or lower_text.startswith(k + " ") for k in ["google kholo", "google khol", "google chala", "google chalao", "open google", "google open karo", "google open kar", "open google in chrome"]):
         return {"intent": "KNOWN_WEBSITE", "query": raw_text, "target": "https://www.google.com/", "service_name": "google", "tool": "web_registry"}
 
     # 2. EXPLICIT WEB SEARCH CHECK (e.g. "Search for Chrome", "Search Google for VS Code", "Find information about Spotify")
@@ -528,6 +564,10 @@ def classify_intent(text: str) -> Dict[str, Any]:
         return {"intent": "MOBILE_GATEWAY", "query": raw_text, "target": "", "tool": "mobile_gateway"}
 
     # 2.8 AWARENESS & PROACTIVE CONTROL INTENTS
+    if re.search(r'\b(?:check|read)\s+(?:my\s+)?(?:gmail|email|inbox)\b|\b(?:mera\s+)?gmail\s+(?:check|padho)\b', lower_text):
+        return {'intent':'EMAIL_READ','query':raw_text,'target':'email'}
+    if re.search(r'\b(?:next meeting|upcoming meetings|calendar check|check my calendar)\b', lower_text):
+        return {'intent':'CALENDAR_READ','query':raw_text,'target':'calendar'}
     if any(k in lower_text for k in ["camera awareness", "screen awareness", "proactive mode", "companion mode", "pause all awareness", "resume awareness", "stop proactive"]):
         return {
             "intent": "AWARENESS_CONTROL",
@@ -559,13 +599,20 @@ def classify_intent(text: str) -> Dict[str, Any]:
         if pat.search(lower_text):
             return {"intent": "WHATSAPP_END_CALL", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
+    if 'whatsapp' in lower_text and re.search(r'\b(?:recent\s+chats|chat\s+list)\b',lower_text):
+        return {'intent':'WHATSAPP_READ','query':raw_text,'action':'recent_chats','tool':'whatsapp','target':'WINDOWS_INSTALLED_WHATSAPP_DESKTOP'}
+
     for pat in WHATSAPP_VIDEO_CALL_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_VIDEO_CALL", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_video_call"}
+            from actions.whatsapp_automation import parse_whatsapp_command
+            return {"intent": "WHATSAPP_VIDEO_CALL", "query": raw_text, "contact":parse_whatsapp_command(raw_text)['contact'],"target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_video_call"}
 
     for pat in WHATSAPP_CALL_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_CALL", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_voice_call"}
+            if re.search(r'\b(can you|could you|sakta|sakti|possible|able to)\b',lower_text):
+                return {'intent':'OTHER','query':raw_text,'target':'','capability_question':True}
+            from actions.whatsapp_automation import parse_whatsapp_command
+            return {"intent": "WHATSAPP_CALL", "query": raw_text,"contact":parse_whatsapp_command(raw_text)['contact'], "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_voice_call"}
 
     for pat in WHATSAPP_OPEN_CHAT_COMPILED:
         if pat.search(lower_text):
@@ -602,9 +649,51 @@ def classify_intent(text: str) -> Dict[str, Any]:
             return {"intent": "INSTAGRAM_POST", "query": raw_text, "target": "https://www.instagram.com/", "tool": "instagram"}
 
     # 6. COLLEGE SCHEDULE INTENTS
+    from actions.college_controls import command_action
+    if command_action(raw_text):
+        return {"intent":"COLLEGE_QUERY","query":raw_text,"target":"","tool":"college_mode"}
     for pat in COLLEGE_COMPILED:
         if pat.search(lower_text):
             return {"intent": "COLLEGE_QUERY", "query": raw_text, "target": "", "tool": "college_mode"}
+
+    # 6.4 INTELLIGENT BROWSER & TAB CONTROL INTENTS
+    # Tab Listing ("saari tabs dikha", "tabs dikhao", "list tabs", "show open tabs")
+    if any(k in lower_text for k in ["saari tabs", "sari tabs", "tabs dikha", "tabs dikhao", "list tabs", "open tabs", "show tabs", "meri tabs"]):
+        return {"intent": "BROWSER_CONTROL", "action": "list_tabs", "tool": "browser_control", "query": raw_text}
+
+    # Tab Switching ("physics wali tab par switch kar", "switch to tab X", "pichli tab", "agli tab")
+    switch_match = re.search(r"(\w+)\s+wali\s+tab(?:\s+par|\s+pe)?\s+(?:switch|chale\s+jao|jao|kar|karo)", lower_text)
+    if switch_match:
+        return {"intent": "BROWSER_CONTROL", "action": "switch_tab", "tab_name": switch_match.group(1), "query": raw_text, "tool": "browser_control"}
+    if any(k in lower_text for k in ["switch tab", "tab switch", "switch to tab"]):
+        target_name = re.sub(r".*switch\s+(?:to\s+)?(?:tab\s+)?", "", lower_text).strip()
+        return {"intent": "BROWSER_CONTROL", "action": "switch_tab", "tab_name": target_name, "query": raw_text, "tool": "browser_control"}
+
+    # Page Summary ("active tab ka page padh ke summary bata", "page summary", "summarize page", "page summarize karo")
+    if any(k in lower_text for k in ["page padh ke summary", "summary bata", "page summary", "summarize page", "page summarize", "tab ki summary", "tab summary"]):
+        return {"intent": "BROWSER_CONTROL", "action": "page_summary", "tool": "browser_control", "query": raw_text}
+
+    # Read Page ("active tab ka page padh", "page padho", "page padh", "read page", "current page padho")
+    if any(k in lower_text for k in ["page padh", "page padho", "read page", "read current page", "current tab padh"]):
+        return {"intent": "BROWSER_CONTROL", "action": "read_page", "tool": "browser_control", "query": raw_text}
+
+    # Close Tab ("current tab close kar", "tab band kar", "tab close karo", "close tab")
+    if any(k in lower_text for k in ["current tab close", "tab band kar", "tab close kar", "tab close karo", "close tab", "close current tab"]):
+        return {"intent": "BROWSER_CONTROL", "action": "close_tab", "tool": "browser_control", "query": raw_text}
+
+    # New Tab ("new tab kholo", "naya tab khol", "new tab", "open new tab")
+    if any(k in lower_text for k in ["new tab khol", "new tab kholo", "naya tab khol", "naya tab kholo", "open new tab", "create new tab"]):
+        return {"intent": "BROWSER_CONTROL", "action": "new_tab", "tool": "browser_control", "query": raw_text}
+
+    # Refresh ("page refresh kar", "page reload kar", "refresh karo", "reload page")
+    if any(k in lower_text for k in ["page refresh", "page reload", "refresh page", "reload page", "page refresh karo", "page reload karo"]):
+        return {"intent": "BROWSER_CONTROL", "action": "refresh", "tool": "browser_control", "query": raw_text}
+
+    # Navigation Back / Forward ("piche jao", "go back", "back karo", "aage jao", "go forward")
+    if any(k in lower_text for k in ["piche jao", "go back", "back karo", "previous page"]):
+        return {"intent": "BROWSER_CONTROL", "action": "back", "tool": "browser_control", "query": raw_text}
+    if any(k in lower_text for k in ["aage jao", "go forward", "forward karo", "next page"]):
+        return {"intent": "BROWSER_CONTROL", "action": "forward", "tool": "browser_control", "query": raw_text}
 
     # 6.5 SENSITIVE ACTIONS (High/Critical risk operations requiring explicit confirmation)
     if any(k in lower_text for k in ["format drive", "format disk", "delete all", "disable defender", "disable firewall"]):
@@ -639,7 +728,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     # 6.9 UNIFIED TASK MANAGER INTENTS
     if any(k in lower_text for k in [
-        "pending tasks", "tasks batao", "sabse important", "most important task",
+        "pending tasks", "pending kaam", "लंबित काम", "tasks batao", "sabse important", "most important task",
         "kal assignment submit", "friday tak project", "complete mark karo", "mark complete"
     ]):
         return {"intent": "TASK_MANAGER", "query": raw_text, "target": "", "tool": "task_manager"}
@@ -746,4 +835,3 @@ def classify_intent(text: str) -> Dict[str, Any]:
         "target": "",
         "tool": None
     }
-

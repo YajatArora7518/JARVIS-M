@@ -94,7 +94,7 @@ class ApplicationLaunchExecutor:
             result.execution_started = True
             result.verification_passed = True
             result.launch_method = "FOCUS_EXISTING_WINDOW"
-            result.verification_details = {"mode": "focus_existing", "verified": True}
+            result.verification_details = {"mode": "focus_existing", "verified": True, "foreground_verified": True}
             result.message = f"Opened {descriptor.display_name}."
             return result
 
@@ -117,13 +117,19 @@ class ApplicationLaunchExecutor:
 
             ver_res = {}
             focused = False
-            for check in range(24):
+            focus_attempts = 0
+            for check in range(6):
                 ver_res = self._verify_application_launched(descriptor)
                 if ver_res.get('verified'):
-                    focused = self._try_focus_existing(descriptor)
-                    break  # A ready window with rejected focus is not a startup delay.
-                if check < 23:
-                    time.sleep(0.15)
+                    w_tuple = (ver_res['hwnd'], ver_res.get('window_title', ''), ver_res.get('pid', 0)) if ver_res.get('hwnd') else None
+                    focused = self._try_focus_existing(descriptor, target_window=w_tuple)
+                    if focused:
+                        break
+                    focus_attempts += 1
+                    if focus_attempts >= 2:
+                        break  # A ready window with persistent OS rejected focus
+                if check < 5:
+                    time.sleep(0.1)
             if ver_res.get("verified") and focused:
                 ver_res["foreground_verified"] = True
                 print(f"[JARVIS][APP][VERIFY] Process verified")
@@ -163,31 +169,43 @@ class ApplicationLaunchExecutor:
             import win32process
             names = {os.path.basename(name).casefold().removesuffix('.exe')
                      for name in (descriptor.process_names or [descriptor.display_name])}
-            pids = {proc.info['pid'] for proc in psutil.process_iter(['pid', 'name'])
-                    if (proc.info.get('name') or '').casefold().removesuffix('.exe') in names}
+            is_packaged = getattr(descriptor, "launch_type", "") in ["PACKAGED_APP", "SHELL_APP", "URI_APP"] or bool(getattr(descriptor, "app_user_model_id", None))
+            pids = set()
+            afh_pids = set()
+            for proc in psutil.process_iter(['pid', 'name']):
+                pname = (proc.info.get('name') or '').casefold()
+                if pname.removesuffix('.exe') in names:
+                    pids.add(proc.info['pid'])
+                if is_packaged and pname == 'applicationframehost.exe':
+                    afh_pids.add(proc.info['pid'])
             windows = []
             def collect(hwnd, _):
                 title = win32gui.GetWindowText(hwnd).strip()
                 pid = win32process.GetWindowThreadProcessId(hwnd)[1]
                 startup = re.fullmatch(re.escape(descriptor.display_name) + r'\s+(?:updater|setup|installer|loading|splash)(?:\s*[-:].*)?', title, re.I)
-                if (pid in pids and title and win32gui.IsWindowVisible(hwnd)
+                title_match = bool(re.search(re.escape(descriptor.display_name), title, re.I)) or any(
+                    bool(re.search(pat, title, re.I)) for pat in (getattr(descriptor, "window_title_patterns", None) or [])
+                )
+                owner_match = pid in pids or (pid in afh_pids and title_match)
+                if (owner_match and title and win32gui.IsWindowVisible(hwnd)
                         and (include_startup or not startup)):
                     windows.append((hwnd, title, pid))
-            if pids:
+            if pids or afh_pids:
                 win32gui.EnumWindows(collect, None)
             return windows
         except Exception as error:
             logger.debug('App window discovery failed: %s', error)
             return []
 
-    def _try_focus_existing(self, descriptor: ApplicationDescriptor) -> bool:
+    def _try_focus_existing(self, descriptor: ApplicationDescriptor, target_window: Optional[Tuple[int, str, int]] = None) -> bool:
         """Only verify a foreground window owned by the exact app process."""
         if platform.system() != "Windows" or not _HAS_PSUTIL:
             return False
         try:
             import win32gui
             import win32com.client
-            for hwnd, title, pid in self._candidate_windows(descriptor):
+            candidates = [target_window] if target_window else self._candidate_windows(descriptor)[:2]
+            for hwnd, title, pid in candidates:
                 try:
                     if win32gui.IsIconic(hwnd):
                         win32gui.ShowWindow(hwnd, 9)
@@ -199,10 +217,10 @@ class ApplicationLaunchExecutor:
                         win32com.client.Dispatch('WScript.Shell').AppActivate(pid)
                     except Exception:
                         pass
-                for _ in range(4):
+                for _ in range(2):
                     if win32gui.GetForegroundWindow() == hwnd and not win32gui.IsIconic(hwnd):
                         return True
-                    time.sleep(0.1)
+                    time.sleep(0.05)
         except Exception as error:
             logger.debug('App foreground verification failed: %s', error)
         return False

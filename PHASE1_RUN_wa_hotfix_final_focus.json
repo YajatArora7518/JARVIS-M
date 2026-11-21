@@ -1,0 +1,978 @@
+{
+  "exit_code": 0,
+  "timeout": false,
+  "cleanup_errors": [],
+  "owned_descendants_cleaned": [],
+  "stdout": "...........................................                              [100%]\n43 passed in 19.78s\n",
+  "stderr": "",
+  "seconds": 21.76223910000408,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_b4i1h6o3\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_whatsapp_number_navigation.py",
+    "tests/test_whatsapp_phase1a.py",
+    "tests/test_windows_whatsapp_desktop.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_whatsapp_number_navigation.py",
+    "tests/test_whatsapp_phase1a.py",
+    "tests/test_windows_whatsapp_desktop.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_whatsapp_number_navigation.py::test_number[+91 81695 52516-+918169552516]",
+      "tests/test_whatsapp_number_navigation.py::test_number[Vedant-None]",
+      "tests/test_whatsapp_number_navigation.py::test_number[+91/?msg=hy-None]",
+      "tests/test_whatsapp_number_navigation.py::test_number[+000000000-None]",
+      "tests/test_whatsapp_number_navigation.py::test_only_independent_panel_number_matches",
+      "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[send]",
+      "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[voice_call]",
+      "tests/test_whatsapp_number_navigation.py::test_no_cdp_and_no_ocr_still_navigates_without_message",
+      "tests/test_whatsapp_number_navigation.py::test_shortcut_requires_focused_named_edit",
+      "tests/test_whatsapp_number_navigation.py::test_cancel_before_click_to_chat",
+      "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Utsav ko WhatsApp call laga.-Utsav]",
+      "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Vedant ko video call kar.-Vedant]",
+      "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Call Utsav Chem on WhatsApp-Utsav Chem]",
+      "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Utsav Chem ko message bhej-Utsav Chem]",
+      "tests/test_whatsapp_phase1a.py::test_recipient_extraction[\\u0909\\u0924\\u094d\\u0938\\u0935 \\u0915\\u094b \\u0935\\u094d\\u0939\\u093e\\u091f\\u094d\\u0938\\u090f\\u092a \\u0915\\u0949\\u0932 \\u0932\\u0917\\u093e\\u0913-\\u0909\\u0924\\u094d\\u0938\\u0935]",
+      "tests/test_whatsapp_phase1a.py::test_prefix_and_fuzzy_names_require_selection",
+      "tests/test_whatsapp_phase1a.py::test_duplicate_phone_identities_never_auto_resolve",
+      "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Jarvis, WhatsApp call laga sakta hai kya?]",
+      "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Can you call Utsav on WhatsApp?]",
+      "tests/test_whatsapp_phase1a.py::test_own_phone_is_not_an_outgoing_contact",
+      "tests/test_whatsapp_phase1a.py::test_ambiguous_followup_preserves_contact_and_security_gate",
+      "tests/test_whatsapp_phase1a.py::test_missing_contact_and_cancel_do_not_execute",
+      "tests/test_whatsapp_phase1a.py::test_missing_message_is_not_sent_as_the_word_message",
+      "tests/test_whatsapp_phase1a.py::test_registry_parses_query_before_required_validation",
+      "tests/test_whatsapp_phase1a.py::test_registry_missing_contact_keeps_required_schema",
+      "tests/test_whatsapp_phase1a.py::test_low_level_message_confirmation_is_respected",
+      "tests/test_whatsapp_phase1a.py::test_failed_call_never_becomes_connected",
+      "tests/test_whatsapp_phase1a.py::test_cancelled_call_does_not_reach_transport",
+      "tests/test_whatsapp_phase1a.py::test_icon_template_supports_light_and_dark_without_guessing",
+      "tests/test_whatsapp_phase1a.py::test_web_fallback_requires_authenticated_session",
+      "tests/test_whatsapp_phase1a.py::test_generic_send_requires_explicit_confirmation",
+      "tests/test_whatsapp_phase1a.py::test_registry_send_gate_includes_exact_recipient_and_payload",
+      "tests/test_whatsapp_phase1a.py::test_uncertain_native_call_is_never_retried_on_web",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+      "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+91 81695 52516-+918169552516]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.09455819998402148,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+91 81695 52516-+918169552516]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0009356999944429845,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+91 81695 52516-+918169552516]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0011378999915905297,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[Vedant-None]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011288000096101314,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[Vedant-None]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002353000163566321,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[Vedant-None]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002494000073056668,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+91/?msg=hy-None]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001058599998941645,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+91/?msg=hy-None]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00028279999969527125,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+91/?msg=hy-None]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000607599999057129,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+000000000-None]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001753899996401742,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+000000000-None]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0004167000006418675,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_number[+000000000-None]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034240001696161926,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_only_independent_panel_number_matches",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001116400002501905,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_only_independent_panel_number_matches",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0002717000024858862,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_only_independent_panel_number_matches",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022109999554231763,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[send]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001361300004646182,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[send]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005018399999244139,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[send]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029719999292865396,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[voice_call]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00103859999217093,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[voice_call]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0004327000060584396,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_unverified_number_blocks_transport[voice_call]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023710000095888972,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_no_cdp_and_no_ocr_still_navigates_without_message",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008529999759048223,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_no_cdp_and_no_ocr_still_navigates_without_message",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.09431929999846034,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_no_cdp_and_no_ocr_still_navigates_without_message",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022629997693002224,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_shortcut_requires_focused_named_edit",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008188000065274537,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_shortcut_requires_focused_named_edit",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.005837200005771592,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_shortcut_requires_focused_named_edit",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033599999733269215,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_cancel_before_click_to_chat",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009999000176321715,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_cancel_before_click_to_chat",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005120999994687736,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_number_navigation.py::test_cancel_before_click_to_chat",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00019500000053085387,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Utsav ko WhatsApp call laga.-Utsav]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011697000009007752,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Utsav ko WhatsApp call laga.-Utsav]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.08233449998078868,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Utsav ko WhatsApp call laga.-Utsav]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002677000011317432,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Vedant ko video call kar.-Vedant]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013718999980483204,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Vedant ko video call kar.-Vedant]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003521000035107136,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Jarvis, Vedant ko video call kar.-Vedant]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029689999064430594,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Call Utsav Chem on WhatsApp-Utsav Chem]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011208000069018453,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Call Utsav Chem on WhatsApp-Utsav Chem]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.027558600006159395,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Call Utsav Chem on WhatsApp-Utsav Chem]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003494999837130308,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Utsav Chem ko message bhej-Utsav Chem]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001121399982366711,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Utsav Chem ko message bhej-Utsav Chem]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00033760000951588154,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[Utsav Chem ko message bhej-Utsav Chem]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028249999741092324,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[\\u0909\\u0924\\u094d\\u0938\\u0935 \\u0915\\u094b \\u0935\\u094d\\u0939\\u093e\\u091f\\u094d\\u0938\\u090f\\u092a \\u0915\\u0949\\u0932 \\u0932\\u0917\\u093e\\u0913-\\u0909\\u0924\\u094d\\u0938\\u0935]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012094999838154763,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[\\u0909\\u0924\\u094d\\u0938\\u0935 \\u0915\\u094b \\u0935\\u094d\\u0939\\u093e\\u091f\\u094d\\u0938\\u090f\\u092a \\u0915\\u0949\\u0932 \\u0932\\u0917\\u093e\\u0913-\\u0909\\u0924\\u094d\\u0938\\u0935]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00045349998981691897,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_recipient_extraction[\\u0909\\u0924\\u094d\\u0938\\u0935 \\u0915\\u094b \\u0935\\u094d\\u0939\\u093e\\u091f\\u094d\\u0938\\u090f\\u092a \\u0915\\u0949\\u0932 \\u0932\\u0917\\u093e\\u0913-\\u0909\\u0924\\u094d\\u0938\\u0935]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030969997169449925,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_prefix_and_fuzzy_names_require_selection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.08013809999101795,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_prefix_and_fuzzy_names_require_selection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.011606399988522753,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_prefix_and_fuzzy_names_require_selection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035879999632015824,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_duplicate_phone_identities_never_auto_resolve",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.006586100003914908,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_duplicate_phone_identities_never_auto_resolve",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02325100000598468,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_duplicate_phone_identities_never_auto_resolve",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003910000086762011,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Jarvis, WhatsApp call laga sakta hai kya?]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010180000099353492,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Jarvis, WhatsApp call laga sakta hai kya?]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.1138275999983307,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Jarvis, WhatsApp call laga sakta hai kya?]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00032419999479316175,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Can you call Utsav on WhatsApp?]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001531199988676235,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Can you call Utsav on WhatsApp?]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.001001099997665733,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_capability_questions_do_not_execute[Can you call Utsav on WhatsApp?]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022659997921437025,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_own_phone_is_not_an_outgoing_contact",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008483999990858138,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_own_phone_is_not_an_outgoing_contact",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006204000092111528,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_own_phone_is_not_an_outgoing_contact",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002103000006172806,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_ambiguous_followup_preserves_contact_and_security_gate",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.012733700015814975,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_ambiguous_followup_preserves_contact_and_security_gate",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.023637100006453693,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_ambiguous_followup_preserves_contact_and_security_gate",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003407999756745994,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_missing_contact_and_cancel_do_not_execute",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010265999881085008,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_missing_contact_and_cancel_do_not_execute",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005376999906729907,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_missing_contact_and_cancel_do_not_execute",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021850000484846532,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_missing_message_is_not_sent_as_the_word_message",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0007684000011067837,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_missing_message_is_not_sent_as_the_word_message",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0011641000164672732,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_missing_message_is_not_sent_as_the_word_message",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00019970000721514225,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_parses_query_before_required_validation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009128000237978995,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_parses_query_before_required_validation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.032505700015462935,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_parses_query_before_required_validation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003234999894630164,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_missing_contact_keeps_required_schema",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0016033000138122588,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_missing_contact_keeps_required_schema",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002091099973767996,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_missing_contact_keeps_required_schema",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031609999132342637,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_low_level_message_confirmation_is_respected",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001230400026543066,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_low_level_message_confirmation_is_respected",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005887000006623566,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_low_level_message_confirmation_is_respected",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000427500024670735,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_failed_call_never_becomes_connected",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010766000195872039,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_failed_call_never_becomes_connected",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0017439999792259187,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_failed_call_never_becomes_connected",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00039030000334605575,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_cancelled_call_does_not_reach_transport",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015647999825887382,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_cancelled_call_does_not_reach_transport",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006582999776583165,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_cancelled_call_does_not_reach_transport",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027019999106414616,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_icon_template_supports_light_and_dark_without_guessing",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008816999907139689,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_icon_template_supports_light_and_dark_without_guessing",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.08370250000734814,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_icon_template_supports_light_and_dark_without_guessing",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000382099999114871,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_web_fallback_requires_authenticated_session",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013565999979618937,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_web_fallback_requires_authenticated_session",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0010171000030823052,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_web_fallback_requires_authenticated_session",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002742999931797385,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_generic_send_requires_explicit_confirmation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009559000027365983,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_generic_send_requires_explicit_confirmation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.019504600000800565,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_generic_send_requires_explicit_confirmation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024220001068897545,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_send_gate_includes_exact_recipient_and_payload",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011656999995466322,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_send_gate_includes_exact_recipient_and_payload",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.021725400001741946,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_registry_send_gate_includes_exact_recipient_and_payload",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003031000087503344,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_uncertain_native_call_is_never_retried_on_web",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008869000012055039,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_uncertain_native_call_is_never_retried_on_web",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.017548700008774176,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_whatsapp_phase1a.py::test_uncertain_native_call_is_never_retried_on_web",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00035719998413696885,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0031765000021550804,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 2.2620014999993145,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_01_hard_target_assertion",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004841999907512218,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003284900012658909,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0011129000049550086,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_02_browser_and_web_rejection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027489999774843454,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0018572999979369342,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00542999999015592,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_03_contact_ambiguity_protection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004146000137552619,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.002013199991779402,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 1.788197299989406,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_04_message_send_and_deduplication",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033730000723153353,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003911900013918057,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 4.514255300018704,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_05_call_state_machine_and_outgoing_calls",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00037730002077296376,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0022354000248014927,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 5.470396899996558,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_06_answer_decline_end_call_safety",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003684000112116337,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001941800001077354,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 3.952577599993674,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_07_incoming_call_answer_flow",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00055109997629188,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0035883000236935914,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00038690000656060874,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_08_incoming_call_deduplication",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005614999972749501,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0025788999919313937,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0007786999922245741,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_09_whatsapp_does_not_relaunch_after_manual_close",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005839999939780682,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0023262999893631786,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.4955519000068307,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_windows_whatsapp_desktop.py::TestWindowsWhatsAppDesktop::test_10_non_whatsapp_commands_do_not_open_whatsapp",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00046640000073239207,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

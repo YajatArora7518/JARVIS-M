@@ -1,0 +1,754 @@
+{
+  "exit_code": 0,
+  "stdout": ".................................                                        [100%]\n============================== warnings summary ===============================\ntests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]\n  C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\urllib3\\contrib\\socks.py:50: DependencyWarning: SOCKS support in urllib3 requires the installation of optional dependencies: specifically, PySocks.  For more information, see https://urllib3.readthedocs.io/en/latest/advanced-usage.html#socks-proxies\n    warnings.warn(\n\ntests/test_tools.py::test_tool_registry_unit\n  C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\_pytest\\python.py:171: PytestReturnNotNoneWarning: Test functions should return None, but tests/test_tools.py::test_tool_registry_unit returned <class 'tuple'>.\n  Did you mean to use `assert` instead of `return`?\n  See https://docs.pytest.org/en/stable/how-to/assert.html#return-not-none for more information.\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n33 passed, 2 warnings in 1.52s\n",
+  "stderr": "",
+  "seconds": 2.9574532999977237,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_twiasz1q\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_phase1_reliability.py",
+    "tests/test_security_confirmation.py",
+    "tests/test_tools.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_phase1_reliability.py",
+    "tests/test_security_confirmation.py",
+    "tests/test_tools.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-FAILED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+      "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+      "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+      "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+      "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+      "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+      "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+      "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+      "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+      "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+      "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+      "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+      "tests/test_security_confirmation.py::TestSecurityConfirmation::test_check_permission_fail_closed_if_no_callback",
+      "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_protected_path_strictly_blocked",
+      "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_triggers_confirmation",
+      "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_user_cancel_rejects_action",
+      "tests/test_security_confirmation.py::TestSecurityConfirmation::test_low_risk_no_confirmation_needed",
+      "tests/test_tools.py::test_tool_registry_unit"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.01946109998971224,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.04806280000775587,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output0-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002997999981744215,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.006190300002344884,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0060391000006347895,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output1-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004273999948054552,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.005174399993848056,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.008467899999232031,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-None-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000348599991411902,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.010026600008131936,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00687320000724867,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output3-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030890000925865024,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.006781000003684312,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0062796999991405755,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output4-CANCELLED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027570000384002924,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003931999992346391,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.009393100001034327,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[macro-output5-BLOCKED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00034669999149627984,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0066722000046866015,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02192490000743419,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output0-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004087999986950308,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004497100002481602,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.022999299995717593,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output1-UNKNOWN]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006425000028684735,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.016430599993327633,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.012307400000281632,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-None-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003091000107815489,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-FAILED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003981199988629669,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-FAILED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.06826980000187177,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output3-FAILED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003031999949598685,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.004348599992226809,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0127210000064224,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output4-CANCELLED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00026390000130049884,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003722399997059256,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.011737399996491149,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_failed_step_stops_dependency[workflow-output5-BLOCKED]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024280000070575625,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003478200000245124,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01076170000305865,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_partial_completion_and_exception_no_retry",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000222100003156811,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00018319999799132347,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03889720000734087,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_timeout_bounds_wait_and_reports_continuing_worker",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00020049999875482172,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.013141600007656962,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.05835289999959059,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_workflow_timeout_stops_late_dependencies",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000531600002432242,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00027720000070985407,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0007159000087995082,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_denied_action_never_invokes_handler",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023499999952036887,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0002530000056140125,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0029692000098293647,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_async_result_is_awaited_and_loop_closed",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021040000137872994,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000192299994523637,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.36420510000607464,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_browser_engine_forwarding",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00027990000671707094,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.007448600008501671,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.16381110000656918,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[google-www.google.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002842999965650961,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0035534000053303316,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.007561999998870306,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[bing-www.bing.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004928999987896532,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0036361000093165785,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006644499997491948,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[duckduckgo-duckduckgo.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005012000037822872,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.006025700000463985,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00802300000214018,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[brave-search.brave.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021769999875687063,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.003135499995551072,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006317699997453019,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[yahoo-search.yahoo.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021830000332556665,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0035441000072751194,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.006043000001227483,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_provider_url_and_label[youtube-www.youtube.com]",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028369999199640006,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0002142000012099743,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002027900001849048,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_missing_cdp_never_opens_browser",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00015019999409560114,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0034097000025212765,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.02149089999147691,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_preferences_and_invalid_engine",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002542999864090234,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0002108000044245273,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.01154760000645183,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_phase1_reliability.py::test_cancelled_before_invocation_and_worker_cleanup",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023710000095888972,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_check_permission_fail_closed_if_no_callback",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0007584999984828755,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_check_permission_fail_closed_if_no_callback",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003147999959765002,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_check_permission_fail_closed_if_no_callback",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00021040000137872994,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_protected_path_strictly_blocked",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0007136999920476228,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_protected_path_strictly_blocked",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005094999942230061,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_protected_path_strictly_blocked",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006180000054882839,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_triggers_confirmation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0007629000028828159,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_triggers_confirmation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006599000043934211,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_triggers_confirmation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0001846999948611483,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_user_cancel_rejects_action",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005553999944822863,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_user_cancel_rejects_action",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005314000009093434,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_high_risk_user_cancel_rejects_action",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00015839999832678586,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_low_risk_no_confirmation_needed",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0004579999949783087,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_low_risk_no_confirmation_needed",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00019270001212134957,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_security_confirmation.py::TestSecurityConfirmation::test_low_risk_no_confirmation_needed",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0001714999962132424,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_tools.py::test_tool_registry_unit",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0005600000004051253,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_tools.py::test_tool_registry_unit",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0012378000101307407,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_tools.py::test_tool_registry_unit",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029319999157451093,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": []
+  }
+}

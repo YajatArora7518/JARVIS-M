@@ -229,7 +229,8 @@ class TestWhatsAppFullActionAutomation(unittest.TestCase):
     def test_tool_registry_whatsapp_execution(self):
         res = default_tool_registry.execute_tool("whatsapp_search_contact", {"query": "Priya"})
         self.assertTrue(res.success)
-        self.assertEqual(res.data["contact"]["name"], "Priya Patel")
+        self.assertTrue(res.verification["verified"])
+        self.assertIn("Priya", res.message)
 
 
 if __name__ == "__main__":

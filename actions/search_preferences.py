@@ -118,8 +118,22 @@ def update_search_preferences(*, global_settings=None, browser_settings=None, cu
         if isinstance(browser_settings, dict):
             for browser, values in browser_settings.items():
                 if browser not in _BROWSERS or not isinstance(values, dict): raise ValueError("Unsupported browser settings")
-                config["browsers"][browser].update(values)
-        if isinstance(custom_engines, dict): config["custom_engines"].update(custom_engines)
+                updated = dict(values)
+                if updated.get("custom_url") is not None:
+                    updated["custom_url"] = validate_search_url_template(updated["custom_url"])
+                config["browsers"][browser].update(updated)
+        if isinstance(custom_engines, dict):
+            validated_engines = {}
+            for name, definition in custom_engines.items():
+                engine_name = str(name).lower()
+                if not re.fullmatch(r"[a-z0-9_-]{1,40}", engine_name) or engine_name in _ENGINES:
+                    raise ValueError("Invalid custom search engine name")
+                if not isinstance(definition, dict):
+                    raise ValueError("Custom search engine definition must be an object")
+                normalized = dict(definition)
+                normalized["url"] = validate_search_url_template(normalized.get("url"))
+                validated_engines[engine_name] = normalized
+            config["custom_engines"].update(validated_engines)
         for name in remove_custom_engines or []: config["custom_engines"].pop(str(name), None)
         config = _validate(config)
         _CONFIG.parent.mkdir(parents=True, exist_ok=True)
@@ -136,7 +150,17 @@ def update_search_preferences(*, global_settings=None, browser_settings=None, cu
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 json.dump(config, stream, indent=2, ensure_ascii=False)
                 stream.flush(); os.fsync(stream.fileno())
-            os.replace(temp_name, _CONFIG)
+            for attempt in range(5):
+                try:
+                    os.replace(temp_name, _CONFIG)
+                    break
+                except (PermissionError, OSError):
+                    if attempt < 4:
+                        time.sleep(0.05 * (attempt + 1))
+                    else:
+                        import shutil
+                        shutil.copyfile(temp_name, _CONFIG)
+                        break
         finally:
             if os.path.exists(temp_name): os.unlink(temp_name)
         return copy.deepcopy(config)

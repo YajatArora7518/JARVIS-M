@@ -1,0 +1,799 @@
+{
+  "exit_code": 1,
+  "timeout": false,
+  "owned_descendants_cleaned": [],
+  "stdout": "....FF...........F......F.F........                                      [100%]\n================================== FAILURES ===================================\n_____ TestUniversalAppLauncher.test_05_real_launch_notepad_and_calculator _____\n\nself = <test_universal_app_launcher.TestUniversalAppLauncher testMethod=test_05_real_launch_notepad_and_calculator>\n\n    def test_05_real_launch_notepad_and_calculator(self):\n        \"\"\"Verify real launch and verification of System/Win32/Packaged apps (Notepad & Calculator).\"\"\"\n        # Test 1: Notepad\n        res_note = open_app_structured(\"Notepad\")\n        self.assertTrue(res_note[\"success\"], f\"Notepad launch failed: {res_note.get('message')}\")\n        self.assertEqual(res_note[\"mode\"], \"desktop\")\n    \n        # Test 2: Calculator\n        res_calc = open_app_structured(\"Calculator\")\n>       self.assertTrue(res_calc[\"success\"], f\"Calculator launch failed: {res_calc.get('message')}\")\nE       AssertionError: False is not true : Calculator launch failed: I tried to launch Calculator, but its window could not be verified.\n\ntests\\test_universal_app_launcher.py:124: AssertionError\n---------------------------- Captured stdout call -----------------------------\n[JARVIS][APP] Requested: Open Notepad\n[JARVIS][APP] Intent: LAUNCH_APPLICATION\n[JARVIS][APP][RESOLVE] Normalized target: notepad\n[JARVIS][APP][RESOLVE] Candidate found: Notepad\n[JARVIS][APP][LAUNCH] Launch type: WIN32_EXECUTABLE\n[JARVIS][APP][LAUNCH] Launching...\n[JARVIS][APP][VERIFY] Verification started (Attempt 1)...\n[JARVIS][APP][VERIFY] Process verified\n[JARVIS][APP][VERIFY] Window verified\n[JARVIS][APP][RESULT] FINAL STATUS: COMPLETED\n[JARVIS][APP] Requested: Open Calculator\n[JARVIS][APP] Intent: LAUNCH_APPLICATION\n[JARVIS][APP][RESOLVE] Normalized target: calculator\n[JARVIS][APP][RESOLVE] Candidate found: Calculator\n[JARVIS][APP][LAUNCH] Launch type: PACKAGED_APP\n[JARVIS][APP][LAUNCH] Launching...\n[JARVIS][APP][VERIFY] Verification started (Attempt 1)...\n[JARVIS][APP][VERIFY] Verification attempt 1 failed: No visible application-owned main window found.\n[JARVIS][APP][VERIFY] Verification started (Attempt 2)...\n[JARVIS][APP][VERIFY] Verification attempt 2 failed: No visible application-owned main window found.\n[JARVIS][APP][RESULT] FINAL STATUS: FAILED\n[JARVIS][APP][RESULT] Reason: Application launch verification failed\n________ TestUniversalAppLauncher.test_06_multi_app_command_execution _________\n\nself = <test_universal_app_launcher.TestUniversalAppLauncher testMethod=test_06_multi_app_command_execution>\n\n    def test_06_multi_app_command_execution(self):\n        \"\"\"Verify sequential execution and verification of multi-app commands.\"\"\"\n        res_multi = process_user_command(\"Open Notepad, Calculator and File Explorer\")\n>       self.assertTrue(res_multi[\"success\"], f\"Multi-app command failed: {res_multi.get('message')}\")\nE       AssertionError: False is not true : Multi-app command failed: Execution error: [Errno 2] No such file or directory: 'C:\\\\Users\\\\yajat\\\\AppData\\\\Local\\\\Temp\\\\jarvis_phase1_ye8z6ked\\\\Desktop\\\\jarvis_notes.txt'\n\ntests\\test_universal_app_launcher.py:131: AssertionError\n---------------------------- Captured stdout call -----------------------------\n[JARVIS][APP] Requested: Open Notepad\n[JARVIS][APP] Intent: LAUNCH_APPLICATION\n[JARVIS][APP][RESOLVE] Normalized target: notepad\n[JARVIS][APP][RESOLVE] Candidate found: Notepad\n[JARVIS][APP][LAUNCH] Launch type: WIN32_EXECUTABLE\n[JARVIS][APP][LAUNCH] Launching...\n[JARVIS][APP][VERIFY] Verification started (Attempt 1)...\n[JARVIS][APP][VERIFY] Process verified\n[JARVIS][APP][VERIFY] Window verified\n[JARVIS][APP][RESULT] FINAL STATUS: COMPLETED\n------------------------------ Captured log call ------------------------------\nERROR    JARVIS.TaskPlanner:task_planner.py:573 [TaskPlanner] Step 4 execution failed: [Errno 2] No such file or directory: 'C:\\\\Users\\\\yajat\\\\AppData\\\\Local\\\\Temp\\\\jarvis_phase1_ye8z6ked\\\\Desktop\\\\jarvis_notes.txt'\n______ TestUniversalDesktopControl.test_12_native_application_detection _______\n\nself = <test_universal_desktop_control.TestUniversalDesktopControl testMethod=test_12_native_application_detection>\n\n    def test_12_native_application_detection(self):\n        res = resolve_app(\"notepad\")\n        self.assertIsNotNone(res)\n>       self.assertTrue(is_app_installed(\"notepad\"))\nE       AssertionError: False is not true\n\ntests\\test_universal_desktop_control.py:133: AssertionError\n______________ TestUniversalDesktopControl.test_19_process_query ______________\n\nself = <test_universal_desktop_control.TestUniversalDesktopControl testMethod=test_19_process_query>\n\n    def test_19_process_query(self):\n        data = get_process_info()\n>       self.assertGreater(data[\"total_running_count\"], 0)\nE       AssertionError: 0 not greater than 0\n\ntests\\test_universal_desktop_control.py:165: AssertionError\n__________ TestUniversalDesktopControl.test_21_active_windows_query ___________\n\nself = <test_universal_desktop_control.TestUniversalDesktopControl testMethod=test_21_active_windows_query>\n\n    def test_21_active_windows_query(self):\n>       data = get_active_windows_info()\n               ^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntests\\test_universal_desktop_control.py:172: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\nactions\\system_telemetry.py:269: in get_active_windows_info\n    user32.EnumWindows(WNDENUMPROC(enum_win_cb), 0)\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\unittest\\mock.py:1176: in __call__\n    return self._mock_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\unittest\\mock.py:1180: in _mock_call\n    return self._execute_mock_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\unittest\\mock.py:1247: in _execute_mock_call\n    result = effect(*args, **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nargs = (<WinFunctionType object at 0x000002E3DD4BC050>, 0), kwargs = {}\n\n    def unavailable(*args, **kwargs):\n>       raise RuntimeError('PHASE1_ADAPTER_UNCONFIGURED: configure a deterministic external fixture')\nE       RuntimeError: PHASE1_ADAPTER_UNCONFIGURED: configure a deterministic external fixture\n\ntools\\phase1_test_adapters.py:8: RuntimeError\n=========================== short test summary info ===========================\nFAILED tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator\nFAILED tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution\nFAILED tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_12_native_application_detection\nFAILED tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_19_process_query\nFAILED tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_21_active_windows_query\n5 failed, 30 passed in 9.93s\n",
+  "stderr": "",
+  "seconds": 12.331485999995493,
+  "command": [
+    "C:\\Users\\yajat\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+    "-B",
+    "C:\\Users\\yajat\\AppData\\Local\\Temp\\jarvis_phase1_ye8z6ked\\tools\\phase1_test_runner.py",
+    "--child",
+    "tests/test_universal_app_launcher.py",
+    "tests/test_universal_desktop_control.py"
+  ],
+  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
+  "targets": [
+    "tests/test_universal_app_launcher.py",
+    "tests/test_universal_desktop_control.py"
+  ],
+  "evidence": {
+    "collected": [
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+      "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_01_manual_mic_off",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_02_manual_mic_on",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_03_voice_mic_off",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_04_voice_mic_on",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_05_typed_mic_off",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_06_typed_mic_on",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_07_mic_state_ui_sync",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_08_mic_off_safety",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_09_mic_on_restores_listening",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_10_voice_text_command_parity",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_11_typed_application_launch",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_12_native_application_detection",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_13_cpu_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_14_ram_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_15_gpu_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_16_battery_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_17_disk_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_18_network_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_19_process_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_20_installed_apps_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_21_active_windows_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_22_audio_devices_query",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_23_hinglish_commands",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_24_english_commands",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_25_ambiguous_mic_prompt",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_26_typed_command_while_mic_off",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_27_typed_mic_on_restores_mic",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_28_holo_bridge_slots",
+      "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_29_html_qwebchannel_integration"
+    ],
+    "reports": [
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.04213780000281986,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00024900000425986946,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_01_dynamic_catalog_discovery",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00023610000789631158,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009034999966388568,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.19756040000356734,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_02_intent_separation",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00024219999613706023,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009590999979991466,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.07298150000860915,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_03_alias_resolution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003152999997837469,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009761999972397462,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0481875000114087,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_04_non_existent_app_failure",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00041810001130215824,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.00127119998796843,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 6.923393899996881,
+        "traceback": "self = <test_universal_app_launcher.TestUniversalAppLauncher testMethod=test_05_real_launch_notepad_and_calculator>\n\n    def test_05_real_launch_notepad_and_calculator(self):\n        \"\"\"Verify real launch and verification of System/Win32/Packaged apps (Notepad & Calculator).\"\"\"\n        # Test 1: Notepad\n        res_note = open_app_structured(\"Notepad\")\n        self.assertTrue(res_note[\"success\"], f\"Notepad launch failed: {res_note.get('message')}\")\n        self.assertEqual(res_note[\"mode\"], \"desktop\")\n    \n        # Test 2: Calculator\n        res_calc = open_app_structured(\"Calculator\")\n>       self.assertTrue(res_calc[\"success\"], f\"Calculator launch failed: {res_calc.get('message')}\")\nE       AssertionError: False is not true : Calculator launch failed: I tried to launch Calculator, but its window could not be verified.\n\ntests\\test_universal_app_launcher.py:124: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_05_real_launch_notepad_and_calculator",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003642999945441261,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001378200002363883,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.27045940000971314,
+        "traceback": "self = <test_universal_app_launcher.TestUniversalAppLauncher testMethod=test_06_multi_app_command_execution>\n\n    def test_06_multi_app_command_execution(self):\n        \"\"\"Verify sequential execution and verification of multi-app commands.\"\"\"\n        res_multi = process_user_command(\"Open Notepad, Calculator and File Explorer\")\n>       self.assertTrue(res_multi[\"success\"], f\"Multi-app command failed: {res_multi.get('message')}\")\nE       AssertionError: False is not true : Multi-app command failed: Execution error: [Errno 2] No such file or directory: 'C:\\\\Users\\\\yajat\\\\AppData\\\\Local\\\\Temp\\\\jarvis_phase1_ye8z6ked\\\\Desktop\\\\jarvis_notes.txt'\n\ntests\\test_universal_app_launcher.py:131: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_app_launcher.py::TestUniversalAppLauncher::test_06_multi_app_command_execution",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003687000134959817,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_01_manual_mic_off",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009968000085791573,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_01_manual_mic_off",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00021860000560991466,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_01_manual_mic_off",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005222000036155805,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_02_manual_mic_on",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009699000074760988,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_02_manual_mic_on",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003108999953838065,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_02_manual_mic_on",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00033819999953266233,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_03_voice_mic_off",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0014475000061793253,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_03_voice_mic_off",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006503000040538609,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_03_voice_mic_off",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003839999990304932,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_04_voice_mic_on",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009330000029876828,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_04_voice_mic_on",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0004304999893065542,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_04_voice_mic_on",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00028670000028796494,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_05_typed_mic_off",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009756000072229654,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_05_typed_mic_off",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0007188999879872426,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_05_typed_mic_off",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00042380001104902476,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_06_typed_mic_on",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009942000033333898,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_06_typed_mic_on",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.000650999994832091,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_06_typed_mic_on",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002905000001192093,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_07_mic_state_ui_sync",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008974000083981082,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_07_mic_state_ui_sync",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00031990000570658594,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_07_mic_state_ui_sync",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002982000005431473,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_08_mic_off_safety",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010759999859146774,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_08_mic_off_safety",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00025490000552963465,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_08_mic_off_safety",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025769999774638563,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_09_mic_on_restores_listening",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001179200000478886,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_09_mic_on_restores_listening",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003792999923462048,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_09_mic_on_restores_listening",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031709999893791974,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_10_voice_text_command_parity",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.000988400002825074,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_10_voice_text_command_parity",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.45766509999521077,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_10_voice_text_command_parity",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003243999963160604,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_11_typed_application_launch",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015232000005198643,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_11_typed_application_launch",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0032290999952238053,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_11_typed_application_launch",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00031090000993572176,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_12_native_application_detection",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001553900001454167,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_12_native_application_detection",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.0005355999892344698,
+        "traceback": "self = <test_universal_desktop_control.TestUniversalDesktopControl testMethod=test_12_native_application_detection>\n\n    def test_12_native_application_detection(self):\n        res = resolve_app(\"notepad\")\n        self.assertIsNotNone(res)\n>       self.assertTrue(is_app_installed(\"notepad\"))\nE       AssertionError: False is not true\n\ntests\\test_universal_desktop_control.py:133: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_12_native_application_detection",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005671999970218167,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_13_cpu_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012091999960830435,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_13_cpu_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.20203960000071675,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_13_cpu_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00036869999894406646,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_14_ram_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015251000004354864,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_14_ram_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0009882000013021752,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_14_ram_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003612000000430271,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_15_gpu_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001297299997531809,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_15_gpu_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006001000001560897,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_15_gpu_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00030059998971410096,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_16_battery_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010975000041071326,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_16_battery_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0004056000034324825,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_16_battery_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004604999994626269,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_17_disk_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009550000104354694,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_17_disk_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005544000014197081,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_17_disk_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002516999957151711,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_18_network_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010198999952990562,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_18_network_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.03464630000235047,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_18_network_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00025949999690055847,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_19_process_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0009295999916503206,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_19_process_query",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.0005539999983739108,
+        "traceback": "self = <test_universal_desktop_control.TestUniversalDesktopControl testMethod=test_19_process_query>\n\n    def test_19_process_query(self):\n        data = get_process_info()\n>       self.assertGreater(data[\"total_running_count\"], 0)\nE       AssertionError: 0 not greater than 0\n\ntests\\test_universal_desktop_control.py:165: AssertionError"
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_19_process_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0004541000089375302,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_20_installed_apps_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011712000123225152,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_20_installed_apps_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0005796999903395772,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_20_installed_apps_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002865999995265156,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_21_active_windows_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001185699991765432,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_21_active_windows_query",
+        "when": "call",
+        "outcome": "failed",
+        "duration": 0.0008477999945171177,
+        "traceback": "self = <test_universal_desktop_control.TestUniversalDesktopControl testMethod=test_21_active_windows_query>\n\n    def test_21_active_windows_query(self):\n>       data = get_active_windows_info()\n               ^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntests\\test_universal_desktop_control.py:172: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\nactions\\system_telemetry.py:269: in get_active_windows_info\n    user32.EnumWindows(WNDENUMPROC(enum_win_cb), 0)\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\unittest\\mock.py:1176: in __call__\n    return self._mock_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\unittest\\mock.py:1180: in _mock_call\n    return self._execute_mock_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\Python\\pythoncore-3.14-64\\Lib\\unittest\\mock.py:1247: in _execute_mock_call\n    result = effect(*args, **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nargs = (<WinFunctionType object at 0x000002E3DD4BC050>, 0), kwargs = {}\n\n    def unavailable(*args, **kwargs):\n>       raise RuntimeError('PHASE1_ADAPTER_UNCONFIGURED: configure a deterministic external fixture')\nE       RuntimeError: PHASE1_ADAPTER_UNCONFIGURED: configure a deterministic external fixture\n\ntools\\phase1_test_adapters.py:8: RuntimeError"
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_21_active_windows_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0005181000014999881,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_22_audio_devices_query",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0012883000017609447,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_22_audio_devices_query",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006009000062476844,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_22_audio_devices_query",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003998000029241666,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_23_hinglish_commands",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.001506200002040714,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_23_hinglish_commands",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.00345440000819508,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_23_hinglish_commands",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.000291600008495152,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_24_english_commands",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0010839999886229634,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_24_english_commands",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.004126100000576116,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_24_english_commands",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0003735000063898042,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_25_ambiguous_mic_prompt",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0013245000009192154,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_25_ambiguous_mic_prompt",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0003952999977627769,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_25_ambiguous_mic_prompt",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0002886000002035871,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_26_typed_command_while_mic_off",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0015147999947657809,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_26_typed_command_while_mic_off",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.002771800005575642,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_26_typed_command_while_mic_off",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00029159999394323677,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_27_typed_mic_on_restores_mic",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011267000081716105,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_27_typed_mic_on_restores_mic",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.0006788000027881935,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_27_typed_mic_on_restores_mic",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00022050000552553684,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_28_holo_bridge_slots",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0008356000034837052,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_28_holo_bridge_slots",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.2042488000006415,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_28_holo_bridge_slots",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.0006831000064266846,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_29_html_qwebchannel_integration",
+        "when": "setup",
+        "outcome": "passed",
+        "duration": 0.0011112999927718192,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_29_html_qwebchannel_integration",
+        "when": "call",
+        "outcome": "passed",
+        "duration": 0.08120850000705104,
+        "traceback": ""
+      },
+      {
+        "nodeid": "tests/test_universal_desktop_control.py::TestUniversalDesktopControl::test_29_html_qwebchannel_integration",
+        "when": "teardown",
+        "outcome": "passed",
+        "duration": 0.00039239999023266137,
+        "traceback": ""
+      }
+    ],
+    "collection_errors": [],
+    "completed": true
+  }
+}

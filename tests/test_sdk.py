@@ -31,7 +31,7 @@ def test_sdk_methods() -> tuple[bool, str]:
         jarvis.delete_memory("notes", "sdk_test_key")
 
         # 4. Call Tool
-        res = jarvis.call_tool("web_search", {"query": "test"})
+        res = jarvis.call_tool("system_info", {})
         if not res.success:
             return False, f"call_tool returned error: {res.message}"
 

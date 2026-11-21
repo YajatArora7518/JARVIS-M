@@ -33,12 +33,8 @@ class JarvisConfig:
 
         disk_cfg = self._load_disk_config()
 
-        self.gemini_api_key = (
-            gemini_api_key or
-            os.environ.get("GEMINI_API_KEY") or
-            disk_cfg.get("gemini_api_key") or
-            ""
-        ).strip()
+        from config import get_api_key
+        self.gemini_api_key = (gemini_api_key or get_api_key() or disk_cfg.get("gemini_api_key") or "").strip()
 
         self.openrouter_api_key = (
             openrouter_api_key or

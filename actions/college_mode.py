@@ -1,164 +1,634 @@
 # actions/college_mode.py
-# JARVIS — Modular College Mode Engine (Timetable, Assignments, Lecture Notes, Study Planner)
+# JARVIS — Modular College Mode Engine (Timetable, Assignments, Lecture Notes, Study Planner, Attendance, Exams)
 
+import io
 import json
+import logging
+import math
 import os
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
-from datetime import datetime
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
+
+from core.storage_security import atomic_write_json, safe_read_json
+
+logger = logging.getLogger("JARVIS.CollegeMode")
+
 
 def get_base_dir() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent
 
-BASE_DIR             = get_base_dir()
-COLLEGE_CONFIG_PATH  = BASE_DIR / "config" / "college_schedule.json"
+
+BASE_DIR = get_base_dir()
+COLLEGE_CONFIG_PATH = BASE_DIR / "config" / "college_schedule.json"
 
 
 def load_college_config() -> Dict[str, Any]:
-    """Loads college timetable and assignments config from JSON."""
-    if not COLLEGE_CONFIG_PATH.exists():
-        return {
-            "college_mode_enabled": True,
-            "timetable": {},
-            "assignments": [],
-            "courses": [],
-            "exams": []
-        }
-    try:
-        with open(COLLEGE_CONFIG_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception as e:
-        print(f"[CollegeMode] ⚠️ Error loading college config: {e}")
-        return {"college_mode_enabled": True, "timetable": {}, "assignments": [], "courses": [], "exams": []}
+    """Loads college timetable, assignments, attendance and exams config from JSON."""
+    default_config = {
+        "college_mode_enabled": True,
+        "university_name": "University",
+        "semester": "Current Semester",
+        "courses": [],
+        "timetable": {},
+        "assignments": [],
+        "exams": [],
+        "attendance": {},
+        "semester_progress": {
+            "start_date": "2026-08-01",
+            "end_date": "2026-12-15",
+            "total_credits_required": 24,
+            "current_credits": 16,
+        },
+    }
+    return safe_read_json(COLLEGE_CONFIG_PATH, default=default_config)
 
 
 def save_college_config(config: Dict[str, Any]) -> bool:
-    """Saves updated college configuration to disk."""
+    """Saves updated college configuration atomically to disk."""
     try:
-        with open(COLLEGE_CONFIG_PATH, "w", encoding="utf-8") as f:
-            json.dump(config, f, indent=4, ensure_ascii=False)
+        atomic_write_json(COLLEGE_CONFIG_PATH, config, create_backup=True)
         return True
     except Exception as e:
-        print(f"[CollegeMode] ⚠️ Error saving college config: {e}")
+        logger.error(f"[CollegeMode] ⚠️ Error saving college config: {e}")
         return False
+
+
+def extract_text_from_document(file_path: Path) -> str:
+    """
+    Extracts text from PDF, PPTX, or text documents for lecture notes analysis.
+    Uses pypdf for PDF and python-pptx for presentations.
+    """
+    if not file_path.exists():
+        raise FileNotFoundError(f"Document not found at {file_path}")
+
+    suffix = file_path.suffix.lower()
+    if suffix == ".pdf":
+        try:
+            import pypdf
+            reader = pypdf.PdfReader(str(file_path))
+            pages_text = []
+            for i, page in enumerate(reader.pages):
+                t = page.extract_text()
+                if t:
+                    pages_text.append(f"--- Page {i+1} ---\n{t.strip()}")
+            return "\n\n".join(pages_text)
+        except Exception as e:
+            logger.warning(f"pypdf extraction failed, trying pdfplumber: {e}")
+            try:
+                import pdfplumber
+                with pdfplumber.open(str(file_path)) as pdf:
+                    pages_text = [p.extract_text() or "" for p in pdf.pages]
+                    return "\n\n".join(pages_text)
+            except Exception as e2:
+                raise RuntimeError(f"PDF extraction failed: {e2}")
+
+    elif suffix in (".pptx", ".ppt"):
+        try:
+            import pptx
+            prs = pptx.Presentation(str(file_path))
+            slides_text = []
+            for i, slide in enumerate(prs.slides):
+                slide_lines = []
+                for shape in slide.shapes:
+                    if hasattr(shape, "text") and shape.text.strip():
+                        slide_lines.append(shape.text.strip())
+                if slide_lines:
+                    slides_text.append(f"--- Slide {i+1} ---\n" + "\n".join(slide_lines))
+            return "\n\n".join(slides_text)
+        except Exception as e:
+            raise RuntimeError(f"Presentation extraction failed: {e}")
+
+    else:
+        # Standard text, markdown, or json
+        return file_path.read_text(encoding="utf-8", errors="replace")
+
+
+def _schedule_academic_reminder(message: str, target_time: datetime, recurrence: str = "none"):
+    """Registers durable academic reminder via Phase 8 ReminderScheduler."""
+    try:
+        from core.reminder_scheduler import ReminderScheduler
+        scheduler = ReminderScheduler()
+        scheduler.schedule_reminder(
+            message=message,
+            target_dt=target_time,
+            timezone="Asia/Kolkata",
+            recurrence=recurrence,
+        )
+        logger.info(f"[CollegeMode] Scheduled durable reminder: '{message}' at {target_time.isoformat()}")
+    except Exception as e:
+        logger.warning(f"[CollegeMode] Could not schedule durable reminder: {e}")
 
 
 def college_mode(
     parameters: Optional[Dict[str, Any]] = None,
     player: Any = None,
     speak: Any = None,
-    **kwargs
+    **kwargs: Any,
 ) -> Dict[str, Any]:
     """
-    Main tool handler for College Mode capabilities.
+    Main tool handler for College Mode capabilities in the 73-tool registry.
     Actions:
       - 'enable' / 'status': Enables or returns College Mode status.
       - 'schedule' / 'timetable': Returns today's or weekly timetable.
-      - 'assignments': Returns list of pending assignments & deadlines.
-      - 'add_assignment': Adds a new assignment to tracker.
-      - 'summarize_notes': Summarizes lecture notes / text / PDF.
-      - 'generate_flashcards': Creates study flashcards for a topic/subject.
+      - 'import_timetable': Imports structured weekly timetable.
+      - 'update_class': Reschedules or updates a specific class slot.
+      - 'assignments' / 'deadlines': Returns pending assignments with countdown.
+      - 'add_assignment': Adds a new assignment and schedules a durable reminder.
+      - 'complete_assignment': Marks assignment as completed.
+      - 'exams': Returns list of upcoming exams with countdown.
+      - 'add_exam': Adds an exam and schedules pre-exam review reminders.
+      - 'attendance': Reports subject-wise attendance, percentage, safe/warning/critical status.
+      - 'mark_attendance': Records attendance for a course (attended or missed).
+      - 'semester_progress': Reports credits, syllabus progress, semester dates.
+      - 'summarize_notes': Extracts and summarizes lecture notes (text or PDF/PPT).
+      - 'generate_flashcards': Creates study Q&A flashcards for a topic or document.
+      - 'briefing': Delivers morning college briefing in natural Hinglish voice.
+      - 'mail_status': Discloses official OAuth Gmail & Outlook integration status.
     """
-    params = parameters or kwargs or {}
+    params = dict(parameters) if isinstance(parameters, dict) else {}
+    if kwargs:
+        for k, v in kwargs.items():
+            if k not in ("speak", "player", "response", "session_memory") and k not in params:
+                params[k] = v
+
     action = (params.get("action") or "schedule").lower().strip()
-    query  = params.get("query", "")
+    query = str(params.get("query") or "")
+
+    intelligence_actions = {
+        "intelligence_status", "notices", "pause_monitoring",
+        "resume_monitoring", "check_college_mail", "college_settings",
+    }
+    from actions.college_controls import command_action, run_college_action
+    requested = command_action(query)
+    if action in intelligence_actions or (requested and requested in intelligence_actions):
+        return run_college_action(requested or action)
 
     cfg = load_college_config()
 
     if action in ["enable", "status", "toggle"]:
         cfg["college_mode_enabled"] = True
         save_college_config(cfg)
-        msg = "College Mode is active, sir. Timetable, assignments, and study planner are ready."
-        return {"success": True, "action": action, "message": msg, "verified": True}
+        msg = "College Mode is active, Boss. Timetable, assignments, attendance, exams, and lecture notes are ready."
+        return {
+            "success": True,
+            "action": action,
+            "message": msg,
+            "verified": True,
+            "config": {
+                "university": cfg.get("university_name"),
+                "semester": cfg.get("semester"),
+                "courses_count": len(cfg.get("courses", [])),
+                "pending_assignments": sum(1 for a in cfg.get("assignments", []) if a.get("status", "").lower() != "completed"),
+                "upcoming_exams": len(cfg.get("exams", [])),
+            },
+        }
 
     elif action in ["schedule", "timetable"]:
         from actions.college_schedule import schedule_query_engine
         res = schedule_query_engine.query_schedule_natural(query or params.get("day", ""))
         return res
 
+    elif action in ["import_timetable", "set_timetable"]:
+        from actions.college_schedule import schedule_query_engine
+        raw_tt = params.get("timetable")
+        if isinstance(raw_tt, str):
+            try:
+                raw_tt = json.loads(raw_tt)
+            except Exception:
+                pass
+        if not isinstance(raw_tt, dict):
+            return {"success": False, "message": "Timetable must be a valid dictionary of day -> classes."}
+        try:
+            ok = schedule_query_engine.store.import_timetable(raw_tt, force=bool(params.get("force", False)))
+            if ok:
+                return {"success": True, "message": f"Successfully imported timetable with {len(raw_tt)} active days, Boss."}
+            return {"success": False, "message": "Failed to save imported timetable."}
+        except ValueError as ve:
+            if "SCHEDULE_CONFLICT" in str(ve):
+                return {"success": False, "status": "SCHEDULE_CONFLICT", "error": "SCHEDULE_CONFLICT", "message": str(ve)}
+            return {"success": False, "message": str(ve)}
+
+    elif action in ["update_class", "reschedule_class"]:
+        from actions.college_schedule import schedule_query_engine
+        day = params.get("day") or "Monday"
+        time_slot = params.get("time") or params.get("time_slot") or "09:00 - 10:00"
+        course = params.get("course") or "General"
+        room = params.get("room") or "TBD"
+        ok = schedule_query_engine.store.update_class_slot(day=day, time_slot=time_slot, course=course, room=room)
+        if ok:
+            return {"success": True, "message": f"Updated {course} on {day} at {time_slot} ({room}), Boss."}
+        return {"success": False, "message": "Failed to update class slot."}
+
     elif action in ["assignments", "deadlines"]:
         asgs = cfg.get("assignments", [])
         pending = [a for a in asgs if a.get("status", "").lower() != "completed"]
+        now = datetime.now()
+        for a in pending:
+            due_str = a.get("due_date", "")
+            try:
+                due_dt = datetime.strptime(due_str, "%Y-%m-%d")
+                delta = (due_dt.date() - now.date()).days
+                a["days_left"] = delta
+            except Exception:
+                a["days_left"] = "Unknown"
+
         if not pending:
-            msg = "You have no pending assignments right now, sir."
+            msg = "You have no pending assignments right now, Boss. Everything is up to date!"
         else:
-            items = [f"• [{a.get('course')}] {a.get('title')} (Due: {a.get('due_date')})" for a in pending]
-            msg = f"You have {len(pending)} pending assignment(s):\n" + "\n".join(items)
+            items = [
+                f"• [{a.get('course')}] {a.get('title')} (Due: {a.get('due_date')}, {a.get('days_left')} day(s) left)"
+                for a in pending
+            ]
+            msg = f"You have {len(pending)} pending assignment(s), Boss:\n" + "\n".join(items)
 
         return {"success": True, "action": action, "assignments": pending, "message": msg, "verified": True}
 
     elif action == "add_assignment":
         title = params.get("title", "New Assignment")
-        course = params.get("course", "General")
-        due_date = params.get("due_date", datetime.now().strftime("%Y-%m-%d"))
+        course = str(params.get("course", "General")).upper()
+        due_date = params.get("due_date") or (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d")
 
         new_asg = {
             "id": f"ASG-{len(cfg.get('assignments', [])) + 1}",
             "course": course,
             "title": title,
             "due_date": due_date,
-            "status": "Pending"
+            "status": "Pending",
         }
         cfg.setdefault("assignments", []).append(new_asg)
         save_college_config(cfg)
-        msg = f"Added assignment '{title}' for {course}, due {due_date}."
+
+        # Schedule durable reminder 1 day prior
+        try:
+            due_dt = datetime.strptime(due_date, "%Y-%m-%d")
+            reminder_dt = due_dt - timedelta(days=1)
+            reminder_dt = reminder_dt.replace(hour=9, minute=0)
+            if reminder_dt > datetime.now():
+                _schedule_academic_reminder(
+                    message=f"Academic Reminder: Assignment '{title}' ({course}) is due tomorrow!",
+                    target_time=reminder_dt,
+                )
+        except Exception as exc:
+            logger.debug(f"Reminder calculation skipped: {exc}")
+
+        msg = f"Added assignment '{title}' for {course}, due {due_date}. Durable reminder registered, Boss."
         return {"success": True, "action": action, "assignment": new_asg, "message": msg, "verified": True}
 
     elif action in ["complete_assignment", "mark_completed", "finish_assignment"]:
-        target_id_or_title = (params.get("id") or params.get("title") or query or "").lower().strip()
+        target = (params.get("id") or params.get("title") or query or "").lower().strip()
         asgs = cfg.get("assignments", [])
-        found = False
         for a in asgs:
-            if target_id_or_title and (target_id_or_title in a.get("id", "").lower() or target_id_or_title in a.get("title", "").lower() or target_id_or_title in a.get("course", "").lower()):
+            if target and (target in a.get("id", "").lower() or target in a.get("title", "").lower() or target in a.get("course", "").lower()):
                 a["status"] = "Completed"
-                found = True
                 save_college_config(cfg)
-                msg = f"Marked assignment '{a.get('title')}' as Completed, Boss."
-                return {"success": True, "action": action, "assignment": a, "message": msg, "verified": True}
-        
-        # If no specific match was mentioned, mark the earliest pending assignment
+                return {"success": True, "action": action, "assignment": a, "message": f"Marked assignment '{a.get('title')}' as Completed, Boss.", "verified": True}
+
+        # If not specified, mark earliest pending
         for a in asgs:
             if a.get("status", "").lower() != "completed":
                 a["status"] = "Completed"
-                found = True
                 save_college_config(cfg)
-                msg = f"Marked assignment '{a.get('title')}' ({a.get('course')}) as Completed, Boss."
-                return {"success": True, "action": action, "assignment": a, "message": msg, "verified": True}
+                return {"success": True, "action": action, "assignment": a, "message": f"Marked assignment '{a.get('title')}' ({a.get('course')}) as Completed, Boss.", "verified": True}
 
         return {"success": False, "action": action, "message": "No pending assignments found to mark complete.", "verified": False}
 
-    elif action == "summarize_notes":
-        text_content = params.get("text", "") or query
+    elif action in ["exams", "exam_schedule"]:
+        exams = cfg.get("exams", [])
+        now = datetime.now()
+        for e in exams:
+            e_date = e.get("date", "")
+            try:
+                dt = datetime.strptime(e_date, "%Y-%m-%d")
+                e["days_left"] = (dt.date() - now.date()).days
+            except Exception:
+                e["days_left"] = "Unknown"
+
+        if not exams:
+            msg = "No upcoming exams scheduled, Boss."
+        else:
+            items = [
+                f"• [{e.get('course')}] {e.get('title')} on {e.get('date')} ({e.get('days_left')} day(s) left)"
+                for e in exams
+            ]
+            msg = f"Upcoming Exams ({len(exams)} scheduled), Boss:\n" + "\n".join(items)
+        return {"success": True, "action": action, "exams": exams, "message": msg, "verified": True}
+
+    elif action == "add_exam":
+        course = str(params.get("course", "General")).upper()
+        title = params.get("title", f"{course} Examination")
+        date_str = params.get("date") or (datetime.now() + timedelta(days=14)).strftime("%Y-%m-%d")
+        room = params.get("room", "TBD")
+
+        new_exam = {
+            "id": f"EXAM-{len(cfg.get('exams', [])) + 1}",
+            "course": course,
+            "title": title,
+            "date": date_str,
+            "room": room,
+        }
+        cfg.setdefault("exams", []).append(new_exam)
+        save_college_config(cfg)
+
+        # Schedule pre-exam reminders (3 days before and 1 day before)
+        try:
+            exam_dt = datetime.strptime(date_str, "%Y-%m-%d")
+            rem_3d = (exam_dt - timedelta(days=3)).replace(hour=9, minute=0)
+            if rem_3d > datetime.now():
+                _schedule_academic_reminder(
+                    message=f"Exam Alert: {course} {title} is in 3 days on {date_str} ({room})",
+                    target_time=rem_3d,
+                )
+            rem_1d = (exam_dt - timedelta(days=1)).replace(hour=18, minute=0)
+            if rem_1d > datetime.now():
+                _schedule_academic_reminder(
+                    message=f"Final Exam Prep: {course} {title} is TOMORROW! Room: {room}",
+                    target_time=rem_1d,
+                )
+        except Exception:
+            pass
+
+        return {"success": True, "action": action, "exam": new_exam, "message": f"Added exam '{title}' for {course} on {date_str}. Review reminders scheduled, Boss."}
+
+    elif action in ["attendance", "attendance_status"]:
+        att_data = cfg.get("attendance", {})
+        provenance = "OFFICIAL_VERIFIED" if cfg.get("attendance_official") else "USER_REPORTED"
+        if not att_data:
+            courses = cfg.get("courses", [])
+            for c in courses:
+                code = c.get("code")
+                if code:
+                    att_data[code] = {"attended": 0, "total": 0}
+            cfg["attendance"] = att_data
+            cfg["attendance_official"] = False
+            cfg["attendance_source"] = "USER_REPORTED"
+            save_college_config(cfg)
+
+        summary_lines = []
+        overall_attended = 0
+        overall_total = 0
+        details = {}
+
+        for course, stats in att_data.items():
+            att = stats.get("attended", 0)
+            tot = stats.get("total", 0)
+            pct = round((att / tot * 100), 1) if tot > 0 else 100.0
+            overall_attended += att
+            overall_total += tot
+
+            if pct >= 75.0:
+                status = "SAFE"
+                bunk_margin = int((att - 0.75 * tot) // 0.75) if tot > 0 else 0
+                classes_needed = 0
+                line = f"• {course}: {pct}% ({att}/{tot}) — SAFE (Bunk margin: {bunk_margin} class(es)) [{provenance}]"
+            else:
+                status = "WARNING" if pct >= 65.0 else "CRITICAL"
+                bunk_margin = 0
+                classes_needed = math.ceil((0.75 * tot - att) / 0.25)
+                line = f"• {course}: {pct}% ({att}/{tot}) — {status}! (Must attend next {classes_needed} class(es)) [{provenance}]"
+
+            details[course] = {
+                "attended": att,
+                "total": tot,
+                "percentage": pct,
+                "status": status,
+                "bunk_margin": bunk_margin,
+                "classes_needed": classes_needed,
+                "provenance": provenance
+            }
+            summary_lines.append(line)
+
+        overall_pct = round((overall_attended / overall_total * 100), 1) if overall_total > 0 else 100.0
+        header = f"College Attendance Report (Overall: {overall_pct}% — {provenance}):\n"
+        msg = header + "\n".join(summary_lines)
+        return {
+            "success": True,
+            "action": action,
+            "overall_percentage": overall_pct,
+            "details": details,
+            "message": msg,
+            "provenance": provenance,
+            "is_official": provenance == "OFFICIAL_VERIFIED",
+            "verified": True
+        }
+
+    elif action == "mark_attendance":
+        course = str(params.get("course") or "").upper().strip()
+        attended = bool(params.get("attended", True))
+        if not course:
+            return {"success": False, "message": "Course code is required to mark attendance."}
+
+        att_data = cfg.setdefault("attendance", {})
+        c_stats = att_data.setdefault(course, {"attended": 0, "total": 0})
+        c_stats["total"] = c_stats.get("total", 0) + 1
+        if attended:
+            c_stats["attended"] = c_stats.get("attended", 0) + 1
+
+        save_college_config(cfg)
+        pct = round(c_stats["attended"] / c_stats["total"] * 100, 1)
+        res_str = "Present" if attended else "Absent"
+        return {"success": True, "action": action, "course": course, "attended": attended, "percentage": pct, "message": f"Marked {res_str} for {course}. New attendance: {pct}% ({c_stats['attended']}/{c_stats['total']}), Boss."}
+
+    elif action == "semester_progress":
+        prog = cfg.get("semester_progress", {})
+        sem_name = cfg.get("semester", "Current Semester")
+        start_str = prog.get("start_date", "2026-08-01")
+        end_str = prog.get("end_date", "2026-12-15")
+
+        now = datetime.now()
+        try:
+            start_dt = datetime.strptime(start_str, "%Y-%m-%d")
+            end_dt = datetime.strptime(end_str, "%Y-%m-%d")
+            total_days = max(1, (end_dt - start_dt).days)
+            elapsed_days = max(0, min(total_days, (now - start_dt).days))
+            progress_pct = round((elapsed_days / total_days) * 100, 1)
+            weeks_left = max(0, (end_dt.date() - now.date()).days // 7)
+        except Exception:
+            progress_pct = 50.0
+            weeks_left = 6
+
+        req_credits = prog.get("total_credits_required", 24)
+        cur_credits = prog.get("current_credits", 16)
+
+        msg = (
+            f"Semester Progress ({sem_name}):\n"
+            f"• Timeline: {progress_pct}% completed ({weeks_left} weeks remaining)\n"
+            f"• Credits: {cur_credits}/{req_credits} earned\n"
+            f"• Enrolled Courses: {len(cfg.get('courses', []))}"
+        )
+        return {
+            "success": True,
+            "action": action,
+            "progress_percentage": progress_pct,
+            "weeks_left": weeks_left,
+            "credits_earned": cur_credits,
+            "credits_required": req_credits,
+            "message": msg,
+            "verified": True,
+        }
+
+    elif action in ["summarize_notes", "lecture_notes"]:
+        text_content = params.get("text", "")
+        file_path_str = params.get("path") or params.get("file_path")
+
+        if file_path_str:
+            try:
+                p = Path(file_path_str)
+                text_content = extract_text_from_document(p)
+            except Exception as e:
+                return {"success": False, "message": f"Could not read document: {e}"}
+
         if not text_content:
-            return {"success": False, "action": action, "message": "No note content provided to summarize.", "verified": False}
+            text_content = query
+
+        if not text_content:
+            return {"success": False, "action": action, "message": "No note content or file path provided to summarize."}
 
         try:
             from core.ai_multitier_engine import get_ai_engine
             ai_brain = get_ai_engine()
             res = ai_brain.generate_response(
-                prompt=f"Summarize these lecture notes concisely into key concepts and bullet points:\n\n{text_content[:4000]}",
-                system_override="You are an expert study assistant. Summarize notes concisely with clear bullet points."
+                prompt=f"Summarize these academic lecture notes concisely into core definitions, key formulas, concepts, and high-yield exam takeaways:\n\n{text_content[:6000]}",
+                system_override="You are JARVIS's academic study assistant. Provide clean, structured revision notes.",
             )
-            summary_text = res.get("text", "").strip()
+            summary_text = res.get("text", "").strip() if isinstance(res, dict) else str(res).strip()
             return {"success": True, "action": action, "summary": summary_text, "message": summary_text, "verified": True}
         except Exception as e:
-            return {"success": False, "action": action, "message": f"Summarization failed: {e}", "verified": False}
+            return {"success": False, "action": action, "message": f"Summarization failed: {e}"}
 
     elif action == "generate_flashcards":
-        topic = params.get("topic") or query or "General Study"
+        topic = params.get("topic") or query or "General Engineering"
+        file_path_str = params.get("path") or params.get("file_path")
+        context_text = ""
+        if file_path_str:
+            try:
+                context_text = extract_text_from_document(Path(file_path_str))[:3000]
+            except Exception:
+                pass
+
         try:
             from core.ai_multitier_engine import get_ai_engine
             ai_brain = get_ai_engine()
+            prompt = f"Generate 5 key Q&A study flashcards for topic: {topic}.\n"
+            if context_text:
+                prompt += f"Source Context:\n{context_text}\n"
+            prompt += "Format:\nQ1: ...\nA1: ...\nQ2: ..."
+
             res = ai_brain.generate_response(
-                prompt=f"Generate 5 key Q&A study flashcards for topic: {topic}. Output format:\nQ: ...\nA: ...",
-                system_override="You are a study assistant. Generate clear, memorable flashcards."
+                prompt=prompt,
+                system_override="You are a study assistant. Generate clear, memorable flashcards for exam preparation.",
             )
-            flashcards = res.get("text", "").strip()
+            flashcards = res.get("text", "").strip() if isinstance(res, dict) else str(res).strip()
             return {"success": True, "action": action, "flashcards": flashcards, "message": flashcards, "verified": True}
         except Exception as e:
-            return {"success": False, "action": action, "message": f"Flashcard generation failed: {e}", "verified": False}
+            return {"success": False, "action": action, "message": f"Flashcard generation failed: {e}"}
+
+    elif action in ["briefing", "morning_briefing"]:
+        from actions.college_schedule import schedule_query_engine
+        today_info = schedule_query_engine.get_today_schedule()
+        classes = today_info.get("classes", [])
+        day_name = today_info.get("day", "")
+
+        asgs = cfg.get("assignments", [])
+        pending = [a for a in asgs if a.get("status", "").lower() != "completed"]
+
+        exams = cfg.get("exams", [])
+        upcoming_exams = []
+        now = datetime.now()
+        for e in exams:
+            try:
+                dt = datetime.strptime(e.get("date", ""), "%Y-%m-%d")
+                d_left = (dt.date() - now.date()).days
+                if 0 <= d_left <= 7:
+                    e_copy = dict(e)
+                    e_copy["days_left"] = d_left
+                    upcoming_exams.append(e_copy)
+            except Exception:
+                pass
+
+        # Check attendance warnings
+        att_warnings = []
+        for course, stats in cfg.get("attendance", {}).items():
+            tot = stats.get("total", 0)
+            att = stats.get("attended", 0)
+            if tot > 0 and (att / tot * 100) < 75.0:
+                att_warnings.append(f"{course} ({round(att/tot*100, 1)}%)")
+
+        speech_parts = [f"Good morning Boss! Aaj {day_name} hai."]
+        if classes:
+            first_cls = classes[0]
+            speech_parts.append(
+                f"Aaj aapki {len(classes)} classes scheduled hain. Pehli class {first_cls.get('course_name', first_cls.get('course_code'))} "
+                f"subah {first_cls.get('time', '').split('-')[0].strip()} baje room {first_cls.get('room')} mein hai."
+            )
+        else:
+            speech_parts.append("Aaj aapki koi classes scheduled nahi hain, din free hai.")
+
+        if pending:
+            speech_parts.append(f"Aapke paas {len(pending)} pending assignments hain.")
+        if upcoming_exams:
+            speech_parts.append(f"Dhyaan rahe, agle 7 dino mein {len(upcoming_exams)} exam(s) scheduled hain.")
+        if att_warnings:
+            speech_parts.append(f"Warning: Attendance alert for {', '.join(att_warnings)} — 75% se kam chal rahi hai.")
+
+        spoken_briefing = " ".join(speech_parts)
+        if speak:
+            try:
+                speak(spoken_briefing)
+            except Exception:
+                pass
+
+        return {
+            "success": True,
+            "action": action,
+            "spoken_summary": spoken_briefing,
+            "today_classes": classes,
+            "pending_assignments": pending,
+            "upcoming_exams": upcoming_exams,
+            "attendance_warnings": att_warnings,
+            "message": spoken_briefing,
+            "verified": True,
+        }
+
+    elif action in ["mail_status", "email_status"]:
+        from agent.awareness.college_google import GoogleCollegeAccount
+        from agent.awareness.college_outlook import MicrosoftCollegeAccount
+        gmail_acct = GoogleCollegeAccount("gmail", BASE_DIR)
+        outlook_acct = MicrosoftCollegeAccount(BASE_DIR)
+
+        gmail_connected = gmail_acct.token_file.exists()
+        outlook_connected = outlook_acct.token_file.exists()
+
+        status_desc = {
+            "gmail": "CONNECTED" if gmail_connected else "PENDING_USER_AUTHORIZATION",
+            "outlook": "CONNECTED" if outlook_connected else "PENDING_USER_AUTHORIZATION",
+        }
+        msg = (
+            f"Academic Email Integration Status:\n"
+            f"• Gmail: {status_desc['gmail']}\n"
+            f"• Microsoft 365 / Outlook: {status_desc['outlook']}\n"
+            f"Note: User authorization via OAuth loopback is required to connect institutional mailboxes."
+        )
+        return {"success": True, "action": action, "providers": status_desc, "message": msg, "verified": True}
+
+    elif action in ["sync_erp", "erp_sync"]:
+        from actions.college_erp import snu_erp_sync
+        res = snu_erp_sync.sync_erp_data(force_refresh=bool(params.get("force", False)))
+        return res
+
+    elif action in ["erp_status", "snu_portal_status"]:
+        from actions.college_erp import snu_erp_sync
+        return {"success": True, "action": action, **snu_erp_sync.get_sync_status()}
+
+    elif action in ["sync_notices", "poll_notices", "fetch_notices"]:
+        from agent.awareness.college_google import GoogleCollegeAccount
+        from actions.college_intelligence import get_college_intelligence
+        intel = get_college_intelligence()
+        target_email = params.get("email") or "ya927@snu.edu.in"
+        res = intel.poll(target_email=target_email)
+        return res
 
     return {"success": False, "action": action, "message": f"Unknown College Mode action '{action}'.", "verified": False}
