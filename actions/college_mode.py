@@ -176,14 +176,26 @@ def college_mode(
 
     lower_q = query.lower()
     if not params.get("action") or params.get("action") in ("schedule", "college_mode"):
-        if any(k in lower_q for k in ["kya important", "important hai", "college update", "aaj ka update", "briefing"]):
+        if any(k in lower_q for k in ["kya important", "important hai", "college update", "aaj ka update", "briefing", "complete update"]):
             action = "unified_briefing"
+        elif any(k in lower_q for k in ["important email", "college email", "college se koi", "college mail", "important mail", "college notice"]):
+            action = "college_mail_summary"
+        elif any(k in lower_q for k in ["official attendance", "attendance bata", "meri attendance", "attendance record", "haziri"]):
+            action = "attendance"
         elif any(k in lower_q for k in ["miss karu", "miss karun", "miss karein", "miss karunga", "miss class"]):
             action = "miss_class_impact"
         elif any(k in lower_q for k in ["attendance risk", "short hone", "risk hai", "shortage"]):
             action = "attendance_risk"
-        elif any(k in lower_q for k in ["next class", "first class", "pehli class"]):
+        elif any(k in lower_q for k in ["next class", "first class", "pehli class", "next class kab", "kab hai"]):
             action = "next_class"
+        elif any(k in lower_q for k in ["upcoming exam", "exams bata", "upcoming exams", "pariksha", "exam kab"]):
+            action = "exams"
+        elif any(k in lower_q for k in ["kal ka timetable", "kal ka schedule", "kal ki class", "kal kiski class", "tomorrow"]):
+            action = "timetable"
+        elif any(k in lower_q for k in ["start background sync", "start erp sync"]):
+            action = "start_background_sync"
+        elif any(k in lower_q for k in ["stop background sync", "stop erp sync"]):
+            action = "stop_background_sync"
 
     intelligence_actions = {
         "intelligence_status", "notices", "pause_monitoring",
@@ -784,6 +796,65 @@ def college_mode(
             "has_class": True,
             "next_class": next_c,
             "message": msg,
+            "verified": True
+        }
+
+    elif action in ["college_mail_summary", "check_college_mail", "college_mail"]:
+        from actions.college_intelligence import get_college_intelligence
+        intel = get_college_intelligence()
+        cfg_intel = intel.config()
+        state_intel = intel.state()
+        notices_dict = state_intel.get("notices", {})
+
+        if not intel.gmail.token_file.exists():
+            msg = (
+                f"Boss, university email ({cfg_intel.get('email') or 'ya927@snu.edu.in'}) integration "
+                f"ke liye user authorization pending hai. Aap College panel ya Settings se sign-in complete kar sakte hain."
+            )
+            return {
+                "success": True,
+                "action": action,
+                "status": "AUTHORIZATION_REQUIRED",
+                "message": msg,
+                "email": cfg_intel.get("email") or "ya927@snu.edu.in",
+                "notices_count": len(notices_dict),
+                "verified": True
+            }
+
+        if not notices_dict:
+            msg = "Boss, college email se filhal koi naye unread notices nahi hain."
+        else:
+            recent_titles = [f"• {n.get('subject', 'Notice')} ({n.get('category', 'General')})" for n in list(notices_dict.values())[-5:]]
+            msg = f"Boss, college se {len(notices_dict)} notice(s) synchronized hain:\n" + "\n".join(recent_titles)
+
+        return {
+            "success": True,
+            "action": action,
+            "status": "CONNECTED",
+            "notices": list(notices_dict.values()),
+            "message": msg,
+            "verified": True
+        }
+
+    elif action in ["start_background_sync", "start_erp_sync"]:
+        from actions.college_erp import snu_erp_sync
+        ok = snu_erp_sync.start_background_sync()
+        return {
+            "success": ok,
+            "action": action,
+            "background_sync": True,
+            "message": "College ERP background synchronization started (hourly cycle, quiet hours 22:00-07:00 IST respected), Boss.",
+            "verified": True
+        }
+
+    elif action in ["stop_background_sync", "stop_erp_sync"]:
+        from actions.college_erp import snu_erp_sync
+        ok = snu_erp_sync.stop_background_sync()
+        return {
+            "success": ok,
+            "action": action,
+            "background_sync": False,
+            "message": "College ERP background synchronization stopped, Boss.",
             "verified": True
         }
 

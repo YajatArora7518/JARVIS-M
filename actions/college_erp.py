@@ -5,7 +5,8 @@ import re
 import math
 import logging
 import time
-from datetime import datetime, timezone
+import threading
+from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional, List
 from pathlib import Path
 
@@ -22,6 +23,8 @@ class SNUErpSync:
     def __init__(self, erp_url: str = SNU_ERP_URL):
         self.erp_url = erp_url
         self.last_verified_sync: Optional[str] = None
+        self._sync_thread: Optional[Any] = None
+        self._stop_sync: Any = None
 
     def launch_portal_in_browser(self) -> Dict[str, Any]:
         """Launches SNU ERP portal in the user's browser for interactive SSO/MFA sign-in."""
@@ -161,6 +164,57 @@ class SNUErpSync:
 
         return updates
 
+    def parse_semester(self, content: str) -> Optional[str]:
+        """Extracts active academic semester/term string from ERP portal content."""
+        if not content:
+            return None
+        patterns = [
+            r"(Monsoon\s+Semester\s+\d{4})",
+            r"(Spring\s+Semester\s+\d{4})",
+            r"(Autumn\s+Semester\s+\d{4})",
+            r"(Winter\s+Semester\s+\d{4})",
+            r"(Semester\s+[I|V|X\d]+\s*\(\d{4}[–\-]\d{2,4}\))",
+            r"(Academic\s+Year\s+\d{4}[–\-]\d{2,4}\s+Semester\s+[I|V|X\d]+)",
+        ]
+        for pat in patterns:
+            m = re.search(pat, content, re.IGNORECASE)
+            if m:
+                return m.group(1).strip()
+        return None
+
+    def parse_enrolled_courses(self, content: str) -> List[Dict[str, Any]]:
+        """
+        Extracts list of enrolled courses from SNU ERP portal content.
+        Identifies course codes (e.g. CSD 1001, MAT 1003) and names.
+        """
+        courses: List[Dict[str, Any]] = []
+        if not content:
+            return courses
+        seen_codes = set()
+        pattern = re.compile(
+            r"\b([A-Z]{2,4}\s*\d{3,4})\b\s*[:\-\|]?\s*([A-Za-z0-9\s,\(\)]+?)(?:\s*\(Credits?[:\s]*(\d+)\)|\s*\|\s*Credits?[:\s]*(\d+)|\n|\r|$)",
+            re.IGNORECASE
+        )
+        for m in pattern.finditer(content):
+            code = re.sub(r"\s+", " ", m.group(1).upper().strip())
+            if code in seen_codes:
+                continue
+            title = m.group(2).strip() if m.group(2) else ""
+            if any(w in title.lower() for w in ["conducted", "attended", "percentage", "margin"]):
+                continue
+            credits_str = m.group(3) or m.group(4) or "3"
+            try:
+                credits = int(credits_str)
+            except Exception:
+                credits = 3
+            seen_codes.add(code)
+            courses.append({
+                "code": code,
+                "name": title if len(title) > 3 else f"Course {code}",
+                "credits": credits
+            })
+        return courses
+
     def sync_erp_data(self, content: Optional[str] = None, force_refresh: bool = False) -> Dict[str, Any]:
         """
         Synchronizes official attendance and timetable from SNU ERP.
@@ -202,9 +256,11 @@ class SNUErpSync:
                 "last_verified_sync": self.last_verified_sync
             }
 
-        # Parse attendance
+        # Parse attendance, timetable, semester, and courses
         parsed_attendance = self.parse_attendance_table(raw_content)
         parsed_timetable = self.parse_timetable_table(raw_content)
+        parsed_semester = self.parse_semester(raw_content)
+        parsed_courses = self.parse_enrolled_courses(raw_content)
 
         if not parsed_attendance:
             return {
@@ -223,6 +279,19 @@ class SNUErpSync:
         cfg["last_verified_sync"] = sync_time
         self.last_verified_sync = sync_time
 
+        if parsed_semester:
+            cfg["semester"] = parsed_semester
+
+        if parsed_courses:
+            existing_courses = {c.get("code"): c for c in cfg.get("courses", [])}
+            for new_c in parsed_courses:
+                c_code = new_c["code"]
+                if c_code not in existing_courses:
+                    existing_courses[c_code] = new_c
+                else:
+                    existing_courses[c_code].update(new_c)
+            cfg["courses"] = list(existing_courses.values())
+
         # Update Tuesday practicum room if verified by ERP
         if "Tuesday PHY 1011 P9" in parsed_timetable.get("new_rooms", {}):
             verified_room = parsed_timetable["new_rooms"]["Tuesday PHY 1011 P9"]
@@ -240,6 +309,8 @@ class SNUErpSync:
             "message": f"Successfully synchronized official attendance for {len(parsed_attendance)} subjects from SNU ERP.",
             "attendance": parsed_attendance,
             "timetable_updates": parsed_timetable,
+            "semester": parsed_semester,
+            "courses_count": len(parsed_courses),
             "last_verified_sync": sync_time,
             "provenance": "OFFICIAL_VERIFIED"
         }
@@ -346,6 +417,60 @@ class SNUErpSync:
             "message": msg
         }
 
+    def start_background_sync(self, interval_seconds: int = 3600) -> bool:
+        """
+        Starts a resilient, non-aggressive background sync thread.
+        Respects quiet hours (22:00 - 07:00 IST) and gracefully checks session.
+        """
+        if self._sync_thread and self._sync_thread.is_alive():
+            logger.info("[CollegeERP] Background sync already running.")
+            return True
+
+        self._stop_sync = threading.Event()
+
+        def _sync_worker():
+            logger.info(f"[CollegeERP] Background sync thread started (interval: {interval_seconds}s).")
+            while not self._stop_sync.is_set():
+                # Check quiet hours (22:00 to 07:00 IST)
+                ist_offset = timezone(timedelta(hours=5, minutes=30))
+                now_ist = datetime.now(ist_offset)
+                is_quiet = (now_ist.hour >= 22 or now_ist.hour < 7)
+
+                if not is_quiet:
+                    try:
+                        session = self.check_erp_session()
+                        if session.get("authenticated"):
+                            logger.info("[CollegeERP] Background sync: active session detected, syncing...")
+                            self.sync_erp_data()
+                        else:
+                            logger.debug("[CollegeERP] Background sync: session not active, skipping sync.")
+                    except Exception as exc:
+                        logger.warning(f"[CollegeERP] Background sync error: {exc}")
+                else:
+                    logger.debug("[CollegeERP] Quiet hours active (22:00-07:00 IST), skipping sync.")
+
+                # Wait for next interval or stop event
+                if self._stop_sync.wait(timeout=interval_seconds):
+                    break
+            logger.info("[CollegeERP] Background sync thread terminated.")
+
+        self._sync_thread = threading.Thread(target=_sync_worker, name="SNU_ERP_Background_Sync", daemon=True)
+        self._sync_thread.start()
+        return True
+
+    def stop_background_sync(self) -> bool:
+        """Stops background ERP synchronization thread safely."""
+        if self._stop_sync:
+            self._stop_sync.set()
+        if self._sync_thread and self._sync_thread.is_alive():
+            self._sync_thread.join(timeout=2.0)
+            self._sync_thread = None
+        return True
+
+    def is_background_sync_active(self) -> bool:
+        """Returns True if background sync thread is running."""
+        return bool(self._sync_thread and self._sync_thread.is_alive())
+
     def get_sync_status(self) -> Dict[str, Any]:
         from actions.college_mode import load_college_config
         cfg = load_college_config()
@@ -356,6 +481,7 @@ class SNUErpSync:
             "last_verified_sync": last_sync,
             "connected": False,
             "is_official": is_official,
+            "background_sync": self.is_background_sync_active(),
             "provenance": "OFFICIAL_VERIFIED" if is_official else "USER_REPORTED",
             "session_status": "OFFICIAL_SYNCED" if is_official else "AUTHORIZATION_REQUIRED"
         }
