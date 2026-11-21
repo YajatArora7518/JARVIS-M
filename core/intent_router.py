@@ -231,6 +231,25 @@ def classify_intent(text: str) -> Dict[str, Any]:
         action = 'import' if re.search(r'\bimport\b', lower_text) else 'connect' if re.search(r'\bconnect\b', lower_text) else 'sync'
         return {'intent': 'CONTACT_DIRECTORY', 'tool': 'contact_directory', 'action': action}
 
+    # Stock Market & Financial Intelligence
+    has_market_term = any(k in lower_text for k in [
+        "nifty", "sensex", "share price", "stock price", "bazaar", "market open",
+        "market aaj open", "market status", "trading hours", "watchlist", "price alert",
+        "portfolio", "reliance share", "tcs share", "infosys share"
+    ])
+    if not communication and (has_market_term or any(k in lower_text for k in ["gold price", "silver price", "crude oil", "dollar rate", "usdinr"])):
+        from actions.stock_market import handle_market_query
+        market_res = handle_market_query(clean_raw)
+        if market_res.get("success") or market_res.get("action") in ("quote", "market_status", "watchlist_summary", "add_watchlist", "remove_watchlist", "add_alert"):
+            return {
+                "intent": "STOCK_MARKET",
+                "tool": "web_search",
+                "query": raw_text,
+                "action": "stock_market",
+                "market_data": market_res,
+                "message": market_res.get("message", "")
+            }
+
     # 0. CURRENT TIME & DATE FAST-PATH INTENT CHECK
     time_patterns = [
         "what time is it", "what's the time", "what is the time", "current time", "tell me the time",

@@ -76,6 +76,27 @@ class SNUErpSync:
                 "message": "ERP session open. Attendance and timetable records have not been verified.",
                 "last_verified_sync": self.last_verified_sync}
 
+    def launch_portal_in_browser(self) -> Dict[str, Any]:
+        """Launches SNU ERP portal in the user's browser for interactive SSO/MFA sign-in."""
+        import webbrowser
+        opened = False
+        try:
+            from actions.browser_control import browser_control
+            res = browser_control(action="open_url", url=self.erp_url)
+            opened = bool(isinstance(res, dict) and res.get("success"))
+        except Exception:
+            opened = False
+        if not opened:
+            try:
+                opened = bool(webbrowser.open(self.erp_url))
+            except Exception:
+                opened = False
+        return {
+            "success": opened,
+            "portal": self.erp_url,
+            "message": f"SNU ERP portal ({self.erp_url}) browser mein open ho gaya hai, Boss. Aap personally sign in aur MFA complete karein."
+        }
+
     def get_sync_status(self) -> Dict[str, Any]:
         from actions.college_mode import load_college_config
         cfg = load_college_config()

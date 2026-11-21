@@ -1195,6 +1195,27 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         }
 
     # -------------------------------------------------------------
+    # STEP 3.5B: STOCK MARKET & FINANCIAL INTELLIGENCE DISPATCH
+    # -------------------------------------------------------------
+    if intent == "STOCK_MARKET":
+        from actions.stock_market import handle_market_query
+        market_res = classification.get("market_data") or handle_market_query(raw_text)
+        is_ok = bool(market_res.get("success", True))
+        msg = market_res.get("message", "Market data check kar liya hai, Boss.")
+        logger.info(f"[STOCK_MARKET] Result: {msg}")
+        return {
+            "success": is_ok,
+            "action": market_res.get("action", "stock_market"),
+            "intent": "STOCK_MARKET",
+            "message": msg,
+            "data": market_res,
+            "source": source,
+            "verified": True,
+            "status": "COMPLETED" if is_ok else "DATA_UNAVAILABLE",
+            "execution_metrics": execution_metrics
+        }
+
+    # -------------------------------------------------------------
     # STEP 3.6: SCREEN OBSERVATION & VISION ANALYSIS DISPATCH
     # -------------------------------------------------------------
     if intent in {'EMAIL_READ','CALENDAR_READ'}:

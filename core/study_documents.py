@@ -79,6 +79,23 @@ def extract_document(path):
         with path.open(encoding='utf-8-sig') as file:
             append_unit(1, file.read(MAX_CHARS + 1))
         total = 1
+    elif suffix == '.docx':
+        import zipfile
+        import xml.etree.ElementTree as ET
+        try:
+            with zipfile.ZipFile(path) as docx:
+                tree = ET.fromstring(docx.read('word/document.xml'))
+                namespaces = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+                paragraphs = []
+                for p in tree.iterfind('.//w:p', namespaces):
+                    texts = [node.text for node in p.iterfind('.//w:t', namespaces) if node.text]
+                    if texts:
+                        paragraphs.append(''.join(texts))
+                doc_text = '\n\n'.join(paragraphs)
+                append_unit(1, doc_text)
+                total = 1
+        except Exception as e:
+            raise ValueError(f'DOCX extraction failed: {e}')
     else:
         raise ValueError('Study analysis ke liye PDF, PPTX ya text attach karo. Is file ko execute nahi kiya.')
     if not any(u['text'] for u in units):

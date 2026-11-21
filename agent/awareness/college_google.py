@@ -48,10 +48,25 @@ class GoogleCollegeAccount:
         self.lock=threading.RLock()
 
     def client(self):
-        try: client=_read(self.client_file).get('installed',{})
-        except Exception: raise CollegeError('OAUTH_CONFIGURATION_INVALID') from None
-        if not client.get('client_id'): raise CollegeError('OAUTH_CONFIGURATION_REQUIRED')
-        return client
+        candidate_paths = [
+            self.client_file,
+            Path(self.client_file.parent) / "credentials.json",
+            Path(ROOT) / "credentials.json",
+            Path(self.client_file.parent) / "client_secret.json",
+        ]
+        client_data = {}
+        for p in candidate_paths:
+            if p.exists():
+                try:
+                    raw = _read(p)
+                    client_data = raw.get('installed') or raw.get('web') or {}
+                    if client_data.get('client_id'):
+                        break
+                except Exception:
+                    continue
+        if not client_data.get('client_id'):
+            raise CollegeError('OAUTH_CONFIGURATION_REQUIRED')
+        return client_data
 
     def request(self,method,url,*,token=None,**kwargs):
         headers=kwargs.pop('headers',{})
@@ -79,7 +94,12 @@ class GoogleCollegeAccount:
         parts=urlsplit(path); values=parse_qs(parts.query)
         if parts.path!='/callback' or values.get('state')!=[state]:
             raise CollegeError('INVALID_OAUTH_STATE')
-        if values.get('error'): raise CollegeError('OAUTH_CANCELLED')
+        err_list = values.get('error', [])
+        if err_list:
+            err_code = str(err_list[0]).lower()
+            if any(w in err_code for w in ['admin', 'policy', 'access_denied']):
+                raise CollegeError('ADMIN_APPROVAL_REQUIRED')
+            raise CollegeError('OAUTH_CANCELLED')
         if len(values.get('code',[]))!=1: raise CollegeError('OAUTH_CODE_MISSING')
         return values['code'][0]
 
@@ -185,11 +205,12 @@ class GoogleCollegeAccount:
                 "messages": new_notices
             }
         except CollegeError as e:
-            if str(e) in ["CONNECT_ACCOUNT_REQUIRED", "OAUTH_CONFIGURATION_REQUIRED", "AUTHORIZATION_REQUIRED"]:
+            err_str = str(e)
+            if err_str in ["CONNECT_ACCOUNT_REQUIRED", "OAUTH_CONFIGURATION_REQUIRED", "AUTHORIZATION_REQUIRED", "ADMIN_APPROVAL_REQUIRED"]:
                 return {
                     "success": False,
-                    "status": "AUTHORIZATION_REQUIRED",
-                    "error": str(e),
-                    "message": f"College Gmail authorization required for {target}."
+                    "status": "ADMIN_APPROVAL_REQUIRED" if err_str == "ADMIN_APPROVAL_REQUIRED" else "AUTHORIZATION_REQUIRED",
+                    "error": err_str,
+                    "message": f"Google Workspace admin approval required for {target}." if err_str == "ADMIN_APPROVAL_REQUIRED" else f"College Gmail authorization required for {target}."
                 }
             raise

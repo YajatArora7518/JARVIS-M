@@ -1,0 +1,31 @@
+{
+  "alerts": [
+    {
+      "id": "ALT-1",
+      "symbol": "^NSEI",
+      "name": "NIFTY 50",
+      "condition": "ABOVE",
+      "target_price": 30000.0,
+      "triggered": false,
+      "created_at": "2026-11-21T07:20:26.761965+05:30"
+    },
+    {
+      "id": "ALT-2",
+      "symbol": "^NSEI",
+      "name": "NIFTY 50",
+      "condition": "ABOVE",
+      "target_price": 30000.0,
+      "triggered": false,
+      "created_at": "2026-11-21T07:21:02.648796+05:30"
+    },
+    {
+      "id": "ALT-3",
+      "symbol": "^NSEI",
+      "name": "NIFTY 50",
+      "condition": "ABOVE",
+      "target_price": 30000.0,
+      "triggered": false,
+      "created_at": "2026-11-21T09:25:55.627311+05:30"
+    }
+  ]
+}

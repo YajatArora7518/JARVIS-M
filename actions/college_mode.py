@@ -102,6 +102,22 @@ def extract_text_from_document(file_path: Path) -> str:
         except Exception as e:
             raise RuntimeError(f"Presentation extraction failed: {e}")
 
+    elif suffix == ".docx":
+        import zipfile
+        import xml.etree.ElementTree as ET
+        try:
+            with zipfile.ZipFile(file_path) as docx:
+                tree = ET.fromstring(docx.read('word/document.xml'))
+                namespaces = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+                paragraphs = []
+                for p in tree.iterfind('.//w:p', namespaces):
+                    texts = [node.text for node in p.iterfind('.//w:t', namespaces) if node.text]
+                    if texts:
+                        paragraphs.append(''.join(texts))
+                return '\n\n'.join(paragraphs)
+        except Exception as e:
+            raise RuntimeError(f"DOCX extraction failed: {e}")
+
     else:
         # Standard text, markdown, or json
         return file_path.read_text(encoding="utf-8", errors="replace")
@@ -404,6 +420,34 @@ def college_mode(
         overall_pct = round((overall_attended / overall_total * 100), 1) if overall_total > 0 else 100.0
         header = f"College Attendance Report (Overall: {overall_pct}% — {provenance}):\n"
         msg = header + "\n".join(summary_lines)
+
+        target_course = (params.get("course") or "").upper().strip()
+        if not target_course and query:
+            for c in att_data.keys():
+                if c.lower() in query.lower() or c.split()[0].lower() in query.lower():
+                    target_course = c
+                    break
+
+        if target_course and target_course in details:
+            c_info = details[target_course]
+            if c_info["status"] == "SAFE":
+                tailored_msg = f"Boss, {target_course} mein aapki attendance {c_info['percentage']}% hai ({c_info['attended']}/{c_info['total']}) — SAFE status. Bunk margin: {c_info['bunk_margin']} class(es) [{provenance}]."
+            else:
+                tailored_msg = f"Boss, {target_course} mein attendance {c_info['percentage']}% hai ({c_info['attended']}/{c_info['total']}) — {c_info['status']}! Agli {c_info['classes_needed']} classes attend karni padengi [{provenance}]."
+            return {
+                "success": True,
+                "action": action,
+                "course": target_course,
+                "percentage": c_info["percentage"],
+                "course_details": c_info,
+                "overall_percentage": overall_pct,
+                "details": details,
+                "message": tailored_msg,
+                "provenance": provenance,
+                "is_official": provenance == "OFFICIAL_VERIFIED",
+                "verified": True
+            }
+
         return {
             "success": True,
             "action": action,
@@ -622,6 +666,10 @@ def college_mode(
     elif action in ["erp_status", "snu_portal_status"]:
         from actions.college_erp import snu_erp_sync
         return {"success": True, "action": action, **snu_erp_sync.get_sync_status()}
+
+    elif action in ["open_erp", "launch_erp", "connect_erp", "login_erp"]:
+        from actions.college_erp import snu_erp_sync
+        return snu_erp_sync.launch_portal_in_browser()
 
     elif action in ["sync_notices", "poll_notices", "fetch_notices"]:
         from agent.awareness.college_google import GoogleCollegeAccount
