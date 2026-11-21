@@ -29,24 +29,23 @@ class SNUErpSync:
         self._stop_sync: Any = None
 
     def launch_portal_in_browser(self) -> Dict[str, Any]:
-        """Launches SNU ERP portal in the user's browser for interactive SSO/MFA sign-in."""
-        import webbrowser
+        """Launches SNU ERP portal in the user's browser with the student profile (ya927@snu.edu.in) for interactive SSO/MFA sign-in."""
+        from actions.chrome_profile import open_url_in_chrome_profile
         opened = False
-        try:
-            from actions.browser_control import browser_control
-            res = browser_control(action="open_url", url=self.erp_url)
-            opened = bool(isinstance(res, dict) and res.get("success"))
-        except Exception:
-            opened = False
+        res = open_url_in_chrome_profile("ya927@snu.edu.in", self.erp_url)
+        opened = bool(isinstance(res, dict) and res.get("success"))
         if not opened:
             try:
+                import webbrowser
                 opened = bool(webbrowser.open(self.erp_url))
             except Exception:
                 opened = False
         return {
             "success": opened,
             "portal": self.erp_url,
-            "message": f"SNU ERP portal ({self.erp_url}) browser mein open ho gaya hai, Boss. Aap personally sign in aur MFA complete karein."
+            "account": "ya927@snu.edu.in",
+            "profile": "Profile 5",
+            "message": f"SNU ERP portal ({self.erp_url}) student profile 'YAJAT' (ya927@snu.edu.in) mein open ho gaya hai, Boss. Aap personally sign in aur MFA complete karein."
         }
 
     def check_erp_session(self) -> Dict[str, Any]:
@@ -235,11 +234,21 @@ class SNUErpSync:
         if not raw_content:
             session = self.check_erp_session()
             if not session.get("authenticated"):
+                reason = session.get("reason", "AUTHORIZATION_REQUIRED")
+                if reason == "CDP_INACTIVE":
+                    msg = (
+                        f"Chrome remote debugging (CDP port 9222) is not active. "
+                        f"Please launch Chrome with remote debugging under student profile 'YAJAT' (ya927@snu.edu.in) "
+                        f"to connect JARVIS to your authenticated SNU ERP session at {self.erp_url}."
+                    )
+                else:
+                    msg = f"SNU ERP login required. Please log in at {self.erp_url} (SSO/MFA required)."
                 return {
                     "success": False,
                     "status": "AUTHORIZATION_REQUIRED",
-                    "error": "AUTHORIZATION_REQUIRED",
-                    "message": f"SNU ERP login required. Please log in at {self.erp_url} (SSO/MFA required).",
+                    "reason": reason,
+                    "error": reason,
+                    "message": msg,
                     "url": self.erp_url,
                     "last_verified_sync": self.last_verified_sync
                 }

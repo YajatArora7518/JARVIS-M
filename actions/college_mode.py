@@ -186,21 +186,21 @@ def college_mode(
 
     lower_q = query.lower()
     if not params.get("action") or params.get("action") in ("schedule", "college_mode"):
-        if any(k in lower_q for k in ["kya important", "important hai", "college update", "aaj ka update", "briefing", "complete update"]):
-            action = "unified_briefing"
-        elif any(k in lower_q for k in ["important email", "college email", "college se koi", "college mail", "important mail", "college notice"]):
+        if any(k in lower_q for k in ["email", "mail", "notice", "notices"]):
             action = "college_mail_summary"
-        elif any(k in lower_q for k in ["official attendance", "attendance bata", "meri attendance", "attendance record", "haziri"]):
+        elif any(k in lower_q for k in ["attendance", "haziri"]):
             action = "attendance"
+        elif any(k in lower_q for k in ["kya important", "important hai", "college update", "aaj ka update", "briefing", "complete update"]):
+            action = "unified_briefing"
         elif any(k in lower_q for k in ["miss karu", "miss karun", "miss karein", "miss karunga", "miss class"]):
             action = "miss_class_impact"
         elif any(k in lower_q for k in ["attendance risk", "short hone", "risk hai", "shortage"]):
             action = "attendance_risk"
         elif any(k in lower_q for k in ["next class", "first class", "pehli class", "next class kab", "kab hai"]):
             action = "next_class"
-        elif any(k in lower_q for k in ["upcoming exam", "exams bata", "upcoming exams", "pariksha", "exam kab"]):
+        elif any(k in lower_q for k in ["upcoming exam", "exams bata", "upcoming exams", "pariksha", "exam kab", "exams"]):
             action = "exams"
-        elif any(k in lower_q for k in ["kal ka timetable", "kal ka schedule", "kal ki class", "kal kiski class", "tomorrow"]):
+        elif any(k in lower_q for k in ["kal", "tomorrow"]):
             action = "timetable"
         elif any(k in lower_q for k in ["start background sync", "start erp sync"]):
             action = "start_background_sync"

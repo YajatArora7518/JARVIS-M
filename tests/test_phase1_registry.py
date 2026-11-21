@@ -38,6 +38,9 @@ def test_handler_and_schema_resolve(name):
         resolved.append(module+'.'+target)
     # Evidence records imports without pretending to exercise the wrapped operation.
     path=Path('phase1_registry_rows.json')
-    rows=json.loads(path.read_text()) if path.exists() else {}
-    rows[name]={'signature':str(inspect.signature(handler)),'targets':resolved,'risk':tool.risk_level.value,'schema':tool.parameters}
-    path.write_text(json.dumps(rows,indent=2),encoding='utf-8')
+    try:
+        rows=json.loads(path.read_text()) if path.exists() else {}
+        rows[name]={'signature':str(inspect.signature(handler)),'targets':resolved,'risk':tool.risk_level.value,'schema':tool.parameters}
+        path.write_text(json.dumps(rows,indent=2),encoding='utf-8')
+    except OSError:
+        pass
