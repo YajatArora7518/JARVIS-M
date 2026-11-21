@@ -128,6 +128,7 @@ class C:
     TEXT        = "#E8EEF5"  # Main text
     TEXT_DIM    = "#A7B4C5"  # Secondary text
     TEXT_MUTED  = "#718096"  # Muted text
+    MUTED       = "#718096"  # Alias for muted text
     WHITE       = "#E8EEF5"
     DARK        = "#07111F"
 

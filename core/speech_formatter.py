@@ -13,8 +13,8 @@ SECRET_PATTERNS = [
     re.compile(r'(?:sk-[A-Za-z0-9_-]{20,})', re.IGNORECASE),
     re.compile(r'(?:ya29\.[A-Za-z0-9_-]+)', re.IGNORECASE),
     re.compile(r'(?:Bearer\s+[A-Za-z0-9_.-]+)', re.IGNORECASE),
-    re.compile(r'(?:password["\']?\s*[:=]\s*["\']?[^"\'\s]+)', re.IGNORECASE),
-    re.compile(r'(?:client_secret["\']?\s*[:=]\s*["\']?[^"\'\s]+)', re.IGNORECASE),
+    re.compile(r'(?:password["\']?\s*[:=\s]\s*["\']?[^"\'\s]+)', re.IGNORECASE),
+    re.compile(r'(?:client_secret["\']?\s*[:=\s]\s*["\']?[^"\'\s]+)', re.IGNORECASE),
 ]
 
 
