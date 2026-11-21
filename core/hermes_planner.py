@@ -10,7 +10,8 @@ from uuid import uuid4
 from core.user_storage import profile_root
 
 OBSERVATIONS = {"cpu": "cpu_info", "ram": "memory_info", "memory": "memory_info",
-                "battery": "battery_info", "gpu": "gpu_info"}
+                "battery": "battery_info", "gpu": "gpu_info", "system": "system_info",
+                "disk": "disk_info"}
 
 
 def requested_observations(text):
@@ -96,5 +97,7 @@ def run_observations(tools, source, command_id):
                                              cancel_flag=ProfileChanged())
     ok = plan.status == "COMPLETED"
     message = " ".join(step.execution_result.message for step in steps) if ok else plan.error
-    return {**result, "success": ok, "verified": ok, "message": message, "status": plan.status, "data": plan.to_dict()}
+    from core.speech_formatter import format_speech_summary
+    spoken = format_speech_summary({"spoken_summary": message, "status": plan.status}, tool_name="task_planner") if ok else (plan.error or "Hermes observation task failed.")
+    return {**result, "success": ok, "verified": ok, "message": message, "spoken_summary": spoken, "status": plan.status, "data": plan.to_dict()}
 
