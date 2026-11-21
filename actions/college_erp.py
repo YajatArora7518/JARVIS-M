@@ -154,6 +154,19 @@ class SNUErpSync:
         except Exception as e:
             return {"authenticated": False, "reason": str(e)}
 
+    def poll_for_login_and_sync(self, timeout_seconds: int = 30, poll_interval: float = 2.0) -> Dict[str, Any]:
+        """
+        Polls for the student to complete PeopleSoft login and automatically synchronizes official data.
+        Returns immediate result if authenticated, or reports progress.
+        """
+        end_time = time.monotonic() + timeout_seconds
+        while time.monotonic() < end_time:
+            session = self.check_erp_session()
+            if session.get("authenticated"):
+                return self.sync_erp_data()
+            time.sleep(poll_interval)
+        return self.check_erp_session()
+
     def parse_attendance_table(self, content: str) -> Dict[str, Any]:
         """
         Parses raw HTML or text table from SNU ERP attendance page.
