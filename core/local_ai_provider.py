@@ -17,6 +17,7 @@ import core.ai_policy as ai_policy
 from core.ollama_health_manager import get_health_manager, MAX_BOUNDED_TIMEOUT_SEC
 from core.ollama_provider import (
     OllamaProvider,
+    open_local_inference,
     get_ollama_provider,
     is_ollama_available,
     get_available_ollama_models,
@@ -165,7 +166,6 @@ class LocalAIProvider:
         model: Optional[str] = None
     ) -> str:
         """Synchronous chat response generation via local Ollama persona model."""
-        ai_policy.record_local_ai_call("ollama_chat")
         bounded_timeout = self._health_mgr.get_bounded_timeout(timeout)
         from core.user_storage import get_user_display_name
         u_name = get_user_display_name()
@@ -205,7 +205,6 @@ class LocalAIProvider:
         model: Optional[str] = None
     ):
         """Streaming token generator via local Ollama persona model."""
-        ai_policy.record_local_ai_call("ollama_stream")
         bounded_timeout = self._health_mgr.get_bounded_timeout(timeout)
         sys_prompt = system or CONVERSATION_STYLE
         if context:
@@ -224,6 +223,7 @@ class LocalAIProvider:
         """Direct low-level invocation of Ollama with format='json' for guaranteed schema enforcement."""
         payload = {
             "model": model,
+            "think": False,
             "prompt": prompt,
             "system": system,
             "format": "json",
@@ -241,7 +241,7 @@ class LocalAIProvider:
             headers={"Content-Type": "application/json", "Connection": "keep-alive"},
             method="POST"
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with open_local_inference(self.base_url, req, timeout) as resp:
             res_json = json.loads(resp.read().decode("utf-8"))
             return res_json.get("response", "").strip()
 

@@ -12,6 +12,7 @@ import time
 import logging
 import threading
 from core.conversation_style import get_conversation_style
+from core.user_storage import profile_root, DEFAULT_PROFILE
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 
@@ -49,7 +50,7 @@ def get_ai_engine() -> 'MultiTierAIEngine':
     """Thread-safe accessor for the MultiTierAIEngine singleton."""
     global _GLOBAL_AI_ENGINE
     with _AI_ENGINE_LOCK:
-        if _GLOBAL_AI_ENGINE is None:
+        if _GLOBAL_AI_ENGINE is None or _GLOBAL_AI_ENGINE.profile != profile_root():
             _GLOBAL_AI_ENGINE = MultiTierAIEngine()
         return _GLOBAL_AI_ENGINE
 
@@ -69,15 +70,18 @@ class MultiTierAIEngine:
     def __init__(self):
         self.base_dir = Path(__file__).resolve().parent.parent
         self.config_path = self.base_dir / "config" / "api_keys.json"
-        self.memory_path = self.base_dir / "memory" / "long_term.json"
-        
+        self.profile = profile_root()
+        from memory.memory_manager import active_memory_path
+        self.memory_path = active_memory_path()
+
         self.gemini_api_key: Optional[str] = None
         self.openrouter_api_key: Optional[str] = None
-        self.ollama_model: str = "fotiecodes/jarvis:latest"
+        self.ollama_model: Optional[str] = None
         self.cloud_model: str = "gemini-3.5-flash-lite"
 
         self._load_config()
         self._prewarmed = False
+        self._prewarm_lock = threading.Lock()
 
         # Conversational Sliding Window (Max 6 meaningful turns)
         self._history_lock = threading.Lock()
@@ -143,18 +147,18 @@ class MultiTierAIEngine:
         self.openrouter_model = (os.environ.get("OPENROUTER_MODEL") or get_runtime_config().get("openrouter_model") or "openrouter/free").strip()
         self._router_retry_after = 0.0
         self.prefer_cloud = bool(get_runtime_config().get("prefer_cloud", False))
-        if self.config_path.exists():
+        if self.profile.name == DEFAULT_PROFILE and self.config_path.exists():
             try:
                 with open(self.config_path, "r", encoding="utf-8") as f:
                     cfg = json.load(f)
-                model_cfg = cfg.get("ollama_model", "fotiecodes/jarvis")
-                self.ollama_model = f"{model_cfg}:latest" if ":" not in model_cfg else model_cfg
+                model_cfg = cfg.get("ollama_model")
+                self.ollama_model = model_cfg.strip() if isinstance(model_cfg, str) and model_cfg.strip() else None
             except Exception as e:
                 logger.warning(f"[AIBrain] Failed to read api_keys.json: {e}")
 
     def prewarm_background(self):
         """Runs non-blocking pre-warming of Ollama model in a daemon thread."""
-        if self._prewarmed:
+        if self._prewarmed or not self._prewarm_lock.acquire(blocking=False):
             return
         t = threading.Thread(target=self._prewarm_worker, daemon=True, name="JARVIS_Ollama_Prewarm")
         t.start()
@@ -183,6 +187,8 @@ class MultiTierAIEngine:
                 logger.warning(f"[AIBrain] ⚠️ Pre-warm did not complete: {res.get('error')}")
         except Exception as ex:
             logger.debug(f"[AIBrain] Pre-warm exception (non-fatal): {ex}")
+        finally:
+            self._prewarm_lock.release()
 
     def _build_contextual_prompt(self, user_prompt: str) -> str:
         """Injects dynamic context (current time, memory facts, user preferences)."""
@@ -296,11 +302,6 @@ class MultiTierAIEngine:
                         try:
                             from core.runtime_supervisor import get_runtime_supervisor
                             get_runtime_supervisor().record_success("OLLAMA", provider=f"Tier 1: {self.ollama_model}", latency_ms=duration_ms)
-                        except Exception:
-                            pass
-                        try:
-                            import core.ai_policy as ai_policy
-                            ai_policy.record_local_ai_call(self.ollama_model)
                         except Exception:
                             pass
                         return {

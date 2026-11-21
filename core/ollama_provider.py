@@ -11,6 +11,7 @@ import platform
 import subprocess
 import urllib.request
 import urllib.error
+from urllib.parse import urlsplit
 from core.conversation_style import CONVERSATION_STYLE
 from typing import Dict, Any, List, Optional
 
@@ -58,9 +59,33 @@ def invalidate_ollama_cache() -> None:
     _LAST_HEALTH_CHECK_TIME = 0.0
 
 
+def _loopback_endpoint(url):
+    try:
+        parts = urlsplit(url)
+        return (parts.scheme in {"http", "https"} and parts.hostname in {"127.0.0.1", "localhost", "::1"}
+                and parts.username is None and parts.password is None and not parts.query
+                and not parts.fragment and parts.path in {"", "/"})
+    except ValueError:
+        return False
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def open_local_inference(base_url, request, timeout):
+    if not _loopback_endpoint(base_url):
+        raise ValueError("Local inference requires a loopback endpoint.")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    return opener.open(request, timeout=timeout)
+
+
 def is_ollama_available(base_url: str = OLLAMA_BASE_URL) -> bool:
     """Checks if local Ollama server is running and reachable. Results cached with short TTL."""
     global _AVAIL_CACHE_RESULT, _AVAIL_CACHE_TIME
+    if not _loopback_endpoint(base_url):
+        return False
     if "localhost" in base_url:
         base_url = base_url.replace("localhost", "127.0.0.1")
     now = time.time()
@@ -81,6 +106,8 @@ def is_ollama_available(base_url: str = OLLAMA_BASE_URL) -> bool:
 def get_available_ollama_models(base_url: str = OLLAMA_BASE_URL) -> List[str]:
     """Returns list of installed local Ollama models with short TTL caching."""
     global _MODELS_CACHE_RESULT, _MODELS_CACHE_TIME
+    if not _loopback_endpoint(base_url):
+        return []
     if "localhost" in base_url:
         base_url = base_url.replace("localhost", "127.0.0.1")
     now = time.time()
@@ -92,7 +119,7 @@ def get_available_ollama_models(base_url: str = OLLAMA_BASE_URL) -> List[str]:
         if req.status == 200:
             data = json.loads(req.read().decode("utf-8"))
             models = data.get("models", [])
-            names = [m.get("name", "") for m in models]
+            names = [m["name"] for m in models if isinstance(m, dict) and isinstance(m.get("name"), str) and m["name"].strip()]
             _MODELS_CACHE_RESULT = names
             _MODELS_CACHE_TIME = now
             return names
@@ -113,6 +140,8 @@ def check_ollama_health(base_url: str = OLLAMA_BASE_URL, required_model: Optiona
     4. Returns diagnostic dict with status token (cached for 15s when healthy).
     """
     global _LAST_HEALTH_CHECK_TIME, _CACHED_HEALTH_RESULT
+    if not _loopback_endpoint(base_url):
+        return {"ready": False, "models": [], "status": OLLAMA_ERROR, "error": "Loopback endpoint required."}
     now = time.time()
     if _CACHED_HEALTH_RESULT and _CACHED_HEALTH_RESULT.get("ready") and (now - _LAST_HEALTH_CHECK_TIME < 15.0):
         if not required_model or any(required_model.lower() in m.lower() for m in _CACHED_HEALTH_RESULT.get("models", [])):
@@ -130,6 +159,9 @@ def check_ollama_health(base_url: str = OLLAMA_BASE_URL, required_model: Optiona
         return res
 
     models = get_available_ollama_models(base_url)
+    if not models:
+        return {"ready": False, "models": [], "status": OLLAMA_MODEL_MISSING,
+                "error": "No local Ollama model is installed."}
     if required_model:
         model_found = any(required_model.lower() in m.lower() for m in models)
         if not model_found:
@@ -183,6 +215,8 @@ def auto_start_ollama(base_url: str = OLLAMA_BASE_URL, max_wait_sec: float = 4.0
     """
     global _OLLAMA_STARTUP_ATTEMPTED, _OLLAMA_PROCESS
 
+    if not _loopback_endpoint(base_url):
+        return False
     if is_ollama_available(base_url):
         logger.info("[Ollama] Server is already running and healthy.")
         return True
@@ -260,6 +294,8 @@ def generate_ollama_response(
     Generates response from local Ollama model with hardened lifecycle.
     Defaults to 'fotiecodes/jarvis' or 'gemma4:12b' if installed.
     """
+    if not _loopback_endpoint(base_url):
+        return {"success": False, "text": "", "error": "Loopback endpoint required.", "status": OLLAMA_ERROR}
     if "localhost" in base_url:
         base_url = base_url.replace("localhost", "127.0.0.1")
 
@@ -273,22 +309,14 @@ def generate_ollama_response(
         }
 
     available_models = readiness.get("models", [])
-    selected_model = model
-
+    selected_model = model or _preferred_model(available_models)
     if not selected_model:
-        # Dynamic matching against installed models
-        for candidate in ["fotiecodes/jarvis:latest", "fotiecodes/jarvis", "gemma4:12b", "gemma:12b", "llama3"]:
-            if any(candidate.lower() in m.lower() for m in available_models):
-                selected_model = candidate
-                break
-        if not selected_model and available_models:
-            selected_model = available_models[0]
-
-    if not selected_model:
-        selected_model = DEFAULT_STARK_MODEL
+        return {"success": False, "text": "", "status": OLLAMA_MODEL_MISSING,
+                "error": "No local Ollama model is installed."}
 
     payload = {
         "model": selected_model,
+        "think": False,
         "prompt": prompt,
         "system": system_prompt or CONVERSATION_STYLE,
         "stream": False,
@@ -309,9 +337,12 @@ def generate_ollama_response(
             headers={"Content-Type": "application/json", "Connection": "keep-alive"},
             method="POST"
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with open_local_inference(base_url, req, timeout) as resp:
             res_json = json.loads(resp.read().decode("utf-8"))
             response_text = res_json.get("response", "").strip()
+            if not response_text or res_json.get("error") or res_json.get("done") is False:
+                return {"success": False, "text": "", "status": OLLAMA_ERROR,
+                        "error": "Local inference returned no complete answer."}
             total_ms = int((time.time() - t0) * 1000)
             try:
                 import core.ai_policy as ai_policy
@@ -347,6 +378,13 @@ def get_ollama_provider(base_url: str = OLLAMA_BASE_URL) -> 'OllamaProvider':
             _GLOBAL_OLLAMA_PROVIDER_INSTANCE = OllamaProvider(base_url=base_url)
         return _GLOBAL_OLLAMA_PROVIDER_INSTANCE
 
+def _preferred_model(models):
+    for name in ("fotiecodes/jarvis:latest", "fotiecodes/jarvis", "gemma4:12b", "gemma:12b", "llama3:latest"):
+        if name in models:
+            return name
+    return next(iter(models), None)
+
+
 class OllamaProvider:
     """
     Authoritative Ollama Local LLM Provider Class for JARVIS.
@@ -357,29 +395,8 @@ class OllamaProvider:
         self.base_url = base_url
         self._available_models = get_available_ollama_models(base_url)
         
-        # Discover exact model tags from installed models - prioritize fotiecodes/jarvis:latest
-        self.persona_model = persona_model
-        if not self.persona_model:
-            for candidate in ["fotiecodes/jarvis:latest", "fotiecodes/jarvis", "gemma4:12b", "llama3"]:
-                match = next((m for m in self._available_models if candidate.lower() in m.lower()), None)
-                if match:
-                    self.persona_model = match
-                    break
-        if not self.persona_model:
-            self.persona_model = "fotiecodes/jarvis:latest"
-
-        self.tool_model = tool_model
-        if not self.tool_model:
-            if self.persona_model and any(self.persona_model.lower() in m.lower() for m in self._available_models):
-                self.tool_model = self.persona_model
-            else:
-                for candidate in ["fotiecodes/jarvis:latest", "fotiecodes/jarvis", "gemma4:12b", "gemma:12b", "llama3"]:
-                    match = next((m for m in self._available_models if candidate.lower() in m.lower()), None)
-                    if match:
-                        self.tool_model = match
-                        break
-        if not self.tool_model:
-            self.tool_model = self.persona_model or "fotiecodes/jarvis:latest"
+        self.persona_model = persona_model or _preferred_model(self._available_models)
+        self.tool_model = tool_model or self.persona_model
 
         logger.info(f"[OllamaProvider] Initialized. Persona model: '{self.persona_model}', Tool model: '{self.tool_model}'")
 
@@ -416,6 +433,7 @@ class OllamaProvider:
         target_model = model or self.persona_model or DEFAULT_STARK_MODEL
         payload = {
             "model": target_model,
+            "think": False,
             "prompt": prompt,
             "system": system_prompt or CONVERSATION_STYLE,
             "stream": True,
@@ -436,26 +454,28 @@ class OllamaProvider:
         t0 = time.time()
         first_token_time = None
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with open_local_inference(self.base_url, req, timeout) as resp:
                 for line in resp:
-                    if not line:
+                    if not line.strip():
                         continue
-                    try:
-                        chunk_json = json.loads(line.decode("utf-8"))
-                        token = chunk_json.get("response", "")
-                        if token and first_token_time is None:
+                    chunk = json.loads(line)
+                    if chunk.get("error"):
+                        raise RuntimeError("Ollama rejected the stream.")
+                    token = chunk.get("response", "")
+                    if token:
+                        if first_token_time is None:
                             first_token_time = time.time()
-                            first_token_ms = int((first_token_time - t0) * 1000)
-                            logger.info(f"[OllamaProvider] First token latency: {first_token_ms}ms")
-                        if token:
-                            yield token
-                        if chunk_json.get("done", False):
-                            break
-                    except Exception:
-                        continue
-        except Exception as e:
-            logger.warning(f"[OllamaProvider] Streaming failed for model '{target_model}': {e}")
-            yield f"[Ollama Error: {e}]"
+                            logger.info("Ollama first token in %d ms", (first_token_time - t0) * 1000)
+                        yield token
+                    if chunk.get("done") is True:
+                        if first_token_time is None:
+                            raise RuntimeError("Empty local stream.")
+                        from core.ai_policy import record_local_ai_call
+                        record_local_ai_call(target_model)
+                        return
+                raise RuntimeError("Ollama stream ended before completion.")
+        except Exception as exc:
+            raise RuntimeError("Local response stream interrupted.") from exc
 
     def generate_structured_action(self, prompt: str, allowed_tools: List[str], model: Optional[str] = None, timeout: float = 60.0) -> Dict[str, Any]:
         """
@@ -474,6 +494,7 @@ class OllamaProvider:
         # High-performance payload with format='json', low num_predict and keep_alive
         payload = {
             "model": target_model,
+            "think": False,
             "prompt": prompt,
             "system": sys_prompt,
             "format": "json",
@@ -494,7 +515,7 @@ class OllamaProvider:
                 headers={"Content-Type": "application/json", "Connection": "keep-alive"},
                 method="POST"
             )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with open_local_inference(self.base_url, req, timeout) as resp:
                 res_json = json.loads(resp.read().decode("utf-8"))
                 raw_text = res_json.get("response", "").strip()
                 total_ms = int((time.time() - t0) * 1000)
@@ -522,11 +543,9 @@ class OllamaProvider:
                 
                 # Security Rule Validation
                 cap = parsed.get("capability") or parsed.get("tool") or parsed.get("type")
-                if not cap or cap not in allowed_tools:
-                    for dangerous in ["powershell", "cmd", "subprocess", "rmdir", "del", "exec"]:
-                        if dangerous in str(parsed).lower():
-                            logger.error(f"[SECURITY REJECT] Ollama proposed dangerous command: {parsed}")
-                            return {"success": False, "error": "SECURITY_REJECT: Raw shell or prohibited capability requested."}
+                if not isinstance(cap, str) or cap not in allowed_tools:
+                    logger.warning("Rejected an unregistered Ollama capability")
+                    return {"success": False, "error": "SECURITY_REJECT: Unregistered capability."}
 
                 return {
                     "success": True,

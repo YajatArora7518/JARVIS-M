@@ -1116,6 +1116,7 @@ class MemorySearchDialog(QDialog):
 
 class SetupOverlay(QWidget):
     done = pyqtSignal(str, str, str)
+    local_provider_status = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1222,6 +1223,34 @@ class SetupOverlay(QWidget):
         self._btn_group.addButton(self._rad_local)
         lay.addWidget(self._rad_local)
 
+        local_status = QLabel()
+        local_status.setWordWrap(True)
+        self.local_provider_status.connect(local_status.setText)
+        lay.addWidget(local_status)
+
+        def check_local_status(selected):
+            if not selected:
+                return
+            local_status.setText("Checking local AI…")
+
+            def probe():
+                from core.ollama_provider import check_ollama_health
+                from core.hermes_planner import installed_python
+                health = check_ollama_health()
+                models = ", ".join(health.get("models", [])) or health["status"]
+                try:
+                    installed_python()
+                    hermes = "installed"
+                except (OSError, KeyError, ValueError):
+                    hermes = "unavailable"
+                try:
+                    self.local_provider_status.emit(f"Ollama: {models} · Hermes planner: {hermes}")
+                except RuntimeError:
+                    pass  # Wizard closed before the probe returned.
+
+            threading.Thread(target=probe, daemon=True, name="LocalProviderStatus").start()
+
+        self._rad_local.toggled.connect(check_local_status)
         self._rad_basic = QRadioButton("Option 3: Basic Mode (No AI Key Required)")
         self._rad_basic.setStyleSheet(f"color: {C.TEXT};")
         self._btn_group.addButton(self._rad_basic)
