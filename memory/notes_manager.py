@@ -77,13 +77,14 @@ class Note:
 class NotesManager:
     """Manages persistent searchable notes."""
 
-    def __init__(self):
+    def __init__(self, path=None):
+        self.path = path or profile_root() / "memory" / "notes.json"
         self._notes: Dict[str, Note] = {}
         self._load()
 
     def _load(self):
         try:
-            data = safe_read_json(NOTES_FILE, default={"notes": []})
+            data = safe_read_json(self.path, default={"notes": []})
             for note_data in data.get("notes", []):
                 note = Note.from_dict(note_data)
                 self._notes[note.note_id] = note
@@ -94,7 +95,7 @@ class NotesManager:
     def _save(self):
         try:
             data = {"notes": [n.to_dict() for n in self._notes.values()]}
-            atomic_write_json(NOTES_FILE, data, indent=2)
+            atomic_write_json(self.path, data, indent=2)
         except Exception as e:
             logger.error(f"[NotesManager] Save failed: {e}")
 
@@ -160,8 +161,9 @@ _NOTES_MANAGER: Optional[NotesManager] = None
 
 def get_notes_manager() -> NotesManager:
     global _NOTES_MANAGER
-    if _NOTES_MANAGER is None:
-        _NOTES_MANAGER = NotesManager()
+    path = profile_root() / "memory" / "notes.json"
+    if _NOTES_MANAGER is None or _NOTES_MANAGER.path != path:
+        _NOTES_MANAGER = NotesManager(path)
     return _NOTES_MANAGER
 
 

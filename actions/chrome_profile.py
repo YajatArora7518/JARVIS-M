@@ -70,106 +70,41 @@ def resolve_chrome_profile(target_profile_name: str = "Yajat") -> Dict[str, Any]
     local_state_file = user_data_path / "Local State"
     target_lower = target_profile_name.strip().lower()
 
-    if local_state_file.exists():
-        try:
-            data = json.loads(local_state_file.read_text(encoding="utf-8", errors="ignore"))
-            info_cache = data.get("profile", {}).get("info_cache", {})
+    missing = {"verified": False, "dir_name": "", "display_name": "", "path": "",
+               "error": f"{target_profile_name} Chrome profile was not found."}
+    if not target_lower:
+        return missing
 
-            exact_matches = []
-            partial_matches = []
+    try:
+        data = json.loads(local_state_file.read_text(encoding="utf-8"))
+        info_cache = data["profile"]["info_cache"]
+    except (OSError, ValueError, KeyError, TypeError):
+        info_cache = {}
+    if not isinstance(info_cache, dict):
+        info_cache = {}
 
-            for dir_name, info in info_cache.items():
-                prof_dir = user_data_path / dir_name
-                if not prof_dir.is_dir():
-                    continue
-
-                name = (info.get("name") or "").strip()
-                gaia_name = (info.get("gaia_name") or "").strip()
-                user_name = (info.get("user_name") or "").strip()
-
-                prof_meta = {
-                    "dir_name": dir_name,
-                    "display_name": name or dir_name,
-                    "path": str(prof_dir),
-                    "account_email": user_name,
-                    "account_name": gaia_name
-                }
-
-                # Check exact name match
-                if name.lower() == target_lower or gaia_name.lower() == target_lower:
-                    exact_matches.append(prof_meta)
-                elif target_lower in name.lower() or target_lower in gaia_name.lower() or target_lower in user_name.lower():
-                    partial_matches.append(prof_meta)
-
-            if exact_matches:
-                chosen = exact_matches[0]
-                return {
-                    "verified": True,
-                    "dir_name": chosen["dir_name"],
-                    "display_name": chosen["display_name"],
-                    "path": chosen["path"],
-                    "account_email": chosen["account_email"],
-                    "account_name": chosen["account_name"],
-                    "error": None
-                }
-
-            if partial_matches:
-                chosen = partial_matches[0]
-                return {
-                    "verified": True,
-                    "dir_name": chosen["dir_name"],
-                    "display_name": chosen["display_name"],
-                    "path": chosen["path"],
-                    "account_email": chosen["account_email"],
-                    "account_name": chosen["account_name"],
-                    "error": None
-                }
-
-            # For second or external profiles without a 'Yajat' profile, fall back to Default or first available profile
-            if info_cache:
-                fb_key = "Default" if "Default" in info_cache else next(iter(info_cache.keys()))
-                fb_dir = user_data_path / fb_key
-                if fb_dir.is_dir():
-                    return {
-                        "verified": True,
-                        "dir_name": fb_key,
-                        "display_name": info_cache[fb_key].get("name", fb_key),
-                        "path": str(fb_dir),
-                        "account_email": info_cache[fb_key].get("user_name", ""),
-                        "account_name": info_cache[fb_key].get("gaia_name", ""),
-                        "error": None
-                    }
-        except Exception as e:
-            print(f"[chrome_profile] Error reading Local State: {e}")
-
-    # Fallback to inspecting Preferences in profile subdirectories if Local State missing
-    dirs = [d for d in user_data_path.iterdir() if d.is_dir() and (d.name == "Default" or d.name.startswith("Profile "))]
-    for d in dirs:
-        pref_file = d / "Preferences"
-        if pref_file.exists():
+    matches = []
+    for directory in user_data_path.iterdir():
+        if not directory.is_dir() or not (directory.name == "Default" or re.fullmatch(r"Profile \d+", directory.name)):
+            continue
+        info = info_cache.get(directory.name)
+        if not isinstance(info, dict) or not info:
             try:
-                p_data = json.loads(pref_file.read_text(encoding="utf-8", errors="ignore"))
-                prof_name = p_data.get("profile", {}).get("name", "")
-                if prof_name.strip().lower() == target_lower:
-                    return {
-                        "verified": True,
-                        "dir_name": d.name,
-                        "display_name": prof_name,
-                        "path": str(d),
-                        "account_email": "",
-                        "account_name": "",
-                        "error": None
-                    }
-            except Exception:
-                pass
-
-    return {
-        "verified": False,
-        "dir_name": "",
-        "display_name": "",
-        "path": "",
-        "error": f"{target_profile_name} Chrome profile was not found."
-    }
+                info = json.loads((directory / "Preferences").read_text(encoding="utf-8")).get("profile", {})
+            except (OSError, ValueError, AttributeError):
+                continue
+        if not isinstance(info, dict):
+            continue
+        name, gaia, email = (str(info.get(k) or "").strip() for k in ("name", "gaia_name", "user_name"))
+        identifiers = (email,) if "@" in target_lower else (name, gaia, directory.name)
+        if target_lower in (value.lower() for value in identifiers):
+            matches.append({"verified": True, "dir_name": directory.name, "display_name": name or directory.name,
+                            "path": str(directory), "account_email": email, "account_name": gaia, "error": None})
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        return {**missing, "error": "Multiple Chrome profiles match. Select a unique profile directory or email."}
+    return missing
 
 
 def list_chrome_profiles() -> List[Dict[str, str]]:

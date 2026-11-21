@@ -392,7 +392,16 @@ class CollegeIntelligence:
 
 
 _service=None
+_service_lock = threading.Lock()
+
 def get_college_intelligence():
+    from core.user_storage import academic_root
     global _service
-    if _service is None: _service=CollegeIntelligence()
-    return _service
+    root = academic_root()
+    with _service_lock:
+        if _service is not None and _service.root != root:
+            _service.shutdown()
+            _service = None
+        if _service is None:
+            _service = CollegeIntelligence(root)
+        return _service

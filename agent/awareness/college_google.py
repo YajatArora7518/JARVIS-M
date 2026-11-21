@@ -25,7 +25,7 @@ class CollegeError(Exception):
 
 def save_secret(path,data):
     import win32crypt
-    protected=win32crypt.CryptProtectData(json.dumps(data).encode(),'JARVIS College',None,None,None,0)[1]
+    protected=win32crypt.CryptProtectData(json.dumps(data).encode(),'JARVIS College',None,None,None,0)
     _save(path,{'dpapi':protected.hex()})
 
 

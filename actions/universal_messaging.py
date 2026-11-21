@@ -12,12 +12,7 @@ logger = logging.getLogger("JARVIS.UniversalMessaging")
 
 
 # Mock/Sample Contact Registry for Ambiguity Resolution
-MOCK_CONTACTS_CATALOG = [
-    {"name": "Rahul Sharma", "alias": "rahul", "phone": "+919876543210", "platform": "whatsapp"},
-    {"name": "Rahul Verma", "alias": "rahul", "phone": "+919876543211", "platform": "whatsapp"},
-    {"name": "Aman Gupta", "alias": "aman", "phone": "+919811122233", "platform": "discord"},
-    {"name": "Priya Singh", "alias": "priya", "phone": "+919822233344", "platform": "instagram"},
-]
+MOCK_CONTACTS_CATALOG = []
 
 _RECIPIENT_CACHE: Dict[str, Dict[str, Any]] = {}
 
@@ -32,8 +27,13 @@ def resolve_recipient_contact(recipient_query: str) -> Dict[str, Any]:
         return {"status": "EMPTY", "matches": []}
 
     query_norm = recipient_query.lower().strip()
-    if query_norm in _RECIPIENT_CACHE:
-        return _RECIPIENT_CACHE[query_norm]
+    if not MOCK_CONTACTS_CATALOG:
+        from actions.contact_directory import resolve_saved_contact
+        saved = resolve_saved_contact(recipient_query)
+        if saved and saved.get("status") == "AMBIGUOUS_CONTACT":
+            return {**saved, "status": "AMBIGUOUS"}
+        name = saved.get("contact") if saved else recipient_query
+        return {"status": "RESOLVED", "contact": {"name": name}}
 
     matches = []
 

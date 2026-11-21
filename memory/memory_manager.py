@@ -3,6 +3,7 @@ import re
 from datetime import datetime
 from threading import Lock
 from pathlib import Path
+from core.user_storage import profile_root, DEFAULT_PROFILE
 import sys
 
 
@@ -34,23 +35,33 @@ _cached_memory_data = None
 _cached_memory_mtime = 0.0
 
 
+def active_memory_path():
+    profile = profile_root()
+    return MEMORY_PATH if profile.name == DEFAULT_PROFILE else profile / "memory" / "long_term.json"
+
+
+_cached_path = None
+
+
 def load_memory() -> dict:
-    global _cached_memory_data, _cached_memory_mtime
+    global _cached_memory_data, _cached_memory_mtime, _cached_path
+    path = active_memory_path()
     with _lock:
-        if not MEMORY_PATH.exists():
+        if not path.exists():
             return _empty_memory()
         try:
-            mtime = MEMORY_PATH.stat().st_mtime
-            if _cached_memory_data is not None and mtime == _cached_memory_mtime:
+            mtime = path.stat().st_mtime
+            if _cached_memory_data is not None and path == _cached_path and mtime == _cached_memory_mtime:
                 import copy
                 return copy.deepcopy(_cached_memory_data)
 
-            data = json.loads(MEMORY_PATH.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 base = _empty_memory()
                 for key in base:
                     if key not in data:
                         data[key] = {}
+                _cached_path = path
                 _cached_memory_data = data
                 _cached_memory_mtime = mtime
                 import copy
@@ -90,7 +101,8 @@ def _trim_to_limit(memory: dict) -> dict:
 
 
 def save_memory(memory: dict) -> None:
-    global _cached_memory_data, _cached_memory_mtime
+    global _cached_memory_data, _cached_memory_mtime, _cached_path
+    path = active_memory_path()
     if not isinstance(memory, dict):
         return
 
@@ -98,15 +110,16 @@ def save_memory(memory: dict) -> None:
     with _lock:
         mem_copy = copy.deepcopy(memory)
         mem_copy = _trim_to_limit(mem_copy)
-        MEMORY_PATH.parent.mkdir(parents=True, exist_ok=True)
-        tmp_file = MEMORY_PATH.parent / f"long_term.tmp.{os.getpid()}_{time.time_ns()}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_file = path.parent / f"long_term.tmp.{os.getpid()}_{time.time_ns()}.json"
         try:
             tmp_file.write_text(
                 json.dumps(mem_copy, indent=2, ensure_ascii=False),
                 encoding="utf-8"
             )
-            tmp_file.replace(MEMORY_PATH)
-            _cached_memory_mtime = MEMORY_PATH.stat().st_mtime
+            tmp_file.replace(path)
+            _cached_path = path
+            _cached_memory_mtime = path.stat().st_mtime
             _cached_memory_data = copy.deepcopy(mem_copy)
         except Exception as e:
             print(f"[Memory] ⚠️ Save error: {e}")

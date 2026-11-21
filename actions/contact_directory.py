@@ -13,6 +13,8 @@ import webbrowser
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from contextvars import ContextVar
+from core.user_storage import profile_root, DEFAULT_PROFILE
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +24,16 @@ TOKEN = ROOT / 'config' / 'google_contacts_token.user.json'
 LOCK = threading.RLock()
 _selected_csv = None
 SCOPE = 'https://www.googleapis.com/auth/contacts.readonly'
+
+
+_operation_profile = ContextVar("contacts_profile", default=None)
+
+
+def _contact_path(legacy_path):
+    profile = _operation_profile.get() or profile_root()
+    if profile.name == DEFAULT_PROFILE:
+        return legacy_path
+    return profile / "integrations" / "contacts" / legacy_path.name
 
 
 def _read(path):
@@ -48,19 +60,19 @@ def import_contacts(contacts, source, *, complete=False, method=None):
                           'phones': list(person.get('phones', [])), 'emails': list(person.get('emails', [])),
                           'source': source})
     with LOCK:
-        old = _read(DIRECTORY)
+        old = _read(_contact_path(DIRECTORY))
         old['contacts'] = [c for c in old.get('contacts', []) if c.get('source') != source] + clean
         old.setdefault('sources', {})[source] = {'count': len(clean), 'complete': complete,
                                                 'updated_at': datetime.now(timezone.utc).isoformat()}
         if method:
             old['sources'][source]['method'] = method
-        _save(DIRECTORY, old)
+        _save(_contact_path(DIRECTORY), old)
     return len(clean)
 
 
 def resolve_saved_contact(query):
     with LOCK:
-        people = _read(DIRECTORY).get('contacts', [])
+        people = _read(_contact_path(DIRECTORY)).get('contacts', [])
     import unicodedata
     from difflib import SequenceMatcher
     def normalized(value):
@@ -133,15 +145,15 @@ def select_csv(path):
         raise ValueError('Contacts CSV select karo.')
     stat = file.stat()
     with LOCK:
-        _selected_csv = (str(file), stat.st_mtime_ns, stat.st_size)
+        _selected_csv = (profile_root(), str(file), stat.st_mtime_ns, stat.st_size)
 
 
 def _selected_csv_path():
     with LOCK:
         selected = _selected_csv
-    if not selected:
+    if not selected or selected[0] != profile_root():
         raise ValueError('Google Contacts se Export → Google CSV download karke JARVIS ke Attach se select karo; phir “import contacts” bolo.')
-    path, stamp, size = selected
+    _, path, stamp, size = selected
     file = Path(path)
     if not file.exists() or (file.stat().st_mtime_ns, file.stat().st_size) != (stamp, size):
         raise ValueError('CSV badal gayi hai; dobara attach karo.')
@@ -149,7 +161,7 @@ def _selected_csv_path():
 
 
 def _credentials():
-    config = _read(CLIENT).get('installed', {})
+    config = _read(_contact_path(CLIENT)).get('installed', {})
     if not config.get('client_id') or not config.get('client_secret'):
         raise ValueError('Google sync ka setup baaki hai: apne Desktop OAuth client ki JSON config/google_contacts_client.user.json mein rakho. Bina setup ke Attach se Google Contacts CSV import kar sakte ho.')
     return config
@@ -158,15 +170,15 @@ def _credentials():
 def _store_token(token):
     # Windows account-bound encryption; never save refresh tokens as plaintext.
     import win32crypt
-    encrypted = win32crypt.CryptProtectData(json.dumps(token).encode(), 'JARVIS Google contacts', None, None, None, 0)[1]
-    _save(TOKEN, {'dpapi': encrypted.hex()})
+    encrypted = win32crypt.CryptProtectData(json.dumps(token).encode(), 'JARVIS Google contacts', None, None, None, 0)
+    _save(_contact_path(TOKEN), {'dpapi': encrypted.hex()})
 
 
 def _load_token():
-    if not TOKEN.exists():
+    if not _contact_path(TOKEN).exists():
         return {}
     import win32crypt
-    return json.loads(win32crypt.CryptUnprotectData(bytes.fromhex(_read(TOKEN)['dpapi']), None, None, None, 0)[1])
+    return json.loads(win32crypt.CryptUnprotectData(bytes.fromhex(_read(_contact_path(TOKEN))['dpapi']), None, None, None, 0)[1])
 
 
 def connect_google():
@@ -248,9 +260,10 @@ def sync_google():
 
 
 def contact_directory(parameters, **kwargs):
+    profile_token = _operation_profile.set(profile_root())
     action = parameters.get('action', 'status')
     try:
-        if action in ('connect', 'sync') and not CLIENT.exists():
+        if action in ('connect', 'sync') and not _contact_path(CLIENT).exists():
             from actions.google_contacts_browser import sync_contacts_in_browser
             return sync_contacts_in_browser()
         if action in ('connect', 'sync', 'import'):
@@ -259,12 +272,15 @@ def contact_directory(parameters, **kwargs):
             count = connect_google() if action == 'connect' else sync_google() if action == 'sync' else import_csv(parameters.get('file_path') or _selected_csv_path())
             return {'success': True, 'verified': True, 'authoritative_response': True,
                     'message': f'{count} contacts JARVIS mein save ho gaye.', 'count': count}
-        data = _read(DIRECTORY)
+        data = _read(_contact_path(DIRECTORY))
         count = len(data.get('contacts', []))
         return {'success': True, 'verified': True, 'authoritative_response': True,
-                'message': f'JARVIS mein {count} saved contacts hain. ' + ('Google API login saved hai.' if TOKEN.exists() else 'Google sync ke liye “sync Google contacts” bolo; JARVIS browser ka login use hoga.'),
+                'message': f'JARVIS mein {count} saved contacts hain. ' + ('Google API login saved hai.' if _contact_path(TOKEN).exists() else 'Google sync ke liye “sync Google contacts” bolo; JARVIS browser ka login use hoga.'),
                 'count': count, 'sources': data.get('sources', {})}
     except Exception as exc:
         # Avoid HTTP response bodies, URLs with OAuth codes, or tokens in diagnostics.
         message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else 'Contacts update nahi hua; purane contacts safe hain.'
         return {'success': False, 'verified': False, 'authoritative_response': True, 'message': message}
+
+    finally:
+        _operation_profile.reset(profile_token)

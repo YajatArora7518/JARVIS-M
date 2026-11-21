@@ -50,12 +50,13 @@ class SNUErpSync:
                     return await browser_automation_engine.get_or_open_page("prodweb.snu.in", self.erp_url)
                 browser_automation_engine.run(_ensure(), timeout=5)
             except Exception:
-                pass
+                return {"success": False, "portal": self.erp_url, "cdp_active": True,
+                        "error": "ERP_TAB_UNVERIFIED", "message": "Could not verify the ERP tab."}
             return {
                 "success": True,
                 "portal": self.erp_url,
                 "account": academic_email(),
-                "profile": "Profile 5",
+                "profile": "ISOLATED_AUTOMATION_PROFILE",
                 "mode": "ISOLATED_AUTOMATION_PROFILE",
                 "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
                 "cdp_active": True,
@@ -71,7 +72,7 @@ class SNUErpSync:
                 "success": False,
                 "portal": self.erp_url,
                 "account": academic_email(),
-                "profile": "Profile 5",
+                "profile": "ISOLATED_AUTOMATION_PROFILE",
                 "error": "CHROME_NOT_FOUND",
                 "message": "Google Chrome executable nahi mila, Boss."
             }
@@ -97,7 +98,7 @@ class SNUErpSync:
                         "success": True,
                         "portal": self.erp_url,
                         "account": academic_email(),
-                        "profile": "Profile 5",
+                        "profile": "ISOLATED_AUTOMATION_PROFILE",
                         "mode": "ISOLATED_AUTOMATION_PROFILE",
                         "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
                         "cdp_active": True,
@@ -110,7 +111,7 @@ class SNUErpSync:
                 "success": True,
                 "portal": self.erp_url,
                 "account": academic_email(),
-                "profile": "Profile 5",
+                "profile": "ISOLATED_AUTOMATION_PROFILE",
                 "mode": "ISOLATED_AUTOMATION_PROFILE",
                 "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
                 "cdp_active": False,
@@ -121,7 +122,7 @@ class SNUErpSync:
                 "success": False,
                 "portal": self.erp_url,
                 "account": academic_email(),
-                "profile": "Profile 5",
+                "profile": "ISOLATED_AUTOMATION_PROFILE",
                 "error": str(exc),
                 "message": f"Failed to launch isolated ERP browser: {exc}"
             }

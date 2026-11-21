@@ -11,7 +11,8 @@ import re
 import threading
 import time
 
-from agent.task_manager import default_task_manager
+from agent.task_manager import default_task_manager, UnifiedTaskManager
+from core.user_storage import profile_root, DEFAULT_PROFILE
 from core.intent_router import normalize_command_prefix
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -347,8 +348,13 @@ _planner = None
 _planner_lock = threading.Lock()
 def get_daily_planner():
     global _planner
-    if _planner is None:
-        with _planner_lock:
-            if _planner is None:
+    profile = profile_root()
+    with _planner_lock:
+        if _planner is None or _planner.profile != profile:
+            if profile.name == DEFAULT_PROFILE:
                 _planner = DailyPlanner()
-    return _planner
+            else:
+                store = profile / "planning"
+                _planner = DailyPlanner(store / "daily_planner.json", UnifiedTaskManager(store / "tasks.json"))
+            _planner.profile = profile
+        return _planner

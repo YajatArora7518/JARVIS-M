@@ -58,14 +58,7 @@ AUTOREPLY_CONFIG_PATH = CONFIG_DIR / "whatsapp_autoreply.json"
 AUTOREPLY_STATE_PATH = CONFIG_DIR / "whatsapp_autoreply_state.json"
 
 # Standard contact database for resolution
-KNOWN_CONTACTS = [
-    {"name": "Rahul Sharma", "phone": "+919876543210"},
-    {"name": "Rahul Mehta", "phone": "+919876543211"},
-    {"name": "Rahul Kumar", "phone": "+919876543212"},
-    {"name": "Priya Patel", "phone": "+919876543213"},
-    {"name": "Krish", "phone": "+919876543214"},
-    {"name": "Stark Industries", "phone": "+18005550199"},
-]
+KNOWN_CONTACTS = []
 
 
 # ════════════════════════════════════════════
