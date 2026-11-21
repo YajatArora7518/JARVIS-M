@@ -273,6 +273,24 @@ def handle_security_query(query: str) -> Dict[str, Any]:
         target_acct = email_match.group(0)
         break
 
+    if not target_acct:
+        monitored = state.get("monitored_accounts") or get_default_monitored_accounts()
+        if monitored:
+            target_acct = monitored[0]
+
+    if not target_acct:
+        return {
+            "success": True,
+            "action": "check_account",
+            "account": "",
+            "monitoring_enabled": state.get("monitoring_enabled", True),
+            "breaches_found": 0,
+            "breaches": [],
+            "severity": "LOW",
+            "data_classes": [],
+            "message": "Sir, koi monitored account configured nahi hai. Settings me email add karein."
+        }
+
     breach_res = check_account_breaches(target_acct)
     return {
         "success": True,
