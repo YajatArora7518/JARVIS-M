@@ -13,7 +13,8 @@ import requests
 from actions.contact_directory import _read, _save
 
 ROOT=Path(__file__).resolve().parents[2]
-TARGET_STUDENT_EMAIL = "ya927@snu.edu.in"
+from core.user_storage import academic_root, academic_email
+TARGET_STUDENT_EMAIL = academic_email()
 GMAIL_SCOPE='https://www.googleapis.com/auth/gmail.readonly'
 CALENDAR_SCOPE='https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/userinfo.email'
 
@@ -38,8 +39,10 @@ def load_secret(path):
 
 
 class GoogleCollegeAccount:
-    def __init__(self,kind='gmail',root=ROOT,transport=None):
+    def __init__(self,kind='gmail',root=None,transport=None):
         if kind not in {'gmail','calendar'}: raise ValueError('Unsupported Google service')
+        root = academic_root() if root is None else Path(root)
+        self.root = root
         self.kind=kind
         self.client_file=Path(root)/'config'/f'college_{kind}_client.user.json'
         self.token_file=Path(root)/'config'/f'college_{kind}_token.user.json'
@@ -51,7 +54,6 @@ class GoogleCollegeAccount:
         candidate_paths = [
             self.client_file,
             Path(self.client_file.parent) / "credentials.json",
-            Path(ROOT) / "credentials.json",
             Path(self.client_file.parent) / "client_secret.json",
         ]
         client_data = {}
@@ -170,12 +172,15 @@ class GoogleCollegeAccount:
             self.disconnect()
         return {'revoked':True}
 
-    def sync_unread_notices(self, target_email: str = TARGET_STUDENT_EMAIL) -> dict:
-        """Queries institutional mailbox ya927@snu.edu.in with deduplication history."""
-        target = (target_email or TARGET_STUDENT_EMAIL).lower().strip()
-        if target != TARGET_STUDENT_EMAIL.lower():
+    def sync_unread_notices(self, target_email=None) -> dict:
+        """Read only the explicitly configured institutional mailbox."""
+        owner = academic_email(self.root)
+        if not owner:
+            raise CollegeError("COLLEGE_EMAIL_REQUIRED")
+        target = (target_email or owner).lower().strip()
+        if target != owner:
             raise CollegeError("ACCOUNT_MISMATCH")
-        history_path = Path(ROOT) / "memory" / "college_email_history.json"
+        history_path = self.root / "memory" / "college_email_history.json"
         history_path.parent.mkdir(parents=True, exist_ok=True)
         seen_ids = set()
         if history_path.exists():

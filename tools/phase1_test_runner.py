@@ -208,7 +208,10 @@ def main():
             "assignments":[{"id":"ASG-1","title":"Fixture assignment"}],
             "attendance":{"CSD 1001":{"attended":9,"total":10}},
             "user_overrides":{"locked":True,"source":"USER_OVERRIDE"},"courses":[]}
-        (base/"config"/"college_schedule.json").write_text(json.dumps(fixture),encoding="utf-8")
+        academic = base/"JARVIS"/"profiles"/"default"/"academic"/"config"
+        academic.mkdir(parents=True)
+        (academic/"college_intelligence.user.json").write_text(json.dumps({"email":"student@example.edu"}))
+        (academic/"college_schedule.json").write_text(json.dumps(fixture),encoding="utf-8")
         runtime = json.loads((ROOT/"config"/"runtime.json").read_text(encoding="utf-8"))
         (base/"config"/"runtime.json").write_text(json.dumps({k:runtime[k] for k in ("voice_name","live_model")}),encoding="utf-8")
         env={k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC'}}

@@ -36,8 +36,9 @@ class MicrosoftCollegeAccount:
     via Microsoft Graph API with PKCE and Windows DPAPI protected token storage.
     """
 
-    def __init__(self, root: Path = ROOT, transport=None):
-        self.root = Path(root)
+    def __init__(self, root: Path = None, transport=None):
+        from core.user_storage import academic_root
+        self.root = academic_root() if root is None else Path(root)
         self.client_file = self.root / "config" / "college_outlook_client.user.json"
         self.token_file = self.root / "config" / "college_outlook_token.user.json"
         self.scope = OUTLOOK_SCOPE

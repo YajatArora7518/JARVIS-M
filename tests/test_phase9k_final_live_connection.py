@@ -69,7 +69,8 @@ class TestPhase9KGmailOAuthDiagnosticsAndNoticeClassifier:
     def test_06_target_email_and_read_only_scope(self):
         account = GoogleCollegeAccount(kind="gmail")
         assert account.scope == "https://www.googleapis.com/auth/gmail.readonly"
-        assert TARGET_STUDENT_EMAIL == "ya927@snu.edu.in"
+        from core.user_storage import academic_email
+        assert TARGET_STUDENT_EMAIL == academic_email()
 
     def test_07_oauth_client_configuration_required_when_unconfigured(self):
         account = GoogleCollegeAccount(kind="gmail")

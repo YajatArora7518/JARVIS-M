@@ -15,10 +15,10 @@ from core.storage_security import atomic_write_json, safe_read_json
 
 logger = logging.getLogger("JARVIS.CollegeERP")
 
+from core.user_storage import academic_email, academic_root
+
 SNU_ERP_URL = "https://prodweb.snu.in"
-ERP_ISOLATED_USER_DATA_DIR = os.path.join(
-    os.environ.get("LOCALAPPDATA", "C:\\"), "JARVIS", "chrome_erp_automation"
-)
+ERP_ISOLATED_USER_DATA_DIR = str(academic_root() / "chrome_erp_automation")
 
 
 class SNUErpSync:
@@ -53,7 +53,7 @@ class SNUErpSync:
             return {
                 "success": True,
                 "portal": self.erp_url,
-                "account": "ya927@snu.edu.in",
+                "account": academic_email(),
                 "profile": "Profile 5",
                 "mode": "ISOLATED_AUTOMATION_PROFILE",
                 "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
@@ -69,7 +69,7 @@ class SNUErpSync:
             return {
                 "success": False,
                 "portal": self.erp_url,
-                "account": "ya927@snu.edu.in",
+                "account": academic_email(),
                 "profile": "Profile 5",
                 "error": "CHROME_NOT_FOUND",
                 "message": "Google Chrome executable nahi mila, Boss."
@@ -95,7 +95,7 @@ class SNUErpSync:
                     return {
                         "success": True,
                         "portal": self.erp_url,
-                        "account": "ya927@snu.edu.in",
+                        "account": academic_email(),
                         "profile": "Profile 5",
                         "mode": "ISOLATED_AUTOMATION_PROFILE",
                         "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
@@ -108,7 +108,7 @@ class SNUErpSync:
             return {
                 "success": True,
                 "portal": self.erp_url,
-                "account": "ya927@snu.edu.in",
+                "account": academic_email(),
                 "profile": "Profile 5",
                 "mode": "ISOLATED_AUTOMATION_PROFILE",
                 "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
@@ -119,7 +119,7 @@ class SNUErpSync:
             return {
                 "success": False,
                 "portal": self.erp_url,
-                "account": "ya927@snu.edu.in",
+                "account": academic_email(),
                 "profile": "Profile 5",
                 "error": str(exc),
                 "message": f"Failed to launch isolated ERP browser: {exc}"

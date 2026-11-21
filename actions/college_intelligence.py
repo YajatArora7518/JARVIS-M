@@ -57,7 +57,9 @@ def quiet_hours(config,now):
 
 
 class CollegeIntelligence:
-    def __init__(self,root=ROOT,gmail=None,calendar=None):
+    def __init__(self,root=None,gmail=None,calendar=None):
+        from core.user_storage import academic_root
+        root = academic_root() if root is None else root
         self.root=Path(root);self.config_file=self.root/'config'/'college_intelligence.user.json'
         self.state_file=self.root/'memory'/'college_intelligence.user.json'
         self.gmail=gmail or GoogleCollegeAccount('gmail',root)
@@ -153,7 +155,7 @@ class CollegeIntelligence:
         return {'history_deleted':True,'monitoring_paused':True}
 
     def poll(self, target_email=None):
-        if target_email and target_email.lower().strip() != "ya927@snu.edu.in":
+        if target_email and target_email.lower().strip() != self.config()["email"].casefold():
             raise CollegeError('ACCOUNT_MISMATCH')
         self.permitted();cfg=self.config()
         if not cfg['enabled']: raise CollegeError('MONITORING_DISABLED')

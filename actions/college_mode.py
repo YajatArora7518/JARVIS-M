@@ -23,7 +23,8 @@ def get_base_dir() -> Path:
 
 
 BASE_DIR = get_base_dir()
-COLLEGE_CONFIG_PATH = BASE_DIR / "config" / "college_schedule.json"
+from core.user_storage import academic_root
+COLLEGE_CONFIG_PATH = academic_root() / "config" / "college_schedule.json"
 
 
 def get_kolkata_now() -> datetime:
@@ -728,8 +729,8 @@ def college_mode(
     elif action in ["mail_status", "email_status"]:
         from agent.awareness.college_google import GoogleCollegeAccount
         from agent.awareness.college_outlook import MicrosoftCollegeAccount
-        gmail_acct = GoogleCollegeAccount("gmail", BASE_DIR)
-        outlook_acct = MicrosoftCollegeAccount(BASE_DIR)
+        gmail_acct = GoogleCollegeAccount("gmail")
+        outlook_acct = MicrosoftCollegeAccount()
 
         gmail_connected = gmail_acct.token_file.exists()
         outlook_connected = outlook_acct.token_file.exists()
@@ -763,7 +764,7 @@ def college_mode(
         from agent.awareness.college_google import GoogleCollegeAccount
         from actions.college_intelligence import get_college_intelligence
         intel = get_college_intelligence()
-        target_email = params.get("email") or "ya927@snu.edu.in"
+        target_email = params.get("email") or intel.config()["email"]
         res = intel.poll(target_email=target_email)
         return res
 
@@ -903,7 +904,7 @@ def college_mode(
 
         if not intel.gmail.token_file.exists():
             msg = (
-                f"Boss, university email ({cfg_intel.get('email') or 'ya927@snu.edu.in'}) integration "
+                f"Boss, university email ({cfg_intel.get('email') or 'unconfigured'}) integration "
                 f"ke liye user authorization pending hai. Aap College panel ya Settings se sign-in complete kar sakte hain."
             )
             return {
@@ -911,7 +912,7 @@ def college_mode(
                 "action": action,
                 "status": "AUTHORIZATION_REQUIRED",
                 "message": msg,
-                "email": cfg_intel.get("email") or "ya927@snu.edu.in",
+                "email": cfg_intel.get("email") or "",
                 "notices_count": len(notices_dict),
                 "verified": True
             }

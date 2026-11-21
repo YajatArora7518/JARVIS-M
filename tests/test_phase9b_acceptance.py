@@ -108,15 +108,15 @@ class TestPhase9BAcceptance(unittest.TestCase):
 
     # 10. Gmail account mismatch rejection
     def test_10_gmail_account_mismatch_rejection(self):
-        acct = GoogleCollegeAccount("gmail", BASE_DIR)
+        acct = GoogleCollegeAccount("gmail")
         with self.assertRaises(CollegeError) as ctx:
             acct.sync_unread_notices(target_email="intruder@other.edu")
         self.assertEqual(str(ctx.exception), "ACCOUNT_MISMATCH")
 
     # 11. Gmail OAuth expiry / authorization required
     def test_11_gmail_auth_required_reporting(self):
-        acct = GoogleCollegeAccount("gmail", BASE_DIR)
-        res = acct.sync_unread_notices("ya927@snu.edu.in")
+        acct = GoogleCollegeAccount("gmail")
+        res = acct.sync_unread_notices()
         if not res.get("success"):
             self.assertIn(res.get("status"), ["AUTHORIZATION_REQUIRED", "OAUTH_CONFIGURATION_REQUIRED"])
 

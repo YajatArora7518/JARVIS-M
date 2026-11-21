@@ -86,7 +86,8 @@ class TestPhase9JGmailOAuthAndNoticePipeline:
     def test_07_google_account_target_email_and_scope(self):
         account = GoogleCollegeAccount(kind="gmail")
         assert account.scope == "https://www.googleapis.com/auth/gmail.readonly"
-        assert TARGET_STUDENT_EMAIL == "ya927@snu.edu.in"
+        from core.user_storage import academic_email
+        assert TARGET_STUDENT_EMAIL == academic_email()
 
     def test_08_oauth_configuration_status_when_client_missing(self):
         account = GoogleCollegeAccount(kind="gmail")

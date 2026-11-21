@@ -24,10 +24,11 @@ def migrate(source, destination, schema=SCHEMA):
                 continue
             payload = path.read_bytes()
             document = json.loads(payload)
-            if not isinstance(document, dict) or not isinstance(document.get(field), kind):
+            value = document.get(field) if isinstance(document, dict) and field else document
+            if not isinstance(document, dict) or not isinstance(value, kind):
                 raise ValueError(f"Invalid legacy schema for {name}")
-            records = document[field]
-            if any(not isinstance(row, dict) for row in (records.values() if kind is dict else records)):
+            records = document[field] if field in {"notes", "fields", "states", "history", "workflows", "tasks", "receipts", "reminders"} else []
+            if any(not isinstance(row, dict) for row in (records.values() if isinstance(records, dict) else records)):
                 raise ValueError(f"Invalid record in {name}")
             for target in (backup / name, stage / name):
                 target.write_bytes(payload)
@@ -56,6 +57,7 @@ if __name__ == "__main__":
     print("memory", migrate(args.legacy_memory, root / "memory"))
     if args.all_local_stores:
         groups = [
+            ("academic/config", args.legacy_memory.parent / "config", {"college_schedule.json": ("timetable", dict), "college_intelligence.user.json": (None, dict)}),
             ("events", args.legacy_memory, {"execution_receipts.json": ("receipts", list), "reminders.json": ("reminders", list)}),
             ("workflow-runtime", args.legacy_memory, {"workflow_history.json": ("history", list), "workflow_states.json": ("states", dict)}),
             ("planning", args.legacy_memory.parent / "config", {"tasks.json": ("tasks", list), "workflows.json": ("workflows", list)}),

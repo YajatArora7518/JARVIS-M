@@ -12,3 +12,15 @@ def profile_root(profile_id=None):
         raise ValueError("Profile ID must be a canonical UUID")
     local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     return local / "JARVIS" / "profiles" / profile
+
+
+def academic_root():
+    return profile_root() / "academic"
+
+
+def academic_email(root=None):
+    import json
+    settings = (Path(root) if root is not None else academic_root()) / "config" / "college_intelligence.user.json"
+    if not settings.exists():
+        return ""
+    return json.loads(settings.read_text(encoding="utf-8-sig")).get("email", "").strip().casefold()
