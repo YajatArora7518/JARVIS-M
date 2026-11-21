@@ -521,7 +521,11 @@ def college_mode(
 
         status_voice = f"Boss, aapki overall college attendance {overall_pct}% hai [{provenance}]."
         if not cfg.get("attendance_official"):
-            status_voice += " Note: Yeh data currently USER_REPORTED hai. Official ERP sync ke liye prodweb.snu.in par sign in karein."
+            status_voice += (
+                f" Note: Yeh record currently USER_REPORTED offline estimate hai, official ERP sync pending hai. "
+                f"Bunk margins per-course alag hain: PHY 1011 mein sirf 1 bunk safe hai, jabki CSD 1001 mein 4. "
+                f"Overall margin ko kisi individual course mein miss karne ke liye use na karein."
+            )
         else:
             status_voice += " ERP official records verified hain, sabhi subjects minimum 75% safe margin mein hain."
 

@@ -1,6 +1,7 @@
 # actions/college_erp.py
 # Real Shiv Nadar University ERP Synchronization Engine for JARVIS (https://prodweb.snu.in)
 
+import os
 import re
 import math
 import logging
@@ -15,6 +16,9 @@ from core.storage_security import atomic_write_json, safe_read_json
 logger = logging.getLogger("JARVIS.CollegeERP")
 
 SNU_ERP_URL = "https://prodweb.snu.in"
+ERP_ISOLATED_USER_DATA_DIR = os.path.join(
+    os.environ.get("LOCALAPPDATA", "C:\\"), "JARVIS", "chrome_erp_automation"
+)
 
 
 class SNUErpSync:
@@ -29,24 +33,97 @@ class SNUErpSync:
         self._stop_sync: Any = None
 
     def launch_portal_in_browser(self) -> Dict[str, Any]:
-        """Launches SNU ERP portal in the user's browser with the student profile (ya927@snu.edu.in) for interactive SSO/MFA sign-in."""
-        from actions.chrome_profile import open_url_in_chrome_profile
-        opened = False
-        res = open_url_in_chrome_profile("ya927@snu.edu.in", self.erp_url)
-        opened = bool(isinstance(res, dict) and res.get("success"))
-        if not opened:
+        """
+        Launches SNU ERP portal in an isolated Chrome automation profile with remote debugging enabled.
+        Preserves user's personal Chrome profile, copies no secrets, and ensures supported CDP attachment.
+        """
+        from actions.browser_automation import is_cdp_active, CDP_PORT
+        from actions.chrome_profile import get_chrome_executable
+        import subprocess
+
+        # If already running with CDP, ensure ERP portal tab is open
+        if is_cdp_active(CDP_PORT):
             try:
-                import webbrowser
-                opened = bool(webbrowser.open(self.erp_url))
+                from actions.browser_automation import browser_automation_engine
+                async def _ensure():
+                    return await browser_automation_engine.get_or_open_page("prodweb.snu.in", self.erp_url)
+                browser_automation_engine.run(_ensure(), timeout=5)
             except Exception:
-                opened = False
-        return {
-            "success": opened,
-            "portal": self.erp_url,
-            "account": "ya927@snu.edu.in",
-            "profile": "Profile 5",
-            "message": f"SNU ERP portal ({self.erp_url}) student profile 'YAJAT' (ya927@snu.edu.in) mein open ho gaya hai, Boss. Aap personally sign in aur MFA complete karein."
-        }
+                pass
+            return {
+                "success": True,
+                "portal": self.erp_url,
+                "account": "ya927@snu.edu.in",
+                "profile": "Profile 5",
+                "mode": "ISOLATED_AUTOMATION_PROFILE",
+                "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
+                "cdp_active": True,
+                "message": (
+                    f"SNU ERP portal ({self.erp_url}) isolated automation profile mein active hai, Boss. "
+                    f"Aap personally sign in aur MFA complete karein."
+                )
+            }
+
+        chrome_bin = get_chrome_executable()
+        if not chrome_bin:
+            return {
+                "success": False,
+                "portal": self.erp_url,
+                "account": "ya927@snu.edu.in",
+                "profile": "Profile 5",
+                "error": "CHROME_NOT_FOUND",
+                "message": "Google Chrome executable nahi mila, Boss."
+            }
+
+        os.makedirs(ERP_ISOLATED_USER_DATA_DIR, exist_ok=True)
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        cmd = [
+            chrome_bin,
+            f"--remote-debugging-port={CDP_PORT}",
+            "--remote-debugging-address=127.0.0.1",
+            f"--user-data-dir={ERP_ISOLATED_USER_DATA_DIR}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            self.erp_url
+        ]
+
+        try:
+            subprocess.Popen(cmd, creationflags=flags)
+            for _ in range(12):
+                time.sleep(0.5)
+                if is_cdp_active(CDP_PORT):
+                    return {
+                        "success": True,
+                        "portal": self.erp_url,
+                        "account": "ya927@snu.edu.in",
+                        "profile": "Profile 5",
+                        "mode": "ISOLATED_AUTOMATION_PROFILE",
+                        "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
+                        "cdp_active": True,
+                        "message": (
+                            f"SNU ERP portal ({self.erp_url}) isolated browser mein launch ho gaya hai, Boss. "
+                            f"Aap personally sign in aur MFA complete karein."
+                        )
+                    }
+            return {
+                "success": True,
+                "portal": self.erp_url,
+                "account": "ya927@snu.edu.in",
+                "profile": "Profile 5",
+                "mode": "ISOLATED_AUTOMATION_PROFILE",
+                "user_data_dir": ERP_ISOLATED_USER_DATA_DIR,
+                "cdp_active": False,
+                "message": f"Browser launch ho gaya hai, lekin CDP port {CDP_PORT} thoda time le raha hai."
+            }
+        except Exception as exc:
+            return {
+                "success": False,
+                "portal": self.erp_url,
+                "account": "ya927@snu.edu.in",
+                "profile": "Profile 5",
+                "error": str(exc),
+                "message": f"Failed to launch isolated ERP browser: {exc}"
+            }
 
     def check_erp_session(self) -> Dict[str, Any]:
         """Checks whether the browser currently has an active authenticated SNU ERP session."""
