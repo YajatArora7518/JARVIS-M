@@ -1,13 +1,13 @@
-# Graph Report - JARVIS MAIN  (2026-11-20)
+# Graph Report - JARVIS MAIN  (2026-11-21)
 
 ## Corpus Check
-- 687 files · ~3,490,209 words
+- 691 files · ~3,522,566 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 3, .glb 2, .bat 2)
 
 ## Summary
-- 7328 nodes · 16133 edges · 414 communities (334 shown, 80 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 814 edges (avg confidence: 0.91)
+- 7458 nodes · 16425 edges · 405 communities (325 shown, 80 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 827 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
@@ -16,34 +16,34 @@
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- chrome_profile.py
+- permissions.py
 - Phase 1 failure remediation register
-- time
+- test_phase8_production_hardening.py
 - test_conversation_upgrade.py
 - is_ollama_available
 - typing
 - computer_settings.py
 - Static dependency/call inspection
 - Per-file source evidence
-- task_planner.py
+- TaskPlanner
 - sports_intelligence.py
 - main.py
 - JarvisLive
 - classify_intent
 - file_processor.py
 - file_controller
-- live_stream_action
-- web_search.py
+- test_phase6_live_stream.py
+- TestWebSearchSystem
 - initialize_all_tools
 - test_model_3d.py
 - web_search
 - test_phase1_registry.py
-- json
+- college_mode
 - test_voice_chat_parity.py
 - TestUniversalDesktopControl
 - UniversalTTSEngine
 - run_tests.py
-- 2. Milestone Tracking Matrix (52 Verified Milestones)
+- youtube_video
 - Tool
 - open_url_in_yajat_chrome
 - MainWindow
@@ -53,38 +53,38 @@
 - test_study_media_contacts.py
 - whatsapp_desktop_visual.py
 - desktop_action
-- search_preferences.py
-- executor.py
+- web_search.py
+- whatsapp
 - Any
 - SmartContextRetriever
-- 📚 Public Methods
+- ⚡ JARVIS Production Quickstart
 - RiskLevel
 - TestAndroidWhatsAppAndSystemFixes
 - computer_control.py
 - CollegeError
 - youtube_intelligence.py
-- QWebEngineView
+- .__init__
 - AdaptiveIntelligenceEngine
 - 🤖 JARVIS AI — Autonomous Personal Assistant & Desktop Command Center
-- test_phase6_live_stream.py
+- LiveEventPipeline
 - LiveStreamMonitor
-- web_search_tool
-- test_universal_desktop_control.py
+- test_phase5_youtube_multimodal.py
+- execute_system_telemetry
 - whatsapp_automation.py
 - JARVIS3DCore
-- JarvisError
+- client.py
 - TestContextualAdaptiveIntelligence
 - HudCanvas
 - TestRuntimeRoutingFixes
-- web_search_providers.py
+- web_search_structured
 - ReminderScheduler
 - register_tools.py
 - visual_agent
 - get_chrome_executable
 - PersonalProfile
-- code_helper.py
-- CollegeIntelligence
 - game_updater.py
+- CollegeIntelligence
+- TestWebAutomationEngine
 - test_assistant_controls.py
 - TestWindowsWhatsAppDesktop
 - TestPredictiveAdaptiveIntelligence3
@@ -96,7 +96,7 @@
 - TaskQueue
 - _BrowserThread
 - live_stream_intelligence.py
-- WorkflowEngine
+- 2. Milestone Tracking Matrix (63 Verified Milestones)
 - LocalAIProvider
 - OllamaHealthManager
 - MicrophoneStateMachine
@@ -104,39 +104,39 @@
 - resolve_contact_ambiguity
 - MultiTierAIEngine
 - youtube_video.py
-- screen_processor.py
+- get_api_key
 - test_assistant_repair.py
 - NotesManager
 - test_optimization_repairs.py
 - TestRealAwareness
 - social_chat
-- test_voice_call_recovery.py
+- asyncio
 - test_phase7_voice_live.py
 - execute_social_chat
-- ConversationState
+- WakeWordDetector
 - test_whatsapp_phase1a.py
 - windows_whatsapp_desktop_executor.py
 - ProactiveDecisionEngine
 - UnifiedTaskManager
-- TestWebFirstMasterArchitecture
+- TestUserAddressingSafetyAndInvariance
 - TestJarvisBaselineRegression
 - DropOldestAudioQueue
 - test_camera_access.py
-- TestUniversalAppLauncher
+- sample_video_keyframes
 - CollegeDialog
 - process_user_command
-- ToolRegistry
+- ToolResult
 - run_real_world_acceptance_suite.py
 - test_live_search_recovery.py
 - J.A.R.V.I.S — Phase 5: Performance, Responsiveness & Natural UX Optimization Report
-- ToolResult
-- client.py
+- 🤖 JARVIS AI — Comprehensive Project Documentation
+- server.py
 - Any
 - ApplicationLaunchExecutor
-- ScheduleQueryEngine
-- 1. Registered Tools Inventory (73 Tools)
-- contact_directory.py
-- get_ollama_provider
+- load_college_config
+- 1.5 System, Desktop & Window Control (14 Tools)
+- college_intelligence.py
+- screen_processor.py
 - test_extended_browser_controls.py
 - provider_failure
 - JarvisUI
@@ -148,9 +148,9 @@
 - SelfDiagnostics
 - RuntimeSupervisor
 - SleepWakeMonitor
-- profile_latency_detailed.py
+- 📚 Public Methods
 - phase1_test_runner.py
-- ._save_timetable
+- format_search_results_with_sources
 - parse_whatsapp_command
 - .__init__
 - TestPhase8ProductionHardening
@@ -158,25 +158,25 @@
 - youtube_browser.py
 - desktop.py
 - VisualAgent
-- browser_intelligence
+- browser_intelligence.py
 - ApplicationDescriptor
-- DailyPlanner
+- 2. Test Execution Tables (Sections A through J)
 - MacroManager
 - Stage 3 Search Intelligence Report
 - TestHolographicInfoHUDAsset
-- resolve_app
-- web_search_structured
+- command_pipeline.py
+- TestAppFirstAndWhatsAppRouting
 - .execute_send_message
 - test_reference_upgrade.py
 - browser_control
-- AndroidDeviceManager
+- .route_cross_device_action
 - JARVIS WhatsApp Desktop Live Validation & Production Hardening — Final Report
 - install
 - test_companion_banter.py
 - create_fastapi_app
-- J.A.R.V.I.S — System Architecture & Topology
+- 2. Component Breakdown & Responsibilities
 - HoloBridge
-- unittest_mock
+- test_web_first_master.py
 - CameraAwarenessProvider
 - package.json
 - 2. Subsystem-by-Subsystem Audit Results
@@ -196,17 +196,17 @@
 - JARVIS Stage 4 Final Report
 - verify
 - config_manager.py
-- college_intelligence.py
+- detect_chat_highlights
 - test_runtime_glitches.py
 - ProactiveEventBus
-- test_universal_social_automation.py
+- send_universal_message
 - JARVIS full acceptance follow-up — 2026-10-01
 - Stage Breakdown & Specifications
 - SocialPlatformProvider
 - OpenRouterClient
 - TestAdaptiveIntelligence
 - sys
-- web_research.py
+- detect_live_stream
 - UniversalServiceRegistry
 - ProviderStatus
 - ImportantContactWatcher
@@ -218,12 +218,12 @@
 - ScreenAwarenessProvider
 - TestSecurityConfirmation
 - SubsystemTelemetry
-- browser_intelligence.py
+- process_live_speech_segment
 - JARVIS real acceptance and repairs — 7 October 2026
 - Comprehensive Verification, Hardening & Final Execution Report
 - Stage 4.10 CDP Recovery Report
 - child
-- open_app
+- Runtime repair and optimization — 6 October 2026
 - PrivacyModeManager
 - 2. Bottlenecks Discovered, Root Causes & Applied Optimizations
 - Features
@@ -236,7 +236,7 @@
 - TestHolographicUIAssets
 - tests/conftest.py
 - NotificationAggregator
-- AmbientOrchestrator
+- DiscordProvider
 - PermissionManager
 - Central Holographic Globe Real Runtime Verification Report
 - JARVIS assistant repair — 30 September 2026
@@ -247,7 +247,7 @@
 - JARVIS optimization and bug repair — 2026-10-07
 - JARVIS contacts, study attachments and verified video search
 - cURL Examples for JARVIS REST API
-- QWebEnginePage
+- 1. System Inventory & Baseline State
 - Phase 0.2 audit closure — 2026-11-17
 - Phase 0 audit — 2026-11-17
 - J.A.R.V.I.S — Phase 3 Final Verification & Soak Telemetry Report
@@ -255,7 +255,7 @@
 - TestGoogleChromeSession
 - TestFeatureFlag
 - TestOriginalAPIContractPreserved
-- MockHUD
+- .test_13_hud_progress_telemetry
 - child
 - setup_desktop_shortcut
 - ContextEngine
@@ -266,16 +266,16 @@
 - Internet answer reliability — 7 October 2026
 - GEMINI.md
 - Phase 1B acceptance and roadmap handoff
-- test_phase2_real_app_control.py
+- .observe_interaction
 - Stage 4 Test Results
 - atomic_write_json
 - TestUltimateAwareness
 - _SysMetrics
 - ProactiveMonitor
 - Browser Compatibility Report
-- cli.py
+- _check_youtube_live_status
 - ConversationState
-- is_app_installed
+- fetch_twitch_stream_status
 - JARVIS System Baseline
 - Daily companion update — 2026-10-06
 - Live internet search and voice recovery — 6 October 2026
@@ -290,7 +290,7 @@
 - TestJSAPIContractPreservation
 - TestPyQtUIBridgeIntegration
 - YouTube Stage 5.1 Final Gap Closure
-- win32_find_whatsapp_hwnd
+- poll_youtube_live_chat
 - Chrome Session Manager Report
 - College Intelligence — approved scope
 - .get_full_report
@@ -299,7 +299,7 @@
 - audit_forensic_all.py
 - JARVIS Master Project Status
 - Feature parity
-- MobilePCGateway
+- ._speak_generated
 - stream_live_mic
 - Capture
 - Stage 6.1.1 Cricket Source Report
@@ -324,7 +324,7 @@
 - YouTube Video Analysis Report
 - JARVIS Brightness Control Report
 - JARVIS Command Execution Test Report
-- _call_tool
+- flight_finder.py
 - Page Extraction Report
 - Phase 0.2 execution matrix
 - Phase 0 architecture map — 2026-11-17
@@ -349,11 +349,11 @@
 - MockUI
 - build_rolling_timeline
 - YouTube Timestamp Verification
-- JARVIS Stage 4.0 Baseline
+- set_pending_important_message
 - Browser Security Report
 - Edge Compatibility Report
 - TestRealVoicePipeline
-- verify_reference_ui.py
+- ._capture_analysis_frame
 - Stage 6.1.2 FFWS Corroboration
 - Stage 6.1.3 FFWS Corroboration
 - Stage 7.1.1 Gemini Live Report
@@ -373,7 +373,6 @@
 - .start_background_monitor
 - JARVIS_USE_GUIDE.md
 - JARVIS_DIRECT_ACTION_AUDIT.md
-- TestProactiveAssistant
 - JARVIS_STAGE_ROADMAP.md
 - PHASE02_PERSONAL_AI_ARCHITECTURE.md
 - PHASE1_BROWSER_SEARCH_FIX_REPORT.md
@@ -393,38 +392,30 @@
 - STAGE7_1_2_VOICE_COMMAND_ROUTING_REPORT.md
 - TABLE_EXTRACTION_REPORT.md
 - HandTrackerWorker
-- AudioLatencyTracker
 - jarvis-api
 - .barge_in_stop
 - conftest.py
-- PersonalWorkflowGraph
 - Contributing to JARVIS AI
-- WhatsAppAwarenessProvider
-- JARVIS 3D Studio — 7 October 2026
+- .process_incoming_message
 - test_model_3d_viewer.py
 - MockUI
-- test_real_acceptance_repairs.py
-- .discover
-- 2. Component Breakdown & Responsibilities
+- module
+- run_script
 - J.A.R.V.I.S — Master Engineering Roadmap (Phases 0 — 13)
-- test_app_launch
 - test_natural_reply_voice.py
 - runner
 - EmailAwarenessProvider
 - bounded_call
 - _get_default_browser_id
 - .shutdown_all
-- .stop
-- ._listen_audio
-- test_find_text_accepts_document_title
+- JARVIS Web Search — Stage 2 / 2.1 Closure Report
 - ._run_fallback_server
-- DummyUI
+- test_real_gemini_open_app.py
 - reproduce_open_crash.py
 - .test_mainwindow_instantiation_and_event_loop
 - Web Search Provider Status — Stage 2.1
 - _RootShim
 - Result
-- test_standalone_wake_keeps_following_commands_addressed
 - _find_browser_executable
 
 ## God Nodes (most connected - your core abstractions)
@@ -436,53 +427,53 @@
 6. `MainWindow` - 84 edges
 7. `Static dependency/call inspection` - 83 edges
 8. `Per-file source evidence` - 83 edges
-9. `get_chrome_executable()` - 55 edges
-10. `is_ollama_available()` - 54 edges
+9. `2. Milestone Tracking Matrix (63 Verified Milestones)` - 62 edges
+10. `get_chrome_executable()` - 55 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Scope and outcome` --references--> `browser_control()`  [INFERRED]
   STAGE4_FINAL_REPORT.md → actions/browser_control.py
 - `CDP health` --references--> `browser_intelligence()`  [INFERRED]
   STAGE4_10_CDP_RECOVERY_REPORT.md → actions/browser_intelligence.py
-- `IMPLEMENTATION` --references--> `model_3d()`  [INFERRED]
-  docs/JARVIS_3D_STUDIO_2026-10-07.md → actions/model_3d.py
-- `Existing capabilities` --references--> `web_search()`  [INFERRED]
-  BROWSER_STAGE4_BASELINE.md → actions/web_search.py
-- `Diagnosis` --references--> `execute_visual()`  [INFERRED]
-  WHATSAPP_PHASE1A_REPORT.md → actions/whatsapp_desktop_visual.py
+- `2. Milestone Tracking Matrix (63 Verified Milestones)` --references--> `close_tab()`  [INFERRED]
+  JARVIS_MASTER_ROADMAP.md → actions/computer_settings.py
+- `Final running build evidence` --references--> `open_app()`  [INFERRED]
+  docs/JARVIS_GLITCH_REPAIR_2026-10-06.md → actions/open_app.py
+- `Verification` --references--> `web_search()`  [INFERRED]
+  WEB_SEARCH_STAGE2_REPORT.md → actions/web_search.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (414 total, 80 thin omitted)
+## Communities (405 total, 80 thin omitted)
 
-### Community 0 - "chrome_profile.py"
-Cohesion: 0.10
-Nodes (42): is_chrome_running(), Checks if chrome.exe is currently running on Windows., Ambient Orchestrator for JARVIS Awareness & Proactive AI Companion. Runs non-…, CalendarAwarenessProvider, Read-only Calendar integration via ICS URL feed or College schedule engine., Calendar Read-Only Awareness Provider. Analyzes today's events, upcoming…, Camera Awareness Provider for J.A.R.V.I.S. Low-frequency local frame sampling,…, Email Read-Only Awareness Provider. Analyzes unread messages via IMAP SSL if… (+34 more)
+### Community 0 - "permissions.py"
+Cohesion: 0.11
+Nodes (39): Ambient Orchestrator for JARVIS Awareness & Proactive AI Companion. Runs non-…, CalendarAwarenessProvider, Read-only Calendar integration via ICS URL feed or College schedule engine., Calendar Read-Only Awareness Provider. Analyzes today's events, upcoming…, Camera Awareness Provider for J.A.R.V.I.S. Low-frequency local frame sampling,…, Email Read-Only Awareness Provider. Analyzes unread messages via IMAP SSL if…, InstagramAwarenessProvider, Read-only official/authenticated Instagram provider. (+31 more)
 
 ### Community 1 - "Phase 1 failure remediation register"
 Cohesion: 0.01
 Nodes (358): Phase 1 failure remediation register, tests/regression/test_baseline_regression.py::TestJarvisBaselineRegression::test_04_chrome_yajat_profile_discovery, tests/regression/test_baseline_regression.py::TestJarvisBaselineRegression::test_07_college_mode_engine, tests/test_addressing.py::TestUserAddressingSafetyAndInvariance::test_intent_routing_invariance, tests/test_addressing.py::TestUserAddressingSafetyAndInvariance::test_open_app_response_addressing, tests/test_addressing.py::TestUserAddressingSafetyAndInvariance::test_whatsapp_response_addressing, tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_01_ollama_primary_routing_no_cloud_404, tests/test_android_whatsapp_and_system_fixes.py::TestAndroidWhatsAppAndSystemFixes::test_06_power_command_confirmation_flow (+350 more)
 
-### Community 2 - "time"
-Cohesion: 0.10
-Nodes (28): Primary reminder tool interface: schedules, lists, or cancels reminders with…, Sets a timed reminder using Windows Task Scheduler. parameters: - date (str)…, reminder(), _schedule_reminder(), Execution Receipts Ledger, Concurrency Mutex & Idempotency Controller for…, get_reminder_scheduler(), Durable Persistent Reminder Scheduler & Background Job Engine for J.A.R.V.I.S.…, ReminderStatus (+20 more)
+### Community 2 - "test_phase8_production_hardening.py"
+Cohesion: 0.24
+Nodes (12): Primary reminder tool interface: schedules, lists, or cancels reminders with…, Sets a timed reminder using Windows Task Scheduler. parameters: - date (str)…, reminder(), _schedule_reminder(), parse_reminder_query(), Any, datetime, Parse common English and Hinglish reminder times without an AI request.… (+4 more)
 
 ### Community 3 - "test_conversation_upgrade.py"
-Cohesion: 0.20
-Nodes (14): execute_sequence(), Bounded explicit sequences through the existing verified command pipeline., Resume only remaining commands; previously verified steps are never replayed., run_sequence_steps(), split_sequence(), natural_action_reply(), Change only presentation of an exact verified app result, never payloads., parametrize (+6 more)
+Cohesion: 0.11
+Nodes (19): execute_sequence(), Bounded explicit sequences through the existing verified command pipeline., Resume only remaining commands; previously verified steps are never replayed., run_sequence_steps(), split_sequence(), natural_action_reply(), Change only presentation of an exact verified app result, never payloads., ConversationState (+11 more)
 
 ### Community 4 - "is_ollama_available"
-Cohesion: 0.05
-Nodes (65): Safely redacts sensitive credentials for logging and UI displays., redact_secret(), BaseModel, concurrent_futures, Internal prewarm worker sending a lightweight ping with keep_alive to Ollama., ExecutionResult, FinalResponse, IntentResult (+57 more)
+Cohesion: 0.04
+Nodes (82): Safely redacts sensitive credentials for logging and UI displays., redact_secret(), BaseModel, Internal prewarm worker sending a lightweight ping with keep_alive to Ollama., ExecutionResult, FinalResponse, IntentResult, PlanStep (+74 more)
 
 ### Community 5 - "typing"
-Cohesion: 0.06
-Nodes (34): ActionResult, Discord controls verified against the actual signed-in browser UI., agent/emotional_context.py Lightweight Conversational Context Detector for…, agent/macros.py Reusable Macro System for J.A.R.V.I.S. Provides pre-built and…, agent/workflow_engine.py Reusable Workflow Engine for J.A.R.V.I.S. Extends the…, contextvars, Bounded waiting with explicit cooperative cancellation; never kills a thread., Parse common English and Hinglish reminder times without an AI request.… (+26 more)
+Cohesion: 0.04
+Nodes (54): Public helper function for sending installed Android WhatsApp messages., send_installed_android_whatsapp_message(), ActionResult, ImportanceFilter, Classifies incoming notifications into HIGH, MEDIUM, or LOW priority.…, Sends SMS via Android ADB bridge or Windows Phone Link., send_sms_message(), execute_elevated_command() (+46 more)
 
 ### Community 6 - "computer_settings.py"
 Cohesion: 0.04
-Nodes (12): _get_base_dir(), _get_macos_wifi_interface(), paste(), Path, refresh_page(), reload_page_n(), restart_computer(), _run_power_action() (+4 more)
+Nodes (10): close_tab(), _get_base_dir(), _get_macos_wifi_interface(), paste(), Path, refresh_page(), reload_page_n(), toggle_wifi() (+2 more)
 
 ### Community 7 - "Static dependency/call inspection"
 Cohesion: 0.02
@@ -492,9 +483,9 @@ Nodes (83): Static dependency/call inspection, tests/regression/test_baseline_re
 Cohesion: 0.02
 Nodes (83): Per-file source evidence, tests/regression/test_baseline_regression.py, tests/test_adaptive_intelligence.py, tests/test_addressing.py, tests/test_android_whatsapp_and_system_fixes.py, tests/test_app_first_whatsapp_routing.py, tests/test_app_registry.py, tests/test_assistant_api_controls.py (+75 more)
 
-### Community 9 - "task_planner.py"
-Cohesion: 0.06
-Nodes (42): ActionType, ExecutionPlan, PlanStep, Any, Enum, str, Evaluates step risk authoritatively through SecurityManager. Planner cannot…, Converts natural language user instructions into a structured ExecutionPlan.… (+34 more)
+### Community 9 - "TaskPlanner"
+Cohesion: 0.08
+Nodes (25): ActionType, ExecutionPlan, PlanStep, Any, Enum, str, Evaluates step risk authoritatively through SecurityManager. Planner cannot…, Converts natural language user instructions into a structured ExecutionPlan.… (+17 more)
 
 ### Community 10 - "sports_intelligence.py"
 Cohesion: 0.09
@@ -502,91 +493,91 @@ Nodes (59): build_sports_queries(), _candidate_score_evidence(), classify_sports
 
 ### Community 11 - "main.py"
 Cohesion: 0.06
-Nodes (58): Executes a REAL live network search test for OpenAI official website., run_web_search_live_test(), generate_startup_greeting(), Generates a natural, dynamic, non-robotic startup greeting for Boss/Sir. Blends…, handle_memory_command(), Explicit inspect/save/forget commands over the existing personal memory store., Verifies that a file exists on disk and meets minimum byte requirements., verify_file_exists() (+50 more)
+Nodes (56): Runs structural diagnostic check., Executes a REAL live network search test for OpenAI official website., run_web_search_diagnostic(), run_web_search_live_test(), Enum, TaskPriority, TaskStatus, generate_startup_greeting() (+48 more)
 
 ### Community 12 - "JarvisLive"
-Cohesion: 0.09
-Nodes (21): is_pending_power_confirmation(), _power_confirmation_kind(), banter_command_mode(), Exact commands only; quoted drafts/messages must never toggle preferences., normalize_command_prefix(), Remove leading conversational words while preserving the message body., conversation_control(), Explicit conversation controls; never infer pausing from ordinary sentences. (+13 more)
+Cohesion: 0.08
+Nodes (24): set_ui_instance(), get_daily_planner(), is_pending_power_confirmation(), _power_confirmation_kind(), banter_command_mode(), Exact commands only; quoted drafts/messages must never toggle preferences., normalize_command_prefix(), Remove leading conversational words while preserving the message body. (+16 more)
 
 ### Community 13 - "classify_intent"
 Cohesion: 0.07
-Nodes (23): parse_assignment(), Return an explicitly named local task and assignee, without contacting them., classify_intent(), Any, Classifies user instruction according to App-First Priority Hierarchy: 1.…, run_final_integration_audit(), run_automated_voice_inspection(), run_tool_decision_layer_tests() (+15 more)
+Nodes (21): classify_intent(), Any, Classifies user instruction according to App-First Priority Hierarchy: 1.…, run_final_integration_audit(), run_automated_voice_inspection(), run_tool_decision_layer_tests(), verify(), fixture_commands_only() (+13 more)
 
 ### Community 14 - "file_processor.py"
 Cohesion: 0.09
 Nodes (42): _call_gemini(), _detect_type(), file_processor(), _file_size_str(), _get_api_key(), _output_path(), _process_archive(), _process_audio() (+34 more)
 
 ### Community 15 - "file_controller"
-Cohesion: 0.06
-Nodes (60): _allowed_roots(), copy_file(), create_file(), create_folder(), delete_file(), file_controller(), _full_path(), find_files() (+52 more)
+Cohesion: 0.10
+Nodes (42): _allowed_roots(), copy_file(), create_file(), create_folder(), delete_file(), file_controller(), _full_path(), find_files() (+34 more)
 
-### Community 16 - "live_stream_action"
-Cohesion: 0.09
-Nodes (16): analyze_chat_window(), detect_chat_highlights(), detect_stream_highlights(), live_stream_action(), process_live_speech_segment(), Creates a rolling summary from recent speech segments., Main entry point for all live stream intelligence actions. Called from…, Analyzes a window of live chat messages for topics, questions, and spam. (+8 more)
-
-### Community 17 - "web_search.py"
+### Community 16 - "test_phase6_live_stream.py"
 Cohesion: 0.11
-Nodes (21): detect_web_search_intent(), get_search_provider_health(), _normalize_search_results(), _provider_is_open(), _provider_search(), _rank_search_results(), Return credential-safe process-local provider health diagnostics., Contain provider failures so another configured source can be tried. (+13 more)
+Nodes (15): cleanup_live_frames(), detect_stream_highlights(), fetch_youtube_live_metadata(), live_stream_action(), Removes old live stream frame captures from temp directory., Main entry point for all live stream intelligence actions. Called from…, Fetches comprehensive YouTube live stream metadata including chat ID., Detects highlights using chat spikes, visual changes, and announcements. (+7 more)
+
+### Community 17 - "TestWebSearchSystem"
+Cohesion: 0.11
+Nodes (4): detect_web_search_intent(), Detects if user prompt strongly requests web/internet search. Returns:…, patch, TestWebSearchSystem
 
 ### Community 18 - "initialize_all_tools"
-Cohesion: 0.06
-Nodes (19): Public tool handler for reading notifications., read_aggregated_notifications(), discover_communication_services(), Public tool helper returning user-friendly summary of available services., Any, Reads SMS messages from Android bridge., Reads call log history from Android ADB bridge or notification engine., read_call_log() (+11 more)
+Cohesion: 0.08
+Nodes (15): Public tool handler for reading notifications., read_aggregated_notifications(), discover_communication_services(), Public tool helper returning user-friendly summary of available services., Any, Reads SMS messages from Android bridge., Reads call log history from Android ADB bridge or notification engine., read_call_log() (+7 more)
 
 ### Community 19 - "test_model_3d.py"
-Cohesion: 0.15
-Nodes (20): glb(), fixture, parametrize, Real container/server checks; no paid generation, browser launch or private…, request(), studio(), test_bad_saved_metadata_does_not_break_studio(), test_both_input_paths_dispatch_same_tool() (+12 more)
+Cohesion: 0.16
+Nodes (19): glb(), fixture, parametrize, Real container/server checks; no paid generation, browser launch or private…, request(), studio(), test_bad_saved_metadata_does_not_break_studio(), test_both_input_paths_dispatch_same_tool() (+11 more)
 
 ### Community 20 - "web_search"
 Cohesion: 0.04
-Nodes (48): Central Web Search Tool handler registered in JARVIS ToolRegistry. Accepts…, web_search(), Browser Search Stage 2.2 Report, Engines and browser support, Files inspected and modified, Modified implementation files, Outcome, Persistence and recovery (+40 more)
+Nodes (52): Central Web Search Tool handler registered in JARVIS ToolRegistry. Accepts…, web_search(), Browser Search Stage 2.2 Report, Engines and browser support, Files inspected and modified, Modified implementation files, Outcome, Persistence and recovery (+44 more)
 
 ### Community 21 - "test_phase1_registry.py"
 Cohesion: 0.10
 Nodes (15): _lazy_tool(), _proxy(), Any, Returns a lazy proxy callable that imports the target module only upon first…, invoke_tool(), Bind a tool's arguments before invoking it, so failures never replay actions., invoke(), importlib (+7 more)
 
-### Community 22 - "json"
-Cohesion: 0.06
-Nodes (39): college_mode(), get_base_dir(), load_college_config(), Any, Path, Loads college timetable and assignments config from JSON., Saves updated college configuration to disk., Main tool handler for College Mode capabilities. Actions: - 'enable' /… (+31 more)
+### Community 22 - "college_mode"
+Cohesion: 0.04
+Nodes (42): command_action(), college_mode(), extract_text_from_document(), get_base_dir(), datetime, Path, Registers durable academic reminder via Phase 8 ReminderScheduler., Main tool handler for College Mode capabilities in the 73-tool registry.… (+34 more)
 
 ### Community 23 - "test_voice_chat_parity.py"
-Cohesion: 0.07
-Nodes (42): parse_social_command(), _collect_send_details(), Only a recent, verified exact contact may authorize pronoun resolution., Resolve only the leading recipient reference, never message contents., Collect missing send slots from current user replies, never old AI memory., _remember_social_target(), _resolve_social_follow_up(), test_prefixed_followup_uses_only_recent_verified_contact() (+34 more)
+Cohesion: 0.06
+Nodes (44): parse_social_command(), _collect_send_details(), Only a recent, verified exact contact may authorize pronoun resolution., Resolve only the leading recipient reference, never message contents., Collect missing send slots from current user replies, never old AI memory., _remember_social_target(), _resolve_social_follow_up(), test_prefixed_followup_uses_only_recent_verified_contact() (+36 more)
 
 ### Community 24 - "TestUniversalDesktopControl"
 Cohesion: 0.07
-Nodes (16): get_jarvis_mic_enabled(), get_mic_states(), handle_mic_command(), Any, Registers global UI instance for mic state synchronization., Returns current status of microphone scopes., Returns authoritative state of JARVIS voice input microphone., Authoritative state modifier for JARVIS microphone. Updates internal state… (+8 more)
+Nodes (14): get_jarvis_mic_enabled(), handle_mic_command(), Any, Registers global UI instance for mic state synchronization., Returns authoritative state of JARVIS voice input microphone., Authoritative state modifier for JARVIS microphone. Updates internal state…, Parses and executes scoped microphone instructions. Scopes: 1. 'jarvis' ->…, set_jarvis_mic_enabled() (+6 more)
 
 ### Community 25 - "UniversalTTSEngine"
-Cohesion: 0.20
-Nodes (6): Set callbacks for speaking state changes (e.g. UI updates)., Starts the dedicated background worker thread., Initializes Windows SAPI COM object in the worker thread., Actual sound playback, distinct from waiting for synthesis/network., Universal Speech Synthesis Engine. Works independently of Gemini Live, ensuring…, UniversalTTSEngine
+Cohesion: 0.14
+Nodes (9): Set callbacks for speaking state changes (e.g. UI updates)., Starts the dedicated background worker thread., Initializes Windows SAPI COM object in the worker thread., Queue text for speech output. - interrupt=True: Clears queue and stops any…, Immediate barge-in stop: Clears pending speech queue and stops active speech., Actual sound playback, distinct from waiting for synthesis/network., Clean shutdown of worker thread., Universal Speech Synthesis Engine. Works independently of Gemini Live, ensuring… (+1 more)
 
 ### Community 26 - "run_tests.py"
-Cohesion: 0.12
-Nodes (31): main(), run_all_tests(), test_api_tests(), test_application_control(), test_browser_agent(), test_cli(), test_communication_tools(), test_configuration() (+23 more)
+Cohesion: 0.09
+Nodes (43): Any, Verifies if an application process or window has ceased running., Verifies that a file exists on disk and meets minimum byte requirements., Verifies that a file has been deleted from disk., Verifies that a screenshot image was saved and is a valid non-empty file., Verifies browser navigation success., verify_browser_loaded(), verify_file_deleted() (+35 more)
 
-### Community 27 - "2. Milestone Tracking Matrix (52 Verified Milestones)"
-Cohesion: 0.05
-Nodes (55): close_tab(), poll_youtube_live_chat(), Polls YouTube Live Chat Messages API for new messages. Requires a YouTube Data…, youtube_browser(), answer_video_qa(), build_multimodal_timeline(), explain_video_code(), extract_frame_at_timestamp() (+47 more)
+### Community 27 - "youtube_video"
+Cohesion: 0.11
+Nodes (18): youtube_browser(), answer_video_qa(), build_multimodal_timeline(), extract_important_timestamps(), query_multimodal_timeline(), Extracts key moments and chapter timestamps with clickable links., Answers questions strictly grounded in the accessible video evidence., Synchronizes transcript segments, chapters, and visual frames into an… (+10 more)
 
 ### Community 28 - "Tool"
-Cohesion: 0.10
-Nodes (26): Encapsulates a callable JARVIS capability., Pre-compute call strategy from function signature at registration time., Tool, isolate_browser_search(), managers(), fixture, parametrize, Actual registry/workflow logic with synthetic external handlers only. (+18 more)
+Cohesion: 0.07
+Nodes (35): _search(), search_in_browser(), Central Tool Registry managing registration, validation, security checks, and…, Explicit alias — returns tool name strings., Encapsulates a callable JARVIS capability., Tool, ToolRegistry, test_browser_search_looks_past_irrelevant_early_results() (+27 more)
 
 ### Community 29 - "open_url_in_yajat_chrome"
-Cohesion: 0.06
-Nodes (34): open_url_in_yajat_chrome(), Sanitizes and validates URLs for browser execution. - Strips whitespace. -…, Centralized safe launcher for web/social URLs in Google Chrome's Yajat profile.…, sanitize_web_url(), _async_instagram_post(), instagram_create_post(), instagram_open(), Any (+26 more)
+Cohesion: 0.11
+Nodes (28): open_url_in_yajat_chrome(), Centralized safe launcher for web/social URLs in Google Chrome's Yajat profile.…, _async_instagram_post(), instagram_create_post(), instagram_open(), Any, Public entry point for Instagram post creation., Opens or brings Instagram Web to front in Yajat Chrome profile. (+20 more)
 
 ### Community 30 - "MainWindow"
 Cohesion: 0.08
-Nodes (10): QMainWindow, QWidget, test_camera_button_dispatches_without_pretending_hardware_success(), test_holographic_memory_stats_use_saved_data_without_legacy_labels(), test_voice_user_transcript_reaches_chat_without_overwriting_assistant_reply(), focus_window_by_hwnd(), MainWindow, Safely brings specified window to foreground. (+2 more)
+Nodes (11): QMainWindow, QWidget, test_camera_button_dispatches_without_pretending_hardware_success(), test_holographic_memory_stats_use_saved_data_without_legacy_labels(), test_voice_user_transcript_reaches_chat_without_overwriting_assistant_reply(), focus_window_by_hwnd(), MainWindow, Send the static tool list to HUD only once (tools don't change after boot). (+3 more)
 
 ### Community 31 - "test_source_grounding.py"
-Cohesion: 0.10
-Nodes (34): answer_from_pages(), Search success is not answer verification. No pages means no factual answer., fastapi_testclient, pytest, API acceptance with a fake assistant; no real laptop commands., parametrize, Failure injection only: no real microphone, messages, calls or desktop actions., test_completed_voice_command_survives_disconnect_without_reexecution() (+26 more)
+Cohesion: 0.08
+Nodes (47): _page_dates(), visit(), _prepare_search_query(), Translate colloquial lookup wording; never ask this step for an answer., _requires_fresh_sources(), pytest, parametrize, Failure injection only: no real microphone, messages, calls or desktop actions. (+39 more)
 
 ### Community 32 - "TestUniversalMasterControl"
-Cohesion: 0.07
-Nodes (8): Any, Intelligent routing priority: 1. EXPLICIT MODE: User explicitly said 'web' or…, resolve_app_or_web_target(), Sets a pending important message read-aloud confirmation prompt (thread-safe)., set_pending_important_message(), patch, 34 Unit Tests covering all Universal Master Production Upgrade Requirements., TestUniversalMasterControl
+Cohesion: 0.08
+Nodes (6): Any, Intelligent routing priority: 1. EXPLICIT MODE: User explicitly said 'web' or…, resolve_app_or_web_target(), patch, 34 Unit Tests covering all Universal Master Production Upgrade Requirements., TestUniversalMasterControl
 
 ### Community 33 - "test_extended_assistant_controls.py"
 Cohesion: 0.08
@@ -594,23 +585,23 @@ Nodes (32): _call_text(), _capture_call(), color_call_button(), execute_call_con
 
 ### Community 34 - "test_study_media_contacts.py"
 Cohesion: 0.06
-Nodes (20): _export_contacts(), attachment(), directory(), fixture, parametrize, No real sends, OAuth grants, browser launches or private file uploads., test_attachment_path_never_splits_into_commands(), test_bad_video_url_rejected() (+12 more)
+Nodes (19): _export_contacts(), attachment(), directory(), fixture, parametrize, No real sends, OAuth grants, browser launches or private file uploads., test_attachment_path_never_splits_into_commands(), test_bad_video_url_rejected() (+11 more)
 
 ### Community 35 - "whatsapp_desktop_visual.py"
 Cohesion: 0.20
 Nodes (10): exact_lines(), _execute_visual(), _focused_text_matches(), normalize(), _paste(), Offline, observed text controls for Store WhatsApp without a debug port., Verify the focused editable text exactly; OCR can misread its caret., Locate either a placeholder or an already populated search field. (+2 more)
 
 ### Community 36 - "desktop_action"
-Cohesion: 0.14
-Nodes (35): actions, execute_accessible_call(), browser_call_fallback(), run(), desktop_action(), run(), desktop_connection_ready(), execute_desktop_page() (+27 more)
+Cohesion: 0.10
+Nodes (44): actions, _buttons(), _collect_inventory(), execute_accessible_call(), _inventory(), collect(), _name(), Named native WhatsApp call controls using the installed UIA backend. Never uses… (+36 more)
 
-### Community 37 - "search_preferences.py"
-Cohesion: 0.13
-Nodes (31): Bounded public result fallback in the project's own controlled browser., _search(), search_in_browser(), build_search_url(), _default_config(), get_search_preferences(), Local, JARVIS-managed browser search preferences (never edits native profiles)., Apply a partial update and atomically persist it, preserving other browser… (+23 more)
+### Community 37 - "web_search.py"
+Cohesion: 0.08
+Nodes (48): Bounded public result fallback in the project's own controlled browser., build_search_url(), _default_config(), get_search_preferences(), Local, JARVIS-managed browser search preferences (never edits native profiles)., Apply a partial update and atomically persist it, preserving other browser…, _read(), reset_browser_to_global() (+40 more)
 
-### Community 38 - "executor.py"
-Cohesion: 0.13
-Nodes (25): analyze_error(), ErrorDecision, generate_fix(), _get_api_key(), get_base_dir(), Enum, Path, When decision is REPLAN and a fix suggestion exists, generates a replacement… (+17 more)
+### Community 38 - "whatsapp"
+Cohesion: 0.18
+Nodes (22): chrome_profile(), list_chrome_profiles(), Discovers available Chrome profiles in User Data., Opens or brings WhatsApp Web to front in Yajat Chrome profile., whatsapp_open(), Any, Resolves contact query safely., Dedicated WhatsApp Controller for JARVIS. Actions: 'open' | 'send_message' |… (+14 more)
 
 ### Community 39 - "Any"
 Cohesion: 0.08
@@ -620,53 +611,57 @@ Nodes (22): DiscordBotProvider, _get_api_keys(), InstagramMetaProvider, MetaOAut
 Cohesion: 0.08
 Nodes (21): ContextDomain, Any, Enum, Path, str, Formats retrieved domain-specific context into a clean, bounded prompt block.…, Project context: includes only project files, active app, code memory., College context: timetable, assignments, deadlines, relevant memory. (+13 more)
 
-### Community 41 - "📚 Public Methods"
-Cohesion: 0.06
-Nodes (30): 🏛️ JARVIS System Architecture, 1. Installation, 2. CLI Command Usage, 3. Python SDK Usage, 4. REST API Server Usage, 5. Master Verification Suite, ⚡ JARVIS Production Quickstart, 📚 JARVIS Developer Platform Documentation Index (+22 more)
+### Community 41 - "⚡ JARVIS Production Quickstart"
+Cohesion: 0.09
+Nodes (18): 🏛️ JARVIS System Architecture, 1. Installation, 2. CLI Command Usage, 3. Python SDK Usage, 4. REST API Server Usage, 5. Master Verification Suite, ⚡ JARVIS Production Quickstart, 📚 JARVIS Developer Platform Documentation Index (+10 more)
 
 ### Community 42 - "RiskLevel"
-Cohesion: 0.15
-Nodes (14): ToolExecutionState, ActionConfirmationNeeded, Any, Exception, Raised when a HIGH or CRITICAL risk operation requires explicit user…, SecurityManager enforces tool classification, parameter sanitization, and user…, Validates parameters and requests confirmation for HIGH/CRITICAL risk actions.…, RiskLevel (+6 more)
+Cohesion: 0.14
+Nodes (16): ToolExecutionState, ActionConfirmationNeeded, Any, Exception, Raised when a HIGH or CRITICAL risk operation requires explicit user…, SecurityManager enforces tool classification, parameter sanitization, and user…, Validates parameters and requests confirmation for HIGH/CRITICAL risk actions.…, RiskLevel (+8 more)
 
 ### Community 43 - "TestAndroidWhatsAppAndSystemFixes"
-Cohesion: 0.10
-Nodes (13): Any, Public helper function for sending installed Android WhatsApp messages., send_installed_android_whatsapp_message(), Verify execute_system_capability reports privilege requirement honestly when…, Verify or_client executes strictly via Ollama Local and never falls back to…, Verify WhatsApp message requests route strictly to AndroidWhatsAppExecutor with…, Verify duplicate send protection prevents repeated messaging to the same…, Verify assets/jarvis_holographic_ui.html contains top-level declarations and… (+5 more)
+Cohesion: 0.12
+Nodes (9): Verify execute_system_capability reports privilege requirement honestly when…, Verify or_client executes strictly via Ollama Local and never falls back to…, Verify WhatsApp message requests route strictly to AndroidWhatsAppExecutor with…, Verify duplicate send protection prevents repeated messaging to the same…, Verify assets/jarvis_holographic_ui.html contains top-level declarations and…, Verify SecurityConfirmationDialog in ui.py uses integer point size QFont., Verify device targeting resolves laptop/PC to Windows PC and mobile/phone to…, Verify web search cleanly uses DuckDuckGo when primary search APIs are… (+1 more)
 
 ### Community 44 - "computer_control.py"
-Cohesion: 0.14
-Nodes (30): _base_dir(), _clear_field(), _click(), _clipboard_get(), _clipboard_paste(), computer_control(), _drag(), _focus_window() (+22 more)
+Cohesion: 0.16
+Nodes (27): _base_dir(), _clear_field(), _click(), _clipboard_get(), _clipboard_paste(), computer_control(), _drag(), _get_os() (+19 more)
 
 ### Community 45 - "CollegeError"
-Cohesion: 0.15
-Nodes (11): CollegeCaller, dispatch_urgent_calls(), Optional Twilio transport; only a verified, explicitly owned destination., quiet_hours(), CollegeError, GoogleCollegeAccount, load_secret(), Exception (+3 more)
+Cohesion: 0.07
+Nodes (25): CollegeCaller, dispatch_urgent_calls(), Optional Twilio transport; only a verified, explicitly owned destination., quiet_hours(), CollegeError, GoogleCollegeAccount, load_secret(), Exception (+17 more)
 
 ### Community 46 - "youtube_intelligence.py"
+Cohesion: 0.11
+Nodes (29): Sanitizes untrusted webpage text, neutralizing potential prompt injection…, sanitize_web_content(), _clean(), _decode_json_string(), extract_description_chapters(), extract_native_chapters(), fetch_transcript(), fetch_video_metadata() (+21 more)
+
+### Community 47 - ".__init__"
 Cohesion: 0.08
-Nodes (36): _capture_text(), Reuse Windows offline OCR; temporary pixels are deleted after recognition., analyze_visual_frame(), _clean(), _decode_json_string(), extract_description_chapters(), extract_native_chapters(), fetch_transcript() (+28 more)
+Nodes (12): register_viewer_opener(), STAGE 1 — STABILIZE EXISTING JARVIS, QObject, _ConsoleCapturePage, _DummySettings, HoloCircularGauge, QWebEnginePage, QWebEngineView (+4 more)
 
 ### Community 48 - "AdaptiveIntelligenceEngine"
 Cohesion: 0.10
-Nodes (15): AdaptiveIntelligenceEngine, Learns parameter corrections for failed tool invocations to suggest auto-…, Processes voice control commands for Adaptive & Predictive Intelligence…, Handles voice queries regarding predictions, learned preferences & dataset…, Removes or disables insights matching a key substring., Clears predictive intent patterns., Clears all learned workflow sequence patterns without resetting user…, Resets entire adaptive learning dataset to clean initial template. (+7 more)
+Nodes (14): AdaptiveIntelligenceEngine, Learns parameter corrections for failed tool invocations to suggest auto-…, Processes voice control commands for Adaptive & Predictive Intelligence…, Handles voice queries regarding predictions, learned preferences & dataset…, Removes or disables insights matching a key substring., Clears predictive intent patterns., Clears all learned workflow sequence patterns without resetting user…, Resets entire adaptive learning dataset to clean initial template. (+6 more)
 
 ### Community 49 - "🤖 JARVIS AI — Autonomous Personal Assistant & Desktop Command Center"
 Cohesion: 0.06
 Nodes (31): 1. Launch Main Voice Assistant & 3D HUD, 2. Launch Safe Demo Mode, 3. Launch REST API Server, 🔌 API & Python SDK, ⚙️ Configuration, Example Real Voice / Text Commands, 🔵 Experimental / Optional, 🗺️ Future Roadmap (+23 more)
 
-### Community 50 - "test_phase6_live_stream.py"
-Cohesion: 0.08
-Nodes (18): cleanup_live_frames(), LiveEvent, LiveEventPipeline, LiveEventType, Removes old live stream frame captures from temp directory., Single event in the live stream pipeline., Bounded, deduplicated event pipeline for live stream monitoring., Adds event if not a duplicate. Returns True if added. (+10 more)
+### Community 50 - "LiveEventPipeline"
+Cohesion: 0.11
+Nodes (10): LiveEvent, LiveEventPipeline, Single event in the live stream pipeline., Bounded, deduplicated event pipeline for live stream monitoring., Adds event if not a duplicate. Returns True if added., Returns the most recent events., TestLiveEvent, TestLiveEventPipeline (+2 more)
 
 ### Community 51 - "LiveStreamMonitor"
 Cohesion: 0.10
 Nodes (10): LiveStreamMonitor, Manages active monitoring sessions with bounded resources. Usage is opt-in only…, Registers a new monitoring session., Stops monitoring a stream., Stops all monitoring sessions., Update session metadata (e.g., chat_page_token, counters)., Get a fresh monitor instance by resetting singleton., TestLiveStreamMonitor (+2 more)
 
-### Community 52 - "web_search_tool"
-Cohesion: 0.14
-Nodes (20): _page_dates(), visit(), _prepare_search_query(), Translate colloquial lookup wording; never ask this step for an answer., Registered handler preserves failure, freshness and evidence as structured data., _requires_fresh_sources(), web_search_tool(), test_global_provider_fallback_and_result_limit_preferences() (+12 more)
-
-### Community 53 - "test_universal_desktop_control.py"
+### Community 52 - "test_phase5_youtube_multimodal.py"
 Cohesion: 0.10
-Nodes (25): execute_system_telemetry(), get_active_windows_info(), get_audio_devices_info(), get_battery_info(), get_cpu_info(), get_disk_info(), get_gpu_info(), get_installed_apps_info() (+17 more)
+Nodes (21): explain_video_code(), generate_study_notes(), parse_timestamp_seconds(), parse_youtube_url(), Any, Extracts video ID, playlist ID, timestamp, and URL type from any legitimate…, Parses various timestamp representations into float seconds. Supports: 120,…, Generates structured revision notes with definitions, formulas, and self-… (+13 more)
+
+### Community 53 - "execute_system_telemetry"
+Cohesion: 0.07
+Nodes (27): execute_system_telemetry(), get_active_windows_info(), get_audio_devices_info(), get_battery_info(), get_cpu_info(), get_disk_info(), get_gpu_info(), get_installed_apps_info() (+19 more)
 
 ### Community 54 - "whatsapp_automation.py"
 Cohesion: 0.06
@@ -676,9 +671,9 @@ Nodes (51): _async_whatsapp_call_cdp(), _async_whatsapp_end_call(), _async_whats
 Cohesion: 0.12
 Nodes (4): Console Error Verification, JARVIS3DCore, Any, Wraps QWebEngineView to render Three.js 3D AI Core.
 
-### Community 56 - "JarvisError"
-Cohesion: 0.12
-Nodes (22): APIConnectionError, AuthenticationError, ConfigurationError, ExecutionError, JarvisError, Exception, Raised when API key or authentication verification fails., Raised when a requested tool is not registered in ToolRegistry. (+14 more)
+### Community 56 - "client.py"
+Cohesion: 0.11
+Nodes (27): APIConnectionError, AuthenticationError, ConfigurationError, ExecutionError, JarvisError, Exception, Raised when API key or authentication verification fails., Raised when a requested tool is not registered in ToolRegistry. (+19 more)
 
 ### Community 57 - "TestContextualAdaptiveIntelligence"
 Cohesion: 0.07
@@ -690,91 +685,87 @@ Nodes (4): QColor, HudCanvas, qcol(), WaveformVisualizer
 
 ### Community 59 - "TestRuntimeRoutingFixes"
 Cohesion: 0.06
-Nodes (16): Verify Settings direct launch resolves and completes without computer_control., Verify AST-based math evaluations return exact formatted numerical values., Verify computational queries classify as COMPUTATION., Verify command pipeline executes pure computation without GUI automation or…, Verify AST safe evaluator rejects arbitrary python statements, imports, and…, Verify screen observation commands map to SCREEN_ANALYSIS., Verify screen_process executes screenshot capture, vision reasoning, and…, Verify multi-turn screen conversation preserves context when user answers… (+8 more)
+Nodes (15): Verify Settings direct launch resolves and completes without computer_control., Verify AST-based math evaluations return exact formatted numerical values., Verify computational queries classify as COMPUTATION., Verify command pipeline executes pure computation without GUI automation or…, Verify AST safe evaluator rejects arbitrary python statements, imports, and…, Verify screen observation commands map to SCREEN_ANALYSIS., Verify screen_process executes screenshot capture, vision reasoning, and…, Verify exactly 73 tools remain registered in default_tool_registry. (+7 more)
 
-### Community 60 - "web_search_providers.py"
-Cohesion: 0.11
-Nodes (40): _failure(), _get_env_key(), Any, Response, Convert provider fields to safe scalar text, ignoring nested payloads., Verifies real connectivity to Google Custom Search API with a 1-result probe…, Discard clearly unrelated scraper responses (e.g. generic news for Python)., Google Custom Search JSON API. (+32 more)
+### Community 60 - "web_search_structured"
+Cohesion: 0.09
+Nodes (49): _failure(), _get_env_key(), init_search_providers(), Any, Response, Convert provider fields to safe scalar text, ignoring nested payloads., Verifies real connectivity to Google Custom Search API with a 1-result probe…, Initializes and logs availability of all web search providers. (+41 more)
 
 ### Community 61 - "ReminderScheduler"
 Cohesion: 0.08
 Nodes (16): get_current_time(), Any, datetime, Singleton Persistent Reminder Scheduler: Tracks reminders in…, Schedules and persists a new reminder with a durable identifier., Returns all reminders matching a status filter (or all if status is None)., Cancels a reminder by exact ID, matching message keyword, or cancels the latest…, Updates scheduled time and/or message for an existing pending reminder. (+8 more)
 
 ### Community 62 - "register_tools.py"
-Cohesion: 0.16
-Nodes (25): Any, Executes a .bat, .cmd, .ps1, .py, .js, .exe, or .msi file. Captures stdout,…, Dynamically detects installed interpreters without hardcoding assumptions., resolve_interpreter(), run_script(), get_service_status(), list_services(), _manage_service() (+17 more)
+Cohesion: 0.26
+Nodes (16): get_service_status(), list_services(), _manage_service(), Any, Lists Windows services using psutil or sc.exe., Gets detailed status of a specific Windows service., Internal helper to start/stop/restart a Windows service., restart_service() (+8 more)
 
 ### Community 63 - "visual_agent"
 Cohesion: 0.08
-Nodes (28): Standard tool entry point for the Visual Computer Agent., visual_agent(), get_macro_manager(), macro_executor(), Standard tool entry point for the Macro system., get_workflow_engine(), Standard tool entry point for the Workflow Engine., workflow_engine() (+20 more)
+Nodes (27): Standard tool entry point for the Visual Computer Agent., visual_agent(), get_macro_manager(), macro_executor(), Standard tool entry point for the Macro system., Standard tool entry point for the Workflow Engine in the 73-tool registry., workflow_engine(), 1.6 Vision, Camera & Screen Perception (5 Tools) (+19 more)
 
 ### Community 64 - "get_chrome_executable"
 Cohesion: 0.06
-Nodes (42): check_cdp_health(), ensure_cdp_chrome(), is_cdp_active(), _iter_frames(), _log_cdp(), Any, Performs comprehensive CDP & WhatsApp health check. Returns: CDP_READY |…, Return metadata for pages in an already-connected CDP session. (+34 more)
+Nodes (49): check_cdp_health(), ensure_cdp_chrome(), is_cdp_active(), _iter_frames(), _log_cdp(), Any, Performs comprehensive CDP & WhatsApp health check. Returns: CDP_READY |…, Return metadata for pages in an already-connected CDP session. (+41 more)
 
 ### Community 65 - "PersonalProfile"
 Cohesion: 0.09
 Nodes (16): personal_profile_tool(), PersonalProfile, ProfileField, Any, Get a profile field value., Get full field metadata., Return all profile fields as a simple dict., Human-readable profile summary. (+8 more)
 
-### Community 66 - "code_helper.py"
-Cohesion: 0.17
-Nodes (25): _build(), _clean_code(), code_helper(), _detect_intent(), _edit_action(), _explain_action(), _fix_code(), _GenAIModelWrapper (+17 more)
+### Community 66 - "game_updater.py"
+Cohesion: 0.07
+Nodes (63): _build(), _clean_code(), code_helper(), _detect_intent(), _edit_action(), _explain_action(), _fix_code(), _GenAIModelWrapper (+55 more)
 
 ### Community 67 - "CollegeIntelligence"
 Cohesion: 0.25
 Nodes (3): CollegeIntelligence, run(), validate_config()
 
-### Community 68 - "game_updater.py"
-Cohesion: 0.19
-Nodes (27): _cancel_scheduled_update(), _click_button(), _click_first_profile_by_screenshot(), _ensure_steam_running(), _find_best_drive(), _find_epic_path(), _find_steam_path(), game_updater() (+19 more)
+### Community 68 - "TestWebAutomationEngine"
+Cohesion: 0.11
+Nodes (6): Sanitizes and validates URLs for browser execution. - Strips whitespace. -…, sanitize_web_url(), patch, When CDP is unavailable, force_send opens WhatsApp Web but reports…, Without CDP, WhatsApp read honestly reports it cannot read messages., TestWebAutomationEngine
 
 ### Community 69 - "test_assistant_controls.py"
-Cohesion: 0.13
-Nodes (19): send_message(), make_call(), Executes phone call via Android ADB bridge or Windows Phone Link. Requires user…, parametrize, No real messages/calls: regression checks for actual action evidence., test_background_auth_never_opens_or_focuses_tabs(), test_call_state_is_not_fabricated(), test_due_soon_uses_real_deadline() (+11 more)
+Cohesion: 0.08
+Nodes (25): BrowserAutomationEngine, Reusable Playwright CDP Browser Automation Engine., Get a page from the current CDP session without opening or navigating., Multi-strategy element locator adhering to requirement 2., make_call(), Executes phone call via Android ADB bridge or Windows Phone Link. Requires user…, ElementHandle, Page (+17 more)
 
 ### Community 70 - "TestWindowsWhatsAppDesktop"
-Cohesion: 0.11
-Nodes (9): Verify answering an active incoming call., Verify incoming call event detection and notification deduplication., Verify non-WhatsApp commands ('Chrome kholo', 'Battery kitni hai') leave…, Verify all WhatsApp Desktop operations return execution_target ==…, Verify ambiguous contact queries ('Rahul') ask for clarification instead of…, Verify message send and deduplication cache., Verify call state machine transitions and outgoing voice/video calls., Verify answer, decline, and end call report no-op when no call exists. (+1 more)
-
-### Community 71 - "TestPredictiveAdaptiveIntelligence3"
-Cohesion: 0.06
-Nodes (4): MemoryConsolidationEngine, Consolidates duplicate memories, resolves contradictions, and cleans obsolete…, Consolidates duplicate insight keys and cleans stale/contradictory memory…, TestPredictiveAdaptiveIntelligence3
+Cohesion: 0.10
+Nodes (10): Verify answering an active incoming call., Verify incoming call event detection and notification deduplication., Verify non-WhatsApp commands ('Chrome kholo', 'Battery kitni hai') leave…, Verify all WhatsApp Desktop operations return execution_target ==…, Verify routing layer raises assertion error if execution_target is anything…, Verify ambiguous contact queries ('Rahul') ask for clarification instead of…, Verify message send and deduplication cache., Verify call state machine transitions and outgoing voice/video calls. (+2 more)
 
 ### Community 72 - "TestFinalAccountSession"
 Cohesion: 0.19
 Nodes (8): object, patch, Verify get_summary_string produces non-ambiguous single status string., Verify single-state ProviderState reporting for Gmail., Verify single-state ProviderState reporting for Calendar., Verify single-state ProviderState reporting for Instagram., Verify Privacy Mode instantly pauses all awareness providers., TestFinalAccountSession
 
 ### Community 73 - "dev_agent.py"
-Cohesion: 0.17
-Nodes (20): _build_project(), _classify_error(), _fix_files(), _GenAIModelWrapper, _get_api_key(), _get_model(), _has_error(), _install_dependencies() (+12 more)
+Cohesion: 0.16
+Nodes (21): _build_project(), _classify_error(), dev_agent(), _fix_files(), _GenAIModelWrapper, _get_api_key(), _get_model(), _has_error() (+13 more)
 
 ### Community 74 - "JarvisAPI"
-Cohesion: 0.09
-Nodes (18): get_queue(), [1.0.0] - 2026-08-07, Added, Changed, 📜 JARVIS CHANGELOG, main(), main(), JarvisAPI (+10 more)
+Cohesion: 0.11
+Nodes (17): get_queue(), Added, main(), main(), jarvis_api, JarvisAPI, Any, Submits an autonomous multi-step planner task to the task queue. (+9 more)
 
 ### Community 75 - "test_daily_companion.py"
-Cohesion: 0.12
-Nodes (20): active(), planner(), fixture, parametrize, Local daily companion acceptance; fake clock, fixtures, no live…, test_absence_uses_real_interaction_gap_even_when_background_runtime_was_active(), test_busy_and_daily_pause_resume_are_persistent(), test_check_ins_wait_for_a_free_present_user() (+12 more)
+Cohesion: 0.09
+Nodes (24): DailyPlanner, parse_timetable(), Explicit complete rows, e.g. Monday 09:00-10:00 C programming., active(), planner(), fixture, parametrize, Local daily companion acceptance; fake clock, fixtures, no live… (+16 more)
 
 ### Community 76 - "comprehensive_az_audit.py"
-Cohesion: 0.13
-Nodes (22): CircuitBreaker, get_circuit_breaker(), get_natural_error_message(), Any, Exception, Simple circuit breaker to prevent repeated failing calls., Convert a Python exception into a natural, user-friendly message., Enhancements (+14 more)
+Cohesion: 0.14
+Nodes (21): CircuitBreaker, get_circuit_breaker(), get_natural_error_message(), Any, Exception, Simple circuit breaker to prevent repeated failing calls., Convert a Python exception into a natural, user-friendly message., Enhancements (+13 more)
 
 ### Community 77 - "TaskQueue"
-Cohesion: 0.11
-Nodes (9): Enum, Task, TaskPriority, TaskQueue, TaskStatus, 1. Summary of Audit Findings, 2. Incomplete Features & TODOs Identified, 3. Recommended Remediation Order (+1 more)
+Cohesion: 0.13
+Nodes (6): Task, TaskQueue, 1. Summary of Audit Findings, 2. Incomplete Features & TODOs Identified, 3. Recommended Remediation Order, JARVIS Codebase Audit Report
 
 ### Community 78 - "_BrowserThread"
 Cohesion: 0.12
 Nodes (4): _BrowserThread, Any, Dedicated background Playwright thread for isolated, reliable browser…, Returns the active page, recovering gracefully from disconnected sessions.
 
 ### Community 79 - "live_stream_intelligence.py"
-Cohesion: 0.07
-Nodes (26): capture_live_browser_frame(), capture_live_frame_sync(), _capture(), _check_twitch_live_status(), _check_youtube_live_status(), detect_live_stream(), fetch_twitch_stream_status(), fetch_youtube_live_metadata() (+18 more)
+Cohesion: 0.15
+Nodes (15): capture_live_browser_frame(), capture_live_frame_sync(), _capture(), _check_twitch_live_status(), _get_twitch_credentials(), LiveEventType, Enum, Phase 6 — Real-Time Live Stream Intelligence for J.A.R.V.I.S. Provides live-… (+7 more)
 
-### Community 80 - "WorkflowEngine"
-Cohesion: 0.11
-Nodes (13): Any, Manages named workflows: create, save, load, replay, cancel. Executes steps…, Load workflows from config/workflows.json., Persist all workflows to config/workflows.json., Create and save a new named workflow., Return a summary of all saved workflows., Cancel the currently running workflow., Execute a saved workflow by name. Returns summary of execution. (+5 more)
+### Community 80 - "2. Milestone Tracking Matrix (63 Verified Milestones)"
+Cohesion: 0.08
+Nodes (27): _interpolate_value(), Any, Recursively interpolates {{variable}} or {{step_N.result}} tokens., Production-grade Autonomous Workflow Orchestration Engine: - Plans and executes…, Loads reusable workflow definitions from config/workflows.json., Persists reusable workflow definitions to config/workflows.json., Loads runtime states from memory/workflow_states.json., Persists runtime states to memory/workflow_states.json. (+19 more)
 
 ### Community 81 - "LocalAIProvider"
 Cohesion: 0.10
@@ -785,48 +776,48 @@ Cohesion: 0.10
 Nodes (14): OllamaHealthManager, _recover(), Any, Performs atomic health check and auto-recovery if needed., Attempts background autonomous restart of Ollama., Continuous background monitor loop., Returns current high-level status string., Returns True if local Ollama is ready and responsive. (+6 more)
 
 ### Community 83 - "MicrophoneStateMachine"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (11): MicrophoneStateMachine, MicState, Exception, str, Transitions state, records history, and fires notification callbacks., Assesses stream failure and returns (can_recover, backoff_seconds)., Resets recovery counters and sets state to STOPPED., State machine governing microphone capture, failure detection, and automatic… (+3 more)
 
 ### Community 84 - "TestWhatsAppFullActionAutomation"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (4): patch, TestWhatsAppFullActionAutomation, mock_get_page(), mock_query()
 
 ### Community 85 - "resolve_contact_ambiguity"
-Cohesion: 0.11
-Nodes (10): resolve_saved_contact(), _load_contact_config(), Any, Loads contact configuration from config/important_contacts.json., Resolves contact from config/important_contacts.json with alias support.…, resolve_contact_ambiguity(), WhatsAppCallStateMachine, test_alias_cannot_bypass_duplicate_directory() (+2 more)
+Cohesion: 0.10
+Nodes (11): resolve_saved_contact(), _load_contact_config(), Any, Loads contact configuration from config/important_contacts.json., Resolves contact from config/important_contacts.json with alias support.…, Detects incoming WhatsApp call events and deduplicates notifications., resolve_contact_ambiguity(), WhatsAppCallStateMachine (+3 more)
 
 ### Community 86 - "MultiTierAIEngine"
 Cohesion: 0.10
-Nodes (14): MultiTierAIEngine, Any, Safely records a conversational turn into sliding window memory., Clears recent conversational turns., Returns formatted sliding-window dialogue turns., Loads API keys and provider preferences., Runs non-blocking pre-warming of Ollama model in a daemon thread., Checks if text contains private credentials or local security data. (+6 more)
+Nodes (15): MultiTierAIEngine, Any, Safely records a conversational turn into sliding window memory., Clears recent conversational turns., Returns formatted sliding-window dialogue turns., Loads API keys and provider preferences., Runs non-blocking pre-warming of Ollama model in a daemon thread., Injects dynamic context (current time, memory facts, user preferences). (+7 more)
 
 ### Community 87 - "youtube_video.py"
-Cohesion: 0.11
-Nodes (33): _build_google_flights_url(), flight_finder(), _format_spoken(), _format_text_report(), _get_base_dir(), _parse_date(), _parse_flights_with_gemini(), Path (+25 more)
+Cohesion: 0.16
+Nodes (23): _ask_for_url(), _extract_video_id(), _get_base_dir(), _get_transcript(), request(), _handle_get_info(), _handle_summarize(), _handle_trending() (+15 more)
 
-### Community 88 - "screen_processor.py"
+### Community 88 - "get_api_key"
 Cohesion: 0.04
-Nodes (74): analyze_screen_ui(), analyze_screen_vision(), _capture_target(), _ensure_started(), _evidence_text(), _get_api_key(), _get_cached_genai_client(), invalidate_screen_cache() (+66 more)
+Nodes (66): get_social_provider_health(), Returns aggregated status dictionary for all communication integrations., analyze_error(), ErrorDecision, generate_fix(), _get_api_key(), get_base_dir(), Enum (+58 more)
 
 ### Community 89 - "test_assistant_repair.py"
-Cohesion: 0.10
-Nodes (21): parse_reminder_query(), Any, datetime, parametrize, Offline regressions: no real apps, microphones, sends or calls., test_action_failure_runs_once(), broken(), test_application_language() (+13 more)
+Cohesion: 0.11
+Nodes (18): parametrize, Offline regressions: no real apps, microphones, sends or calls., test_action_failure_runs_once(), broken(), test_application_language(), test_environment_local_override(), test_explicit_social_platform(), test_failure_and_unverified_result_remain_truthful() (+10 more)
 
 ### Community 90 - "NotesManager"
 Cohesion: 0.12
 Nodes (10): Section F: Notes Persistence & Search Test, Note, notes_manager_tool(), NotesManager, Any, Search notes by keyword across title, content, category, tags., Get the most recently created/updated notes., Standard tool entry point for Notes Manager. (+2 more)
 
 ### Community 91 - "test_optimization_repairs.py"
-Cohesion: 0.05
-Nodes (25): BrowserAutomationEngine, Reusable Playwright CDP Browser Automation Engine., Get a page from the current CDP session without opening or navigating., Multi-strategy element locator adhering to requirement 2., ElementHandle, Page, test_instagram_login_query_on_signed_in_inbox_is_not_a_login_page(), test_service_redirect_reuses_existing_tab_and_ignores_url_query_spoof() (+17 more)
+Cohesion: 0.09
+Nodes (11): parametrize, Regression cases for real bugs; no account writes or desktop actions., test_cached_live_command_restores_state_without_executing_again(), test_concurrent_browser_requests_share_one_initialized_loop(), test_contacts_remain_readable_during_network_sync(), test_document_changed_during_extraction_is_rejected(), test_hindi_document_followup_uses_shared_attachment(), test_invalid_csv_preserves_existing_directory() (+3 more)
 
 ### Community 93 - "social_chat"
-Cohesion: 0.14
-Nodes (8): DiscordProvider, social_chat(), Returns the registered SocialPlatformProvider for the requested platform name., resolve_social_platform(), call(), open_chat(), read_messages(), send_message()
+Cohesion: 0.17
+Nodes (8): Discord controls verified against the actual signed-in browser UI., social_chat(), Returns the registered SocialPlatformProvider for the requested platform name., resolve_social_platform(), call(), open_chat(), read_messages(), send_message()
 
-### Community 94 - "test_voice_call_recovery.py"
-Cohesion: 0.09
-Nodes (23): Read only retry metadata; never expose provider bodies or credentials., Verbatim TTS REST request: only reply text and constant voice/style metadata., _voice_retry_seconds(), httpx, test_natural_voice_failure_does_not_silently_switch_to_windows(), test_unexpected_speech_failure_finishes_queue_item_and_allows_next_reply(), speech_fixture(), test_large_cached_audio_packet_can_stop_after_one_small_write() (+15 more)
+### Community 94 - "asyncio"
+Cohesion: 0.16
+Nodes (14): asyncio, Read only retry metadata; never expose provider bodies or credentials., _voice_retry_seconds(), httpx, parametrize, quota_error(), Quota and delayed-popup regressions: no real audio, calls or contacts., test_charon_live_backup_uses_reply_only_and_never_repeats_partial_tts() (+6 more)
 
 ### Community 95 - "test_phase7_voice_live.py"
 Cohesion: 0.05
@@ -836,53 +827,53 @@ Nodes (28): collections, AudioFormatConverter, Small, dependency-free voice stat
 Cohesion: 0.13
 Nodes (22): run(), execute_discord_control(), execute_social_chat(), _failed(), _open_chat(), Explicit Discord/Instagram commands and verified browser chat actions., Operate one signed-in page. Sending is attempted at most once., Only select an exact, unique name. Never pick the first fuzzy search hit. (+14 more)
 
-### Community 97 - "ConversationState"
-Cohesion: 0.10
-Nodes (15): audio_rms_int16(), ConversationState, Match addressed speech after transcription, not during idle audio capture., Return a cheap integer PCM RMS without importing NumPy., WakeWordDetector, Stage 7.1.2 Wake-Word Acoustic Report, Evidence, Stage 7.1 Wake-Word Report (+7 more)
+### Community 97 - "WakeWordDetector"
+Cohesion: 0.13
+Nodes (12): audio_rms_int16(), Match addressed speech after transcription, not during idle audio capture., Return a cheap integer PCM RMS without importing NumPy., WakeWordDetector, Stage 7.1.2 Wake-Word Acoustic Report, Evidence, Stage 7.1 Wake-Word Report, Status (+4 more)
 
 ### Community 98 - "test_whatsapp_phase1a.py"
 Cohesion: 0.11
-Nodes (17): Resolve missing/ambiguous call slots before dispatch; never infer consent., _whatsapp_call_request(), directory(), fixture, parametrize, Synthetic Phase 1A regressions. No live messages or calls are made., test_ambiguous_followup_preserves_contact_and_security_gate(), test_capability_questions_do_not_execute() (+9 more)
+Nodes (16): Resolve missing/ambiguous call slots before dispatch; never infer consent., _whatsapp_call_request(), directory(), fixture, parametrize, Synthetic Phase 1A regressions. No live messages or calls are made., test_ambiguous_followup_preserves_contact_and_security_gate(), test_capability_questions_do_not_execute() (+8 more)
 
 ### Community 99 - "windows_whatsapp_desktop_executor.py"
 Cohesion: 0.12
-Nodes (29): find_installed_whatsapp_window(), find_running_whatsapp(), focus_installed_whatsapp_desktop(), focus_running_whatsapp(), is_whatsapp_installed_or_running(), is_whatsapp_user_action_requested(), launch_whatsapp(), Returns active window title using direct Win32 User32 API (0.001 ms). (+21 more)
+Nodes (29): close_whatsapp(), find_installed_whatsapp_window(), find_running_whatsapp(), focus_installed_whatsapp_desktop(), focus_running_whatsapp(), is_whatsapp_installed_or_running(), is_whatsapp_user_action_requested(), launch_whatsapp() (+21 more)
 
 ### Community 100 - "ProactiveDecisionEngine"
-Cohesion: 0.18
-Nodes (7): ProactiveDecisionEngine, _dispatch(), Any, Evaluates whether JARVIS should proactively initiate speech or notifications., Do not count a declined/failed queue delivery as an actual check-in., Quiet hours: 11 PM – 7 AM (23:00 to 07:00). During quiet hours, normal spoken…, Evaluates whether JARVIS should speak proactively based on strong evidence: -…
+Cohesion: 0.07
+Nodes (17): AmbientOrchestrator, Manages non-blocking background awareness loops and proactive decision checks.…, desktop_idle_seconds(), Read activity age only; no keys, screen content or app input., ProactiveDecisionEngine, _dispatch(), Any, Evaluates whether JARVIS should proactively initiate speech or notifications. (+9 more)
 
 ### Community 101 - "UnifiedTaskManager"
-Cohesion: 0.10
-Nodes (15): Any, Path, Adds a new task while preventing duplicate entries. Returns (task, is_new)., Returns pending tasks sorted by priority (CRITICAL > HIGH > MEDIUM > LOW) and…, Returns the single highest-priority, most imminent task., Marks a task matching the query or ID as completed., Natural Language interface for Hinglish and English task directives: - 'Ye yaad…, Unified manager for user tasks, college assignments, project deadlines, and… (+7 more)
+Cohesion: 0.09
+Nodes (17): Any, Path, Adds a new task while preventing duplicate entries. Returns (task, is_new)., Returns pending tasks sorted by priority (CRITICAL > HIGH > MEDIUM > LOW) and…, Returns the single highest-priority, most imminent task., Marks a task matching the query or ID as completed., Natural Language interface for Hinglish and English task directives: - 'Ye yaad…, Unified manager for user tasks, college assignments, project deadlines, and… (+9 more)
 
-### Community 102 - "TestWebFirstMasterArchitecture"
-Cohesion: 0.14
-Nodes (6): The five previously reported failures, Verifies that adding 'Boss' or 'Sir' to a user command yields the exact same…, Verifies that no response contains both Boss AND Sir in the same output., TestUserAddressingSafetyAndInvariance, patch, TestWebFirstMasterArchitecture
+### Community 102 - "TestUserAddressingSafetyAndInvariance"
+Cohesion: 0.27
+Nodes (3): Verifies that adding 'Boss' or 'Sir' to a user command yields the exact same…, Verifies that no response contains both Boss AND Sir in the same output., TestUserAddressingSafetyAndInvariance
 
 ### Community 104 - "DropOldestAudioQueue"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (8): DropOldestAudioQueue, Any, Safe non-confidential diagnostics for health checks and HUD telemetry., Thread-safe bounded audio buffer that drops oldest frames when full. Prevents…, Pushes an item; if at capacity, the oldest item is discarded automatically., Pops and returns the oldest item, or None if empty., Flushes all queued items immediately (e.g. on barge-in)., TestBufferHandling
 
 ### Community 105 - "test_camera_access.py"
-Cohesion: 0.12
-Nodes (21): assistant_access(), Report actual registered capabilities without probing accounts or changing…, camera_control(), Verified on-demand camera access; no continuous capture or emotion inference., _capture_camera(), _get_camera_index(), permissions(), fixture (+13 more)
+Cohesion: 0.09
+Nodes (25): assistant_access(), Report actual registered capabilities without probing accounts or changing…, camera_control(), Verified on-demand camera access; no continuous capture or emotion inference., _capture_camera(), _get_camera_index(), Demo Mode Documentation, Execution Walkthrough (+17 more)
 
-### Community 106 - "TestUniversalAppLauncher"
-Cohesion: 0.12
-Nodes (9): Universal Application Resolver component for JARVIS. Resolves natural language…, UniversalApplicationResolver, Verify that a non-existent app returns honest local failure and NEVER opens…, Verify real launch and verification of System/Win32/Packaged apps (Notepad &…, Verify sequential execution and verification of multi-app commands., Verify dynamic discovery of installed applications., Verify strict separation of LAUNCH_APPLICATION, WEB_SEARCH, STORE_SEARCH, and…, Verify generic alias matching for installed apps. (+1 more)
+### Community 106 - "sample_video_keyframes"
+Cohesion: 0.17
+Nodes (15): _capture_text(), Reuse Windows offline OCR; temporary pixels are deleted after recognition., analyze_visual_frame(), extract_frame_at_timestamp(), extract_video_file_metadata(), load_user_transcript(), Path, Loads and parses a user-provided transcript file (.srt, .vtt, .txt, .json). (+7 more)
 
 ### Community 107 - "CollegeDialog"
-Cohesion: 0.15
-Nodes (5): CollegeDialog, save(), CollegeOperation, QDialog, QThread
+Cohesion: 0.11
+Nodes (9): Read/pause commands share the existing college tool; writes use review UI., run_college_action(), get_college_intelligence(), CollegeDialog, save(), CollegeOperation, QDialog, QThread (+1 more)
 
 ### Community 108 - "process_user_command"
 Cohesion: 0.05
-Nodes (59): get_daily_planner(), get_emotional_context(), argparse, contextlib, get_ai_engine(), Injects dynamic context (current time, memory facts, user preferences)., Thread-safe accessor for the MultiTierAIEngine singleton., _detect_follow_up_intent() (+51 more)
+Nodes (52): argparse, get_ai_engine(), Thread-safe accessor for the MultiTierAIEngine singleton., process_user_command(), Unified entry point for both VOICE speech input and TYPED CHAT input.…, Shared conversation rules for local, cloud and live assistant replies., get_subsystem_observability_report(), Any (+44 more)
 
-### Community 109 - "ToolRegistry"
-Cohesion: 0.15
-Nodes (9): Completion status is stricter than legacy invocation success., result_status(), Any, Central Tool Registry managing registration, validation, security checks, and…, Explicit alias — returns tool name strings., ToolRegistry, JSON-serialize, converting non-serializable objects to dicts., safe_json() (+1 more)
+### Community 109 - "ToolResult"
+Cohesion: 0.13
+Nodes (12): Completion status is stricter than legacy invocation success., result_status(), Any, Pre-compute call strategy from function signature at registration time., ToolResult, JSON-serialize, converting non-serializable objects to dicts., safe_json(), default() (+4 more)
 
 ### Community 110 - "run_real_world_acceptance_suite.py"
 Cohesion: 0.28
@@ -896,69 +887,69 @@ Nodes (19): ConnectionError, Provider requested a fresh socket; not a failed use
 Cohesion: 0.13
 Nodes (14): 1. Executive Summary & Verification Gate, 2. Verified Baseline vs. Post-Optimization Metrics, 3. Bottleneck Analysis & Root Causes, 4. Exact Optimizations Implemented, 5. Duplicate AI-Call Audit, 6. Startup Latency Breakdown, 7. Optimizations Evaluated and Rejected, 8. Verification Sign-Off (+6 more)
 
-### Community 113 - "ToolResult"
-Cohesion: 0.09
-Nodes (21): ToolResult, 1. Overview & Vision, 2. System Architecture, 3. Core Subsystems & File Layout, 4. Tool Execution & Security Pipeline, 5. State Verification Engine, 6. Configuration & API Setup, 7. Voice & Command Reference (+13 more)
+### Community 113 - "🤖 JARVIS AI — Comprehensive Project Documentation"
+Cohesion: 0.10
+Nodes (19): 1. Overview & Vision, 2. System Architecture, 3. Core Subsystems & File Layout, 4. Tool Execution & Security Pipeline, 5. State Verification Engine, 6. Configuration & API Setup, 7. Voice & Command Reference, 8. Testing & Health Diagnostics (+11 more)
 
-### Community 114 - "client.py"
-Cohesion: 0.13
-Nodes (14): get_base_dir(), JarvisConfig, Any, Path, Manages JARVIS SDK configuration with priority: 1. Explicit constructor…, ErrorResultModel, HealthStatusModel, MemoryResultModel (+6 more)
+### Community 114 - "server.py"
+Cohesion: 0.12
+Nodes (17): cli_api(), cli_main(), cli_status(), cli_test(), CLI entrypoint: 'jarvis-status' -> Displays diagnostic system health check., CLI entrypoint: 'jarvis-test' -> Runs automated platform test suite., Main CLI entrypoint for 'jarvis'. Supports subcommands (status, tools, execute,…, CLI entrypoint: 'jarvis-api' -> Launches REST API server. (+9 more)
 
 ### Community 115 - "Any"
-Cohesion: 0.12
-Nodes (11): failed(), OutcomeLearningEngine, Any, setter, Suggests learned parameter corrections if previous identical args failed., Learns recurring time + day + project multi-variable routines., Records a multi-variable routine observation., Predicts active routine if confidence >= 0.60. (+3 more)
+Cohesion: 0.07
+Nodes (20): failed(), _get_base_dir(), OutcomeLearningEngine, PredictiveIntentEngine, ProjectContextEngine, Any, Path, setter (+12 more)
 
 ### Community 116 - "ApplicationLaunchExecutor"
-Cohesion: 0.14
-Nodes (11): ApplicationLaunchExecutor, Any, Visible windows owned by exact application processes, excluding launchers., Only verify a foreground window owned by the exact app process., A running process or a browser mentioning the app is not a ready app., Centralized execution pipeline for launching and verifying Windows…, Physical microphone feedback and follow-up repair, parametrize (+3 more)
+Cohesion: 0.13
+Nodes (12): ApplicationLaunchExecutor, Any, Visible windows owned by exact application processes, excluding launchers., Only verify a foreground window owned by the exact app process., A running process or a browser mentioning the app is not a ready app., Centralized execution pipeline for launching and verifying Windows…, Physical microphone feedback and follow-up repair, parametrize (+4 more)
 
-### Community 117 - "ScheduleQueryEngine"
-Cohesion: 0.22
-Nodes (9): Any, datetime, Path, Parses raw timetable structure into validated schedule records., In-memory data store with JSON persistence backing., High-level query engine supporting natural language college schedule queries., ScheduleParser, ScheduleQueryEngine (+1 more)
+### Community 117 - "load_college_config"
+Cohesion: 0.15
+Nodes (16): load_college_config(), Any, Loads college timetable, assignments, attendance and exams config from JSON., Saves updated college configuration atomically to disk., save_college_config(), Any, datetime, Path (+8 more)
 
-### Community 118 - "1. Registered Tools Inventory (73 Tools)"
-Cohesion: 0.14
-Nodes (13): close_app(), new_tab(), press_enter(), 1.1 Web, Search & Information Tools (8 Tools), 1.2 Browser Automation Tools (5 Tools), 1.4 Communication & Social Platforms (10 Tools), 1.5 System, Desktop & Window Control (14 Tools), 1.9 System Diagnostics & Telemetry (8 Tools) (+5 more)
-
-### Community 119 - "contact_directory.py"
+### Community 118 - "1.5 System, Desktop & Window Control (14 Tools)"
 Cohesion: 0.17
-Nodes (17): connect_google(), do_GET(), contact_directory(), _credentials(), import_contacts(), import_csv(), _load_token(), JARVIS-owned local contacts; Google readonly OAuth and Google CSV import. Codex… (+9 more)
+Nodes (11): close_app(), press_enter(), 1.5 System, Desktop & Window Control (14 Tools), 1. Executive Summary & Verification Methodology, 3. Real-World Acceptance Test Metrics, 4. Files Modified During Acceptance Testing, 5. Remaining Limitations, 6. Final Recommendation (+3 more)
 
-### Community 120 - "get_ollama_provider"
-Cohesion: 0.16
-Nodes (20): _capture_screenshot(), get_ollama_provider(), Thread-safe singleton accessor for OllamaProvider to avoid repeated re-…, calculate(), Any, Safely calculates mathematical results from expressions or natural language…, Recursively evaluates AST nodes using strictly whitelisted operations., _safe_eval_node() (+12 more)
+### Community 119 - "college_intelligence.py"
+Cohesion: 0.09
+Nodes (34): Opt-in College Intelligence, using the existing college tool and UI lifecycle., classify_notice(), decode_body(), extract_dates(), parse_message(), Deterministic extraction: ambiguous academic notices always require review., connect_google(), do_GET() (+26 more)
+
+### Community 120 - "screen_processor.py"
+Cohesion: 0.06
+Nodes (51): analyze_screen_ui(), analyze_screen_vision(), _capture_screenshot(), _capture_target(), _ensure_started(), _evidence_text(), _get_api_key(), _get_cached_genai_client() (+43 more)
 
 ### Community 121 - "test_extended_browser_controls.py"
-Cohesion: 0.17
-Nodes (16): execute_social_action(), run(), execute_social_page(), _failure(), Verified social actions; unsupported operations never fabricate success., test_social_actions_without_implementation_fail_honestly(), isolated_page(), parametrize (+8 more)
+Cohesion: 0.20
+Nodes (15): execute_social_action(), run(), execute_social_page(), _failure(), Verified social actions; unsupported operations never fabricate success., test_social_actions_without_implementation_fail_honestly(), isolated_page(), parametrize (+7 more)
 
 ### Community 122 - "provider_failure"
 Cohesion: 0.29
 Nodes (5): provider_failure(), Classify transport failures without forwarding provider error bodies., parametrize, test_provider_failures(), TestProviderFailureAndFallback
 
 ### Community 123 - "JarvisUI"
-Cohesion: 0.12
-Nodes (3): JarvisUI, setter, Thread-safe health telemetry broadcast to MainWindow.
+Cohesion: 0.11
+Nodes (4): callback(), JarvisUI, setter, Thread-safe health telemetry broadcast to MainWindow.
 
 ### Community 124 - "reset_conversation_context"
 Cohesion: 0.08
-Nodes (21): discord(), Any, Resolves Discord user query safely., Dedicated Discord Controller for JARVIS. Actions: 'open' | 'send_dm' | 'call' |…, resolve_discord_user(), Resets conversational context (thread-safe)., reset_conversation_context(), test_voice_and_chat_planner_share_the_same_local_goals() (+13 more)
+Nodes (22): discord(), Any, Resolves Discord user query safely., Dedicated Discord Controller for JARVIS. Actions: 'open' | 'send_dm' | 'call' |…, resolve_discord_user(), Resets conversational context (thread-safe)., reset_conversation_context(), Verify power commands require explicit confirmation, 'Haan' confirms, 'Nahi'… (+14 more)
 
 ### Community 125 - "ReceiptsLedger"
 Cohesion: 0.13
-Nodes (9): ExecutionReceipt, get_receipts_ledger(), Any, Generates a new unique operation receipt in REQUESTED state with secrets…, Checks if an identical consequential operation was run or is running within the…, Updates operation lifecycle state and flushes receipt to disk upon terminal…, Singleton Receipts Ledger & Concurrency Coordinator., ReceiptsLedger (+1 more)
+Nodes (7): get_receipts_ledger(), Any, Checks if an identical consequential operation was run or is running within the…, Updates operation lifecycle state and flushes receipt to disk upon terminal…, Singleton Receipts Ledger & Concurrency Coordinator., ReceiptsLedger, Lock
 
 ### Community 126 - "computer_settings"
-Cohesion: 0.12
-Nodes (19): adjust_brightness(), computer_settings(), _detect_action(), press_key(), scroll_down(), scroll_up(), set_brightness(), volume_set() (+11 more)
+Cohesion: 0.09
+Nodes (24): adjust_brightness(), computer_settings(), _detect_action(), press_key(), scroll_down(), scroll_up(), set_brightness(), volume_set() (+16 more)
 
 ### Community 127 - "fetch_webpage"
-Cohesion: 0.05
-Nodes (28): _check_public_url(), fetch_webpage(), Any, Response, Downloads and extracts clean readable text content from a webpage URL. Strips…, Sanitizes untrusted webpage text to prevent prompt injection inside scraped…, _sanitize_untrusted_text(), _session_get() (+20 more)
+Cohesion: 0.07
+Nodes (30): _check_public_url(), fetch_webpage(), Any, Response, Downloads and extracts clean readable text content from a webpage URL. Strips…, Sanitizes untrusted webpage text to prevent prompt injection inside scraped…, _sanitize_untrusted_text(), _session_get() (+22 more)
 
 ### Community 128 - "Central Globe UI Fix Report"
-Cohesion: 0.11
-Nodes (15): 1. `assets/jarvis_holographic_ui.html` — Line 1154, 2. `ui.py` — Lines 539-548, 571-573, `cachedPanelCenters` Fix Details, Central Globe UI Fix Report, Crash Cascade, Exact Files & Functions Modified, Final Regression Results, Performance Impact (+7 more)
+Cohesion: 0.14
+Nodes (12): 1. `assets/jarvis_holographic_ui.html` — Line 1154, 2. `ui.py` — Lines 539-548, 571-573, `cachedPanelCenters` Fix Details, Central Globe UI Fix Report, Crash Cascade, Exact Files & Functions Modified, Final Regression Results, Performance Impact (+4 more)
 
 ### Community 129 - "SelfDiagnostics"
 Cohesion: 0.12
@@ -969,36 +960,40 @@ Cohesion: 0.13
 Nodes (10): Singleton Runtime Supervisor: Monitors core subsystems, tracks recovery…, Normalizes subsystem keys (e.g. 'VOICE_INPUT' -> 'VOICE INPUT')., Registers an isolated, safe health probe callable for a subsystem., Registers a cleanup/shutdown callable executed on application exit., Records an external API rate-limit (HTTP 429) cleanly without crashing., Checks whether the circuit breaker for a given subsystem is currently tripped., Resets the circuit breaker for a given subsystem., Executes an isolated, non-destructive recovery probe for any degraded or… (+2 more)
 
 ### Community 131 - "SleepWakeMonitor"
-Cohesion: 0.10
-Nodes (10): get_sleep_wake_monitor(), Any, Singleton Sleep/Wake & Hardware Hot-Swap Monitor: - Tracks monotonic drift to…, Starts a single, guarded background thread checking for system sleep/wake drift., Cleanly stops the background thread., Global accessor for SleepWakeMonitor singleton., Registers a callback to execute upon detected system wake., Executes bounded, safe hardware recovery pass. Can be triggered automatically… (+2 more)
+Cohesion: 0.15
+Nodes (7): Any, Singleton Sleep/Wake & Hardware Hot-Swap Monitor: - Tracks monotonic drift to…, Starts a single, guarded background thread checking for system sleep/wake drift., Cleanly stops the background thread., Registers a callback to execute upon detected system wake., Executes bounded, safe hardware recovery pass. Can be triggered automatically…, SleepWakeMonitor
 
-### Community 132 - "profile_latency_detailed.py"
-Cohesion: 0.20
-Nodes (18): audit_single_request(), main(), percentile(), stats_dict(), run_ab_tests(), test_raw_socket_client(), test_requests_client(), test_urllib_client() (+10 more)
+### Community 132 - "📚 Public Methods"
+Cohesion: 0.15
+Nodes (12): `analyze_screen(question: str = "What is visible?") -> ToolResultModel`, `call_tool(tool_name: str, args: dict = None) -> ToolResultModel`, 🛠️ Constructor, `delete_memory(category: str, key: str) -> bool`, `execute(command_text: str) -> ToolResultModel`, `get_memory(category: str = None, key: str = None) -> Any`, `get_status() -> HealthStatusModel`, 🐍 JARVIS Python SDK Reference (`JarvisAPI`) (+4 more)
 
 ### Community 133 - "phase1_test_runner.py"
 Cohesion: 0.18
 Nodes (13): contacts(), discord(), page_for(), installed_registry(), Disposable external prerequisites for legacy integration tests, not executors., Keep actual controls, selectors, send verification and synchronous wrappers., screen(), sdk_web() (+5 more)
 
-### Community 134 - "._save_timetable"
-Cohesion: 0.50
-Nodes (3): parse_timetable(), Explicit complete rows, e.g. Monday 09:00-10:00 C programming., test_timetable_parses_clock_variants_and_sorts_saved_classes()
+### Community 134 - "format_search_results_with_sources"
+Cohesion: 0.24
+Nodes (6): format_search_results_with_sources(), Any, _QueryCache, Formats structured search results with title, snippet, source domains, and…, test_expired_cache_entries_are_cleaned_on_new_queries(), test_search_cache_is_bounded_and_result_mutations_are_isolated()
 
 ### Community 135 - "parse_whatsapp_command"
 Cohesion: 0.18
 Nodes (7): parse_whatsapp_command(), Parses natural language WhatsApp message & call instructions in English &…, _exec_whatsapp_send(), _exec_whatsapp_video(), _exec_whatsapp_voice(), Tests parse_whatsapp_command for all required Hinglish patterns., TestHinglishParsing
 
 ### Community 136 - ".__init__"
-Cohesion: 0.08
-Nodes (10): register_viewer_opener(), QTextEdit, _DummySettings, HoloCircularGauge, JarvisChatPanel, LogWidget, Compact 3D/2.5D Holographic Circular Gauge widget drawn with anti-aliased…, Side Chat Panel for real-time conversation history with JARVIS. (+2 more)
+Cohesion: 0.13
+Nodes (5): QTextEdit, JarvisChatPanel, LogWidget, Side Chat Panel for real-time conversation history with JARVIS., SetupOverlay
+
+### Community 137 - "TestPhase8ProductionHardening"
+Cohesion: 0.07
+Nodes (5): AudioLatencyTracker, Measures and records voice pipeline latency metrics without overhead., Records a millisecond duration measurement., Calculates count, median, p95, min, max for a given metric., TestPhase8ProductionHardening
 
 ### Community 138 - "TestDailyUseReadiness"
 Cohesion: 0.22
 Nodes (5): Verify status_registry produces exact single state labels., Verify natural Hinglish & English voice queries map cleanly to intents., Verify Privacy Mode suppresses all awareness contexts., TestDailyUseReadiness, _get_intent()
 
 ### Community 139 - "youtube_browser.py"
-Cohesion: 0.23
-Nodes (13): _execute(), expand_query(), parse_youtube_request(), play_video(), playback_verified(), preferred_query(), rank_candidates(), Search actual video cards, compare available captions, verify media playback. (+5 more)
+Cohesion: 0.22
+Nodes (14): _execute(), expand_query(), parse_youtube_request(), play_video(), playback_verified(), preferred_query(), rank_candidates(), Search actual video cards, compare available captions, verify media playback. (+6 more)
 
 ### Community 140 - "desktop.py"
 Cohesion: 0.24
@@ -1008,13 +1003,17 @@ Nodes (16): _ask_gemini_for_desktop_action(), _build_sandbox(), clean_desktop(),
 Cohesion: 0.23
 Nodes (8): Any, VERIFY: Observe the screen post-action to confirm the expected change occurred., High-level entrypoint: parses natural visual instructions and executes the…, High-level desktop visual agent orchestrating perception and action loops., OBSERVE: Analyze the current screen and identify active window, visible UI…, Locate screen coordinates for a described UI element (button, input, tab, icon)., ACT: Perform an action using computer_control primitives. Supported…, VisualAgent
 
-### Community 142 - "browser_intelligence"
-Cohesion: 0.18
-Nodes (13): browser_intelligence(), Validates destination URL against SSRF, intranet, and prohibited schemes., _validate_navigation_url(), _extract_html_tables(), Extract bounded visible table text before page cleanup, without inferring…, test_capture_frame_is_exposed_through_browser_facade(), parametrize, test_browser_control_preserves_existing_public_entrypoint() (+5 more)
+### Community 142 - "browser_intelligence.py"
+Cohesion: 0.13
+Nodes (26): browser_intelligence(), _capture_video_frame(), _execute(), _extract_tables(), _page_summary(), Any, Chrome-first browser intelligence built on the existing CDP automation engine,…, Synthesizes structured summary of the active page without hallucination. (+18 more)
 
 ### Community 143 - "ApplicationDescriptor"
-Cohesion: 0.24
-Nodes (7): ApplicationDescriptor, InstalledAppCatalog, normalize_app_name(), Thread-safe dynamic catalog that discovers all installed applications on the…, Resolves input_name using the 9-Step Priority Hierarchy: 1. Input Normalization…, Generic application name normalization: - Lowercase - Removes punctuation &…, Fills missing details such as process names, executable paths, or custom launch…
+Cohesion: 0.10
+Nodes (16): ApplicationDescriptor, InstalledAppCatalog, normalize_app_name(), Thread-safe dynamic catalog that discovers all installed applications on the…, Universal Application Resolver component for JARVIS. Resolves natural language…, Resolves input_name using the 9-Step Priority Hierarchy: 1. Input Normalization…, Generic application name normalization: - Lowercase - Removes punctuation &…, Fills missing details such as process names, executable paths, or custom launch… (+8 more)
+
+### Community 144 - "2. Test Execution Tables (Sections A through J)"
+Cohesion: 0.18
+Nodes (11): 2. Test Execution Tables (Sections A through J), Section A: Voice — Natural Spoken Command Test, Section B: Barge-In / Full-Duplex Test, Section C: Visual Agent — Actual GUI Test, Section D: Workflow / Macro Real-World Test, Section E: Personalization Real-World Test, Section G: Error Recovery & Graceful Degradation, Section H: UI / Core Subsystem Verification (+3 more)
 
 ### Community 145 - "MacroManager"
 Cohesion: 0.18
@@ -1028,29 +1027,25 @@ Nodes (7): Browser safety, Live harmless query, Search Verification Results, Imp
 Cohesion: 0.12
 Nodes (3): Verify HTML structure, DOM panel elements, CSS, and JS APIs., Original jarvis_3d_core.html must remain unchanged., TestHolographicInfoHUDAsset
 
-### Community 148 - "resolve_app"
-Cohesion: 0.14
-Nodes (5): Any, Resolves natural language app name to a registry entry using: 1. Normalized…, resolve_app(), patch, TestAppRegistryAndLauncher
-
-### Community 149 - "web_search_structured"
-Cohesion: 0.11
-Nodes (17): Backward-compatible public search interface., web_search_structured(), Objective results, Automated evidence, Implementation, Limitations, Stage 6.1 Structured Data Report, Status (+9 more)
+### Community 148 - "command_pipeline.py"
+Cohesion: 0.04
+Nodes (56): find_app_path_in_registry(), is_app_installed(), Any, Resolves natural language app name to a registry entry using: 1. Normalized…, Queries Windows Registry App Paths (HKCU & HKLM) with support for 32-bit &…, Returns True if the application executable or installation registry key exists., resolve_app(), _focus_window() (+48 more)
 
 ### Community 150 - ".execute_send_message"
-Cohesion: 0.13
-Nodes (13): AndroidWhatsAppExecutor, check_android_device(), _compute_message_hash(), detect_installed_whatsapp_package(), dump_ui_hierarchy(), get_foreground_activity(), Generates unique hash for duplicate message protection., Verifies that a valid Android device is connected via ADB. (+5 more)
+Cohesion: 0.12
+Nodes (14): AndroidWhatsAppExecutor, check_android_device(), _compute_message_hash(), detect_installed_whatsapp_package(), dump_ui_hierarchy(), get_foreground_activity(), Any, Generates unique hash for duplicate message protection. (+6 more)
 
 ### Community 151 - "test_reference_upgrade.py"
-Cohesion: 0.21
-Nodes (17): _handle_power_request(), _parse_power_request(), parametrize, Video upgrade acceptance: no real sends, shutdowns, or cloud requests., test_assignment_does_not_overwrite_a_different_longer_task(), test_assignment_routes_and_persists_owner_without_external_notification(), test_confirmed_power_dispatches_once_across_input_modes(), test_expired_confirmation_requires_new_command() (+9 more)
+Cohesion: 0.20
+Nodes (18): restart_computer(), _run_power_action(), shutdown_computer(), _handle_power_request(), _parse_power_request(), parametrize, Video upgrade acceptance: no real sends, shutdowns, or cloud requests., test_assignment_routes_and_persists_owner_without_external_notification() (+10 more)
 
 ### Community 152 - "browser_control"
 Cohesion: 0.11
 Nodes (20): browser_control(), _ensure_started(), Unified 4-Tier Browser Controller for J.A.R.V.I.S. Supports tab management,…, parametrize, Tests for Phase 4: Advanced Browser Automation & Intelligence Covers 4-tier…, Clicking a submit or payment button must require confirmation unless…, Downloading .exe or script files requires confirmation., Verifies research combines search results and webpage fetching without… (+12 more)
 
-### Community 153 - "AndroidDeviceManager"
-Cohesion: 0.16
-Nodes (10): AndroidDeviceDescriptor, AndroidDeviceManager, handle_mobile_gateway_command(), Any, Attempts safe reconnection with exponential backoff., Public entry point for mobile/PC cross-device gateway commands., Manages Android device discovery, ADB connection lifecycle, retries, and device…, Unified Cross-Device Target Resolution Engine. Explicitly resolves command… (+2 more)
+### Community 153 - ".route_cross_device_action"
+Cohesion: 0.10
+Nodes (15): AndroidDeviceDescriptor, AndroidDeviceManager, MobilePCGateway, Any, Attempts safe reconnection with exponential backoff., Bidirectional gateway for cross-device control between Windows PC and Android…, Returns current gateway state., Checks if at least one Android device is CONNECTED. (+7 more)
 
 ### Community 154 - "JARVIS WhatsApp Desktop Live Validation & Production Hardening — Final Report"
 Cohesion: 0.13
@@ -1061,16 +1056,20 @@ Cohesion: 0.15
 Nodes (10): install(), __getattr__(), launch(), launch_options(), new_context(), new_page(), route_request(), sync_launch() (+2 more)
 
 ### Community 156 - "test_companion_banter.py"
-Cohesion: 0.09
-Nodes (21): _contains_phrase(), EmotionalContext, Any, Return current emotional context state., Return a tone modifier hint for response generation based on current state., Reset emotional context., Tracks conversational emotional context without diagnosis., Analyze text and interaction outcome to update emotional state. (+13 more)
+Cohesion: 0.08
+Nodes (28): _contains_phrase(), EmotionalContext, Any, Return current emotional context state., Return a tone modifier hint for response generation based on current state., Reset emotional context., Tracks conversational emotional context without diagnosis., Analyze text and interaction outcome to update emotional state. (+20 more)
 
-### Community 158 - "J.A.R.V.I.S — System Architecture & Topology"
-Cohesion: 0.25
-Nodes (7): 1. High-Level System Architecture, 3. Data Flow & Subsystem Interaction, 4. Concurrency & Threading Model, 5. Architectural Strengths & Technical Debt, Identified Strengths:, J.A.R.V.I.S — System Architecture & Topology, Technical Debt To Address in Subsequent Stages:
+### Community 157 - "create_fastapi_app"
+Cohesion: 0.11
+Nodes (5): fastapi_testclient, create_fastapi_app(), api(), fixture, API acceptance with a fake assistant; no real laptop commands.
 
-### Community 160 - "unittest_mock"
-Cohesion: 0.05
-Nodes (48): normalize_app_name(), Normalizes human speech input: - Lowercase - Removes speech filler words…, chrome_profile(), list_chrome_profiles(), open_url_in_chrome_profile(), Discovers available Chrome profiles in User Data., Masks sensitive credentials or tokens from text before logging., Opens specified URL inside Chrome using the verified profile. Strictly forbids… (+40 more)
+### Community 158 - "2. Component Breakdown & Responsibilities"
+Cohesion: 0.13
+Nodes (14): 1. High-Level System Architecture, 2.1 Entry Point & Boot Sequence ([`main.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/main.py)), 2.2 Voice & Conversational Runtime ([`JarvisLive` in `main.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/main.py#L588)), 2.3 Command Pipeline & Context State Machine ([`core/command_pipeline.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/command_pipeline.py)), 2.4 Intent Router ([`core/intent_router.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/intent_router.py)), 2.5 Security & Confirmation Gate ([`core/security.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/security.py)), 2.6 Tool Execution Engine ([`core/tool_registry.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/tool_registry.py)), 2. Component Breakdown & Responsibilities (+6 more)
+
+### Community 160 - "test_web_first_master.py"
+Cohesion: 0.08
+Nodes (19): open_url_in_chrome_profile(), Masks sensitive credentials or tokens from text before logging., Opens specified URL inside Chrome using the verified profile. Strictly forbids…, redact_secrets(), open_telegram_web_in_yajat_profile(), Any, Guarantees opening Telegram Web strictly inside the verified 'Yajat' Chrome…, open_website_in_yajat_profile() (+11 more)
 
 ### Community 161 - "CameraAwarenessProvider"
 Cohesion: 0.21
@@ -1081,24 +1080,24 @@ Cohesion: 0.14
 Nodes (13): author, dependencies, three, description, keywords, license, main, name (+5 more)
 
 ### Community 163 - "2. Subsystem-by-Subsystem Audit Results"
-Cohesion: 0.14
-Nodes (13): 1. Test Suite Execution Summary, 2. Subsystem-by-Subsystem Audit Results, 3. Real-World User Acceptance Testing Results, 4. Overall Verification Verdict, Aggregate Metrics, J.A.R.V.I.S — FINAL RUNTIME & INTEGRATION AUDIT REPORT, Section 2: Microphone & Audio Runtime Chain (100% PASS), Section 3: Visual Computer Agent (100% PASS) (+5 more)
+Cohesion: 0.15
+Nodes (12): 1. Test Suite Execution Summary, 2. Subsystem-by-Subsystem Audit Results, 3. Real-World User Acceptance Testing Results, 4. Overall Verification Verdict, Aggregate Metrics, J.A.R.V.I.S — FINAL RUNTIME & INTEGRATION AUDIT REPORT, Section 3: Visual Computer Agent (100% PASS), Section 4: Workflow Engine & Macros (100% PASS) (+4 more)
 
 ### Community 164 - "JARVIS Stage 5.1 Formal Acceptance Report"
 Cohesion: 0.14
 Nodes (13): A. Accepted Stage 5.1 core, B. Deferred optional work, C. Residual stability risk, D. Preservation, Decision, Diff summary, E. Complete repository inventory, F. Test evidence and limitations (+5 more)
 
 ### Community 166 - "study_documents.py"
-Cohesion: 0.23
-Nodes (14): select_csv(), analyze_document(), attachment_request(), extract_document(), _fallback_topics(), find_resources(), handle_attachment_command(), _json() (+6 more)
+Cohesion: 0.21
+Nodes (15): select_csv(), analyze_document(), attachment_request(), extract_document(), _fallback_topics(), find_resources(), handle_attachment_command(), _json() (+7 more)
 
 ### Community 167 - "5. Honest Feature Status Classification (Section 20)"
 Cohesion: 0.11
 Nodes (11): Tests that WhatsApp Desktop NEVER falls back to WhatsApp Web., Tests pronoun follow-up, multi-step sequential execution, and honest…, Old contact fields cannot authorize a send to an unverified recipient., Isolated app + exact quoted-message sequence; no native account controls., Test verify_whatsapp_launched distinguishes between Desktop and Web., Test 'Notepad kholo' followed by 'Isme hello type karo'., Test that voice call in dry-run mode does not crash and respects mock boundary., Test that video call in dry-run mode does not crash and respects mock boundary. (+3 more)
 
 ### Community 168 - "WindowsWhatsAppDesktopExecutor"
-Cohesion: 0.20
-Nodes (5): _compute_message_hash(), Authoritative Installed Windows WhatsApp Desktop Application Executor. Strictly…, Direct entry point for focusing or launching installed WhatsApp Desktop., Detects incoming WhatsApp call events and deduplicates notifications., WindowsWhatsAppDesktopExecutor
+Cohesion: 0.24
+Nodes (4): _compute_message_hash(), Authoritative Installed Windows WhatsApp Desktop Application Executor. Strictly…, Direct entry point for focusing or launching installed WhatsApp Desktop., WindowsWhatsAppDesktopExecutor
 
 ### Community 169 - "install"
 Cohesion: 0.17
@@ -1113,15 +1112,15 @@ Cohesion: 0.18
 Nodes (5): Verify explicit mic controls properly toggle the microphone state., Verify google.genai types.Blob constructor works for Gemini Live realtime audio., Verify audio devices can be queried and at least one input exists., Verify 16kHz mono InputStream can open and capture frames without crashing., TestMicrophonePipeline
 
 ### Community 172 - "J.A.R.V.I.S — Stage 2.1 Final Closure"
-Cohesion: 0.15
-Nodes (12): Closure outcome, Existing browser fallback, Final status, Full baseline-style run, J.A.R.V.I.S — Stage 2.1 Final Closure, Live provider and browser verification, Paid providers, Regression results (+4 more)
+Cohesion: 0.17
+Nodes (11): Closure outcome, Existing browser fallback, Final status, Full baseline-style run, J.A.R.V.I.S — Stage 2.1 Final Closure, Live provider and browser verification, Paid providers, Regression results (+3 more)
 
 ### Community 173 - "JARVIS Stage 3 Final Verification Report"
-Cohesion: 0.15
-Nodes (12): Existing implementation inspected, Focused Stage 3/search tests, JARVIS Stage 3 Final Verification Report, Limitations, Modified files, Preservation, Real-time search audit, Relevant regression selection (+4 more)
+Cohesion: 0.13
+Nodes (14): Existing implementation inspected, Focused Stage 3/search tests, JARVIS Stage 3 Final Verification Report, Limitations, Modified files, Objective results, Preservation, Real-time search audit (+6 more)
 
 ### Community 174 - "BargeInCoordinator"
-Cohesion: 0.21
+Cohesion: 0.19
 Nodes (6): BargeInCoordinator, Coordinates immediate speech barge-in interruption across audio threads and…, Evaluates whether transcript or phrase constitutes an interruption directive., Increments speech generation to instantly invalidate pending and playing chunks., TestFalseInterruptionHandling, TestRealTimeInterruption
 
 ### Community 177 - "JARVIS Stage 4 Final Report"
@@ -1136,21 +1135,21 @@ Nodes (4): synthesize(), verify(), arithmetic_only(), stream()
 Cohesion: 0.25
 Nodes (4): get_base_dir(), get_gemini_key(), is_configured(), Path
 
-### Community 180 - "college_intelligence.py"
-Cohesion: 0.13
-Nodes (20): command_action(), Read/pause commands share the existing college tool; writes use review UI., run_college_action(), get_college_intelligence(), Opt-in College Intelligence, using the existing college tool and UI lifecycle., classify_notice(), decode_body(), extract_dates() (+12 more)
+### Community 180 - "detect_chat_highlights"
+Cohesion: 0.27
+Nodes (5): analyze_chat_window(), detect_chat_highlights(), Analyzes a window of live chat messages for topics, questions, and spam., Detects activity spikes, repeated questions, and announcements in chat., TestChatIntelligence
 
 ### Community 181 - "test_runtime_glitches.py"
-Cohesion: 0.11
-Nodes (35): test_live_three_conversation_turns_accept_one_initial_wake(), test_outgoing_tool_clears_pre_action_resume_snapshot_even_if_reply_send_fails(), receive(), test_resumption_update_retains_handle_without_dispatching_commands(), health_fixture(), live_fixture(), packet(), parametrize (+27 more)
+Cohesion: 0.08
+Nodes (44): test_live_three_conversation_turns_accept_one_initial_wake(), test_natural_voice_failure_does_not_silently_switch_to_windows(), test_outgoing_tool_clears_pre_action_resume_snapshot_even_if_reply_send_fails(), receive(), test_resumption_update_retains_handle_without_dispatching_commands(), test_unexpected_speech_failure_finishes_queue_item_and_allows_next_reply(), health_fixture(), live_fixture() (+36 more)
 
 ### Community 182 - "ProactiveEventBus"
 Cohesion: 0.20
 Nodes (5): ProactiveEventBus, Any, Authoritative Proactive Event Bus for JARVIS. Filters low-priority noise,…, Publishes a system event if not rate-limited by cooldown. Priority Rules: -…, SystemEvent
 
-### Community 183 - "test_universal_social_automation.py"
-Cohesion: 0.08
-Nodes (24): Routes an action from source_device to target_device. Enforces command…, ImportanceFilter, Classifies incoming notifications into HIGH, MEDIUM, or LOW priority.…, Messaging entry point shared with the verified platform executors., _send_generic(), Sends SMS via Android ADB bridge or Windows Phone Link., send_sms_message(), Any (+16 more)
+### Community 183 - "send_universal_message"
+Cohesion: 0.07
+Nodes (25): Messaging entry point shared with the verified platform executors., _send_generic(), send_message(), Any, Universal Read Messages Entry Point. Reads available unread/visible messages…, Resolves contact query and checks for recipient ambiguity. Uses ultra-fast…, Universal Send Message Entry Point. Enforces Recipient Ambiguity Check,…, read_universal_messages() (+17 more)
 
 ### Community 184 - "JARVIS full acceptance follow-up — 2026-10-01"
 Cohesion: 0.09
@@ -1165,12 +1164,12 @@ Cohesion: 0.21
 Nodes (4): Any, Base interface for all social platform providers (WhatsApp, Discord, Telegram,…, __init__(), SocialPlatformProvider
 
 ### Community 189 - "sys"
-Cohesion: 0.07
-Nodes (25): create_script(), get_workspace_dir(), Returns the dedicated JARVIS script workspace directory., Canonicalizes path and resolves absolute path. Does NOT blindly reject '..'.…, Creates a script file in specified target_dir or default JARVIS workspace., resolve_safe_path(), is_running_as_admin(), Checks whether the current Python process has Administrator privileges. (+17 more)
+Cohesion: 0.04
+Nodes (65): normalize_app_name(), Normalizes human speech input: - Lowercase - Removes speech filler words…, Normal Google Contacts export for JARVIS users without their own OAuth client.…, open_app(), Tool handler for JARVIS tool registry. Triggers structured execution, logs…, Local daily goals, check-in history and user-confirmed timetable prompts. Uses…, parse_assignment(), Return an explicitly named local task and assignee, without contacting them. (+57 more)
 
-### Community 190 - "web_research.py"
-Cohesion: 0.16
-Nodes (10): _date(), _freshness_metadata(), _normalized(), _passages(), Answer public lookup questions from retrieved pages, with checked citations., Number actual source spans so the model need not reconstruct quotes., _source_priority(), _source_priority() (+2 more)
+### Community 190 - "detect_live_stream"
+Cohesion: 0.31
+Nodes (4): detect_live_stream(), Detects platform, extracts stream/channel ID, and checks live status from a URL., Tests for detect_live_stream() URL recognition., TestPlatformDetection
 
 ### Community 191 - "UniversalServiceRegistry"
 Cohesion: 0.25
@@ -1189,8 +1188,8 @@ Cohesion: 0.18
 Nodes (5): Registers default non-destructive, isolated health probes., _probe_cloud(), _probe_memory(), _probe_ollama(), _probe_reminders()
 
 ### Community 195 - "model_3d.py"
-Cohesion: 0.17
-Nodes (15): _Handler, import_glb(), model_3d(), model_prompt(), _open_viewer(), parse_model_request(), JARVIS-owned GLB studio. Website generation is separate from verified import.…, Keep malformed search/saved entries from interrupting model loading. (+7 more)
+Cohesion: 0.11
+Nodes (21): _Handler, import_glb(), model_3d(), model_prompt(), _open_viewer(), parse_model_request(), JARVIS-owned GLB studio. Website generation is separate from verified import.…, Keep malformed search/saved entries from interrupting model loading. (+13 more)
 
 ### Community 196 - "SecurityConfirmationDialog"
 Cohesion: 0.20
@@ -1201,8 +1200,8 @@ Cohesion: 0.25
 Nodes (5): patch, Verify actual local-first memory extraction and policy-gated Gemini fallback., An unavailable local provider can fall back only when cloud is allowed., Missing providers return an empty result without crashing., TestMemoryFallback
 
 ### Community 199 - "ScreenAwarenessProvider"
-Cohesion: 0.13
-Nodes (8): Any, Manages screen awareness context extraction. Default state: OFF., Classifies current active screen context without storing images or leaking data., ScreenAwarenessProvider, run_screen_analysis_test(), get_active_window_info(), Returns (active_window_title, hwnd) on Windows safely., Send the static tool list to HUD only once (tools don't change after boot).
+Cohesion: 0.18
+Nodes (7): Any, Manages screen awareness context extraction. Default state: OFF., Classifies current active screen context without storing images or leaking data., ScreenAwarenessProvider, run_screen_analysis_test(), get_active_window_info(), Returns (active_window_title, hwnd) on Windows safely.
 
 ### Community 200 - "TestSecurityConfirmation"
 Cohesion: 0.15
@@ -1212,17 +1211,17 @@ Nodes (7): Verify RiskLevel classification, security callback execution, and fai
 Cohesion: 0.10
 Nodes (11): Marks DEGRADED or OFFLINE/FAILED and schedules bounded exponential recovery…, Indicates that a recovery probe is actively underway., Explicitly sets state to FAILED., Transitions state to STOPPED on application or subsystem shutdown., Manually trips the circuit breaker., Manually resets the circuit breaker and resets consecutive failures., Encapsulates runtime health and self-healing telemetry for an individual…, Transitions state to STARTING during boot. (+3 more)
 
-### Community 202 - "browser_intelligence.py"
-Cohesion: 0.23
-Nodes (15): _capture_video_frame(), _execute(), _extract_tables(), _page_summary(), Any, Chrome-first browser intelligence built on the existing CDP automation engine,…, Synthesizes structured summary of the active page without hallucination., Sanitizes untrusted webpage text, neutralizing potential prompt injection… (+7 more)
+### Community 202 - "process_live_speech_segment"
+Cohesion: 0.28
+Nodes (5): process_live_speech_segment(), Creates a rolling summary from recent speech segments., Processes a speech transcription segment from a live stream. This handles…, summarize_speech_window(), TestSpeechIntelligence
 
 ### Community 203 - "JARVIS real acceptance and repairs — 7 October 2026"
 Cohesion: 0.20
 Nodes (9): Automated checks, Final, Implementation, JARVIS real acceptance and repairs — 7 October 2026, Plan, Real UI acceptance, Review, Tests (+1 more)
 
 ### Community 204 - "Comprehensive Verification, Hardening & Final Execution Report"
-Cohesion: 0.14
-Nodes (12): Returns True if speech output is currently active., 1. Classification of Capabilities, 2. Architecture & File Changes, 3. Real Acceptance Scenarios (Phase 4Q), 4. Security Architecture Verification (Phase 4O), 5. Performance Measurements (Phase 4S), 6. Master Regression Gate (Phase 4T), 7. Remaining Limitations & Edge Cases (+4 more)
+Cohesion: 0.20
+Nodes (9): 1. Classification of Capabilities, 4. Security Architecture Verification (Phase 4O), 5. Performance Measurements (Phase 4S), 6. Master Regression Gate (Phase 4T), 7. Remaining Limitations & Edge Cases, Comprehensive Verification, Hardening & Final Execution Report, Executive Summary, J.A.R.V.I.S. PHASE 4 — ADVANCED PERSONAL INTELLIGENCE & REAL DESKTOP AGENT (+1 more)
 
 ### Community 205 - "Stage 4.10 CDP Recovery Report"
 Cohesion: 0.20
@@ -1232,9 +1231,9 @@ Nodes (9): CDP health, Chrome discovery, Edge, Files changed for the Stage 4.10 
 Cohesion: 0.15
 Nodes (4): child(), dashboard_child(), guard(), inside()
 
-### Community 207 - "open_app"
-Cohesion: 0.10
-Nodes (18): open_app(), Any, Tool handler for JARVIS tool registry. Triggers structured execution, logs…, Demo Mode Documentation, Execution Walkthrough, Output Example, Overview, Executed checks (+10 more)
+### Community 207 - "Runtime repair and optimization — 6 October 2026"
+Cohesion: 0.33
+Nodes (5): Executed checks, Final running build evidence, Observed problems and resulting behavior, Practical limits, Runtime repair and optimization — 6 October 2026
 
 ### Community 209 - "2. Bottlenecks Discovered, Root Causes & Applied Optimizations"
 Cohesion: 0.22
@@ -1278,11 +1277,7 @@ Nodes (8): hookimpl, isolate_browser_search(), isolate_ollama_health_cache(), fi
 
 ### Community 219 - "NotificationAggregator"
 Cohesion: 0.19
-Nodes (6): NotificationAggregator, Any, Collects active notifications from system & browser., Aggregates notifications from Android, Windows desktop, and Chrome sessions.…, UniversalNotification, Verify priority classification (HIGH, MEDIUM, LOW) and notification aggregation.
-
-### Community 220 - "AmbientOrchestrator"
-Cohesion: 0.22
-Nodes (5): AmbientOrchestrator, Manages non-blocking background awareness loops and proactive decision checks.…, desktop_idle_seconds(), Read activity age only; no keys, screen content or app input., test_declined_delivery_does_not_consume_daily_check_in()
+Nodes (7): NotificationAggregator, Any, Collects active notifications from system & browser., Aggregates notifications from Android, Windows desktop, and Chrome sessions.…, UniversalNotification, aggregator(), fixture
 
 ### Community 222 - "Central Holographic Globe Real Runtime Verification Report"
 Cohesion: 0.25
@@ -1320,9 +1315,9 @@ Nodes (7): Final, Implementation, JARVIS contacts, study attachments and verifie
 Cohesion: 0.25
 Nodes (7): 1. Public Health Check, 2. Get System Diagnostics & Status, 3. List Registered Tools, 4. Execute Natural Language Command, 5. Call Tool Directly, 6. Store Memory Fact, cURL Examples for JARVIS REST API
 
-### Community 231 - "QWebEnginePage"
-Cohesion: 0.15
-Nodes (9): 1.1 Tool Registry Verification, 1.2 Web Search Provider Live Status, 1.3 Baseline Test Suite Results, 1. System Inventory & Baseline State, 2. Confirmed Code Anomalies for Stage 1 Stabilization, 3. Preservation Checkpoint, J.A.R.V.I.S — Production Baseline & Discovery Report, QObject (+1 more)
+### Community 231 - "1. System Inventory & Baseline State"
+Cohesion: 0.25
+Nodes (7): 1.1 Tool Registry Verification, 1.2 Web Search Provider Live Status, 1.3 Baseline Test Suite Results, 1. System Inventory & Baseline State, 2. Confirmed Code Anomalies for Stage 1 Stabilization, 3. Preservation Checkpoint, J.A.R.V.I.S — Production Baseline & Discovery Report
 
 ### Community 232 - "Phase 0.2 audit closure — 2026-11-17"
 Cohesion: 0.25
@@ -1388,9 +1383,9 @@ Nodes (6): FINAL, IMPLEMENTATION, PLAN, REVIEW, TESTS, UNDERSTANDING
 Cohesion: 0.29
 Nodes (6): Credential and provider operations, Files touched, Later milestone specifications, Phase 1B acceptance and roadmap handoff, Regression evidence, Voice baseline
 
-### Community 250 - "test_phase2_real_app_control.py"
-Cohesion: 0.17
-Nodes (8): get_conversation_context(), Returns a thread-safe snapshot of the current conversation context., check_process_running(), kill_app(), JARVIS Phase 2 — Real Windows App Control Integration Test Tests the FULL…, Kill processes by name for clean test state., Check if any of the given process names are running., stress_reader()
+### Community 250 - ".observe_interaction"
+Cohesion: 0.25
+Nodes (3): Consolidates duplicate insight keys and cleans stale/contradictory memory…, Adds or reinforces an insight with context metadata and secret redaction., Asynchronously observes interaction turns to infer preferences, routines,…
 
 ### Community 251 - "Stage 4 Test Results"
 Cohesion: 0.29
@@ -1408,17 +1403,17 @@ Nodes (6): Verify ProviderStatus registry operates as the single authoritative s
 Cohesion: 0.33
 Nodes (5): Browser Compatibility Report, Chrome behavior, Detected on this machine, Limitation, Verification snapshot
 
-### Community 257 - "cli.py"
-Cohesion: 0.24
-Nodes (9): cli_api(), cli_main(), cli_status(), cli_test(), CLI entrypoint: 'jarvis-status' -> Displays diagnostic system health check., CLI entrypoint: 'jarvis-test' -> Runs automated platform test suite., Main CLI entrypoint for 'jarvis'. Supports subcommands (status, tools, execute,…, CLI entrypoint: 'jarvis-api' -> Launches REST API server. (+1 more)
+### Community 257 - "_check_youtube_live_status"
+Cohesion: 0.43
+Nodes (3): _check_youtube_live_status(), Scrapes YouTube watch page to detect live broadcast state., TestYouTubeLiveStatus
 
 ### Community 258 - "ConversationState"
 Cohesion: 0.33
 Nodes (4): ConversationState, Any, Resolves pronouns ('usko', 'usse', 'wahi', 'woh', 'same person', 'same app',…, Rich continuous conversation state tracking for local reference resolution.
 
-### Community 259 - "is_app_installed"
-Cohesion: 0.17
-Nodes (10): find_app_path_in_registry(), is_app_installed(), Queries Windows Registry App Paths (HKCU & HKLM) with support for 32-bit &…, Returns True if the application executable or installation registry key exists., _focus_existing_window(), _is_process_running(), _launch_desktop_windows(), 7-Step Windows Application Discovery Order: STEP 0: Focus running process… (+2 more)
+### Community 259 - "fetch_twitch_stream_status"
+Cohesion: 0.43
+Nodes (3): fetch_twitch_stream_status(), Public API: fetch comprehensive Twitch stream status., TestTwitchStreamStatus
 
 ### Community 260 - "JARVIS System Baseline"
 Cohesion: 0.33
@@ -1464,9 +1459,9 @@ Nodes (5): Evidence, Not verified, Rollback, Stage 7.1.2 Voice Acceptance, Statu
 Cohesion: 0.33
 Nodes (5): Accepted core, Deferred, Formal decision, Residual risk, YouTube Stage 5.1 Final Gap Closure
 
-### Community 274 - "win32_find_whatsapp_hwnd"
-Cohesion: 0.16
-Nodes (11): _buttons(), _collect_inventory(), _inventory(), collect(), _name(), Named native WhatsApp call controls using the installed UIA backend. Never uses…, Bound read-only UIA scanning; a stalled provider must never delay input. Only…, close_whatsapp() (+3 more)
+### Community 274 - "poll_youtube_live_chat"
+Cohesion: 0.43
+Nodes (3): poll_youtube_live_chat(), Polls YouTube Live Chat Messages API for new messages. Requires a YouTube Data…, TestYouTubeLiveChat
 
 ### Community 275 - "Chrome Session Manager Report"
 Cohesion: 0.40
@@ -1500,9 +1495,9 @@ Nodes (4): Current state, JARVIS Master Project Status, Sports evidence, Verifie
 Cohesion: 0.40
 Nodes (4): All discovered test files, Feature parity, Per-file final outcomes, Scope of verification
 
-### Community 283 - "MobilePCGateway"
-Cohesion: 0.22
-Nodes (6): MobilePCGateway, Bidirectional gateway for cross-device control between Windows PC and Android…, Returns current gateway state., Checks if at least one Android device is CONNECTED., Windows host instance status., Exposes live diagnostic connection telemetry.
+### Community 283 - "._speak_generated"
+Cohesion: 0.40
+Nodes (3): Verbatim TTS REST request: only reply text and constant voice/style metadata., render(), test_live()
 
 ### Community 286 - "Stage 6.1.1 Cricket Source Report"
 Cohesion: 0.40
@@ -1592,9 +1587,9 @@ Nodes (3): JARVIS Brightness Control Report, Preservation, Result
 Cohesion: 0.50
 Nodes (3): Automated evidence, JARVIS Command Execution Test Report, Live evidence
 
-### Community 308 - "_call_tool"
-Cohesion: 0.22
-Nodes (10): dev_agent(), Standard tool entry point for screen and vision analysis., screen_process(), Any, Manages optional Windows Startup registry registration. Actions: 'enable' |…, windows_startup(), _call_tool(), 3. Registered Tools Baseline (19 Tools) (+2 more)
+### Community 308 - "flight_finder.py"
+Cohesion: 0.14
+Nodes (18): _build_google_flights_url(), flight_finder(), _format_spoken(), _format_text_report(), _get_base_dir(), _parse_date(), _parse_flights_with_gemini(), Path (+10 more)
 
 ### Community 309 - "Page Extraction Report"
 Cohesion: 0.50
@@ -1684,29 +1679,13 @@ Nodes (5): build_rolling_timeline(), Creates a timeline from recent live events 
 Cohesion: 0.50
 Nodes (3): Not claimed, Verified, YouTube Timestamp Verification
 
-### Community 333 - "JARVIS Stage 4.0 Baseline"
-Cohesion: 0.25
-Nodes (7): Actual environment, Confirmed gaps and limitations, Existing capabilities, Files inspected, Inspection date, JARVIS Stage 4.0 Baseline, Preservation baseline
-
 ### Community 336 - "TestRealVoicePipeline"
 Cohesion: 0.25
 Nodes (4): Verify sounddevice can query input audio hardware devices cleanly., Verify intent router classifies initial and follow-up query intents., Verify Privacy Mode halts audio awareness and recovers cleanly., TestRealVoicePipeline
 
-### Community 337 - "verify_reference_ui.py"
-Cohesion: 0.22
-Nodes (7): functools, http_server, playwright_async_api, QuietHandler, Render the real local UI with fixture content and a send-free test bridge., verify(), SimpleHTTPRequestHandler
-
-### Community 358 - "TestProactiveAssistant"
-Cohesion: 0.20
-Nodes (5): Verify normal spoken notifications are suppressed during quiet hours (11 PM - 7…, Verify URGENT/CRITICAL notifications bypass quiet hours., Verify identical notification is never repeatedly spoken., Verify assistant does not interrupt while user is speaking or command is…, TestProactiveAssistant
-
 ### Community 378 - "HandTrackerWorker"
 Cohesion: 0.22
 Nodes (4): test_existing_hand_tracking_is_explicit_and_can_stop(), HandTrackerWorker, QThread, Lazily starts the hand tracker worker only when needed.
-
-### Community 379 - "AudioLatencyTracker"
-Cohesion: 0.25
-Nodes (4): AudioLatencyTracker, Measures and records voice pipeline latency metrics without overhead., Records a millisecond duration measurement., Calculates count, median, p95, min, max for a given metric.
 
 ### Community 383 - ".barge_in_stop"
 Cohesion: 0.25
@@ -1716,45 +1695,25 @@ Nodes (5): Alias for immediate barge-in stop., Result, Stage 7.1.1 TTS Latency R
 Cohesion: 0.29
 Nodes (3): DiagnosticExecution, DiagnosticScript, Collect diagnostic scripts without running their live actions at import time.…
 
-### Community 385 - "PersonalWorkflowGraph"
-Cohesion: 0.10
-Nodes (13): _get_base_dir(), PersonalWorkflowGraph, PredictiveIntentEngine, ProjectContextEngine, Path, Weighted relationship graph connecting Context -> Task -> Tool -> Project with…, Adds or reinforces a weighted edge in the personal workflow graph., Applies temporal decay to inactive edges after inactivity threshold. (+5 more)
-
 ### Community 386 - "Contributing to JARVIS AI"
 Cohesion: 0.33
 Nodes (5): 📝 Code Conventions, Contributing to JARVIS AI, 🛠️ Development Setup, 🚀 Pull Request Process, 🧪 Testing Guidelines
-
-### Community 387 - "WhatsAppAwarenessProvider"
-Cohesion: 0.40
-Nodes (4): Any, Read-only background analysis for unread WhatsApp messages., Structures incoming message context while guaranteeing direction == incoming., WhatsAppAwarenessProvider
-
-### Community 388 - "JARVIS 3D Studio — 7 October 2026"
-Cohesion: 0.25
-Nodes (7): FINAL, IMPLEMENTATION, JARVIS 3D Studio — 7 October 2026, PLAN, REVIEW, TESTS, UNDERSTANDING
 
 ### Community 389 - "test_model_3d_viewer.py"
 Cohesion: 0.40
 Nodes (3): fixture, Isolated Chrome exercises the real Three.js canvas; no user browser/profile., studio()
 
-### Community 391 - "test_real_acceptance_repairs.py"
-Cohesion: 0.25
-Nodes (5): parametrize, Failures discovered through real UI, isolated from real contacts/actions., test_caret_ocr_does_not_replace_exact_focused_draft_verification(), test_local_export_validation_failure_is_not_misreported_as_login_failure(), test_stalled_readonly_scan_has_a_deadline_and_no_second_worker()
+### Community 391 - "module"
+Cohesion: 0.11
+Nodes (14): sync_contacts_in_browser(), directory(), fixture, study(), parametrize, Failures discovered through real UI, isolated from real contacts/actions., test_caret_ocr_does_not_replace_exact_focused_draft_verification(), test_local_export_validation_failure_is_not_misreported_as_login_failure() (+6 more)
 
-### Community 392 - ".discover"
-Cohesion: 0.33
-Nodes (4): CapabilityRegistry, Any, Runtime Registry storing verified capabilities on the Windows host machine., Performs full hardware, runtime interpreter, and OS capability discovery.
-
-### Community 393 - "2. Component Breakdown & Responsibilities"
-Cohesion: 0.29
-Nodes (7): 2.1 Entry Point & Boot Sequence ([`main.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/main.py)), 2.2 Voice & Conversational Runtime ([`JarvisLive` in `main.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/main.py#L588)), 2.3 Command Pipeline & Context State Machine ([`core/command_pipeline.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/command_pipeline.py)), 2.4 Intent Router ([`core/intent_router.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/intent_router.py)), 2.5 Security & Confirmation Gate ([`core/security.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/security.py)), 2.6 Tool Execution Engine ([`core/tool_registry.py`](file:///c:/Users/yajat/OneDrive/Desktop/JARVIS%20M/JARVIS%20MAIN/core/tool_registry.py)), 2. Component Breakdown & Responsibilities
+### Community 392 - "run_script"
+Cohesion: 0.13
+Nodes (20): create_script(), get_workspace_dir(), Any, Executes a .bat, .cmd, .ps1, .py, .js, .exe, or .msi file. Captures stdout,…, Returns the dedicated JARVIS script workspace directory., Dynamically detects installed interpreters without hardcoding assumptions., Canonicalizes path and resolves absolute path. Does NOT blindly reject '..'.…, Creates a script file in specified target_dir or default JARVIS workspace. (+12 more)
 
 ### Community 394 - "J.A.R.V.I.S — Master Engineering Roadmap (Phases 0 — 13)"
 Cohesion: 0.40
 Nodes (4): 1. Master Phase Structure (Phases 0 — 13), 3. Future Roadmap Milestones (Academic, Personal & System AI), 4. Architectural Baseline & Invariants, J.A.R.V.I.S — Master Engineering Roadmap (Phases 0 — 13)
-
-### Community 395 - "test_app_launch"
-Cohesion: 0.29
-Nodes (6): get_process_pids(), Returns the set of active PIDs matching any of the process names., Verifies if a visible window exists for any of the target process names., run_real_app_launch_tests(), test_app_launch(), verify_window_present()
 
 ### Community 396 - "test_natural_reply_voice.py"
 Cohesion: 0.33
@@ -1769,48 +1728,44 @@ Cohesion: 0.50
 Nodes (3): EmailAwarenessProvider, Any, Read-only Email IMAP SSL integration.
 
 ### Community 399 - "bounded_call"
-Cohesion: 0.40
+Cohesion: 0.50
 Nodes (4): bounded_call(), run(), ExecutionStopped, Exception
 
-### Community 402 - ".stop"
-Cohesion: 0.33
-Nodes (3): Queue text for speech output. - interrupt=True: Clears queue and stops any…, Immediate barge-in stop: Clears pending speech queue and stops active speech., Clean shutdown of worker thread.
-
-### Community 404 - "test_find_text_accepts_document_title"
-Cohesion: 0.29
-Nodes (5): 1.7 Memory, Context & Adaptive Intelligence (8 Tools), test_find_text_accepts_document_title(), get_by_text(), title(), Changes
+### Community 404 - "JARVIS Web Search — Stage 2 / 2.1 Closure Report"
+Cohesion: 0.17
+Nodes (9): 1.7 Memory, Context & Adaptive Intelligence (8 Tools), test_find_text_accepts_document_title(), get_by_text(), title(), Changes, Files changed in Stage 2, JARVIS Web Search — Stage 2 / 2.1 Closure Report, Remaining limits (+1 more)
 
 ### Community 405 - "._run_fallback_server"
-Cohesion: 0.90
+Cohesion: 0.67
 Nodes (4): _authorized(), do_GET(), do_POST(), _send_json()
+
+### Community 406 - "test_real_gemini_open_app.py"
+Cohesion: 0.13
+Nodes (10): google, google_genai, _get_api_key(), numpy, get_api_key(), main(), test_mic(), DummyUI (+2 more)
 
 ### Community 409 - "Web Search Provider Status — Stage 2.1"
 Cohesion: 0.50
 Nodes (3): Configuration source, Request handling, Web Search Provider Status — Stage 2.1
 
-### Community 412 - "test_standalone_wake_keeps_following_commands_addressed"
-Cohesion: 1.00
-Nodes (3): test_standalone_wake_keeps_following_commands_addressed(), packet(), receive()
-
 ## Knowledge Gaps
 - **1149 isolated node(s):** `name`, `version`, `description`, `main`, `test` (+1144 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3209 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3276 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **80 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `process_user_command()` connect `process_user_command` to `time`, `test_conversation_upgrade.py`, `is_ollama_available`, `profile_latency_detailed.py`, `typing`, `2. Component Breakdown & Responsibilities`, `task_planner.py`, `main.py`, `JarvisLive`, `classify_intent`, `bounded_call`, `initialize_all_tools`, `test_model_3d.py`, `json`, `test_voice_chat_parity.py`, `TestUniversalDesktopControl`, `test_reference_upgrade.py`, `audit_forensic_all.py`, `test_companion_banter.py`, `TestUniversalMasterControl`, `unittest_mock`, `test_extended_assistant_controls.py`, `test_study_media_contacts.py`, `study_documents.py`, `5. Honest Feature Status Classification (Section 20)`, `TestMicrophonePipeline`, `computer_control.py`, `TestAndroidWhatsAppAndSystemFixes`, `test_runtime_glitches.py`, `test_universal_desktop_control.py`, `TestRuntimeRoutingFixes`, `sys`, `test_assistant_controls.py`, `TestWindowsWhatsAppDesktop`, `test_daily_companion.py`, `comprehensive_az_audit.py`, `Audit Findings & Targeted Fixes`, `resolve_contact_ambiguity`, `screen_processor.py`, `test_assistant_repair.py`, `test_whatsapp_phase1a.py`, `windows_whatsapp_desktop_executor.py`, `TestUniversalAppLauncher`, `TestDesktopMultiStep`, `run_real_world_acceptance_suite.py`, `test_live_search_recovery.py`, `ToolResult`, `get_ollama_provider`, `test_phase2_real_app_control.py`, `reset_conversation_context`?**
-  _High betweenness centrality (0.046) - this node is a cross-community bridge._
-- **Why does `classify_intent()` connect `classify_intent` to `chrome_profile.py`, `test_conversation_upgrade.py`, `profile_latency_detailed.py`, `is_ollama_available`, `typing`, `parse_whatsapp_command`, `sports_intelligence.py`, `youtube_browser.py`, `JarvisLive`, `main.py`, `TestDailyUseReadiness`, `file_processor.py`, `web_search.py`, `test_model_3d.py`, `json`, `test_voice_chat_parity.py`, `browser_control`, `test_reference_upgrade.py`, `test_companion_banter.py`, `open_url_in_yajat_chrome`, `test_source_grounding.py`, `unittest_mock`, `TestUniversalMasterControl`, `test_study_media_contacts.py`, `search_preferences.py`, `study_documents.py`, `5. Honest Feature Status Classification (Section 20)`, `TestLatencyRegression`, `verify`, `college_intelligence.py`, `whatsapp_automation.py`, `test_universal_social_automation.py`, `TestRuntimeRoutingFixes`, `sys`, `get_chrome_executable`, `model_3d.py`, `comprehensive_az_audit.py`, `TestRealVoicePipeline`, `TestWhatsAppFullActionAutomation`, `TestFinalIntegration`, `screen_processor.py`, `test_assistant_repair.py`, `test_phase7_voice_live.py`, `test_whatsapp_phase1a.py`, `TestWebFirstMasterArchitecture`, `test_camera_access.py`, `TestUniversalAppLauncher`, `process_user_command`, `test_live_search_recovery.py`, `get_ollama_provider`, `test_phase2_real_app_control.py`, `reset_conversation_context`, `computer_settings`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
-- **Why does `web_search()` connect `web_search` to `typing`, `task_planner.py`, `web_search.py`, `web_search_structured`, `browser_control`, `unittest_mock`, `search_preferences.py`, `executor.py`, `J.A.R.V.I.S — Stage 2.1 Final Closure`, `_call_tool`, `Stage Breakdown & Specifications`, `web_search_providers.py`, `sys`, `register_tools.py`, `JARVIS Stage 4.0 Baseline`, `open_app`, `2. Bottlenecks Discovered, Root Causes & Applied Optimizations`, `1. Registered Tools Inventory (73 Tools)`, `fetch_webpage`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `classify_intent()` connect `classify_intent` to `permissions.py`, `test_conversation_upgrade.py`, `is_ollama_available`, `typing`, `parse_whatsapp_command`, `sports_intelligence.py`, `youtube_browser.py`, `JarvisLive`, `main.py`, `TestDailyUseReadiness`, `ApplicationDescriptor`, `file_processor.py`, `test_model_3d.py`, `command_pipeline.py`, `TestAppFirstAndWhatsAppRouting`, `college_mode`, `test_voice_chat_parity.py`, `browser_control`, `test_reference_upgrade.py`, `test_companion_banter.py`, `open_url_in_yajat_chrome`, `test_source_grounding.py`, `test_web_first_master.py`, `TestUniversalMasterControl`, `test_study_media_contacts.py`, `web_search.py`, `study_documents.py`, `whatsapp`, `5. Honest Feature Status Classification (Section 20)`, `TestLatencyRegression`, `verify`, `whatsapp_automation.py`, `send_universal_message`, `TestRuntimeRoutingFixes`, `sys`, `get_chrome_executable`, `model_3d.py`, `TestWebAutomationEngine`, `comprehensive_az_audit.py`, `TestRealVoicePipeline`, `TestWhatsAppFullActionAutomation`, `TestFinalIntegration`, `get_api_key`, `test_assistant_repair.py`, `test_phase7_voice_live.py`, `test_whatsapp_phase1a.py`, `UnifiedTaskManager`, `TestUserAddressingSafetyAndInvariance`, `test_camera_access.py`, `process_user_command`, `test_live_search_recovery.py`, `screen_processor.py`, `reset_conversation_context`, `computer_settings`?**
+  _High betweenness centrality (0.033) - this node is a cross-community bridge._
+- **Why does `process_user_command()` connect `process_user_command` to `test_conversation_upgrade.py`, `is_ollama_available`, `typing`, `run_script`, `main.py`, `JarvisLive`, `classify_intent`, `bounded_call`, `ApplicationDescriptor`, `initialize_all_tools`, `test_model_3d.py`, `command_pipeline.py`, `test_real_gemini_open_app.py`, `test_voice_chat_parity.py`, `TestUniversalDesktopControl`, `test_reference_upgrade.py`, `audit_forensic_all.py`, `test_companion_banter.py`, `2. Component Breakdown & Responsibilities`, `TestUniversalMasterControl`, `test_extended_assistant_controls.py`, `test_study_media_contacts.py`, `whatsapp`, `study_documents.py`, `5. Honest Feature Status Classification (Section 20)`, `TestMicrophonePipeline`, `TestAndroidWhatsAppAndSystemFixes`, `test_runtime_glitches.py`, `TestRuntimeRoutingFixes`, `sys`, `test_assistant_controls.py`, `TestWindowsWhatsAppDesktop`, `test_daily_companion.py`, `comprehensive_az_audit.py`, `set_pending_important_message`, `Audit Findings & Targeted Fixes`, `resolve_contact_ambiguity`, `get_api_key`, `test_assistant_repair.py`, `test_whatsapp_phase1a.py`, `windows_whatsapp_desktop_executor.py`, `TestDesktopMultiStep`, `ToolResult`, `run_real_world_acceptance_suite.py`, `test_live_search_recovery.py`, `screen_processor.py`, `reset_conversation_context`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `JarvisLive` connect `JarvisLive` to `test_conversation_upgrade.py`, `TestPhase8ProductionHardening`, `main.py`, `runner`, `classify_intent`, `command_pipeline.py`, `reproduce_open_crash.py`, `TestUniversalDesktopControl`, `test_reference_upgrade.py`, `test_voice_chat_parity.py`, `run_tests.py`, `test_companion_banter.py`, `2. Component Breakdown & Responsibilities`, `test_source_grounding.py`, `TestUniversalMasterControl`, `test_extended_assistant_controls.py`, `test_study_media_contacts.py`, `BargeInCoordinator`, `verify`, `test_runtime_glitches.py`, `sys`, `test_assistant_controls.py`, `test_daily_companion.py`, `comprehensive_az_audit.py`, `MicrophoneStateMachine`, `get_api_key`, `test_assistant_repair.py`, `test_optimization_repairs.py`, `test_phase7_voice_live.py`, `WakeWordDetector`, `process_user_command`, `JarvisUI`?**
+  _High betweenness centrality (0.025) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `process_user_command()` (e.g. with `_resume_confirmed_sequence()` and `1. `core/command_pipeline.py``) actually correct?**
   _`process_user_command()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `name`, `version`, `description` to the rest of the system?**
   _1149 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `chrome_profile.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.10440577563865235 - nodes in this community are weakly interconnected._
+- **Should `permissions.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.1062937062937063 - nodes in this community are weakly interconnected._
 - **Should `Phase 1 failure remediation register` be split into smaller, more focused modules?**
   _Cohesion score 0.00558659217877095 - nodes in this community are weakly interconnected._
