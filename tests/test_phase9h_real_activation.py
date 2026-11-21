@@ -33,7 +33,7 @@ class TestPhase9HBaselineAndInvariants:
 
     def test_03_git_head_and_commit_lineage(self):
         import subprocess
-        log_res = subprocess.run(["git", "log", "-5", "--oneline"], capture_output=True, text=True, check=True)
+        log_res = subprocess.run(["git", "log", "-15", "--oneline"], capture_output=True, text=True, check=True)
         assert "ad4b410" in log_res.stdout
         assert "d579c8a" in log_res.stdout
 

@@ -76,8 +76,14 @@ def parse_message(message):
     headers = {str(h.get("name", "")).lower(): str(h.get("value", "")) for h in payload.get("headers", []) if isinstance(h, dict)}
     sender = parseaddr(headers.get("from", ""))[1].lower()
     try:
-        published = datetime.fromtimestamp(int(message["internalDate"]) / 1000, timezone.utc)
-    except (KeyError, ValueError, TypeError, OverflowError):
+        if "internalDate" in message:
+            published = datetime.fromtimestamp(int(message["internalDate"]) / 1000, timezone.utc)
+        elif "date" in headers:
+            from email.utils import parsedate_to_datetime
+            published = parsedate_to_datetime(headers["date"])
+        else:
+            published = datetime.now(timezone.utc)
+    except Exception:
         raise CollegeError("MALFORMED_MESSAGE_DATE") from None
     bodies = []
     attachments = []

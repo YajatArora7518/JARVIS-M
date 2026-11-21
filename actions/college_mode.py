@@ -198,8 +198,14 @@ def college_mode(
             action = "attendance_risk"
         elif any(k in lower_q for k in ["next class", "first class", "pehli class", "next class kab", "kab hai"]):
             action = "next_class"
-        elif any(k in lower_q for k in ["upcoming exam", "exams bata", "upcoming exams", "pariksha", "exam kab", "exams"]):
+        elif any(k in lower_q for k in ["upcoming exam", "exams bata", "upcoming exams", "pariksha", "exam kab", "exams", "quiz"]):
             action = "exams"
+        elif any(k in lower_q for k in ["assignment", "deadlines", "assignments"]):
+            action = "assignments"
+        elif any(k in lower_q for k in ["open erp", "launch erp", "login erp", "portal khol"]):
+            action = "open_erp"
+        elif any(k in lower_q for k in ["sync erp", "erp sync", "sync attendance"]):
+            action = "sync_erp"
         elif any(k in lower_q for k in ["kal", "tomorrow"]):
             action = "timetable"
         elif any(k in lower_q for k in ["start background sync", "start erp sync"]):

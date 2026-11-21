@@ -315,8 +315,7 @@ class SNUErpSync:
                 if reason == "CDP_INACTIVE":
                     msg = (
                         f"Chrome remote debugging (CDP port 9222) is not active. "
-                        f"Please launch Chrome with remote debugging under student profile 'YAJAT' (ya927@snu.edu.in) "
-                        f"to connect JARVIS to your authenticated SNU ERP session at {self.erp_url}."
+                        f"Please launch the isolated ERP browser at {self.erp_url} to connect JARVIS."
                     )
                 else:
                     msg = f"SNU ERP login required. Please log in at {self.erp_url} (SSO/MFA required)."
@@ -334,7 +333,18 @@ class SNUErpSync:
                 from actions.browser_automation import browser_automation_engine
                 async def _get_content():
                     page = await browser_automation_engine.get_or_open_page("prodweb.snu.in", self.erp_url)
-                    return await page.content()
+                    full_content = await page.content()
+                    for f in page.frames:
+                        if f.name == "ptifrmtgtframe" or "ptifrmtgtframe" in f.url:
+                            try:
+                                frame_c = await f.content()
+                                if len(frame_c) > len(full_content):
+                                    full_content = frame_c
+                                else:
+                                    full_content += "\n" + frame_c
+                            except Exception:
+                                pass
+                    return full_content
                 raw_content = browser_automation_engine.run(_get_content(), timeout=10)
             except Exception as exc:
                 logger.warning(f"Failed to extract page content from open ERP session: {exc}")
