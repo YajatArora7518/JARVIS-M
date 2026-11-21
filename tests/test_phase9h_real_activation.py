@@ -31,30 +31,28 @@ class TestPhase9HBaselineAndInvariants:
         import main
         assert main.LIVE_MODEL == "models/gemini-2.5-flash-native-audio-latest"
 
-    def test_03_git_head_and_commit_lineage(self):
-        import subprocess
-        log_res = subprocess.run(["git", "log", "-50", "--oneline"], capture_output=True, text=True, check=True)
-        assert "ad4b410" in log_res.stdout
-        assert "d579c8a" in log_res.stdout
+    def test_03_git_head_and_commit_lineage(self, commit_lineage):
+        assert {'ad4b410', 'd579c8a'} <= commit_lineage
+
 
 
 class TestPhase9HRealProfileAndSessionDetection:
     """Verifies student profile resolution, browser launching, and CDP vs login discrimination."""
 
-    def test_04_student_profile_resolution(self):
+    def test_04_student_profile_resolution(self, college_account):
         # Must resolve to Profile 5 (ya927@snu.edu.in)
-        prof = resolve_chrome_profile("ya927@snu.edu.in")
+        prof = resolve_chrome_profile(college_account)
         assert prof["verified"] is True
         assert prof["dir_name"] == "Profile 5"
-        assert prof["account_email"] == "ya927@snu.edu.in"
-        assert prof["display_name"] == "YAJAT"
+        assert prof["account_email"] == college_account
+        assert prof["display_name"] == "Student"
 
-    def test_05_portal_launcher_targets_student_profile(self):
+    def test_05_portal_launcher_targets_student_profile(self, college_account, isolated_portal_launch):
         res = snu_erp_sync.launch_portal_in_browser()
         assert res["success"] is True
         assert res["portal"] == "https://prodweb.snu.in"
-        assert res["account"] == "ya927@snu.edu.in"
-        assert res["profile"] == "Profile 5"
+        assert res["account"] == college_account
+        assert res["profile"] == "ISOLATED_AUTOMATION_PROFILE"
 
     def test_06_cdp_inactive_discriminated_from_bad_credentials(self):
         # A CDP connection failure must report CDP_INACTIVE without claiming invalid password

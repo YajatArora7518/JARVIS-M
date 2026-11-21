@@ -50,11 +50,11 @@ class TestPhase9ICDPEndpointAndSession:
                 assert "Protocol-Version" in data
                 assert "webSocketDebuggerUrl" in data
 
-    def test_05_portal_launcher_uses_isolated_profile(self):
+    def test_05_portal_launcher_uses_isolated_profile(self, college_account, isolated_portal_launch):
         res = snu_erp_sync.launch_portal_in_browser()
         assert res["success"] is True
         assert res["portal"] == "https://prodweb.snu.in"
-        assert res["account"] == "ya927@snu.edu.in"
+        assert res["account"] == college_account
         assert res["mode"] == "ISOLATED_AUTOMATION_PROFILE"
         assert res["user_data_dir"] == ERP_ISOLATED_USER_DATA_DIR
 

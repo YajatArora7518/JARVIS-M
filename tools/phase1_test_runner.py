@@ -208,6 +208,18 @@ def main():
             "assignments":[{"id":"ASG-1","title":"Fixture assignment"}],
             "attendance":{"CSD 1001":{"attended":9,"total":10}},
             "user_overrides":{"locked":True,"source":"USER_OVERRIDE"},"courses":[]}
+        # Synthetic five-day workload and six course totals for the schedule/attendance contracts.
+        timetable = fixture["timetable"]
+        timetable["Tuesday"][0]["session"] = "P9"
+        for day, count in (("Monday", 4), ("Tuesday", 3), ("Wednesday", 3), ("Thursday", 3), ("Friday", 3)):
+            rows = timetable.setdefault(day, [])
+            while len(rows) < count:
+                hour = 14 + len(rows)
+                rows.append({"course": "Fixture Seminar", "time": f"{hour}:00 - {hour}:45", "room": "T1"})
+        fixture.update(attendance_official=False, attendance_source="USER_REPORTED",
+                       attendance={course: {"attended": n, "total": total} for course, n, total in [
+                           ("CSD 1001", 18, 20), ("PHY 1011", 16, 20), ("Fixture A", 14, 16),
+                           ("Fixture B", 14, 16), ("Fixture C", 14, 16), ("Fixture D", 14, 15)]})
         academic = base/"JARVIS"/"profiles"/"default"/"academic"/"config"
         academic.mkdir(parents=True)
         (academic/"college_intelligence.user.json").write_text(json.dumps({"email":"student@example.edu"}))
@@ -219,6 +231,9 @@ def main():
         cached=Path(os.environ.get('LOCALAPPDATA',''))/'ms-playwright'
         binaries=sorted(cached.glob('chromium-*/chrome-win64/chrome.exe'))
         if binaries: env['PHASE1_CHROMIUM']=str(binaries[-1])
+        # Capture actual repository ancestry before entering the isolated source copy.
+        env["PHASE1_GIT_LINEAGE"] = subprocess.check_output(
+            ["git", "log", "--format=%H"], cwd=ROOT, text=True).strip()
         command=[sys.executable,'-B',str(base/'tools/phase1_test_runner.py'),'--child',*targets]
         started=time.monotonic()
         ledger=base/'phase1_progress.json'

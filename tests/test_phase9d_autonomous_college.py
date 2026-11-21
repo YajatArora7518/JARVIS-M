@@ -179,7 +179,7 @@ class TestPhase9DAutonomousCollege:
         assert "severity" in res
         assert "message" in res
 
-    def test_13_cybersecurity_voice_alert_formatting(self):
+    def test_13_cybersecurity_voice_alert_formatting(self, college_account):
         """handle_security_query dispatches natural Hinglish voice alerts."""
         from actions.cybersecurity_monitor import handle_security_query
         res_enable = handle_security_query("enable security monitoring")
@@ -188,7 +188,7 @@ class TestPhase9DAutonomousCollege:
 
         res_check = handle_security_query("check my account security")
         assert res_check["success"] is True
-        assert "ya927@snu.edu.in" in res_check["account"]
+        assert college_account in res_check["account"]
 
     def test_14_intent_router_classifies_cybersecurity(self):
         """Intent router classifies account security commands into CYBERSECURITY."""

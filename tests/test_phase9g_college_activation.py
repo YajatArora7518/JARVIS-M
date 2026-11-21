@@ -32,14 +32,9 @@ class TestPhase9GBaselineAndInvariants:
         import main
         assert main.LIVE_MODEL == "models/gemini-2.5-flash-native-audio-latest"
 
-    def test_03_git_head_relationship_64c8d41_and_acc388a(self):
-        import subprocess
-        res = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
-        current_head = res.stdout.strip()
-        # Verify commit history includes 64c8d41 and acc388a
-        log_res = subprocess.run(["git", "log", "-50", "--oneline"], capture_output=True, text=True, check=True)
-        assert "64c8d41" in log_res.stdout
-        assert "acc388a" in log_res.stdout
+    def test_03_git_head_relationship_64c8d41_and_acc388a(self, commit_lineage):
+        assert {'64c8d41', 'acc388a'} <= commit_lineage
+
 
 
 class TestPhase9GAttendanceAccuracyAndMath:
@@ -188,12 +183,12 @@ class TestPhase9GVoiceAndWorkflowGrounding:
         assert "provenance" in res
         assert "87.4%" in res["spoken_summary"] or "87.4%" in res["message"]
 
-    def test_14_voice_query_college_email(self):
+    def test_14_voice_query_college_email(self, college_account):
         res = college_mode(parameters={"query": "Jarvis, college se koi important email aaya?"})
         assert res["success"] is True
         assert res["action"] == "college_mail_summary"
         assert res["status"] in ("AUTHORIZATION_REQUIRED", "CONNECTED")
-        assert "ya927@snu.edu.in" in res["message"] or res["status"] == "CONNECTED"
+        assert college_account in res["message"] or res["status"] == "CONNECTED"
 
     def test_15_voice_query_college_complete_update(self):
         res = college_mode(parameters={"query": "Jarvis, aaj college ka complete update de."})
@@ -216,7 +211,10 @@ class TestPhase9GVoiceAndWorkflowGrounding:
         assert "message" in res
 
     def test_18_pipeline_nifty_stock_market(self):
-        res = process_user_command("Jarvis, Nifty ka latest update bata.", source="voice")
+        response = MagicMock(status_code=200)
+        response.json.return_value = {"chart": {"result": [{"meta": {"regularMarketPrice": 100, "chartPreviousClose": 99}}]}}
+        with patch("requests.Session.get", return_value=response):
+            res = process_user_command("Jarvis, Nifty ka latest update bata.", source="voice")
         assert res["intent"] == "STOCK_MARKET"
         assert res["success"] is True
         assert "NIFTY" in res["message"] or "IST" in res["message"]
