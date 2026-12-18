@@ -78,14 +78,16 @@ def list_backups(file_path: str | Path) -> list[Dict[str, Any]]:
             if meta_file.is_file():
                 try:
                     meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
+                except (OSError, ValueError, UnicodeError):
                     meta = {}
+            if not isinstance(meta, dict):
+                meta = {}
             try:
                 raw = bak.read_bytes()
                 actual_sha = _sha256_bytes(raw)
                 _parse_json_bytes(raw)
                 expected_sha = meta.get("sha256")
-                valid = (expected_sha is None) or (expected_sha == actual_sha)
+                valid = expected_sha == actual_sha and meta.get("size_bytes") == len(raw)
                 entries.append({
                     "path": str(bak),
                     "created_at": meta.get("created_at", bak.stat().st_mtime),
@@ -178,12 +180,15 @@ def restore_from_backup(file_path: str | Path, backup_path: Optional[str | Path]
                 ) from q_exc
 
         atomic_write_json(path, parsed, create_backup=False, _recovery_restore=True)
+        committed = path.read_bytes()
+        if committed != json.dumps(parsed, indent=2, ensure_ascii=False).encode("utf-8"):
+            raise StorageRecoveryError("RESTORE_UNVERIFIED", path=str(path))
         clear_recovery_error(path)
         return {
             "restored": True,
             "path": str(path),
             "backup_used": str(bak_file),
-            "sha256": actual_sha,
+            "sha256": _sha256_bytes(committed),
             "quarantined_previous": quarantined,
         }
 
@@ -393,6 +398,18 @@ def atomic_write_json(
                             original_sha256=orig_hash,
                         ) from corrupt_exc
 
+            # A caller can omit the first snapshot, never the pre-overwrite copy.
+            if existed_before and not _recovery_restore:
+                if allow_overwrite_corrupt:
+                    try:
+                        _parse_json_bytes(existing_bytes)
+                    except ValueError:
+                        _quarantine_corrupt_file(path, existing_bytes)
+                        create_backup = False
+                    else:
+                        create_backup = True
+                else:
+                    create_backup = True
             # Require verified recovery copy BEFORE mutating an existing valid file.
             if create_backup:
                 backup_bytes = existing_bytes if existed_before and existing_bytes is not None else json_bytes
@@ -404,12 +421,13 @@ def atomic_write_json(
             tmp_path = path.parent / f"{path.name}.tmp.{uuid.uuid4().hex[:8]}"
             _fsync_write_temp(tmp_path, json_bytes)
 
-            if create_backup and existed_before and bak_tmp is not None:
+            if create_backup and bak_tmp is not None:
                 _atomic_replace_path(bak_tmp, bak_path)
                 bak_tmp = None
                 try:
-                    sv = data.get("schema_version") if isinstance(data, dict) else None
-                    _write_timestamped_backup(path, existing_bytes or json_bytes, schema_version=sv if isinstance(sv, int) else None)
+                    previous = _parse_json_bytes(backup_bytes)
+                    sv = previous.get("schema_version") if isinstance(previous, dict) else None
+                    _write_timestamped_backup(path, backup_bytes, schema_version=sv if isinstance(sv, int) else None)
                 except Exception as snap_exc:
                     logger.error(
                         "operation=storage_backup phase=timestamped outcome=error exception_class=%s",
@@ -424,17 +442,8 @@ def atomic_write_json(
             _atomic_replace_path(tmp_path, path)
             tmp_path = None
 
-            if create_backup and not existed_before and bak_tmp is not None:
-                _atomic_replace_path(bak_tmp, bak_path)
-                bak_tmp = None
-                try:
-                    sv = data.get("schema_version") if isinstance(data, dict) else None
-                    _write_timestamped_backup(path, json_bytes, schema_version=sv if isinstance(sv, int) else None)
-                except Exception as snap_exc:
-                    logger.error(
-                        "operation=storage_backup phase=initial_timestamped outcome=warning exception_class=%s",
-                        type(snap_exc).__name__,
-                    )
+            if path.read_bytes() != json_bytes:
+                raise StorageRecoveryError("WRITE_UNVERIFIED", path=str(path))
 
             clear_recovery_error(path)
             return True
@@ -492,6 +501,7 @@ def safe_read_json(
     *,
     return_error: bool = False,
     raise_on_error: bool = False,
+    required_fields: tuple[str, ...] = (),
 ) -> Any:
     """Safely reads JSON from disk, preserving corrupt files when recovery cannot be verified."""
     path = Path(file_path).resolve()
@@ -528,6 +538,8 @@ def safe_read_json(
 
         try:
             parsed = _parse_json_bytes(raw_bytes)
+            if required_fields and (not isinstance(parsed, dict) or not set(required_fields) <= parsed.keys()):
+                raise ValueError("Missing required fields")
             clear_recovery_error(path)
             return parsed
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as err:
@@ -585,7 +597,8 @@ def safe_read_json(
 
             # 2. Validate backup before restoring.
             bak_path = path.with_suffix(path.suffix + ".bak")
-            if not bak_path.exists():
+            candidates = [item for item in list_backups(path) if item["valid"]]
+            if not candidates:
                 err_info = _record_recovery_error(
                     path,
                     {
@@ -609,13 +622,23 @@ def safe_read_json(
                 return _recovery_fallback(default, err_info, return_error=return_error)
 
             try:
-                bak_bytes = bak_path.read_bytes()
-                recovered_data = _parse_json_bytes(bak_bytes)
-                if isinstance(default, dict) and not isinstance(recovered_data, dict):
-                    raise ValueError("Backup root container mismatch (expected object)")
-                if isinstance(default, list) and not isinstance(recovered_data, list):
-                    raise ValueError("Backup root container mismatch (expected array)")
+                for item in candidates:
+                    try:
+                        raw = Path(item["path"]).read_bytes()
+                        if _sha256_bytes(raw) != item["sha256"]:
+                            continue
+                        recovered_data = _parse_json_bytes(raw)
+                        if isinstance(default, (dict, list)) and not isinstance(recovered_data, type(default)):
+                            continue
+                        if required_fields and (not isinstance(recovered_data, dict) or not set(required_fields) <= recovered_data.keys()):
+                            continue
+                    except (OSError, ValueError):
+                        continue
+                    break
+                else:
+                    raise ValueError("No compatible snapshot")
                 atomic_write_json(path, recovered_data, create_backup=False, _recovery_restore=True)
+                logger.warning("operation=storage_read outcome=restored original_preserved=true")
                 clear_recovery_error(path)
                 logger.info(
                     "operation=storage_read phase=restore_backup outcome=recovered elapsed_ms=%.1f",

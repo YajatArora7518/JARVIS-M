@@ -340,6 +340,12 @@ def main():
             if any(p in {'.git','BACKUPS','__pycache__','.venv','venv','graphify-out','.agents'} for p in rel.parts): continue
             if src.is_file() and (src.suffix=='.py' or rel.parts[0]=='assets' and src.suffix in {'.html','.js','.css','.png','.jpg','.glb','.ico','.svg'}):
                 dest=base/rel; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(src,dest)
+        # These public documentation fixtures are checked by compatibility tests.
+        for rel in ("docs/LIMITS_AND_PRIVACY.md", "evidence/0.12.2/TOOL_MIGRATION_73_TO_31.csv",
+                    "evidence/0.12.2/STATUS_REGISTRY.csv"):
+            target = base / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / rel, target)
         for directory in ['config','memory','data','logs','temp','Desktop','Documents','Downloads','Pictures','Music','Videos']: (base/directory).mkdir(exist_ok=True)
         chrome=base/'Google'/'Chrome'/'User Data'
         (chrome/'Default').mkdir(parents=True)

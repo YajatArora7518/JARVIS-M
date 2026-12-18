@@ -63,6 +63,10 @@ def test_p0_1_invalid_backup_or_write_faults_and_verified_restore(tmp_path):
     assert ss.atomic_write_json(target, {"step": 2}, create_backup=True)
     assert json.loads(bak.read_text(encoding="utf-8")) == {"step": 1}
 
+    # Exercise legacy-only files separately. A healthy rolling snapshot now
+    # recovers even when the compatibility .bak is damaged.
+    target = tmp_path / "legacy.json"
+    bak = target.with_suffix(".json.bak")
     # Corrupt .bak must fail recovery and preserve primary corrupt bytes
     corrupt_primary = b"{corrupt primary"
     target.write_bytes(corrupt_primary)

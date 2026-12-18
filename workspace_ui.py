@@ -8139,7 +8139,11 @@ class WorkspaceWindow(QMainWindow):
         )
         if not selected:
             return
-        backups = [b for b in list_backups(selected) if b.get("valid")]
+        target = Path(selected).resolve()
+        if not target.is_relative_to(Path(start_dir).resolve()) or ".jarvis_backups" in target.parts or target.suffix.lower() != ".json":
+            QMessageBox.warning(self, "Restore blocked", "Select a JSON data file in this profile.")
+            return
+        backups = [b for b in list_backups(target) if b.get("valid")]
         if not backups:
             QMessageBox.information(self, "No Valid Backups", f"No verified backups found for:\n{selected}")
             return
