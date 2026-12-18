@@ -170,7 +170,7 @@ def whatsapp(
 
     if action_str == "search_contact":
         from actions.whatsapp_automation import resolve_contact
-        res = resolve_contact(contact or raw_prompt)
+        res = wa_check if contact else resolve_contact(raw_prompt)
         if res.get("success"):
             contact_name = res.get("contact", {}).get("name", contact)
             return {

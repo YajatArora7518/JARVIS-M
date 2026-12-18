@@ -178,16 +178,21 @@ def test_cancelled_before_invocation_and_worker_cleanup():
     assert not any(t.name=='jarvis-tool' and t.is_alive() for t in threading.enumerate())
 
 
-def test_permission_revocation_blocks_next_dispatch(monkeypatch):
-    from agent.awareness.permissions import permission_manager
-    calls=[]
-    registry=ToolRegistry()
-    registry.register(Tool('fixture','',{},handler=lambda p:calls.append(1) or {'success':True},required_permissions=['CAMERA_ACCESS']))
-    monkeypatch.setattr(permission_manager,'_permissions',{'CAMERA_ACCESS':True})
-    assert registry.execute_tool('fixture',{}).success
-    permission_manager._permissions['CAMERA_ACCESS']=False
-    assert registry.execute_tool('fixture',{}).status=='BLOCKED'
-    assert calls==[1]
+def test_permission_revocation_blocks_next_dispatch(monkeypatch, tmp_path):
+    from agent.awareness import permissions
+    path = tmp_path / 'awareness.json'
+    monkeypatch.setattr(permissions, 'CONFIG_FILE', path)
+    calls = []
+    registry = ToolRegistry()
+    def handler(p):
+        calls.append(1)
+        return {'success': True, 'verified': calls == [1]}
+    registry.register(Tool('fixture', '', {}, handler=handler, required_permissions=['CAMERA_ACCESS']))
+    path.write_text('{"camera":true}')
+    assert registry.execute_tool('fixture', {}).success
+    path.write_text('{"camera":false}')
+    assert registry.execute_tool('fixture', {}).status == 'BLOCKED'
+    assert calls == [1]
 
 
 def test_tool_result_object_failure_stays_failed():

@@ -426,7 +426,15 @@ class ToolRegistry:
             "max_attempts": policy["max_attempts"],
         })
         result.outcome = result.compute_outcome()
-        if policy["retry_class"] == "unsafe" and result.outcome == "UNKNOWN" and result.success:
+        # Retry safety is broader than mutation. Read-only responses may be
+        # useful even when there is no external action to confirm.
+        verb = str(clean_args.get("action") or clean_args.get("capability") or "").strip().lower()
+        mutation = (name in {"open_app", "run_script", "create_script", "dev_agent"}
+                    or verb in _UNSAFE_TO_RETRY_ACTIONS
+                    or verb in {"create", "edit", "add", "update", "save", "create_note",
+                                "save_note", "update_note", "delete_note", "type", "paste",
+                                "publish", "share", "follow", "like", "comment", "schedule_message"})
+        if mutation and result.outcome == "UNKNOWN" and result.success:
             if status == "SUCCESS":
                 result.status = status = "UNKNOWN"
             result.success = False

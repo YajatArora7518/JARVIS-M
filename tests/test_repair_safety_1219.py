@@ -89,3 +89,17 @@ def test_revoke_after_capture_discards_result(monkeypatch):
     monkeypatch.setattr(screen,"_capture_screenshot",capture)
     with pytest.raises(PermissionError):
         screen._capture_active_window(SimpleNamespace(width=1,height=1,left=0,top=0,right=1,bottom=1,title="fixture"))
+
+
+def test_saved_permissions_survive_reopening(tmp_path, monkeypatch):
+    from agent.awareness import permissions
+    monkeypatch.setattr(permissions, "CONFIG_FILE", tmp_path/"awareness.json")
+    mgr = permissions.PermissionManager()
+    assert mgr.set_permission("EMAIL_READ", True)
+    assert mgr.set_permission("CALENDAR_READ", True)
+    reopened = permissions.PermissionManager()
+    assert reopened.is_granted("EMAIL_READ")
+    assert reopened.is_granted("CALENDAR_READ")
+    assert not reopened.is_granted("EMAIL_WRITE")
+    assert reopened.set_permission("EMAIL_READ", False)
+    assert not mgr.is_granted("EMAIL_READ")

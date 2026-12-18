@@ -76,15 +76,16 @@ class PermissionManager:
             self._active_path = None
             self._load_if_changed(*self._settings_paths())
 
-    def save_config(self) -> bool:
+    def save_config(self, changed=None) -> bool:
         try:
             with self._lock:
                 path, legacy = self._settings_paths()
-                self._load_if_changed(path, legacy)
-                if not self._last_read_valid:
+                if self._active_path != path or not self._last_read_valid:
                     return False
                 cfg = self._read(path, legacy)
-                cfg.update({field: self._permissions[permission] for permission, field in _PERMISSION_FIELDS.items()})
+                for permission, field in _PERMISSION_FIELDS.items():
+                    if changed is None or permission == changed:
+                        cfg[field] = self._permissions[permission]
                 # Preserve the user's other awareness preferences.
                 cfg.setdefault('sleep_reminder', True)
                 cfg.setdefault('sleep_time', '01:00')
@@ -109,7 +110,7 @@ class PermissionManager:
                 return False
             previous = self._permissions[permission_name]
             self._permissions[permission_name] = bool(granted)
-            if self.save_config():
+            if self.save_config(changed=permission_name):
                 return True
             self._permissions[permission_name] = previous
             return False
