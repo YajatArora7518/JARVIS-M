@@ -3929,16 +3929,19 @@ class WorkspaceWindow(QMainWindow):
             except Exception as exc:
                 request["error"] = str(exc)
             finally:
-                if sip.isdeleted(self) or getattr(self, "_shutting_down", False):
-                    request.pop("image", None)
-                    request["error"] = "Screen capture cancelled"
+                try:
+                    closing = sip.isdeleted(self) or getattr(self, "_shutting_down", False)
+                    if closing or request.get("cancelled"):
+                        request.pop("image", None)
+                        request.pop("title", None)
+                        request["error"] = "Screen capture cancelled"
+                    if not closing:
+                        self._refresh_privacy_indicator_ui(screen_active=False)
+                        if was_active:
+                            self.showMaximized() if maximized else self.show()
+                            self.activateWindow()
+                finally:
                     request["event"].set()
-                    return
-                self._refresh_privacy_indicator_ui(screen_active=False)
-                if was_active:
-                    self.showMaximized() if maximized else self.show()
-                    self.activateWindow()
-                request["event"].set()
 
         QTimer.singleShot(140 if was_active else 0, finish)
 

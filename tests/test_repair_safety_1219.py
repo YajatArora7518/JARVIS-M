@@ -103,3 +103,24 @@ def test_saved_permissions_survive_reopening(tmp_path, monkeypatch):
     assert not reopened.is_granted("EMAIL_WRITE")
     assert reopened.set_permission("EMAIL_READ", False)
     assert not mgr.is_granted("EMAIL_READ")
+
+
+@pytest.mark.parametrize("closing", [True, False])
+def test_capture_cleanup_releases_waiter_and_discards_stale_frame(monkeypatch, closing):
+    import workspace_ui as ui
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    timer = Mock()
+    monkeypatch.setattr(ui, "QTimer", timer)
+    monkeypatch.setattr(ui, "sip", SimpleNamespace(isdeleted=lambda obj: closing))
+    target = Mock()
+    target.isActiveWindow.return_value = False
+    target._shutting_down = False
+    request = {"event": Event(), "image": b"fixture", "title": "fixture"}
+    ui.WorkspaceWindow._capture_for_runtime(target, request)
+    request["cancelled"] = True
+    timer.singleShot.call_args.args[1]()
+    assert request["event"].is_set()
+    assert "image" not in request and "title" not in request
+    assert "cancelled" in request["error"]
+    assert target._refresh_privacy_indicator_ui.call_count == (1 if closing else 2)
