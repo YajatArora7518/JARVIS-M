@@ -1286,6 +1286,7 @@ class WorkspaceWindow(QMainWindow):
     runtime_log = pyqtSignal(str)
     runtime_state = pyqtSignal(str)
     runtime_mute = pyqtSignal(bool)
+    runtime_camera = pyqtSignal(bool)
     runtime_dictation = pyqtSignal(str)
     runtime_capture = pyqtSignal(object)
     runtime_confirm = pyqtSignal(object)
@@ -1384,6 +1385,7 @@ class WorkspaceWindow(QMainWindow):
         self.runtime_log.connect(self._display_runtime_log)
         self.runtime_state.connect(self._display_runtime_state)
         self.runtime_mute.connect(self._display_mute)
+        self.runtime_camera.connect(self._display_camera)
         self.runtime_dictation.connect(self.chat_input.insert)
         self.runtime_capture.connect(self._capture_for_runtime)
         self.runtime_confirm.connect(self._confirm_runtime_operation)
@@ -3777,6 +3779,10 @@ class WorkspaceWindow(QMainWindow):
         self.runtime_state.emit(state)
 
     def set_camera_active(self, active: bool) -> None:
+        self.runtime_camera.emit(bool(active))
+
+    def _display_camera(self, active: bool) -> None:
+        self._refresh_privacy_indicator_ui(cam_active=active)
         self.write_log("SYS: Camera enabled." if active else "SYS: Camera disabled.")
 
     def set_audio_level(self, level: float) -> None:
@@ -3904,6 +3910,7 @@ class WorkspaceWindow(QMainWindow):
         if request.get("cancelled"):
             request["event"].set()
             return
+        self._refresh_privacy_indicator_ui(screen_active=True)
         was_active = self.isActiveWindow() and self.isVisible()
         maximized = self.isMaximized()
         if was_active:
@@ -3911,6 +3918,8 @@ class WorkspaceWindow(QMainWindow):
 
         def finish():
             try:
+                if sip.isdeleted(self) or getattr(self, "_shutting_down", False):
+                    return
                 if not request.get("cancelled"):
                     import pygetwindow
                     from actions.screen_processor import _capture_active_window
@@ -3920,6 +3929,12 @@ class WorkspaceWindow(QMainWindow):
             except Exception as exc:
                 request["error"] = str(exc)
             finally:
+                if sip.isdeleted(self) or getattr(self, "_shutting_down", False):
+                    request.pop("image", None)
+                    request["error"] = "Screen capture cancelled"
+                    request["event"].set()
+                    return
+                self._refresh_privacy_indicator_ui(screen_active=False)
                 if was_active:
                     self.showMaximized() if maximized else self.show()
                     self.activateWindow()
@@ -3963,6 +3978,11 @@ class WorkspaceWindow(QMainWindow):
         def _do_warm():
             if _aborted():
                 return {}
+            try:
+                from core.storage_security import run_startup_integrity_check
+                storage_issues = run_startup_integrity_check()["issues_count"]
+            except Exception:
+                storage_issues = -1
             cdp_wa = False
             try:
                 import json as _json
@@ -4037,7 +4057,7 @@ class WorkspaceWindow(QMainWindow):
             if _aborted():
                 return {"cdp_wa": cdp_wa, "rows": rows, "tokens": tokens, "g_det": g_det, "has_key": has_key}
             diag_probes = self._probe_diagnostics_background()
-            return {"cdp_wa": cdp_wa, "rows": rows, "tokens": tokens, "g_det": g_det, "has_key": has_key, "diag_probes": diag_probes}
+            return {"cdp_wa": cdp_wa, "rows": rows, "tokens": tokens, "g_det": g_det, "has_key": has_key, "diag_probes": diag_probes, "storage_issues": storage_issues}
 
         job = _AsyncCallableWorker(_do_warm, self)
         self._warm_job = job
@@ -4048,6 +4068,12 @@ class WorkspaceWindow(QMainWindow):
             global _CACHED_CDP_WA_TAB
             data = result.get("data") if isinstance(result, dict) else None
             if isinstance(data, dict):
+                count = data.get("storage_issues")
+                if count:
+                    self._push_notification("Profile integrity", (
+                        f"{count} data files need review in Settings. Check backups before editing."
+                        if count > 0 else "Profile verification unavailable. Check storage access."
+                    ))
                 wa_flag = bool(data.get("cdp_wa"))
                 _CACHED_CDP_WA_TAB = wa_flag
                 self._cached_cdp_wa = (wa_flag, time.monotonic())
@@ -5793,7 +5819,7 @@ class WorkspaceWindow(QMainWindow):
             self.studio_screen_btn.setText("Analyzing Screen…")
             self.studio_screen_btn.setEnabled(False)
         if hasattr(self, "web_log"):
-            self.web_log.append(f"[Screen Vision] Capturing screen for query: {query}")
+            self.web_log.append("[Screen Vision] Checking capture permissions.")
 
         self._studio_job = CollegeOperation(
             lambda: analyze_screen_vision(user_query=query, angle="screen", player=self),
@@ -8101,20 +8127,15 @@ class WorkspaceWindow(QMainWindow):
         lbl = getattr(self, "privacy_indicator_lbl", None)
         if lbl is None or sip.isdeleted(lbl):
             return
-        try:
-            if mic_active is None:
-                mic_active = not bool(getattr(self, "muted", True))
-            if cam_active is None or screen_active is None:
-                from agent.awareness.permissions import permission_manager, privacy_mode_manager
-                paused = bool(privacy_mode_manager.is_privacy_mode_active())
-                if cam_active is None:
-                    cam_active = bool(permission_manager.is_granted("CAMERA_ACCESS") and not paused)
-                if screen_active is None:
-                    screen_active = bool(permission_manager.is_granted("SCREEN_ACCESS") and not paused)
-        except Exception:
-            mic_active = bool(mic_active)
-            cam_active = bool(cam_active)
-            screen_active = bool(screen_active)
+        # Permission is not a device activity signal.
+        if mic_active is None:
+            mic_active = not bool(getattr(self, "muted", True))
+        if cam_active is not None:
+            self._camera_in_use = cam_active
+        if screen_active is not None:
+            self._screen_in_use = screen_active
+        cam_active = getattr(self, "_camera_in_use", False)
+        screen_active = getattr(self, "_screen_in_use", False)
         active = [tag for tag, on in (("MIC", mic_active), ("CAM", cam_active), ("SCR", screen_active)) if on]
         if active:
             lbl.setText(f"● LIVE: {'+'.join(active)}")

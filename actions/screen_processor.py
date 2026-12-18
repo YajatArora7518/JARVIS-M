@@ -251,7 +251,10 @@ def _capture_active_window(window) -> bytes:
             from core.storage_security import safe_read_json
             from core.user_storage import profile_root
             hwnd, pid, _, app = foreground()
-            prefs = safe_read_json(profile_root() / "settings" / "floating_orb.json", default={}) or {}
+            prefs = safe_read_json(profile_root() / "settings" / "floating_orb.json",
+                                   default={}, recover_corrupt=False, raise_on_error=True)
+            if not isinstance(prefs, dict) or not pid or not app:
+                raise PermissionError("Capture identity or preferences unavailable")
             excluded = {item.strip().lower() for item in str(prefs.get("excluded", "")).split(",")}
             if hwnd != window._hWnd or pid == os.getpid() or app in excluded or app in {
                     "credentialuibroker.exe", "keepass.exe", "keepassxc.exe", "1password.exe", "bitwarden.exe", "tor.exe"}:
@@ -268,7 +271,9 @@ def _capture_active_window(window) -> bytes:
         record_privacy_event("SCREEN_CAPTURE", service="screen_processor", outcome="ALLOWED", reason="USER_CLEARED")
     except Exception:
         pass
-    return _capture_screenshot((window.left, window.top, window.right, window.bottom), guard=_guard)
+    frame = _capture_screenshot((window.left, window.top, window.right, window.bottom), guard=_guard)
+    _guard()
+    return frame
 
 
 def _capture_screenshot(bounds=None, guard=None) -> bytes:

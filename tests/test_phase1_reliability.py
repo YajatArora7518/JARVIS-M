@@ -56,7 +56,7 @@ def test_partial_completion_and_exception_no_retry(managers):
         calls.append(1)
         raise ValueError('synthetic failure')
     registry = ToolRegistry()
-    registry.register(Tool('ok', '', {}, handler=lambda p: {'success': True}))
+    registry.register(Tool('ok', '', {}, handler=lambda p: {'success': True, 'verified': True}))
     registry.register(Tool('bad', '', {}, handler=broken, risk_level=RiskLevel.LOW))
     workflow.create_workflow('test', '', [{'tool':'ok'}, {'tool':'bad', 'max_retries':5}, {'tool':'ok'}])
     with patch('core.register_tools.default_tool_registry', registry):

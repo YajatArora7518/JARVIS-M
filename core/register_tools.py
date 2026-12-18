@@ -696,15 +696,16 @@ def validate_planner_tool_references(registry=None) -> Dict[str, Any]:
     registered = set(reg.list_tool_names())
     missing_canonical = sorted(set(CANONICAL_TOOL_NAMES) - registered)
     # Verify core Hermes/task planner mapped tool names exist in live registry
-    planner_refs: set[str] = set()
-    try:
-        import core.hermes_planner as hp
-        for attr in ("TOOL_MAP", "ALLOWED_OBSERVATIONS", "READ_ONLY_TOOLS"):
-            val = getattr(hp, attr, None)
-            if isinstance(val, dict):
-                planner_refs.update(v for v in val.values() if isinstance(v, str) and v in CANONICAL_TOOL_NAMES)
-    except Exception as exc:
-        logger.debug("validate_planner_tool_references hermes check skipped (%s)", type(exc).__name__)
+    from core import hermes_planner as hp
+    planner_refs = set(hp._READ_ONLY_TOOLS) | set(hp._CONSEQUENTIAL_TOOLS)
+    planner_refs.update(getattr(hp, "TOOL_MAP", {}).values())
+    allowed_metrics = {"cpu_info", "memory_info", "battery_info", "gpu_info",
+                       "system_info", "disk_info", "installed_apps_info",
+                       "active_windows_info", "audio_devices_info"}
+    unknown_metrics = set(hp.OBSERVATIONS.values()) - allowed_metrics
+    if unknown_metrics:
+        raise RuntimeError(f"Unsupported system_info metrics: {sorted(unknown_metrics)}")
+    planner_refs.add("system_info")
     missing_planner = sorted(planner_refs - registered)
     missing = sorted(set(missing_canonical) | set(missing_planner))
     if missing:
@@ -720,4 +721,5 @@ def validate_planner_tool_references(registry=None) -> Dict[str, Any]:
 
 # Initialize on import
 initialize_all_tools()
+validate_planner_tool_references()
 preload_hot_tools_async()

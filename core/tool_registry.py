@@ -79,7 +79,6 @@ _SAFE_TO_RETRY_TOOLS = frozenset({
     "read_notifications",
     "unified_connection_status",
     "study_document",
-    "file_processor",
 })
 
 _UNSAFE_TO_RETRY_ACTIONS = frozenset({
@@ -100,7 +99,8 @@ def classify_retry_policy(tool_name: str, args: Optional[Dict[str, Any]] = None)
     """Global retry rule: max 3 attempts w/ backoff for safe reads; max 1 attempt for unsafe mutations."""
     name = (tool_name or "").lower().strip()
     act = str((args or {}).get("action") or (args or {}).get("capability") or "").lower().strip()
-    if name in _SAFE_TO_RETRY_TOOLS and act not in _UNSAFE_TO_RETRY_ACTIONS:
+    # Treat unknown verbs and mixed read/write handlers as unsafe.
+    if name in _SAFE_TO_RETRY_TOOLS and act in {"", "get", "list", "read", "status", "query", "search", "fetch"}:
         return {"retry_class": "safe", "max_attempts": 3, "backoff_sec": 0.05}
     return {"retry_class": "unsafe", "max_attempts": 1, "backoff_sec": 0.0}
 
@@ -115,7 +115,12 @@ def _check_idempotency_key(key: Optional[str]) -> Optional[Dict[str, Any]]:
         for k in stale:
             _IDEMPOTENCY_SEEN.pop(k, None)
         hit = _IDEMPOTENCY_SEEN.get(key)
-        return dict(hit[1]) if hit is not None else None
+        if hit is not None:
+            return dict(hit[1])
+        # Reserve before releasing the lock. A concurrent caller must not
+        # pass the check while the first request is in flight.
+        _IDEMPOTENCY_SEEN[key] = (now, {"outcome": "UNKNOWN"})
+        return None
 
 
 def _store_idempotency_key(key: Optional[str], payload: Dict[str, Any]) -> None:
@@ -353,7 +358,10 @@ class ToolRegistry:
 
         # 0. Explicit idempotency key deduplication guard
         if idem_key:
-            prior = _check_idempotency_key(str(idem_key))
+            from core.user_storage import profile_root
+            from hashlib import sha256
+            idem_key = sha256(repr((str(profile_root()), name, str(idem_key))).encode()).hexdigest()
+            prior = _check_idempotency_key(idem_key)
             if prior is not None:
                 return ToolResult(
                     success=False,
@@ -418,6 +426,17 @@ class ToolRegistry:
             "max_attempts": policy["max_attempts"],
         })
         result.outcome = result.compute_outcome()
+        if policy["retry_class"] == "unsafe" and result.outcome == "UNKNOWN" and result.success:
+            if status == "SUCCESS":
+                result.status = status = "UNKNOWN"
+            result.success = False
+            result.message = result.spoken_summary = (
+                "I could not verify the result. Check the target before trying again."
+            )
+            result.error = "UNVERIFIED_ACTION"
+            if isinstance(result.data, dict):
+                result.data = {**result.data, "success": False, "status": "UNKNOWN",
+                               "message": result.message, "spoken_summary": result.message}
         if idem_key:
             _store_idempotency_key(str(idem_key), {"op_id": receipt.op_id, "outcome": result.outcome, "status": status})
         ledger.update_status(

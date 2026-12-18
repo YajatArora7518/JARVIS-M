@@ -1,5 +1,5 @@
 # core/ai_policy.py
-# Central AI policy. An explicit environment override always wins over settings.
+# Central AI policy. An explicit local-only setting takes priority over cloud overrides.
 
 import os
 import logging
@@ -31,22 +31,27 @@ def is_explicit_local_only() -> bool:
         import json
         from core.user_storage import profile_root
         routing_file = profile_root() / "settings" / "ai_routing.json"
-        if routing_file.is_file():
-            raw = json.loads(routing_file.read_text(encoding="utf-8") or "{}")
-            if str(raw.get("cloud_policy") or "").strip().lower() == "local_only":
-                return True
+        try:
+            raw = json.loads(routing_file.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        if not isinstance(raw, dict):
+            return True
+        if raw.get("cloud_policy") not in ("local_only", "hybrid", "cloud"):
+            return True
+        return raw["cloud_policy"] == "local_only"
     except (OSError, ValueError, TypeError):
-        pass
+        return True
     return False
 
 
 def is_cloud_ai_allowed() -> bool:
     """Honor local-only mode; permit cloud when the user selects hybrid/cloud."""
+    if is_explicit_local_only():
+        return False
     val = os.environ.get("JARVIS_CLOUD_AI")
     if val is not None:
         return val.strip().lower() in ("true", "1", "yes")
-    if is_explicit_local_only():
-        return False
     from core.profile_manager import get_profile_metadata
     profile = get_profile_metadata()
     if profile.get("setup_completed"):

@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
 
-from core.storage_security import atomic_write_json, safe_read_json
+from core.storage_security import atomic_write_json, safe_read_json, get_file_lock
+import copy
 
 logger = logging.getLogger("JARVIS.NotesManager")
 
@@ -83,29 +84,57 @@ class NotesManager:
         self._load()
 
     def _load(self):
+        self._loaded = None
         try:
-            data = safe_read_json(self.path, default={"notes": []})
-            for note_data in data.get("notes", []):
-                note = Note.from_dict(note_data)
-                self._notes[note.note_id] = note
-            logger.info(f"[NotesManager] Loaded {len(self._notes)} notes.")
-        except Exception as e:
-            logger.warning(f"[NotesManager] Could not load: {e}")
+            data = safe_read_json(self.path, default={"notes": []}, required_fields=("notes",),
+                                  raise_on_error=True)
+            if not isinstance(data["notes"], list):
+                raise ValueError("Malformed notes")
+            notes = {}
+            for entry in data["notes"]:
+                if not isinstance(entry, dict) or not {"note_id", "content", "title"} <= entry.keys():
+                    raise ValueError("Incomplete note")
+                note = Note.from_dict(entry)
+                if not entry["note_id"] or note.note_id in notes:
+                    raise ValueError("Invalid note identity")
+                notes[note.note_id] = note
+            self._notes = notes
+            self._loaded = data
+        except Exception as exc:
+            logger.warning("Notes unavailable (%s)", type(exc).__name__)
 
-    def _save(self):
-        try:
-            data = {"notes": [n.to_dict() for n in self._notes.values()]}
-            atomic_write_json(self.path, data, indent=2)
-        except Exception as e:
-            logger.error(f"[NotesManager] Save failed: {e}")
+    def _commit(self, changes, message, note_id):
+        with get_file_lock(self.path):
+            try:
+                if self._loaded is None:
+                    raise ValueError("Review damaged notes before editing")
+                saved = safe_read_json(self.path, default={"notes": []},
+                                       recover_corrupt=False, raise_on_error=True)
+                if saved != self._loaded:
+                    raise ValueError("Concurrent modification")
+                updated = dict(self._notes)
+                if changes is None:
+                    del updated[note_id]
+                else:
+                    updated[note_id] = changes
+                data = {**saved, "notes": [n.to_dict() for n in updated.values()]}
+                if not atomic_write_json(self.path, data, indent=2):
+                    raise OSError("Write not acknowledged")
+                observed = safe_read_json(self.path, recover_corrupt=False, raise_on_error=True)
+                if data != observed:
+                    raise OSError("Readback mismatch")
+            except Exception as exc:
+                logger.error("Note change unverified (%s)", type(exc).__name__)
+                return {"success": False, "verified": False, "status": "UNKNOWN",
+                        "message": "Could not verify the note change. Reopen notes before retrying."}
+            self._notes = updated
+            self._loaded = data
+            return {"success": True, "verified": True, "note_id": note_id, "message": message}
 
     def create_note(self, title: str, content: str, category: str = "general", tags: List[str] = None) -> Dict[str, Any]:
         """Create a new note."""
         note = Note(title=title, content=content, category=category, tags=tags or [])
-        self._notes[note.note_id] = note
-        self._save()
-        logger.info(f"[NotesManager] Created note: '{title}' ({note.note_id})")
-        return {"success": True, "message": f"Note saved: '{title}'", "note_id": note.note_id}
+        return self._commit(note, f"Note saved: '{title}'", note.note_id)
 
     def get_note(self, note_id: str) -> Optional[Note]:
         return self._notes.get(note_id)
@@ -126,6 +155,7 @@ class NotesManager:
         note = self._notes.get(note_id)
         if not note:
             return {"success": False, "message": f"Note '{note_id}' not found."}
+        note = copy.deepcopy(note)
         if title:
             note.title = title
         if content:
@@ -135,15 +165,12 @@ class NotesManager:
         if tags is not None:
             note.tags = tags
         note.updated_at = time.time()
-        self._save()
-        return {"success": True, "message": f"Note '{note.title}' updated."}
+        return self._commit(note, f"Note '{note.title}' updated.", note_id)
 
     def delete_note(self, note_id: str) -> Dict[str, Any]:
         if note_id in self._notes:
             title = self._notes[note_id].title
-            del self._notes[note_id]
-            self._save()
-            return {"success": True, "message": f"Deleted note: '{title}'"}
+            return self._commit(None, f"Deleted note: '{title}'", note_id)
         return {"success": False, "message": f"Note '{note_id}' not found."}
 
     def get_summary(self) -> str:

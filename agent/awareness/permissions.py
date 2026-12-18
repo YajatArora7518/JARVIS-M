@@ -57,8 +57,7 @@ class PermissionManager:
         return cfg
 
     def _load_if_changed(self, path, legacy):
-        if path == self._active_path and self._last_read_valid:
-            return
+        # Revocation and corrupt permission files must take effect at the same path.
         try:
             cfg = self._read(path, legacy)
             self._permissions = {permission: cfg.get(field) is True for permission, field in _PERMISSION_FIELDS.items()}

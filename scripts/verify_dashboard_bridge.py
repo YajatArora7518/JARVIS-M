@@ -15,6 +15,8 @@ from unittest.mock import MagicMock, patch
 
 # Use the laptop's working Qt platform, but never show this test window.
 # The offscreen platform's graphics initialization exits natively on this host.
+if os.name == "nt":
+    os.environ["QT_QPA_PLATFORM"] = "windows"
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -46,6 +48,9 @@ def verify():
     page = window.hud._web.page()
     report = {"mode": "isolated unshown Qt dashboard; actual production WebChannel", "checks": []}
     temporary = tempfile.TemporaryDirectory()
+    ui.muted = False
+    from actions.mic_control import set_jarvis_mic_enabled
+    set_jarvis_mic_enabled(True)
     from agent.daily_planner import DailyPlanner
     from agent.task_manager import UnifiedTaskManager
     planner = DailyPlanner(Path(temporary.name)/'planner.json', UnifiedTaskManager(Path(temporary.name)/'tasks.json'))
@@ -72,7 +77,7 @@ def verify():
 
     def fixture_commands_only(text, source="chat", **kwargs):
         from core.intent_router import classify_intent
-        assert classify_intent(text)["intent"] == "COMPUTATION" or text == 'aaj ka plan: Bridge fixture study', "Unexpected test action refused"
+        assert classify_intent(text)["intent"] == "COMPUTATION" or text.startswith('aaj ka plan: Bridge fixture study'), "Unexpected test action refused"
         return process_user_command(text, source=source, **kwargs)
 
     try:
@@ -88,7 +93,7 @@ def verify():
             for input_id, command, answer in (("cmd-input", "calculate 13 * 17", "221"),
                                                ("chat-input", "calculate 29 * 31", "899"),
                                                ("chat-input", "calculate 17 * 19 then calculate 6 * 7", "42"),
-                                               ("chat-input", "aaj ka plan: Bridge fixture study", "0/1 complete")):
+                                               ("chat-input", "aaj ka plan: Bridge fixture study\nReview optics", "0/2 complete")):
                 before = execute.call_count
                 javascript(f"document.getElementById({json.dumps(input_id)}).value={json.dumps(command)};submitTextCommand({json.dumps(input_id)});true")
                 wait_for(lambda: bool(javascript(f"document.getElementById('resp-text').textContent.includes({json.dumps(answer)})")))
@@ -107,15 +112,35 @@ def verify():
             window._on_log_received('You: ' + voice_text)
             wait_for(lambda: javascript("Array.from(document.querySelectorAll('#chat-display .chat-msg')).filter(e=>e.textContent===" + json.dumps('You: ' + voice_text) + ").length") == 1)
             report['voice_user_bubble'] = True
+            live._dictation_ready = True
+            live._dictation = ("off", 0)
+            ui.on_dictation = live._set_dictation
+            before = execute.call_count
+            for action, label in (("start", "Listening into draft"), ("pause", "Paused"),
+                                  ("resume", "Listening into draft"), ("stop", "Stopped")):
+                javascript(f"setDictation({json.dumps(action)});true")
+                wait_for(lambda: javascript("document.getElementById('dictation-status').textContent") == label)
+                if action == "resume":
+                    ui.append_dictation("fixture voice text")
+                    wait_for(lambda: javascript("document.getElementById('chat-input').value") == "fixture voice text")
+            report['dictation_draft_only'] = execute.call_count == before
+            javascript("document.getElementById('open-connections').click();true")
+            wait_for(lambda: getattr(window, "_connections_dialog", None) is not None
+                     and window._connections_dialog.job is not None
+                     and window._connections_dialog.job.isFinished())
+            dialog = window._connections_dialog
+            report['connections'] = dialog.isVisible() and dialog.whatsapp.text() != 'Waiting for status'
+            dialog.close()
             stored = DailyPlanner(planner.path, planner.tasks).handle_command('aaj ka plan')['message']
-            report['planner_restart_persistence'] = 'Bridge fixture study' in stored and '0/1 complete' in stored
-            report["verified"] = all(check["verified"] for check in report["checks"]) and len(report["speech_requests"]) == 4 and all(report['talk_button'].values()) and report['planner_restart_persistence'] and report['voice_user_bubble']
+            report['planner_restart_persistence'] = 'Bridge fixture study' in stored and '0/2 complete' in stored and 'Review optics' in stored
+            report["verified"] = all(check["verified"] for check in report["checks"]) and len(report["speech_requests"]) == 4 and all(report['talk_button'].values()) and report['planner_restart_persistence'] and report['voice_user_bubble'] and report['connections'] and report['dictation_draft_only']
     except Exception as exc:
         report.update(verified=False, error=f"{type(exc).__name__}: {exc}")
         report["page_state"] = javascript("JSON.stringify({ready:window._jarvis3dReady,bridge:!!window.pyBridge,location:location.href})")
     finally:
         window.close()
         app.processEvents()
+        (ROOT / "scratch").mkdir(parents=True, exist_ok=True)
         (ROOT/"scratch"/"dashboard_bridge_check.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         temporary.cleanup()
     print(json.dumps(report, indent=2))

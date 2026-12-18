@@ -221,6 +221,8 @@
     padding: 6px 14px; font-size: 11px; font-family: inherit; outline: none;
     position: relative; z-index: 20; pointer-events: auto;
   }
+  textarea.glass-input { resize: vertical; max-height: 150px; field-sizing: content; }
+  #resp-text { white-space: pre-wrap; overflow-wrap: anywhere; }
   .glass-input:focus { border-color: #00D9FF; box-shadow: 0 0 10px rgba(0, 217, 255, 0.6); }
 
   /* Console Panel */
@@ -436,7 +438,7 @@
       <div class="command-bar">
         <button class="glass-btn" id="btn-attach" onclick="callBridge('attachFile')">📎 Attach</button>
         <button class="glass-btn" id="btn-mic-toggle" onclick="toggleMicButton()">🎙️ Mic ON</button>
-        <input type="text" class="glass-input" id="cmd-input" placeholder="Bolo ya likho — kya karna hai?" aria-label="Command" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendCmdInput(); }">
+        <textarea rows="1" class="glass-input" id="cmd-input" placeholder="Bolo ya likho — kya karna hai?" aria-label="Command. Shift+Enter for a new line." onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){ event.preventDefault(); sendCmdInput(); }"></textarea>
         <button class="glass-btn" style="background: #00D9FF; color: #02070D; border: none; font-weight: 900; width: 30px; padding: 4px 0;" onclick="sendCmdInput()">➤</button>
       </div>
 
@@ -563,11 +565,19 @@
           <span>CONVERSATION</span>
           <span class="top-online">ONLINE</span>
         </div>
+        <button type="button" id="open-connections" class="glass-btn" onclick="callBridge('openConnections')">Connections</button>
+        <div aria-label="Local dictation">
+          <button type="button" class="glass-btn" onclick="setDictation('start')">Dictate</button>
+          <button type="button" class="glass-btn" onclick="setDictation('pause')">Pause</button>
+          <button type="button" class="glass-btn" onclick="setDictation('resume')">Resume</button>
+          <button type="button" class="glass-btn" onclick="setDictation('stop')">Stop</button>
+          <span id="dictation-status" role="status"></span>
+        </div>
         <div class="chat-stream" id="chat-display">
           <div class="chat-msg"><span class="chat-sender-jarvis">JARVIS:</span> Haan, bolo. Kya karna hai?</div>
         </div>
         <div style="display: flex; gap: 4px; margin-top: auto;">
-          <input type="text" class="glass-input" id="chat-input" placeholder="Ask, plan, or write a draft..." aria-label="Chat" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendChatMessage(); }">
+          <textarea rows="1" class="glass-input" id="chat-input" placeholder="Ask, plan, or write a draft…" aria-label="Chat. Shift+Enter for a new line." onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){ event.preventDefault(); sendChatMessage(); }"></textarea>
           <button class="glass-btn" style="background: #00D9FF; color: #02070D; border: none; font-weight: 900; width: 28px; padding: 4px 0;" onclick="sendChatMessage()">➤</button>
         </div>
       </div>
@@ -683,7 +693,7 @@ function submitTextCommand(inputId) {
   // 1. Capture original input value & generate unique CID
   var cmdText = txt;
   var cid = 'CID-' + Math.floor(100000 + Math.random() * 900000);
-  console.log('[CHAT][' + cid + '] received: ' + cmdText);
+  console.log('[CHAT][' + cid + '] input received');
 
   // 2. Clear input AFTER value capture
   el.value = '';
@@ -706,7 +716,7 @@ function submitTextCommand(inputId) {
 
   // 5. Send command + CID payload to Python bridge with retry queueing
   var payload = '[CID:' + cid + '] ' + cmdText;
-  console.log('[BRIDGE][' + cid + '] sendCommand payload: ' + payload);
+  console.log('[BRIDGE][' + cid + '] dispatch requested');
   var sent = callBridge('sendCommand', payload);
   if (!sent) {
     console.warn('[BRIDGE][' + cid + '] Bridge not ready. Queuing retry...');
@@ -718,6 +728,27 @@ function submitTextCommand(inputId) {
       }
     }, 200);
   }
+}
+
+function setDictation(action) {
+  const status = document.getElementById('dictation-status');
+  const bridge = window.pyBridge;
+  if (!bridge || !bridge.dictation) {
+    status.textContent = 'Local dictation unavailable';
+    return;
+  }
+  bridge.dictation(action, function(state) {
+    status.textContent = ({recording: 'Listening into draft', paused: 'Paused', off: 'Stopped',
+      unavailable: 'Local dictation requires a ready, unmuted local microphone'})[state] || '';
+    if (state === 'recording') document.getElementById('chat-input').focus();
+  });
+}
+
+function appendDictation(text) {
+  const input = document.getElementById('chat-input');
+  if (!text || !input) return;
+  const separator = input.value && !/\s$/.test(input.value) ? ' ' : '';
+  input.value += separator + text;
 }
 
 function sendCmdInput() {
@@ -1320,8 +1351,23 @@ function drawDataLinks() {
 // ═══════════════════════════════════════════════════════════
 
 let lastRenderedAt = -Infinity;
+let frameHandle = 0;
+let contextLost = false;
+renderer.domElement.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  contextLost = true;
+  cancelAnimationFrame(frameHandle);
+  frameHandle = 0;
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  if (!contextLost) return;
+  contextLost = false;
+  lastRenderedAt = -Infinity;
+  if (!frameHandle) frameHandle = requestAnimationFrame(animate);
+});
 function animate(frameTime = performance.now()) {
-  requestAnimationFrame(animate);
+  if (contextLost) return;
+  frameHandle = requestAnimationFrame(animate);
   const activeAnimation = ['SPEAKING','THINKING','SEARCHING','EXECUTING','PROCESSING'].includes(currentState);
   const frameInterval = 1000 / (activeAnimation ? 60 : 30);
   if (frameTime - lastRenderedAt < frameInterval - 0.5) return;
@@ -1419,7 +1465,7 @@ function animate(frameTime = performance.now()) {
   }
 
   drawDataLinks();
-  renderer.render(scene, camera);
+  if (!renderer.getContext().isContextLost()) renderer.render(scene, camera);
 }
 animate();
 
@@ -1553,7 +1599,7 @@ window.JARVIS3DCore = {
     const rEl = document.getElementById('resp-text');
     if (!rEl || !text) return;
     var cleanMsg = (text.startsWith('JARVIS:') || text.startsWith('Jarvis:')) ? text : 'JARVIS: "' + text + '"';
-    rEl.innerText = cleanMsg;
+    rEl.textContent = cleanMsg;
   },
 
   setTools: function(toolsArray) {
