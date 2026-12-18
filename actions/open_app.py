@@ -75,7 +75,8 @@ def _focus_existing_window(process_names: list[str], app_name: str = "") -> bool
                             break
             return True
 
-        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_int, ctypes.c_int)
+        from ctypes import wintypes
+        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
         user32.EnumWindows(WNDENUMPROC(enum_win_cb), 0)
 
         if found_hwnds:
@@ -103,7 +104,8 @@ def _focus_existing_window(process_names: list[str], app_name: str = "") -> bool
         if not t or len(t) < 2:
             continue
         try:
-            ps_cmd = f'(New-Object -ComObject WScript.Shell).AppActivate("{t}")'
+            safe_t = t.replace("'", "''")
+            ps_cmd = f"(New-Object -ComObject WScript.Shell).AppActivate('{safe_t}')"
             res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=2)
             if "True" in res.stdout:
                 print(f"[open_app] Focused existing window via AppActivate for '{t}'")
@@ -271,7 +273,7 @@ def _launch_desktop_windows(entry: Dict[str, Any]) -> Tuple[bool, str, str]:
     return False, "", f"Desktop application '{app_name}' not found on local system"
 
 
-def open_app_structured(input_name: str) -> Dict[str, Any]:
+def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bool = False) -> Dict[str, Any]:
     """
     Executes Universal Installed Application Discovery & Verification pipeline:
     {
@@ -371,9 +373,27 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
                 "message": web_res.get("message", f"{known_web['name']} browser mein kholne ki request di.")
             }
 
-    which_path = shutil.which(input_name)
+    # Explicit window lifecycle actions or Downloads/Documents folder open (always foreground-verified)
+    norm_act = "OPEN_NEW_WINDOW" if new_window else str(action or "OPEN").upper().strip()
+    if norm_act != "OPEN" or raw_clean in {"downloads", "documents"}:
+        from actions.windows_window_controller import control_application_window
+        return control_application_window(
+            norm_act,
+            raw_clean,
+            normalized_intent="WINDOWS_APPLICATION",
+            tool_dispatched="open_app",
+        )
+
+    # Store Notepad can keep a background process without an editor window.
+    # Use the foreground-verifying launcher before allowing a follow-up to type.
+    needs_editor_window = descriptor is not None and descriptor.normalized_name == "notepad"
+    which_path = None if needs_editor_window else shutil.which(input_name)
     if which_path:
-        v = verify_app_launched(input_name, timeout=1.0)
+        try:
+            subprocess.Popen([which_path], close_fds=True)
+        except Exception:
+            pass
+        v = verify_app_launched(input_name, timeout=1.5)
         if v.get("verified"):
             return {
                 "success": True,
@@ -385,6 +405,13 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
     if not descriptor:
         reg_path = find_app_path_in_registry(input_name)
         if reg_path:
+            try:
+                subprocess.Popen([reg_path], close_fds=True)
+            except Exception:
+                try:
+                    os.startfile(reg_path)
+                except Exception:
+                    pass
             v = verify_app_launched(input_name, timeout=2.0)
             if v.get("verified"):
                 return {
@@ -395,60 +422,62 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
                     "message": f"Opened {input_name} from registry ({reg_path})."
                 }
 
-    # Special handling for Google Chrome: must use Yajat profile
-    if (descriptor and descriptor.normalized_name == "chrome") or raw_clean in ["chrome", "google chrome", "browser"]:
-        c_res = chrome_profile(action="open", profile_name="Yajat", url="https://www.google.com/")
-        if c_res.get("success"):
-            return {
-                "success": True,
-                "app": "Google Chrome (Yajat Profile)",
-                "mode": "desktop",
-                "verified": bool(c_res.get("verified", False)),
-                "message": c_res.get("message", "Opened Google Chrome with Yajat profile.")
-            }
+    # Special handling for Google Chrome or explicit generic browser requests: restore/focus or launch Yajat profile & verify foreground
+    _generic_browser_terms = {"chrome", "google chrome", "browser", "default browser", "web browser", "internet browser"}
+    if (descriptor and descriptor.normalized_name == "chrome") or raw_clean in _generic_browser_terms:
+        from actions.windows_window_controller import control_application_window
+        return control_application_window(
+            "OPEN_NEW_WINDOW" if new_window else "OPEN",
+            "chrome",
+            normalized_intent="WINDOWS_APPLICATION",
+            tool_dispatched="open_app",
+        )
 
     if descriptor:
-        fast_running = verify_app_launched(descriptor.display_name, timeout=0.05)
-        if fast_running.get("verified"):
-            return {
-                "success": True,
-                "app": descriptor.display_name,
-                "mode": "desktop",
-                "verified": True,
-                "message": f"Opened {descriptor.display_name}."
-            }
-
-        act_res = default_launch_executor.launch_application(input_name, descriptor=descriptor)
-        if act_res.status == "COMPLETED" and act_res.verification_passed:
-            return {
-                "success": True,
-                "app": descriptor.display_name,
-                "mode": "desktop",
-                "verified": True,
-                "message": act_res.message or f"Opened {descriptor.display_name}.",
-                "action_result": act_res
-            }
-        else:
-            v = verify_app_launched(descriptor.display_name, timeout=1.0)
-            if v.get("verified"):
+        if not needs_editor_window:
+            _v_pre = verify_app_launched(descriptor.display_name, timeout=0.05)
+            if _v_pre.get("verified") and _v_pre.get("type") != "process":
                 return {
                     "success": True,
                     "app": descriptor.display_name,
                     "mode": "desktop",
                     "verified": True,
-                    "message": f"Opened {descriptor.display_name}.",
-                    "action_result": act_res
+                    "EXECUTION_SUCCESS": True,
+                    "TARGET_IDENTITY_VERIFIED": True,
+                    "REQUESTED_POSTCONDITION_VERIFIED": True,
+                    "message": f"Opened {descriptor.display_name}."
                 }
+
+        act_res = default_launch_executor.launch_application(input_name, descriptor=descriptor)
+        ver_ok = bool(act_res.status == "COMPLETED" and act_res.verification_passed)
+        if ver_ok:
+            return {
+                "success": True,
+                "app": descriptor.display_name,
+                "mode": "desktop",
+                "verified": True,
+                "EXECUTION_SUCCESS": True,
+                "TARGET_IDENTITY_VERIFIED": True,
+                "REQUESTED_POSTCONDITION_VERIFIED": True,
+                "message": act_res.message or f"Opened {descriptor.display_name}.",
+                "action_result": act_res
+            }
+        else:
             return {
                 "success": False,
                 "app": descriptor.display_name,
                 "mode": "none",
                 "verified": False,
+                "EXECUTION_SUCCESS": False,
+                "TARGET_IDENTITY_VERIFIED": True,
+                "REQUESTED_POSTCONDITION_VERIFIED": False,
+                "failure_code": "LAUNCH_OR_WINDOW_FAILED",
+                "failure_reason": getattr(act_res, "failure_reason", None),
                 "message": act_res.message or f"Failed to launch {descriptor.display_name}.",
                 "action_result": act_res
             }
 
-    # Known services have an exact web destination. Never search for unknown apps.
+    # Unknown applications fail honestly with TARGET_NOT_FOUND — never substitute an unrelated browser/app.
     entry = resolve_app(input_name)
     known_web = resolve_website_url(input_name)
     if known_web and not (entry and entry.get('web_url')):
@@ -457,15 +486,28 @@ def open_app_structured(input_name: str) -> Dict[str, Any]:
     if entry and entry.get("web_url") and not explicit_desktop:
         from actions.chrome_profile import open_url_in_yajat_chrome
         web_res = open_url_in_yajat_chrome(entry["web_url"])
-        return {"success": bool(web_res.get("success")), "verified": bool(web_res.get("verified", False)),
-                "app": entry.get("name", input_name), "mode": "web_fallback",
-                "message": web_res.get("message", f"{entry.get('name', input_name)} browser mein kholne ki request di.")}
-    # Unknown applications still fail honestly.
+        w_ok = bool(web_res.get("success") and web_res.get("verified", False))
+        return {
+            "success": w_ok,
+            "verified": w_ok,
+            "EXECUTION_SUCCESS": bool(web_res.get("success")),
+            "TARGET_IDENTITY_VERIFIED": True,
+            "REQUESTED_POSTCONDITION_VERIFIED": w_ok,
+            "app": entry.get("name", input_name),
+            "mode": "web_fallback",
+            "message": web_res.get("message", f"{entry.get('name', input_name)} browser mein kholne ki request di."),
+        }
     print(f"[open_app] Application '{input_name}' not found locally. Honest failure returned.")
     return {
         "success": False,
+        "verified": False,
+        "EXECUTION_SUCCESS": False,
+        "TARGET_IDENTITY_VERIFIED": False,
+        "REQUESTED_POSTCONDITION_VERIFIED": False,
         "app": input_name,
         "mode": "none",
+        "failure_code": "TARGET_NOT_FOUND",
+        "failure_reason": "TARGET_NOT_FOUND",
         "message": f"I couldn't find an installed application matching '{input_name}'."
     }
 
@@ -530,7 +572,16 @@ def open_app(
         except Exception:
             pass
 
-    res = open_app_structured(raw_name)
+    req_action = "OPEN"
+    req_new_window = False
+    if isinstance(parameters, dict):
+        req_action = str(parameters.get("action") or "OPEN").upper().strip()
+        req_new_window = bool(parameters.get("new_window", False)) or req_action == "OPEN_NEW_WINDOW"
+    elif "action" in kwargs:
+        req_action = str(kwargs.get("action") or "OPEN").upper().strip()
+        req_new_window = req_action == "OPEN_NEW_WINDOW"
+
+    res = open_app_structured(raw_name, action=req_action, new_window=req_new_window)
     app_name = res.get("app", raw_name.title())
 
     # Log structured Activity Log to UI safely
@@ -542,10 +593,8 @@ def open_app(
             if res.get("success") and res.get("verified"):
                 player.write_log(f"EXECUTION\n{app_name} opened ({res.get('mode', 'desktop')})")
                 player.write_log("RESULT\nSUCCESS")
-            elif res.get("success"):
-                player.write_log(f"RESULT\n{app_name} launch requested; verification pending")
             else:
-                player.write_log(f"EXECUTION\nUnable to launch {app_name}")
+                player.write_log(f"EXECUTION\n{res.get('message') or f'Unable to verify {app_name}'}")
                 player.write_log("RESULT\nERROR")
         except Exception:
             pass
@@ -561,20 +610,30 @@ def open_app(
             pass
 
     # Concise Verbal Response for Voice TTS & Tool Registry Verification
-    # TRUTHFUL: only claim success when verified, never generic 'Opening X' without proof
+    # Preserve truth: propagate exact verified status, and never claim completion when verification failed
+    verified_flag = bool(res.get("verified", False))
+    extra_fields = {k: res[k] for k in (
+        "requested_action", "normalized_intent", "target_application", "tool_dispatched",
+        "execution_success", "verification_success", "target_process_id",
+        "target_window_handle", "foreground_window_handle", "observed_window_state",
+        "elapsed_ms", "failure_reason", "failure_code", "receipt",
+        "EXECUTION_SUCCESS", "TARGET_IDENTITY_VERIFIED", "REQUESTED_POSTCONDITION_VERIFIED",
+    ) if k in res}
     if res.get("success"):
         return {
             "success": True,
-            "message": (res.get("message") or f"{app_name} khol diya boss.") if res.get("verified") else f"{app_name} launch ki request di; verification pending hai.",
+            "message": (res.get("message") or f"{app_name} khol diya boss.") if verified_flag else f"{app_name} launch ki request di; verification pending hai.",
             "app": app_name,
             "mode": res.get("mode", "desktop"),
-            "verified": bool(res.get("verified", False))
+            "verified": verified_flag,
+            **extra_fields,
         }
 
     return {
         "success": False,
         "message": res.get("message") or f"{app_name or raw_name} open nahi hua boss.",
         "app": app_name or raw_name,
-        "mode": "none",
-        "verified": False
+        "mode": res.get("mode", "none"),
+        "verified": False,
+        **extra_fields,
     }

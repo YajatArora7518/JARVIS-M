@@ -36,9 +36,9 @@ class SecurityManager:
         elevated = bool(parameters.get("elevated", False))
         if name in {'whatsapp_send_message','whatsapp_reply','whatsapp_voice_call','whatsapp_video_call'}:
             return RiskLevel.HIGH
-        if name=='send_message' and str(parameters.get('platform','whatsapp')).lower() in {'whatsapp','wa'}:
+        if name == 'social_chat' and action in {'send', 'send_message', 'reply'} and str(parameters.get('platform', '')).lower() in {'whatsapp', 'wa'}:
             return RiskLevel.HIGH
-        if name=='whatsapp' and action in {'send','send_message','reply','call','voice_call','video_call'}:
+        if name=='whatsapp' and action in {'send','send_message','reply','send_file','attach','send_attachment','call','voice_call','video_call'}:
             return RiskLevel.HIGH
 
         # Critical actions: drive formatting, system destruction, security bypass
@@ -52,9 +52,9 @@ class SecurityManager:
         # High-risk actions: deleting files/dirs, service modification, shutdown/restart, closing apps/killing processes
         if name in ["shutdown_jarvis"]:
             return RiskLevel.HIGH
-        if name in ["file_controller", "windows_system_controller"] and action in ["delete_file", "delete_directory", "delete", "remove"]:
+        if name in ["file_controller", "windows_system_controller"] and action in ["delete_file", "delete_directory", "delete", "remove", "remove_file", "write_file", "write"]:
             return RiskLevel.HIGH
-        if name in ["computer_settings", "computer_control", "windows_system_controller"] and action in ["shutdown", "restart", "close_app", "kill_process", "terminate_process"]:
+        if name == "windows_system_controller" and (action in ["shutdown", "restart", "close_app", "kill_process", "terminate_process", "stop_app", "stop_process", "close_application", "terminate_app", "uninstall_app"] or str(parameters.get("capability", "")).lower() in ["shutdown", "restart", "close_application", "terminate_process", "kill_process", "delete_file", "delete_directory"]):
             return RiskLevel.HIGH
         if name in ["windows_service_control", "windows_services"] and action in ["start_service", "stop_service", "restart_service", "start", "stop", "restart"]:
             return RiskLevel.HIGH
@@ -65,9 +65,11 @@ class SecurityManager:
         if name in ["script_executor", "create_script", "run_script"]:
             if action in ["create_script", "run_script"]:
                 return RiskLevel.MEDIUM
-        if name in ["computer_settings", "browser_control", "desktop_control", "game_updater", "windows_system_controller"]:
-            if action in ["create_file", "write_file", "append_file", "move_file", "copy_file", "rename_file", "create_directory"]:
+        if name in ["browser_control", "windows_system_controller", "file_controller"]:
+            if action in ["create_file", "write_file", "append_file", "move_file", "copy_file", "rename_file", "move", "copy", "rename", "archive", "extract", "restore_recycled", "create_directory", "startup_enable", "startup_disable", "install_app"]:
                 return RiskLevel.MEDIUM
+        if name == "code_helper" and action in ["run", "execute"]:
+            return RiskLevel.MEDIUM
 
         # Low-risk actions: read system info, list files, inspect processes, inspect services, web search
         return RiskLevel.LOW
@@ -83,6 +85,16 @@ class SecurityManager:
         Validates parameters and requests confirmation for HIGH/CRITICAL risk actions.
         Returns (authorized, reason_if_denied).
         """
+        from core.operator_actions import allowed
+        gate_key = tool_name
+        if tool_name == "whatsapp":
+            act = str((parameters or {}).get("action", "")).lower().strip()
+            if act in {"send", "send_message", "reply", "send_file", "attach", "send_attachment"}:
+                gate_key = "whatsapp_send_message"
+            elif act in {"call", "voice_call", "video_call"}:
+                gate_key = "whatsapp_voice_call"
+        if not allowed(gate_key):
+            return False, "Disabled by owner in Tasks > Operator access."
         dynamic_risk = self.classify_risk(tool_name, parameters)
         levels = list(RiskLevel)
         risk = max((dynamic_risk, risk_level or dynamic_risk), key=levels.index)
@@ -99,7 +111,7 @@ class SecurityManager:
             prompt_msg = self._build_confirmation_prompt(tool_name, parameters, risk)
 
             if player and hasattr(player, "write_log"):
-                player.write_log(f"SECURITY ALERT [{risk.value}]: {prompt_msg}")
+                player.write_log(f"SECURITY ALERT [{risk.value}] {tool_name} requires confirmation.")
 
             # If a UI/voice confirmation callback exists, ask
             if self.confirmation_callback:
@@ -118,12 +130,17 @@ class SecurityManager:
                 raise ActionConfirmationNeeded(f"Explicit user confirmation required for {risk.value}-risk tool '{tool_name}'.")
 
     def _build_confirmation_prompt(self, tool_name: str, parameters: Dict[str, Any], risk: RiskLevel) -> str:
-        if tool_name.startswith('whatsapp') or tool_name=='send_message' and str(parameters.get('platform','whatsapp')).lower() in {'whatsapp','wa'}:
+        if tool_name.startswith('whatsapp') or (tool_name in ('send_message', 'social_chat') and str(parameters.get('platform', 'whatsapp')).lower() in {'whatsapp', 'wa'}):
             contact=parameters.get('contact') or parameters.get('recipient') or parameters.get('receiver') or '(contact missing)'
             message=parameters.get('message') or parameters.get('message_text')
             return f"Confirm WhatsApp action '{tool_name}' to '{contact}'"+(f" with this exact message: {message}" if message else '')+'?'
+        if tool_name in ("file_controller","windows_system_controller") and parameters.get("action") in ("delete","remove","delete_file","delete_directory","remove_file"):
+            from actions.file_controller import _resolve_path
+            target = _resolve_path(parameters.get("source") or parameters.get("path") or parameters.get("directory") or parameters.get("target") or "desktop") / (parameters.get("name") or "")
+            return f"Move this exact item to the Recycle Bin? {target.resolve()}"
         action = parameters.get("action", tool_name)
-        target = parameters.get("path") or parameters.get("app_name") or parameters.get("value") or ""
+        target = (parameters.get("path") or parameters.get("app_name") or parameters.get("value")
+                  or parameters.get("target") or parameters.get("description") or parameters.get("process_name") or "")
         return f"Confirm {risk.value}-risk action '{tool_name}' ({action} {target})?"
 
 

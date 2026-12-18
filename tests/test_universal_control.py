@@ -49,10 +49,14 @@ class TestUniversalMasterControl(unittest.TestCase):
         mock_resp.status = 200
         mock_resp.read.return_value = b'{"models": [{"name": "fotiecodes/jarvis"}, {"name": "gemma4:12b"}]}'
         mock_urlopen.return_value = mock_resp
-
-        self.assertTrue(is_ollama_available())
-        res = generate_ollama_response("Hello JARVIS")
-        self.assertTrue(res["success"] or res["status"] in ["OLLAMA_SUCCESS", "OLLAMA_ERROR"])
+        mock_resp.__enter__.return_value = mock_resp
+        completion = MagicMock()
+        completion.__enter__.return_value.read.return_value = b'{"response":"Hello","done":true}'
+        with patch("core.ollama_provider._LOOPBACK_OPENER.open", side_effect=[mock_resp, completion]):
+            self.assertTrue(is_ollama_available())
+            res = generate_ollama_response("Hello JARVIS")
+        self.assertTrue(res["success"])
+        self.assertEqual(res["text"], "Hello")
 
     # 3. APP REGISTRY DISCOVERY
     def test_app_registry_lookups(self):
@@ -264,7 +268,7 @@ class TestUniversalMasterControl(unittest.TestCase):
     # 30. SECURITY CONFIRMATION POLICY PRESERVATION
     def test_security_confirmation_policy_preserved(self):
         from core.security import default_security_manager
-        risk = default_security_manager.classify_risk("computer_settings", {"action": "close_app"})
+        risk = default_security_manager.classify_risk("windows_system_controller", {"action": "close_app"})
         self.assertEqual(risk.value, "HIGH")
 
     # 31. PROTECTED UI ASSET INTEGRITY
@@ -280,9 +284,9 @@ class TestUniversalMasterControl(unittest.TestCase):
         from core.tool_registry import default_tool_registry
         initialize_all_tools()
         tools = default_tool_registry.list_tools()
-        self.assertIn("discord_connect_voice", tools)
-        self.assertIn("discord_disconnect_voice", tools)
-        self.assertIn("discord_mute", tools)
+        self.assertIn("discord", tools)
+        self.assertIn("whatsapp", tools)
+        self.assertIn("windows_system_controller", tools)
         self.assertIn("mic_control", tools)
 
     # 33. PROCESS USER COMMAND EMPTY INPUT
@@ -307,14 +311,15 @@ class TestUniversalMasterControl(unittest.TestCase):
 
     # 36. OLLAMA HARDENED LIFECYCLE - SAFE AUTO-START ATTEMPT
     @patch("core.ollama_provider.find_ollama_executable", return_value="ollama")
-    @patch("core.ollama_provider.is_ollama_available", side_effect=[False, True])
     @patch("core.ollama_provider.get_available_ollama_models", return_value=["fotiecodes/jarvis"])
     @patch("core.ollama_provider.subprocess.Popen")
-    def test_ollama_lifecycle_auto_start_attempt(self, mock_popen, mock_models, mock_avail, mock_find_exe):
+    def test_ollama_lifecycle_auto_start_attempt(self, mock_popen, mock_models, mock_find_exe):
         from core.ollama_provider import auto_start_ollama
         import core.ollama_provider as op
         op._OLLAMA_STARTUP_ATTEMPTED = False
-        success = auto_start_ollama(max_wait_sec=1.0)
+        # Before Popen spawns ollama serve -> False; once Popen is called -> True (immune to background pollers)
+        with patch("core.ollama_provider.is_ollama_available", side_effect=lambda *a, **k: bool(mock_popen.called)):
+            success = auto_start_ollama(max_wait_sec=1.0)
         self.assertTrue(success)
         self.assertTrue(mock_popen.called)
 

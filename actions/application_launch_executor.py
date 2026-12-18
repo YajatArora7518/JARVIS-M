@@ -10,7 +10,7 @@ import platform
 import re
 import subprocess
 from dataclasses import dataclass, field
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
 from actions.universal_app_resolver import ApplicationDescriptor, default_app_resolver
 
@@ -118,7 +118,7 @@ class ApplicationLaunchExecutor:
             ver_res = {}
             focused = False
             focus_attempts = 0
-            for check in range(6):
+            for check in range(40):
                 ver_res = self._verify_application_launched(descriptor)
                 if ver_res.get('verified'):
                     w_tuple = (ver_res['hwnd'], ver_res.get('window_title', ''), ver_res.get('pid', 0)) if ver_res.get('hwnd') else None
@@ -128,7 +128,7 @@ class ApplicationLaunchExecutor:
                     focus_attempts += 1
                     if focus_attempts >= 2:
                         break  # A ready window with persistent OS rejected focus
-                if check < 5:
+                if check < 39:
                     time.sleep(0.1)
             if ver_res.get("verified") and focused:
                 ver_res["foreground_verified"] = True
@@ -140,6 +140,14 @@ class ApplicationLaunchExecutor:
                 result.verification_passed = True
                 result.verification_details = ver_res
                 result.message = f"Opened {descriptor.display_name}."
+                return result
+            elif ver_res.get("verified") and not focused:
+                print(f"[JARVIS][APP][VERIFY] Verification attempt {attempt + 1} failed: Windows rejected foreground focus")
+                result.status = "FAILED"
+                result.verification_passed = False
+                result.failure_reason = "focus_rejected"
+                result.verification_details = {**ver_res, "foreground_verified": False}
+                result.message = f"{descriptor.display_name} window was found, but Windows rejected foreground focus."
                 return result
             else:
                 print(f"[JARVIS][APP][VERIFY] Verification attempt {attempt + 1} failed: {ver_res.get('reason')}")
@@ -180,18 +188,63 @@ class ApplicationLaunchExecutor:
                     afh_pids.add(proc.info['pid'])
             windows = []
             def collect(hwnd, _):
-                title = win32gui.GetWindowText(hwnd).strip()
-                pid = win32process.GetWindowThreadProcessId(hwnd)[1]
-                startup = re.fullmatch(re.escape(descriptor.display_name) + r'\s+(?:updater|setup|installer|loading|splash)(?:\s*[-:].*)?', title, re.I)
-                title_match = bool(re.search(re.escape(descriptor.display_name), title, re.I)) or any(
-                    bool(re.search(pat, title, re.I)) for pat in (getattr(descriptor, "window_title_patterns", None) or [])
-                )
-                owner_match = pid in pids or (pid in afh_pids and title_match)
-                if (owner_match and title and win32gui.IsWindowVisible(hwnd)
-                        and (include_startup or not startup)):
-                    windows.append((hwnd, title, pid))
+                try:
+                    if not win32gui.IsWindowVisible(hwnd):
+                        return True
+                    title = win32gui.GetWindowText(hwnd).strip()
+                    if not title:
+                        return True
+                    pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+                    startup = re.fullmatch(re.escape(descriptor.display_name) + r'\s+(?:updater|setup|installer|loading|splash)(?:\s*[-:].*)?', title, re.I)
+                    title_match = bool(re.search(re.escape(descriptor.display_name), title, re.I)) or any(
+                        bool(re.search(pat, title, re.I)) for pat in (getattr(descriptor, "window_title_patterns", None) or [])
+                    )
+                    owner_match = pid in pids or (pid in afh_pids and title_match)
+                    if owner_match and (include_startup or not startup):
+                        windows.append((hwnd, title, pid))
+                except Exception:
+                    pass
+                return True
             if pids or afh_pids:
-                win32gui.EnumWindows(collect, None)
+                try:
+                    win32gui.EnumWindows(collect, None)
+                except Exception as ew_err:
+                    logger.debug('win32gui.EnumWindows fallback triggered: %s', ew_err)
+                if not windows:
+                    try:
+                        import ctypes
+                        import ctypes.wintypes
+                        user32 = ctypes.windll.user32
+                        if hasattr(user32, 'EnumWindows') and hasattr(user32, 'GetWindowThreadProcessId'):
+                            WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
+                            def _ctypes_collect(hwnd, _lparam):
+                                try:
+                                    if not user32.IsWindowVisible(hwnd):
+                                        return True
+                                    ln = user32.GetWindowTextLengthW(hwnd)
+                                    if ln <= 0:
+                                        return True
+                                    buf = ctypes.create_unicode_buffer(ln + 1)
+                                    user32.GetWindowTextW(hwnd, buf, ln + 1)
+                                    title = buf.value.strip()
+                                    if not title:
+                                        return True
+                                    pid_dw = ctypes.wintypes.DWORD()
+                                    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_dw))
+                                    pid = int(pid_dw.value)
+                                    startup = re.fullmatch(re.escape(descriptor.display_name) + r'\s+(?:updater|setup|installer|loading|splash)(?:\s*[-:].*)?', title, re.I)
+                                    title_match = bool(re.search(re.escape(descriptor.display_name), title, re.I)) or any(
+                                        bool(re.search(pat, title, re.I)) for pat in (getattr(descriptor, "window_title_patterns", None) or [])
+                                    )
+                                    owner_match = pid in pids or (pid in afh_pids and title_match)
+                                    if owner_match and (include_startup or not startup):
+                                        windows.append((hwnd, title, pid))
+                                except Exception:
+                                    pass
+                                return True
+                            user32.EnumWindows(WNDENUMPROC(_ctypes_collect), 0)
+                    except Exception:
+                        pass
             return windows
         except Exception as error:
             logger.debug('App window discovery failed: %s', error)
@@ -202,22 +255,47 @@ class ApplicationLaunchExecutor:
         if platform.system() != "Windows" or not _HAS_PSUTIL:
             return False
         try:
+            import ctypes
             import win32gui
             import win32com.client
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
             candidates = [target_window] if target_window else self._candidate_windows(descriptor)[:2]
             for hwnd, title, pid in candidates:
+                fg_hwnd = win32gui.GetForegroundWindow()
+                attached = False
+                fg_tid = 0
+                cur_tid = 0
                 try:
+                    if hasattr(user32, 'GetWindowThreadProcessId') and hasattr(kernel32, 'GetCurrentThreadId') and fg_hwnd and fg_hwnd != hwnd:
+                        fg_tid = int(user32.GetWindowThreadProcessId(fg_hwnd, None))
+                        cur_tid = int(kernel32.GetCurrentThreadId())
+                        if fg_tid and cur_tid and fg_tid != cur_tid and hasattr(user32, 'AttachThreadInput'):
+                            attached = bool(user32.AttachThreadInput(fg_tid, cur_tid, True))
                     if win32gui.IsIconic(hwnd):
                         win32gui.ShowWindow(hwnd, 9)
+                    if hasattr(user32, 'BringWindowToTop'):
+                        user32.BringWindowToTop(hwnd)
                     win32gui.SetForegroundWindow(hwnd)
                 except Exception:
                     pass
+                finally:
+                    if attached and fg_tid and cur_tid:
+                        try:
+                            user32.AttachThreadInput(fg_tid, cur_tid, False)
+                        except Exception:
+                            pass
                 if win32gui.GetForegroundWindow() != hwnd:
                     try:
                         win32com.client.Dispatch('WScript.Shell').AppActivate(pid)
                     except Exception:
                         pass
-                for _ in range(2):
+                if win32gui.GetForegroundWindow() != hwnd and hasattr(user32, 'SwitchToThisWindow'):
+                    try:
+                        user32.SwitchToThisWindow(hwnd, True)
+                    except Exception:
+                        pass
+                for _ in range(3):
                     if win32gui.GetForegroundWindow() == hwnd and not win32gui.IsIconic(hwnd):
                         return True
                     time.sleep(0.05)

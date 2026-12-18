@@ -6,12 +6,13 @@ import json
 import textwrap
 from pathlib import Path
 import pytest
-from core.register_tools import default_tool_registry
+from core.register_tools import CANONICAL_TOOL_NAMES, EXPECTED_TOOL_COUNT, default_tool_registry
 
 
-def test_registry_has_73_unique_public_names():
+def test_registry_has_canonical_unique_public_names():
     names=default_tool_registry.list_tools()
-    assert len(names)==len(set(names))==73
+    assert len(names)==len(set(names))==EXPECTED_TOOL_COUNT
+    assert tuple(names)==CANONICAL_TOOL_NAMES
 
 
 @pytest.mark.parametrize('name', default_tool_registry.list_tools())

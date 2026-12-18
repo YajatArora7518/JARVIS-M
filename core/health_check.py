@@ -7,7 +7,7 @@ import json
 import platform
 import subprocess
 from pathlib import Path
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Optional
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -379,7 +379,7 @@ def get_subsystem_observability_report(base_dir: Optional[Path] = None) -> Dict[
         risk_check = default_security_manager.classify_risk("open_app", {"app_name": "notepad"})
         lat_ms = int((time.time() - t0) * 1000)
         report["subsystems"]["AUTOMATION"] = {
-            "status": "HEALTHY" if len(tools) >= 60 else "DEGRADED",
+            "status": "HEALTHY" if len(tools) >= 31 else "DEGRADED",
             "latency_ms": lat_ms,
             "details": f"{len(tools)} automation tools active and security manager verified",
             "tool_count": len(tools)

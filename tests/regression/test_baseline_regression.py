@@ -43,7 +43,7 @@ class TestJarvisBaselineRegression(unittest.TestCase):
         self.assertEqual(default_security_manager.classify_risk("open_app", {"app_name": "notepad"}), RiskLevel.MEDIUM)
 
         # HIGH & CRITICAL risk
-        self.assertEqual(default_security_manager.classify_risk("computer_settings", {"action": "close_app"}), RiskLevel.HIGH)
+        self.assertEqual(default_security_manager.classify_risk("windows_system_controller", {"action": "close_app"}), RiskLevel.HIGH)
         self.assertEqual(default_security_manager.classify_risk("file_controller", {"action": "delete_all"}), RiskLevel.CRITICAL)
 
     def test_03_protected_system_paths(self):

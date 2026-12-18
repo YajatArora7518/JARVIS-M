@@ -84,19 +84,40 @@ def get_service_status(service_name: str) -> Dict[str, Any]:
         return {"success": False, "name": service_name, "error": str(e)}
 
 def _manage_service(action: str, service_name: str, elevated: bool = False) -> Dict[str, Any]:
-    """Internal helper to start/stop/restart a Windows service."""
-    if not service_name:
-        return {"success": False, "error": "Service name required."}
+    """Internal helper to start/stop/restart a Windows service safely (sc.exe lacks 'restart')."""
+    import re
+    import time
+    from core.operator_actions import allowed
+    if not allowed("windows_service_control"):
+        return {"success": False, "action": f"{action}_service", "service_name": service_name, "error": "Disabled by owner in Operator access."}
+    if not service_name or not re.fullmatch(r"[A-Za-z0-9_.\- ]{1,128}", service_name.strip()):
+        return {"success": False, "error": "Valid service name required."}
+    svc = service_name.strip()
 
-    sc_cmd = "start" if action == "start" else ("stop" if action == "stop" else "restart")
+    if action == "restart":
+        stop_res = _manage_service("stop", svc, elevated=elevated)
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            st = get_service_status(svc)
+            if str(st.get("status") or st.get("state") or "").upper() in ("STOPPED", "INACTIVE"):
+                break
+            time.sleep(0.35)
+        start_res = _manage_service("start", svc, elevated=elevated)
+        return {
+            **start_res,
+            "action": "restart_service",
+            "stop_result": stop_res.get("success", False),
+        }
+
+    sc_cmd = "start" if action == "start" else "stop"
 
     if elevated:
         from actions.windows_uac_bridge import execute_elevated_command
-        res = execute_elevated_command("sc.exe", f"{sc_cmd} {service_name}", timeout=15)
+        res = execute_elevated_command("sc.exe", f'{sc_cmd} "{svc}"', timeout=15)
         return {
             "success": res["success"],
             "action": f"{action}_service",
-            "service_name": service_name,
+            "service_name": svc,
             "elevated": True,
             "stdout": res["stdout"],
             "stderr": res["stderr"]
@@ -105,7 +126,7 @@ def _manage_service(action: str, service_name: str, elevated: bool = False) -> D
     # Non-elevated execution check
     try:
         res = subprocess.run(
-            ["sc.exe", sc_cmd, service_name],
+            ["sc.exe", sc_cmd, svc],
             capture_output=True,
             text=True,
             timeout=15
@@ -114,7 +135,7 @@ def _manage_service(action: str, service_name: str, elevated: bool = False) -> D
         return {
             "success": success,
             "action": f"{action}_service",
-            "service_name": service_name,
+            "service_name": svc,
             "elevated": False,
             "exit_code": res.returncode,
             "stdout": res.stdout.strip(),
@@ -124,7 +145,7 @@ def _manage_service(action: str, service_name: str, elevated: bool = False) -> D
         return {
             "success": False,
             "action": f"{action}_service",
-            "service_name": service_name,
+            "service_name": svc,
             "elevated": False,
             "error": str(e)
         }

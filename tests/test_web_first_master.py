@@ -21,7 +21,6 @@ from actions.chrome_profile import (
 )
 from actions.web_registry import KNOWN_WEBSITES, resolve_website_url, open_website_in_yajat_profile
 from actions.whatsapp import open_whatsapp_web_in_yajat_profile
-from actions.telegram import open_telegram_web_in_yajat_profile
 from actions.web_search import detect_web_search_intent, web_search_structured
 from actions.open_app import open_app_structured
 from core.intent_router import classify_intent
@@ -40,7 +39,6 @@ class TestWebFirstMasterArchitecture(unittest.TestCase):
     def test_social_media_and_web_platforms_resolution(self):
         platforms = [
             ("whatsapp web", "https://web.whatsapp.com/"),
-            ("telegram", "https://web.telegram.org/"),
             ("instagram", "https://www.instagram.com/"),
             ("facebook", "https://www.facebook.com/"),
             ("twitter", "https://x.com/"),
@@ -86,7 +84,6 @@ class TestWebFirstMasterArchitecture(unittest.TestCase):
         # WHATSAPP_WEB & EXPLICIT WEB REQUESTS
         self.assertEqual(classify_intent("Open WhatsApp Web")["intent"], "WHATSAPP_WEB")
         self.assertEqual(classify_intent("WhatsApp Web kholo")["intent"], "WHATSAPP_WEB")
-        self.assertEqual(classify_intent("Open Telegram Web")["intent"], "TELEGRAM_WEB")
 
         # WINDOWS_APPLICATION (App-First Discovery for open commands)
         self.assertEqual(classify_intent("Open WhatsApp")["intent"], "WINDOWS_APPLICATION")
@@ -128,7 +125,7 @@ class TestWebFirstMasterArchitecture(unittest.TestCase):
 
     # 7. OPEN APP INTERCEPTION (NO 'NO APP FOUND' FOR WEB SERVICES)
     def test_open_app_interception_for_web_services(self):
-        web_services = ["instagram", "telegram", "github", "discord", "youtube", "gmail"]
+        web_services = ["instagram", "github", "discord", "youtube", "gmail"]
         for service in web_services:
             res = open_app_structured(service)
             self.assertTrue(res.get("success"), f"Failed for open_app: {service}")

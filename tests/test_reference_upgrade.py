@@ -38,6 +38,23 @@ def test_writing_produces_complete_draft_without_typing_sending_or_power(text, s
     execute.assert_not_called()
     power.assert_not_called()
     assert brain.generate_response.call_args.kwargs['response_tokens'] == 1200
+    assert brain.generate_response.call_args.kwargs['temperature'] == 0.2
+
+
+def test_draft_content_is_kept_out_of_command_logging(caplog):
+    from core.command_pipeline import process_user_command
+
+    request = 'Draft an email about private-fixture-input'
+    body = 'Subject: private-fixture-output'
+    caplog.set_level('INFO', logger='JARVIS.CommandPipeline')
+    with patch('core.ai_multitier_engine.get_ai_engine') as engine:
+        engine.return_value.generate_response.return_value = {'success': True, 'text': body}
+        result = process_user_command(request, source='chat')
+
+    assert result['message'] == body
+    assert 'Command accepted' in caplog.text
+    assert 'private-fixture-input' not in caplog.text
+    assert 'private-fixture-output' not in caplog.text
 
 
 @pytest.mark.parametrize('text,action', [
@@ -188,6 +205,37 @@ def test_long_draft_budget_survives_cloud_to_local_fallback(tmp_path):
         result = brain.generate_response('write an email', system_override='Fixture style', response_tokens=1200)
     assert result['success']
     assert local.call_args.kwargs['num_predict'] == 1200
+    assert local.call_args.kwargs['timeout'] == 60.0
+
+
+def test_local_speech_retries_lazy_cuda_failure_on_cpu():
+    from core.local_stt import LocalSTTEngine
+
+    def gpu_segments():
+        yield from ()
+        raise RuntimeError('Library cublas64_12.dll is not found')
+
+    def gpu_transcribe(audio, **options):
+        assert audio.read(4) == b'RIFF'
+        assert 'initial_prompt' not in options
+        return gpu_segments(), None
+
+    def cpu_transcribe(audio, **options):
+        assert audio.read(4) == b'RIFF'
+        return [SimpleNamespace(text='Hey Jarvis, what time is it?')], None
+
+    with patch('ctranslate2.get_cuda_device_count', return_value=1), patch(
+        'faster_whisper.WhisperModel', side_effect=[
+            SimpleNamespace(transcribe=gpu_transcribe),
+            SimpleNamespace(transcribe=cpu_transcribe),
+        ]
+    ) as model:
+        engine = LocalSTTEngine()
+        transcript, _ = engine.transcribe(b'\x00\x00')
+
+    assert transcript == 'Hey Jarvis, what time is it?'
+    assert engine.get_info()['device'] == 'cpu'
+    assert [call.kwargs['device'] for call in model.call_args_list] == ['cuda', 'cpu']
 
 
 def test_unresolved_plan_and_unverified_tool_never_claim_completed():

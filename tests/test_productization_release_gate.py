@@ -39,11 +39,10 @@ class TestSection1AndInvariants:
 
     def test_01_tool_registry_preserves_exactly_73_tools(self):
         tools = default_tool_registry.list_tools()
-        assert len(tools) == 73, f"Expected exactly 73 registered tools, found {len(tools)}"
+        assert len(tools) == 31, f"Expected exactly 73 registered tools, found {len(tools)}"
         assert "college_mode" in tools
         assert "web_search" in tools
         assert "whatsapp" in tools
-        assert "whatsapp_voice_call" in tools
         assert "browser_control" in tools
 
     def test_02_voice_persona_is_charon_not_aoede(self):
@@ -122,12 +121,13 @@ class TestSection3MultiUserIsolation:
 class TestSection4SetupOverlayUIAndBasicMode:
     """Verifies the PyQt6 SetupOverlay 6-step stacked widget headless navigation and Basic Mode."""
 
-    def test_06_setup_overlay_headless_navigation_and_basic_mode_submit(self):
-        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    def test_06_setup_overlay_headless_navigation_and_basic_mode_submit(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
         from PyQt6.QtWidgets import QApplication
         from ui import SetupOverlay
 
-        app = QApplication.instance() or QApplication([])
+        app = QApplication.instance() or QApplication(sys.argv)
         overlay = SetupOverlay()
 
         # Step count must be 6
@@ -170,6 +170,32 @@ class TestSection4SetupOverlayUIAndBasicMode:
         assert len(emitted_signals) == 1
         assert emitted_signals[0][0] == "BASIC_MODE_NO_KEY"
 
+        overlay._rad_gemini.setChecked(True)
+        overlay._key_input.clear()
+        overlay._submit()
+        assert len(emitted_signals) == 1
+        assert overlay._stack.currentIndex() == 1
+        assert overlay._next_btn.text().startswith("Next")
+
+    def test_setup_does_not_complete_after_credential_or_profile_write_failure(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from ui import MainWindow
+
+        window = SimpleNamespace(_ready=False, _overlay=Mock(), _on_log_received=Mock())
+        window._overlay.profile_settings.return_value = {"ai_provider": "gemini"}
+        with patch("keyring.set_password", side_effect=OSError), patch("core.profile_manager.save_profile_metadata") as save:
+            MainWindow._on_setup_done(window, "fixture-key", "", "windows")
+            save.assert_not_called()
+        assert not window._ready
+
+        with patch("keyring.set_password"), patch("core.profile_manager.get_profile_metadata", return_value={}), patch(
+            "core.profile_manager.save_profile_metadata", return_value=False
+        ):
+            MainWindow._on_setup_done(window, "fixture-key", "", "windows")
+        assert not window._ready
+        window._overlay.hide.assert_not_called()
+
 
 class TestSection5UniversalConnectors:
     """Verifies advertised state model and multi-account separation."""
@@ -194,7 +220,8 @@ class TestSection5UniversalConnectors:
         for st in expected_states:
             assert st in states, f"Expected state {st} in ConnectionState"
 
-    def test_08_google_connector_supports_account_separation_without_hardcoded_identity(self):
+    def test_08_google_connector_supports_account_separation_without_hardcoded_identity(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
         gconn = default_connector_registry.get("google")
         assert gconn is not None
         # Check standard account separation
@@ -207,7 +234,8 @@ class TestSection5UniversalConnectors:
         # Disconnect personal safely
         assert gconn.disconnect("personal") is True
 
-    def test_09_institution_connector_adapter_does_not_assume_snu(self):
+    def test_09_institution_connector_adapter_does_not_assume_snu(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
         uconn = default_connector_registry.get("university")
         assert uconn is not None
         uconn.set_institution("generic")

@@ -15,6 +15,29 @@ class ExecutionStopped(Exception):
         super().__init__(status)
 
 
+from contextlib import contextmanager
+
+_desktop_control = contextvars.ContextVar("desktop_control", default=None)
+
+
+@contextmanager
+def command_scope(control):
+    scope = _desktop_control.set(control)
+    token = _current.set((float("inf"), control.cancelled))
+    try:
+        control.check()
+        yield
+    finally:
+        _current.reset(token)
+        _desktop_control.reset(scope)
+
+
+def command_checkpoint():
+    control = _desktop_control.get()
+    if control:
+        control.check()
+
+
 def execution_cancelled():
     """Handlers may check this between external operations."""
     current = _current.get()
@@ -22,6 +45,7 @@ def execution_cancelled():
 
 
 def bounded_call(function, timeout, cancel_event=None):
+    command_checkpoint()
     timeout = float(timeout)
     if not math.isfinite(timeout):
         raise ValueError('Execution timeout must be finite')

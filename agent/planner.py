@@ -22,7 +22,7 @@ ABSOLUTE RULES:
 - NEVER reference previous step results in parameters. Every step is independent.
 - Use web_search for ANY information retrieval, research, or current data.
 - Use file_controller to save content to disk.
-- Use cmd_control to open files or run system commands.
+- Use open_app to open applications and windows_system_controller for system/desktop controls.
 - Max 5 steps. Use the minimum steps needed.
 
 AVAILABLE TOOLS AND THEIR PARAMETERS:
@@ -31,17 +31,10 @@ open_app
   app_name: string (required)
 
 web_search
-  query: string (required) — write a clear, focused search query
+  query: string (required) — write a clear, focused search query (including weather, news, prices)
   mode: "search" or "compare" (optional, default: search)
   items: list of strings (optional, for compare mode)
   aspect: string (optional, for compare mode)
-
-game_updater
-  action: "update" | "install" | "list" | "download_status" | "schedule" (required)
-  platform: "steam" | "epic" | "both" (optional, default: both)
-  game_name: string (optional)
-  app_id: string (optional)
-  shutdown_when_done: boolean (optional)
 
 browser_control
   action: "go_to" | "search" | "click" | "type" | "scroll" | "get_text" | "press" | "close" (required)
@@ -51,59 +44,43 @@ browser_control
   direction: "up" | "down" (for scroll)
 
 file_controller
-  action: "write" | "create_file" | "read" | "list" | "delete" | "move" | "copy" | "find" | "disk_usage" (required)
+  action: "write" | "create_file" | "create_folder" | "read" | "list" | "delete" | "restore" | "move" | "copy" | "rename" | "find" | "archive" | "extract" | "duplicate_files" | "disk_usage" (required)
   path: string — use "desktop" for Desktop folder
   name: string — filename
   content: string — file content (for write/create_file)
 
-cmd_control
-  task: string (required) — natural language description of what to do
-  visible: boolean (optional)
-
-computer_settings
-  action: string (required)
-  description: string — natural language description
+windows_system_controller
+  action: string — system, window, input, settings, startup, or desktop control (volume_set, brightness_set, close_app, minimize_window, maximize_window, restore_window, type, click, hotkey, press, scroll, screenshot, wallpaper, organize_desktop, lock_screen, etc.)
+  capability: string (optional alternate key for action)
+  description: string (optional)
   value: string (optional)
-
-computer_control
-  action: "type" | "click" | "hotkey" | "press" | "scroll" | "screenshot" | "screen_find" | "screen_click" (required)
-  text: string (for type)
-  x, y: int (for click)
-  keys: string (for hotkey, e.g. "ctrl+c")
-  key: string (for press)
-  direction: "up" | "down" (for scroll)
-  description: string (for screen_find/screen_click)
+  args: object (optional)
 
 screen_process
   text: string (required) — what to analyze or ask about the screen
   angle: "screen" | "camera" (optional)
 
-send_message
-  receiver: string (required)
-  message_text: string (required)
-  platform: string (required)
+whatsapp
+  action: "open" | "open_chat" | "read" | "send" | "send_file" | "call" | "video_call" | "answer" | "decline" | "end_call" | "mute_call" | "unmute_call" | "camera_on" | "camera_off" (required)
+  contact: string (optional)
+  message: string (optional)
+  force_send: boolean (optional)
+  confirm_call: boolean (optional)
+
+social_chat
+  platform: "discord" | "instagram" | "youtube" | "whatsapp" (required)
+  action: "send" | "read" | "open_chat" | "like" | "play_media" | "pause_media" (required)
+  recipient: string (optional)
+  message_text: string (optional)
 
 reminder
   date: string YYYY-MM-DD (required)
   time: string HH:MM (required)
   message: string (required)
 
-desktop_control
-  action: "wallpaper" | "organize" | "clean" | "list" | "task" (required)
-  path: string (optional)
-  task: string (optional)
-
 youtube_video
   action: "play" | "summarize" | "trending" (required)
   query: string (for play)
-
-weather_report
-  city: string (required)
-
-flight_finder
-  origin: string (required)
-  destination: string (required)
-  date: string (required)
 
 code_helper
   action: "write" | "edit" | "run" | "explain" (required)
@@ -123,7 +100,7 @@ Steps:
 web_search | query: "mechanical engineering overview definition history"
 web_search | query: "mechanical engineering applications and future trends"
 file_controller | action: write, path: desktop, name: mechanical_engineering.txt, content: "MECHANICAL ENGINEERING RESEARCH\n\nThis file will be filled with web research results."
-cmd_control | task: "open mechanical_engineering.txt on desktop with notepad"
+open_app | app_name: "notepad"
 
 Goal: "What is the price of Bitcoin"
 Steps:
@@ -136,20 +113,10 @@ Steps:
 file_controller | action: list, path: desktop
 file_controller | action: largest, path: desktop, count: 5
 
-Goal: "Install PUBG from Steam"
-Steps:
-
-game_updater | action: install, platform: steam, game_name: "PUBG"
-
-Goal: "Update all my Steam games"
-Steps:
-
-game_updater | action: update, platform: steam
-
 Goal: "Send John a message on WhatsApp saying there is a meeting tomorrow"
 Steps:
 
-send_message | receiver: John, message_text: "There is a meeting tomorrow", platform: WhatsApp
+whatsapp | action: send, contact: John, message: "There is a meeting tomorrow"
 
 Goal: "Open the clock and set a reminder for 30 minutes later"
 Steps:
@@ -211,18 +178,18 @@ def create_plan(goal: str, context: str = "") -> dict:
         return _fallback_plan(goal)
 
     ai_policy.assert_cloud_ai_allowed("Gemini Planner")
-    import google.generativeai as genai
-    from config import get_model_name
-
-    genai.configure(api_key=_get_api_key())
-    model = genai.GenerativeModel(
-        model_name=get_model_name(),
-        system_instruction=PLANNER_PROMPT
-    )
-
     try:
-        response = model.generate_content(user_input)
-        text     = response.text.strip()
+        from google import genai
+        from google.genai import types
+        from config import get_model_name
+
+        client = genai.Client(api_key=_get_api_key())
+        response = client.models.generate_content(
+            model=get_model_name(),
+            contents=user_input,
+            config=types.GenerateContentConfig(system_instruction=PLANNER_PROMPT),
+        )
+        text = (response.text or "").strip()
         text     = re.sub(r"```(?:json)?", "", text).strip().rstrip("`").strip()
 
         plan = json.loads(text)
@@ -295,15 +262,6 @@ def replan(goal: str, completed_steps: list, failed_step: dict, error: str) -> d
         return _fallback_plan(goal)
 
     ai_policy.assert_cloud_ai_allowed("Gemini Replan")
-    import google.generativeai as genai
-    from config import get_model_name
-    genai.configure(api_key=_get_api_key())
-    model = genai.GenerativeModel(
-        model_name=get_model_name(),
-        system_instruction=PLANNER_PROMPT
-    )
-
-
     completed_summary = "\n".join(
         f"  - Step {s['step']} ({s['tool']}): DONE" for s in completed_steps
     )
@@ -319,8 +277,17 @@ Error: {error}
 Create a REVISED plan for the remaining work only. Do not repeat completed steps."""
 
     try:
-        response = model.generate_content(prompt)
-        text     = response.text.strip()
+        from google import genai
+        from google.genai import types
+        from config import get_model_name
+
+        client = genai.Client(api_key=_get_api_key())
+        response = client.models.generate_content(
+            model=get_model_name(),
+            contents=prompt,
+            config=types.GenerateContentConfig(system_instruction=PLANNER_PROMPT),
+        )
+        text = (response.text or "").strip()
         text     = re.sub(r"```(?:json)?", "", text).strip().rstrip("`").strip()
         plan     = json.loads(text)
 

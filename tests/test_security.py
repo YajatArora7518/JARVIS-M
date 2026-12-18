@@ -11,7 +11,7 @@ from core.security import SecurityManager, default_security_manager, RiskLevel, 
 from core.tool_registry import Tool, ToolRegistry
 
 
-def test_security_classification() -> tuple[bool, str]:
+def check_security_classification() -> tuple[bool, str]:
     try:
         # 1. Risk Classification Checks
         risk_search = default_security_manager.classify_risk("web_search", {"query": "test"})
@@ -58,6 +58,11 @@ def test_security_classification() -> tuple[bool, str]:
         return False, f"Security test exception: {e}"
 
 
+def test_security_classification() -> None:
+    ok, msg = check_security_classification()
+    assert ok, msg
+
+
 if __name__ == "__main__":
-    passed, msg = test_security_classification()
+    passed, msg = check_security_classification()
     print(f"Security Test: {'PASS' if passed else 'FAIL'} - {msg}")

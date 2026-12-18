@@ -22,7 +22,15 @@ from core.runtime_supervisor import redact_secrets
 logger = logging.getLogger("JARVIS.ReceiptsLedger")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-RECEIPTS_FILE = profile_root() / "events" / "execution_receipts.json"
+_INITIAL_PROFILE_ROOT = profile_root()
+RECEIPTS_FILE = _INITIAL_PROFILE_ROOT / "events" / "execution_receipts.json"
+
+
+def _active_receipts_file() -> Path:
+    current_root = profile_root()
+    if current_root != _INITIAL_PROFILE_ROOT:
+        return current_root / "events" / "execution_receipts.json"
+    return RECEIPTS_FILE
 
 
 class ToolExecutionState:
@@ -36,20 +44,34 @@ class ToolExecutionState:
     CANCELLED = "CANCELLED"
 
 
-# Consequential tools that must have concurrency mutex and strict idempotency
+CONSEQUENTIAL_ACTION_ALLOWLIST: Dict[str, Set[str]] = {
+    "whatsapp": {"send", "send_message", "reply", "send_file", "attach", "send_attachment", "call", "voice_call", "video_call", "schedule"},
+    "discord": {"send_dm", "call", "send"},
+    "social_chat": {"send", "send_message", "reply", "like", "comment", "follow", "unfollow"},
+    "file_controller": {"delete", "delete_file", "delete_directory", "remove", "move", "move_file", "copy", "copy_file", "write", "write_file", "append_file", "archive", "extract"},
+    "windows_system_controller": {"shutdown", "restart", "close_app", "kill_process", "terminate_process", "stop_app", "delete_file", "delete_directory", "write_file", "install_app", "uninstall_app"},
+    "windows_service_control": {"start", "stop", "restart", "start_service", "stop_service", "restart_service"},
+}
+
+
+def _is_consequential_invocation(tool_name: str, parameters: Dict[str, Any]) -> bool:
+    name = (tool_name or "").lower().strip()
+    if name not in CONSEQUENTIAL_TOOLS:
+        return False
+    allowed_actions = CONSEQUENTIAL_ACTION_ALLOWLIST.get(name)
+    if not allowed_actions:
+        return True
+    action = str((parameters or {}).get("action") or (parameters or {}).get("capability") or "").lower().strip()
+    return action in allowed_actions
 CONSEQUENTIAL_TOOLS: Set[str] = {
     "whatsapp",
-    "whatsapp_send_message",
-    "whatsapp_reply",
-    "whatsapp_voice_call",
-    "whatsapp_video_call",
-    "send_message",
-    "make_call",
-    "send_sms",
+    "discord",
+    "social_chat",
     "windows_system_controller",
     "file_controller",
     "windows_service_control",
     "run_script",
+    "dev_agent",
 }
 
 
@@ -102,6 +124,8 @@ class ReceiptsLedger:
         self.max_in_memory = max_in_memory
         self.dedup_window_sec = dedup_window_sec
         self._receipts: Dict[str, ExecutionReceipt] = {}
+        self._receipts_by_file: Dict[Path, Dict[str, ExecutionReceipt]] = {}
+        self._current_file: Optional[Path] = None
         # Mutex locks per tool category to serialize consequential executions
         self._category_locks: Dict[str, threading.Lock] = {
             "whatsapp": threading.Lock(),
@@ -110,7 +134,7 @@ class ReceiptsLedger:
             "system_power": threading.Lock(),
             "default": threading.Lock(),
         }
-        self._load_receipts()
+        self._ensure_profile_loaded()
         self._initialized = True
 
     def _get_category_lock(self, tool_name: str) -> threading.Lock:
@@ -125,28 +149,37 @@ class ReceiptsLedger:
             return self._category_locks["system_power"]
         return self._category_locks["default"]
 
-    def _load_receipts(self) -> None:
-        try:
-            data = safe_read_json(RECEIPTS_FILE, default={"receipts": []})
-            for r in data.get("receipts", []):
-                receipt = ExecutionReceipt(**r)
-                self._receipts[receipt.op_id] = receipt
-        except Exception as e:
-            logger.debug(f"[ReceiptsLedger] Receipts load notice: {e}")
+    def _ensure_profile_loaded(self) -> Path:
+        target = _active_receipts_file()
+        if target not in self._receipts_by_file:
+            loaded: Dict[str, ExecutionReceipt] = {}
+            try:
+                data = safe_read_json(target, default={"receipts": []})
+                for r in data.get("receipts", []):
+                    receipt = ExecutionReceipt(**r)
+                    loaded[receipt.op_id] = receipt
+            except Exception as e:
+                logger.debug(f"[ReceiptsLedger] Receipts load notice: {e}")
+            self._receipts_by_file[target] = loaded
+        self._current_file = target
+        self._receipts = self._receipts_by_file[target]
+        return target
 
     def _persist(self) -> None:
         try:
+            target = self._ensure_profile_loaded()
             # Keep newest max_in_memory
             sorted_receipts = sorted(self._receipts.values(), key=lambda r: r.start_time)
             trimmed = sorted_receipts[-self.max_in_memory:]
             payload = {"receipts": [r.to_dict() for r in trimmed]}
-            atomic_write_json(RECEIPTS_FILE, payload, indent=2, create_backup=False)
+            atomic_write_json(target, payload, indent=2, create_backup=False)
         except Exception as e:
             logger.debug(f"[ReceiptsLedger] Persist error: {e}")
 
     def create_receipt(self, tool_name: str, parameters: Dict[str, Any]) -> ExecutionReceipt:
         """Generates a new unique operation receipt in REQUESTED state with secrets redacted."""
         with self._lock:
+            self._ensure_profile_loaded()
             op_id = f"op_{uuid.uuid4().hex[:12]}"
             clean_params = {}
             for k, v in (parameters or {}).items():
@@ -155,7 +188,7 @@ class ReceiptsLedger:
                 else:
                     clean_params[k] = v
 
-            is_consequential = tool_name.lower() in CONSEQUENTIAL_TOOLS
+            is_consequential = _is_consequential_invocation(tool_name, parameters)
             receipt = ExecutionReceipt(
                 op_id=op_id,
                 tool_name=tool_name,
@@ -169,11 +202,12 @@ class ReceiptsLedger:
 
     def check_duplicate_action(self, tool_name: str, parameters: Dict[str, Any]) -> Optional[ExecutionReceipt]:
         """Checks if an identical consequential operation was run or is running within the dedup window."""
-        if tool_name.lower() not in CONSEQUENTIAL_TOOLS:
+        if not _is_consequential_invocation(tool_name, parameters):
             return None
 
         now = time.time()
         with self._lock:
+            self._ensure_profile_loaded()
             for receipt in reversed(list(self._receipts.values())):
                 if now - receipt.start_time > self.dedup_window_sec:
                     break
@@ -192,6 +226,7 @@ class ReceiptsLedger:
     ) -> None:
         """Updates operation lifecycle state and flushes receipt to disk upon terminal state."""
         with self._lock:
+            self._ensure_profile_loaded()
             receipt = self._receipts.get(op_id)
             if not receipt:
                 return
@@ -215,10 +250,12 @@ class ReceiptsLedger:
 
     def get_receipt(self, op_id: str) -> Optional[ExecutionReceipt]:
         with self._lock:
+            self._ensure_profile_loaded()
             return self._receipts.get(op_id)
 
     def get_recent_receipts(self, count: int = 20) -> List[Dict[str, Any]]:
         with self._lock:
+            self._ensure_profile_loaded()
             sorted_receipts = sorted(self._receipts.values(), key=lambda r: r.start_time, reverse=True)
             return [r.to_dict() for r in sorted_receipts[:count]]
 

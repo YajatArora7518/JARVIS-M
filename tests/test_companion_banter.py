@@ -115,7 +115,7 @@ def test_camera_provider_output_cannot_establish_mood(observation, verified):
     from actions.screen_processor import analyze_screen_vision
     client = MagicMock()
     client.models.generate_content.return_value = SimpleNamespace(text=json.dumps({'view': 'other', 'readable': True, 'claims': [{'text': observation, 'quote': ''}]}))
-    with patch('actions.screen_processor._capture_camera', return_value=b'synthetic-frame'), patch('actions.screen_processor._get_cached_genai_client', return_value=client), patch('core.ai_policy.is_cloud_ai_allowed', return_value=True), patch('core.ai_policy.assert_cloud_ai_allowed'):
+    with patch('agent.awareness.permissions.privacy_mode_manager.is_privacy_mode_active', return_value=False), patch('agent.awareness.permissions.permission_manager.is_granted', return_value=True), patch('actions.screen_processor._capture_camera', return_value=b'synthetic-frame'), patch('actions.screen_processor._get_cached_genai_client', return_value=client), patch('core.ai_policy.is_cloud_ai_allowed', return_value=True), patch('core.ai_policy.assert_cloud_ai_allowed'):
         result = analyze_screen_vision('camera dekh kya dikh raha hai?', angle='camera')
     assert result['verified'] is verified
     assert result['authoritative_response']

@@ -721,11 +721,21 @@ def analyze_visual_frame(
                 )
 
                 part = types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash", contents=[part, prompt]
-                )
-                if resp and resp.text:
-                    observation = resp.text.strip()
+                from config import get_model_name
+                _yt_models = []
+                for _m in [get_model_name(), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]:
+                    if _m and _m not in _yt_models:
+                        _yt_models.append(_m)
+                for _m in _yt_models:
+                    try:
+                        resp = client.models.generate_content(
+                            model=_m, contents=[part, prompt]
+                        )
+                        if resp and resp.text:
+                            observation = resp.text.strip()
+                            break
+                    except Exception:
+                        continue
         except Exception as e:
             logger.warning("Gemini frame analysis fallback triggered: %s", e)
 

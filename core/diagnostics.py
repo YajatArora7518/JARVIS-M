@@ -32,20 +32,23 @@ class SelfDiagnostics:
         telemetry = self.supervisor.get_full_report()
         subs = telemetry.get("subsystems", {})
 
-        # Determine active AI tier
-        ollama_sub = subs.get("ollama", {})
-        gemini_sub = subs.get("gemini", {})
-        tts_sub = subs.get("tts", {})
-        camera_sub = subs.get("camera", {})
-        audio_sub = subs.get("audio", {})
+        # Determine active AI tier using RuntimeSupervisor normalized keys
+        ollama_sub = subs.get("OLLAMA", subs.get("ollama", {}))
+        gemini_sub = subs.get("CLOUD PROVIDER", subs.get("gemini", {}))
+        tts_sub = subs.get("VOICE OUTPUT", subs.get("tts", {}))
+        camera_sub = subs.get("CAMERA", subs.get("camera", {}))
+        audio_sub = subs.get("VOICE INPUT", subs.get("audio", {}))
+        screen_sub = subs.get("SCREEN ANALYSIS", {})
+        automation_sub = subs.get("AUTOMATION", {})
+        reminders_sub = subs.get("REMINDERS", {})
 
         active_ai = "Local Ollama"
         if ollama_sub.get("state") == SubsystemState.HEALTHY:
-            active_ai = f"Local Ollama ({ollama_sub.get('current_provider') or 'fotiecodes/jarvis:latest'})"
+            active_ai = f"Local Ollama ({ollama_sub.get('current_provider') or 'llama3.1:8b'})"
         elif gemini_sub.get("state") == SubsystemState.HEALTHY:
-            active_ai = f"Cloud Gemini ({gemini_sub.get('current_provider') or 'gemini-3.5-flash-lite'})"
-        else:
-            active_ai = "Local Ollama"
+            active_ai = f"Cloud Gemini ({gemini_sub.get('current_provider') or 'gemini-flash'})"
+        elif ollama_sub.get("current_provider"):
+            active_ai = f"Local Ollama ({ollama_sub.get('current_provider')}, {ollama_sub.get('state')})"
 
         # Gather resource metrics
         ram_percent = 0.0
@@ -90,23 +93,28 @@ class SelfDiagnostics:
             except Exception:
                 pass
 
-        # Network quality
+        # Network & DNS quality (clean socket teardown, checks DNS + connectivity)
         network_ok = True
         try:
             import socket
-            socket.create_connection(("8.8.8.8", 53), timeout=2)
+            socket.getaddrinfo("generativelanguage.googleapis.com", 443)
+            with socket.create_connection(("8.8.8.8", 53), timeout=2):
+                pass
         except Exception:
             network_ok = False
 
         return {
             "active_ai": active_ai,
-            "ollama_state": ollama_sub.get("state", "HEALTHY"),
+            "ollama_state": ollama_sub.get("state", "UNKNOWN"),
             "ollama_latency_ms": ollama_sub.get("latency_ms", 0.0),
-            "gemini_state": gemini_sub.get("state", "HEALTHY"),
+            "gemini_state": gemini_sub.get("state", "UNKNOWN"),
             "gemini_latency_ms": gemini_sub.get("latency_ms", 0.0),
-            "tts_state": tts_sub.get("state", "HEALTHY"),
-            "camera_state": camera_sub.get("state", "HEALTHY"),
-            "audio_state": audio_sub.get("state", "HEALTHY"),
+            "tts_state": tts_sub.get("state", "UNKNOWN"),
+            "camera_state": camera_sub.get("state", "UNKNOWN"),
+            "audio_state": audio_sub.get("state", "UNKNOWN"),
+            "screen_state": screen_sub.get("state", "UNKNOWN"),
+            "automation_state": automation_sub.get("state", "UNKNOWN"),
+            "reminders_state": reminders_sub.get("state", "UNKNOWN"),
             "ram_percent": ram_percent,
             "cpu_percent": cpu_percent,
             "battery": battery_info,
@@ -114,7 +122,7 @@ class SelfDiagnostics:
             "disk_info": disk_info,
             "disk_warning": disk_warning,
             "network_ok": network_ok,
-            "all_healthy": all(s.get("state") == SubsystemState.HEALTHY for s in subs.values()) if subs else True
+            "all_healthy": all(s.get("state") == SubsystemState.HEALTHY for s in subs.values()) if subs else False
         }
 
     def handle_diagnostic_query(self, query: str) -> Optional[str]:
@@ -134,9 +142,10 @@ class SelfDiagnostics:
             "what ai", "ai kaunsa", "model kaunsa", "kaunsa ai", "using ai"
         ]):
             diag = self.get_diagnostics_summary()
+            voice_state = f"Audio={diag['audio_state']}, TTS={diag['tts_state']}"
             msg = (
-                f"{diag['active_ai']} is currently handling your requests locally on your machine. "
-                "Camera and voice pipelines are active and healthy."
+                f"{diag['active_ai']} is currently configured ({voice_state}, "
+                f"Network={'OK' if diag['network_ok'] else 'DEGRADED'})."
             )
             return redact_secrets(msg)
 

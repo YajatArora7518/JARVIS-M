@@ -9,7 +9,7 @@ from actions.social_platform_resolver import SocialPlatformProvider
 def is_discord_native_running() -> bool:
     """Checks if Discord Desktop native process is running."""
     try:
-        res = subprocess.run('tasklist /FI "IMAGENAME eq Discord.exe"', shell=True, capture_output=True, text=True)
+        res = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Discord.exe"], shell=False, capture_output=True, text=True)
         return "Discord.exe" in res.stdout
     except Exception:
         return False

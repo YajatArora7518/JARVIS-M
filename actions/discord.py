@@ -106,13 +106,27 @@ def discord(action: str = "open", target: str = "", message: str = "", confirm_c
         resolved_user = resolution["user"]["display_name"]
         return legacy_result(discord_provider.call(resolved_user, confirm_call=True), target=resolved_user)
 
-    elif action == "join_vc":
+    elif action in ("join_vc", "connect_voice", "join"):
         from actions.discord_automation import discord_provider
-        return legacy_result(discord_provider.join_voice(target or "General"), channel=target or "General")
+        ch = target or kwargs.get("channel") or "General"
+        return legacy_result(discord_provider.join_voice(ch), channel=ch)
 
-    elif action == "leave_vc":
+    elif action in ("leave_vc", "disconnect_voice", "disconnect"):
         from actions.discord_automation import discord_provider
         return legacy_result(discord_provider.disconnect_voice())
+
+    elif action == "mute":
+        from actions.discord_automation import discord_provider
+        return legacy_result(discord_provider.mute(True))
+
+    elif action == "unmute":
+        from actions.discord_automation import discord_provider
+        return legacy_result(discord_provider.mute(False))
+
+    elif action == "deafen":
+        from actions.discord_automation import discord_provider
+        desired = bool(kwargs.get("desired", True))
+        return legacy_result(discord_provider.deafen(desired))
 
     return {
         "success": False,

@@ -435,9 +435,9 @@ RULES:
   {"step_number": 3, "action_type": "REPORT", "description": "Report status", "parameters": {"summary": "Done"}}
 ]"""
         try:
-            from core.ollama_provider import is_ollama_available, OllamaProvider
+            from core.ollama_provider import is_ollama_available, get_ollama_provider
             if is_ollama_available():
-                provider = OllamaProvider()
+                provider = get_ollama_provider()
                 res = provider.chat(f"Goal: {instruction}", system_prompt=system_prompt, temperature=0.1)
                 if res.get("success") and res.get("text"):
                     clean = re.sub(r"```(?:json)?", "", res["text"]).strip().rstrip("`").strip()

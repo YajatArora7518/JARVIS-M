@@ -139,8 +139,22 @@ class UniversityConnector(BaseConnector):
 
     def health_check(self) -> Dict[str, Any]:
         adapter = self.get_active_adapter()
+        email = academic_email()
+        session = adapter.check_session() if email else {"authenticated": False, "reason": "NOT_CONFIGURED"}
+        if not email:
+            st_val = ConnectionState.NOT_CONFIGURED.value
+        elif session.get("authenticated"):
+            st_val = ConnectionState.CONNECTED.value
+        else:
+            reason = session.get("reason", "")
+            if reason in ("SSO_LOGIN_REQUIRED", "AUTHORIZATION_REQUIRED"):
+                st_val = ConnectionState.AUTHORIZATION_REQUIRED.value
+            elif reason == "MANUAL_ENTRY_MODE":
+                st_val = ConnectionState.PARTIALLY_AVAILABLE.value
+            else:
+                st_val = ConnectionState.NOT_CONFIGURED.value
         return {
             "institution": adapter.get_institution_name(),
-            "status": self.get_status().value,
-            "session": adapter.check_session(),
+            "status": st_val,
+            "session": session,
         }

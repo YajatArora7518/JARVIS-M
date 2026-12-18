@@ -34,10 +34,10 @@ def vault_service():
 def get_user_display_name() -> str:
     try:
         from core.profile_manager import get_profile_metadata
-        return get_profile_metadata().get("display_name", "User")
+        name = get_profile_metadata().get("display_name")
+        return name.strip() if isinstance(name, str) and name.strip() else "User"
     except Exception:
-        profile = profile_root().name
-        return "Yajat" if profile == DEFAULT_PROFILE else "User"
+        return "User"
 
 
 def is_default_profile() -> bool:

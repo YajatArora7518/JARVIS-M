@@ -5,7 +5,9 @@ Verifies camera, screen, context engine, proactive engine, permissions, privacy 
 """
 
 import unittest
-import time
+from datetime import datetime
+from types import SimpleNamespace
+from unittest.mock import patch
 from agent.awareness.permissions import permission_manager, privacy_mode_manager
 from agent.awareness.camera_provider import camera_provider
 from agent.awareness.screen_provider import screen_provider
@@ -14,7 +16,7 @@ from agent.awareness.email_provider import email_provider
 from agent.awareness.calendar_provider import calendar_provider
 from agent.awareness.instagram_provider import instagram_provider
 from agent.context_engine import context_engine, unified_analyzer
-from agent.proactive_engine import proactive_decision_engine
+from agent.proactive_engine import ProactiveDecisionEngine, proactive_decision_engine
 from agent.ambient_orchestrator import ambient_orchestrator
 
 
@@ -104,16 +106,24 @@ class TestProactiveCompanion(unittest.TestCase):
         self.assertIsNone(res)
 
     def test_proactive_engine_cooldown_and_deduplication(self):
-        proactive_decision_engine.set_system_state(is_speaking=False, is_command_executing=False, is_user_busy=False)
-        proactive_decision_engine.last_proactive_timestamp = time.time() - 360  # expired cooldown
-        proactive_decision_engine.preferred_sleep_time = time.strftime("%H:%M")  # trigger sleep reminder
-
-        res = proactive_decision_engine.evaluate_proactive_speech()
-        if res:
-            self.assertEqual(res["type"], "SLEEP_REMINDER")
-            # Immediate subsequent evaluation should hit cooldown
-            res2 = proactive_decision_engine.evaluate_proactive_speech()
-            self.assertIsNone(res2)
+        engine = ProactiveDecisionEngine()
+        engine.preferred_sleep_time = "21:00"
+        due = "2026-11-28T22:00:00"
+        task = SimpleNamespace(category="assignment", priority="HIGH", due_at=due, title="Fixture assignment")
+        with (
+            patch("agent.proactive_engine.time.time", return_value=100000) as clock,
+            patch("agent.proactive_engine.time.strftime", return_value="21:00"),
+            patch("agent.proactive_engine.datetime", wraps=datetime) as dates,
+            patch("agent.task_manager.default_task_manager.get_pending_tasks", return_value=[task]) as tasks,
+        ):
+            dates.now.return_value = datetime(2026, 11, 28, 21)
+            self.assertEqual(engine.evaluate_proactive_speech({}, 21)["type"], "ASSIGNMENT_DUE_SOON")
+            tasks.return_value = []
+            self.assertIsNone(engine.evaluate_proactive_speech({}, 21))
+            clock.return_value += engine.global_cooldown_seconds + 1
+            self.assertEqual(engine.evaluate_proactive_speech({}, 21)["type"], "SLEEP_REMINDER")
+            clock.return_value += engine.global_cooldown_seconds + 1
+            self.assertIsNone(engine.evaluate_proactive_speech({}, 21))
 
     def test_ambient_orchestrator_lifecycle(self):
         ambient_orchestrator.start()

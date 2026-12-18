@@ -289,7 +289,8 @@ class TestHinglishRecognition:
 
         res2 = classify_intent("Meri battery kitni hai")
         assert res2.get("intent") == "SYSTEM_TELEMETRY"
-        assert res2.get("tool") == "battery_info"
+        assert res2.get("tool") == "system_info"
+        assert res2.get("metric") == "battery"
 
         res3 = classify_intent("Kal meri class kab hai")
         assert res3.get("intent") == "COLLEGE_QUERY"
@@ -453,9 +454,8 @@ class TestWhatsAppPreservation:
         from core.register_tools import default_tool_registry
         tools = default_tool_registry.list_tool_names()
         assert "whatsapp" in tools
-        assert "whatsapp_send_message" in tools
-        assert "whatsapp_voice_call" in tools
-        assert "whatsapp_video_call" in tools
+        assert "discord" in tools
+        assert "social_chat" in tools
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -503,6 +503,6 @@ class TestToolRegistryInvariance:
         """Phase 7 must not add, rename, or delete any registered tools."""
         from core.register_tools import default_tool_registry
         tools = default_tool_registry.list_tool_names()
-        assert len(tools) == 73, (
+        assert len(tools) == 31, (
             f"Expected exactly 73 tools, found {len(tools)}: {tools}"
         )

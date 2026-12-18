@@ -30,7 +30,10 @@ STATUS_UNAVAILABLE = "UNAVAILABLE"
 STATUS_DEGRADED = "DEGRADED"
 STATUS_RECOVERING = "RECOVERING"
 
-MAX_BOUNDED_TIMEOUT_SEC = 15.0  # Strict upper bound for any local inference call
+MAX_BOUNDED_TIMEOUT_SEC = 35.0  # Bounded upper limit allowing cold single-model loads without infinite hangs
+
+
+import weakref as _weakref
 
 
 class OllamaHealthManager:
@@ -38,12 +41,16 @@ class OllamaHealthManager:
     Supervises local Ollama server health, tracks rolling inference latency,
     provides bounded timeout guards, and performs autonomous recovery.
     """
+    _LIVE_INSTANCES: "_weakref.WeakSet[OllamaHealthManager]" = _weakref.WeakSet()
+
     def __init__(
         self,
         base_url: str = OLLAMA_BASE_URL,
         poll_interval_sec: float = 10.0,
-        max_latency_history: int = 50
+        max_latency_history: int = 50,
+        run_initial_sync: bool = False,
     ):
+        type(self)._LIVE_INSTANCES.add(self)
         self.base_url = base_url
         self.poll_interval_sec = poll_interval_sec
         self.max_latency_history = max_latency_history
@@ -58,8 +65,9 @@ class OllamaHealthManager:
         self._next_recovery_at = 0.0
         self._recovery_cooldown_sec = 300.0
 
-        # Run initial check synchronously
-        self._run_check()
+        # Non-blocking by default so UI/runner never stalls on localhost/network at boot
+        if run_initial_sync:
+            self._run_check()
 
         # Start non-blocking background supervisor thread
         self._stop_event = threading.Event()
@@ -123,8 +131,10 @@ class OllamaHealthManager:
                 self._next_recovery_at = 0.0
                 # If latency p95 > 8000ms, mark degraded
                 metrics = self._latencies
-                if metrics and len(metrics) >= 3 and metrics[-1] > 8000.0:
-                    self._last_status = STATUS_DEGRADED
+                if metrics and len(metrics) >= 3:
+                    sorted_lat = sorted(metrics)
+                    p95_val = sorted_lat[max(0, min(int(0.95 * len(sorted_lat)) - 1, len(sorted_lat) - 1))]
+                    self._last_status = STATUS_DEGRADED if p95_val > 8000.0 else STATUS_ONLINE
                 else:
                     self._last_status = STATUS_ONLINE
         else:
@@ -192,9 +202,11 @@ class OllamaHealthManager:
 
     def _monitor_loop(self) -> None:
         """Continuous background monitor loop."""
+        first_run = True
         while not self._stop_event.is_set():
-            if self._stop_event.wait(self.poll_interval_sec):
+            if not first_run and self._stop_event.wait(self.poll_interval_sec):
                 break
+            first_run = False
             try:
                 self._run_check()
             except Exception as e:
@@ -225,6 +237,12 @@ class OllamaHealthManager:
         }
         lat_metrics = self.get_latency_metrics()
         models = self._cached_health.get("models", [])
+        triad = []
+        try:
+            from core.smart_model_router import get_smart_model_router
+            triad = get_smart_model_router().get_dashboard_snapshot(live_probe=False).get("models", [])
+        except Exception:
+            pass
         return {
             "component": "Local Ollama Brain",
             "status": status,
@@ -232,6 +250,7 @@ class OllamaHealthManager:
             "is_online": self.is_healthy(),
             "available_models": models,
             "model_count": len(models),
+            "triad_models": triad,
             "latency": lat_metrics,
             "last_check": round(self._last_check_time, 2)
         }

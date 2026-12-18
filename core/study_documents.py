@@ -300,9 +300,6 @@ def handle_attachment_command(text):
     except (ValueError, TypeError):
         return {'success': False, 'verified': False, 'message': 'Attachment path invalid.', 'authoritative_response': True}
     if path is not None:
-        if Path(path).suffix.lower() == '.glb':
-            from actions.model_3d import model_3d
-            return model_3d({'action': 'import', 'file_path': path})
         if Path(path).suffix.lower() == '.csv':
             from actions.contact_directory import select_csv
             try:

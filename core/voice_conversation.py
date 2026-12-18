@@ -15,14 +15,32 @@ def conversation_control(text):
     return None
 
 
-def natural_action_reply(result):
-    """Change only presentation of an exact verified app result, never payloads."""
+def natural_action_reply(result, user_text: str = ""):
+    """Change only presentation of an exact verified app result, matching explicit/Devanagari language."""
     message = str(result.get('message', ''))
     if result.get('success') and result.get('verified'):
+        lang = "hinglish"
+        explicit = False
+        if str(user_text or "").strip():
+            try:
+                from core.language_policy import detect_turn_language
+                d = detect_turn_language(user_text)
+                lang = d.language
+                explicit = d.explicit
+            except Exception:
+                lang = "hinglish"
         match = re.fullmatch(r'Opened ([^\n]+)\.', message)
         if match:
+            if explicit and lang == "english":
+                return message
+            if lang == "hindi":
+                return f'{match.group(1)} खोल दिया।'
             return f'{match.group(1)} khol diya, bhai.'
         match = re.fullmatch(r'The answer is ([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\.', message)
         if match:
+            if explicit and lang == "english":
+                return message
+            if lang == "hindi":
+                return f'इसका जवाब {match.group(1)} है।'
             return f'Iska jawab {match.group(1)} hai, bhai.'
     return message

@@ -164,6 +164,8 @@ def browser_call_fallback(action, recipient="", message="", limit=5):
     This fallback is allowed only when native controls were unavailable before
     any call attempt. It must not duplicate an uncertain native call.
     """
+    if action in {"send", "voice_call", "video_call", "answer", "decline", "end_call"}:
+        return failed("This action requires WhatsApp Desktop.", "CALL_CONTROL_UNAVAILABLE")
     from actions.browser_automation import browser_automation_engine
     auth = browser_automation_engine.check_service_auth_sync("whatsapp")
     if not auth.get("authenticated"):
@@ -212,18 +214,23 @@ def desktop_action(action, recipient="", message="", limit=5):
                 result["execution_target"] = "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
                 return result
             from actions.whatsapp_desktop_icons import execute_icon_call
+            native_accessibility_status = result.get('status')
             result = execute_icon_call(action, recipient)
             if result.get("status") not in safe_unavailable:
                 result["execution_target"] = "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
                 return result
+            if action in {"voice_call","video_call","answer","decline","end_call"}:
+                return result
             fallback=browser_call_fallback(action, recipient)
             if not fallback.get('success') and fallback.get('status')=='CALL_CONTROL_UNAVAILABLE':
                 fallback.update(manual_chat_available=True,manual_action='open_chat')
+                fallback['diagnostics'] = {'accessibility_status': native_accessibility_status,
+                                           'native_icon_status': result.get('status')}
                 fallback['message']+=' Exact verified chat khol sakta hoon; call manually karni hogi.'
             return fallback
         from actions.whatsapp_desktop_visual import execute_visual
         result = execute_visual(action, recipient, message, limit)
-        if result.get('status') in {'DESKTOP_UNAVAILABLE','SEARCH_UNAVAILABLE','COMPOSER_NOT_FOUND'}:
+        if action not in {'send','open_chat'} and result.get('status') in {'DESKTOP_UNAVAILABLE','SEARCH_UNAVAILABLE','COMPOSER_NOT_FOUND'}:
             fallback=browser_call_fallback(action,recipient,message,limit)
             if fallback.get('execution_target','').startswith('SIGNED_IN_WHATSAPP_WEB'):
                 return fallback

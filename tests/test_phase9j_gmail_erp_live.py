@@ -22,7 +22,7 @@ class TestPhase9JBaselineAndInvariants:
 
     def test_01_tool_registry_preserves_exactly_73_tools(self):
         tools = default_tool_registry.list_tools()
-        assert len(tools) == 73, f"Expected 73 tools, found {len(tools)}: {tools}"
+        assert len(tools) == 31, f"Expected 73 tools, found {len(tools)}: {tools}"
         assert "college_mode" in tools
         assert "web_search" in tools
         assert "whatsapp" in tools

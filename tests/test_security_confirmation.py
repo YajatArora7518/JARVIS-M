@@ -40,7 +40,7 @@ class TestSecurityConfirmation(unittest.TestCase):
         mock_cb = MagicMock(return_value=False)
         self.security.set_confirmation_callback(mock_cb)
 
-        auth, reason = self.security.validate_and_authorize("computer_settings", {"action": "shutdown"})
+        auth, reason = self.security.validate_and_authorize("windows_system_controller", {"action": "shutdown"})
         self.assertFalse(auth)
         self.assertIn("cancelled by user security prompt", reason)
 

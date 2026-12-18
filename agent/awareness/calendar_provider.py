@@ -26,6 +26,29 @@ class CalendarAwarenessProvider:
             status_registry.update_status("calendar", ProviderState.DISABLED, enabled=False)
             return {"status": "CALENDAR_UNAVAILABLE", "today_events": [], "upcoming": []}
 
+        # 0. Try authorized Google Calendar read-only OAuth connector
+        try:
+            from actions.college_intelligence import get_college_intelligence
+            college = get_college_intelligence()
+            cfg = college.config()
+            email_addr = cfg.get("email", "")
+            if email_addr and college.calendar_read.authorization_status(email_addr) == "AUTHORIZATION_SAVED":
+                cal_data = college.fetch_calendar_events(days_ahead=7, max_results=20)
+                status_registry.update_status("calendar", ProviderState.LIVE_VERIFIED, authenticated=True, enabled=True)
+                return {
+                    "status": "OK",
+                    "today_events": cal_data.get("today_events", []),
+                    "upcoming": cal_data.get("upcoming_events", [])[:5],
+                    "all_events": cal_data.get("all_events", []),
+                    "account": email_addr,
+                    "timezone": cal_data.get("timezone"),
+                    "last_sync": cal_data.get("last_sync"),
+                    "source": "google_calendar_oauth",
+                    "verified": True,
+                }
+        except Exception:
+            pass
+
         # 1. Try Chrome browser session reuse
         try:
             from actions.browser_automation import is_cdp_active, browser_automation_engine
@@ -53,12 +76,12 @@ class CalendarAwarenessProvider:
 
         cal_url = os.environ.get("CALENDAR_ICS_URL", "")
         if not cal_url:
-            status_registry.update_status("calendar", ProviderState.AUTHENTICATION_REQUIRED, enabled=True, error_msg="CALENDAR_ICS_URL missing")
+            status_registry.update_status("calendar", ProviderState.AUTHENTICATION_REQUIRED, enabled=True, error_msg="Google Calendar OAuth or CALENDAR_ICS_URL required")
             return {
                 "status": "CALENDAR_UNAVAILABLE",
                 "today_events": [],
                 "upcoming": [],
-                "message": "Calendar provider requires CALENDAR_ICS_URL environment variable."
+                "message": "Google Calendar authorization required (Connections -> Google Calendar), or set CALENDAR_ICS_URL."
             }
 
         try:

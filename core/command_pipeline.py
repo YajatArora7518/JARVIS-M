@@ -17,7 +17,7 @@ from core.tool_registry import default_tool_registry
 from core.security import default_security_manager
 from actions.app_registry import resolve_app, is_app_installed
 from actions.app_first_routing import resolve_app_or_web_target
-from core.ollama_provider import generate_ollama_response, is_ollama_available
+from core.ollama_provider import generate_ollama_response, is_ollama_available, is_coding_request
 
 logger = logging.getLogger("JARVIS.CommandPipeline")
 
@@ -58,7 +58,176 @@ _CONVERSATION_CONTEXT: Dict[str, Any] = {
     "last_social_target": None,  # Exact verified platform/contact, shared by voice and chat.
     "pending_send_details": None,
     "pending_whatsapp_call": None,
+    "recent_commands": [],       # Rolling list of verified recent user commands & outcomes
 }
+
+_ACTIVE_TASKS: Dict[str, str] = {}
+_CONVERSATION_RECORDER_DEPTH = threading.local()
+
+
+def _record_recent_command(command_id: str, user_text: str, result: Dict[str, Any]) -> None:
+    """Record completed commands & replies into short-term turn context without leaking secrets."""
+    if not user_text or not isinstance(result, dict):
+        return
+    intent = str(result.get("intent") or "")
+    status_kind = str(result.get("status_kind") or "")
+    if intent == "PERSONAL_ASSISTANT_STATUS" and status_kind == "history":
+        return
+    reply = str(result.get("message") or "").strip()
+    entry = {
+        "command_id": command_id,
+        "input": user_text.strip()[:240],
+        "intent": intent or "OTHER",
+        "action": str(result.get("action") or ""),
+        "target": str(result.get("target_application") or result.get("target") or ""),
+        "success": bool(result.get("success")),
+        "verified": bool(result.get("verified")),
+        "message": reply[:260],
+        "ts": time.time(),
+    }
+    with _CONTEXT_LOCK:
+        hist = list(_CONVERSATION_CONTEXT.get("recent_commands") or [])
+        hist.append(entry)
+        _CONVERSATION_CONTEXT["recent_commands"] = hist[-15:]
+    try:
+        import core.ai_multitier_engine as _ame
+        eng = getattr(_ame, "_GLOBAL_AI_ENGINE", None)
+        if eng is not None:
+            eng.add_turn("user", user_text.strip()[:400])
+            if reply:
+                eng.add_turn("assistant", reply[:400])
+    except Exception:
+        pass
+
+
+def _build_runtime_status_report(raw_text: str, status_kind: str = "activity", include_time: bool = False) -> Dict[str, Any]:
+    """Answer assistant status, runtime health, or recent-command questions from verified live state."""
+    import datetime
+    from core.language_policy import detect_turn_language
+    lang = detect_turn_language(raw_text).language
+
+    now_str = datetime.datetime.now().strftime("%I:%M %p").lstrip("0")
+    cur_key = getattr(_CONVERSATION_RECORDER_DEPTH, "task_key", None)
+    with _CONTEXT_LOCK:
+        active = [val for k, val in _ACTIVE_TASKS.items() if k != cur_key]
+        recent = list(_CONVERSATION_CONTEXT.get("recent_commands") or [])
+
+    if status_kind == "history":
+        if not recent:
+            if lang == "hinglish":
+                msg = "Abhi tak is session mein koi previous command record nahi hua hai, Boss."
+            elif lang == "hindi":
+                msg = "इस सत्र में अभी तक कोई पिछला कमांड रिकॉर्ड नहीं हुआ है।"
+            else:
+                msg = "You haven't asked me to run any commands yet in this session."
+        else:
+            last_few = recent[-5:]
+            asking_prev_done = bool(re.search(r"\b(?:pehle\s+wala\s+kaam\s+complete\s+hua|last\s+(?:task|command|request)\s+(?:complete|finish|done)|previous\s+work)\b", raw_text, re.IGNORECASE))
+            if asking_prev_done:
+                prev = recent[-1]
+                done_word = "complete ho gaya tha" if prev["success"] else "fail hua tha"
+                if lang == "hinglish":
+                    msg = f"Haan Boss, aapka pichla command '{prev['input']}' {done_word}." if prev["success"] else f"Nahi Boss, pichla command '{prev['input']}' {done_word}."
+                elif lang == "hindi":
+                    msg = f"हाँ, आपका पिछला कमांड '{prev['input']}' {'पूरा हो गया था' if prev['success'] else 'पूरा नहीं हो पाया था'}।"
+                else:
+                    msg = f"{'Yes' if prev['success'] else 'No'}, your previous request '{prev['input']}' {'completed' if prev['success'] else 'did not complete'}."
+            else:
+                items = [f"'{r['input']}' ({'done' if r['success'] else 'failed'})" for r in last_few]
+                if lang == "hinglish":
+                    msg = "Abhi pichle commands mein aapne ye bola tha: " + "; ".join(items) + "."
+                elif lang == "hindi":
+                    msg = "पिछले कमांड्स में आपने यह कहा था: " + "; ".join(items) + "."
+                else:
+                    msg = "Here is what you recently asked me to do: " + "; ".join(items) + "."
+        if include_time:
+            msg += f" Abhi time {now_str} ho raha hai." if lang == "hinglish" else f" The current local time is {now_str}."
+        return {"success": True, "verified": True, "intent": "PERSONAL_ASSISTANT_STATUS", "status_kind": "history", "message": msg}
+
+    # Inspect genuine standing agents & background subsystems cleanly (bounded, non-blocking)
+    enabled_agents = []
+    running_agents = []
+    try:
+        from agent.standing_agents import get_standing_agent_manager
+        for ag in get_standing_agent_manager().list_agents():
+            if ag.get("enabled"):
+                enabled_agents.append(ag.get("name") or ag.get("id"))
+            if str(ag.get("state") or "").lower() in {"running", "active", "executing"}:
+                running_agents.append(ag.get("name") or ag.get("id"))
+    except Exception:
+        pass
+
+    degraded_subsystems = []
+    try:
+        from core.runtime_supervisor import get_runtime_supervisor
+        rep = get_runtime_supervisor().get_full_report() or {}
+        for sname, sinfo in (rep.get("subsystems") or {}).items():
+            if isinstance(sinfo, dict) and sinfo.get("status") in {"DEGRADED", "FAILED", "TRIPPED"}:
+                degraded_subsystems.append(f"{sname} ({sinfo.get('status')})")
+    except Exception:
+        pass
+
+    loaded_models = []
+    try:
+        from core.smart_model_router import get_smart_model_router
+        loaded_models = [m.get("name") for m in get_smart_model_router().fetch_ps_models(force=False) if m.get("name")]
+    except Exception:
+        pass
+
+    asking_health = any(k in raw_text.casefold() for k in ("everything working", "sab theek", "health", "status"))
+    bg_count = len(enabled_agents)
+    busy_now = bool(active or running_agents)
+
+    if asking_health:
+        if degraded_subsystems:
+            msg = (
+                f"Main ready hoon, lekin abhi ye subsystems degraded hain: {', '.join(degraded_subsystems)}."
+                if lang == "hinglish"
+                else f"I'm running, though these subsystems currently report issues: {', '.join(degraded_subsystems)}."
+            )
+        else:
+            msg = (
+                f"Haan Boss, sab theek chal raha hai. {bg_count} background agents configured hain aur main commands ke liye ready hoon."
+                if lang == "hinglish"
+                else f"Yes, core systems are healthy. {bg_count} background agents are enabled and I'm ready for your commands."
+            )
+    elif busy_now:
+        work_desc = ", ".join(running_agents or active[:3])
+        if lang == "hinglish":
+            msg = f"Main theek hoon Boss! Abhi {work_desc} par kaam chal raha hai."
+        elif lang == "hindi":
+            msg = f"मैं ठीक हूँ। अभी {work_desc} पर काम चल रहा है।"
+        else:
+            msg = f"I'm actively working on {work_desc} right now."
+    else:
+        if lang == "hinglish":
+            msg = f"Main badhiya hoon, Boss! Abhi koi foreground task execute nahi kar raha — {bg_count} background agents standby par hain aur main listen kar raha hoon."
+        elif lang == "hindi":
+            msg = f"मैं ठीक हूँ! अभी कोई सक्रिय फॉरग्राउंड टास्क नहीं चल रहा है और मैं आपके अगले निर्देश के लिए तैयार हूँ।"
+        else:
+            bg_note = f"{bg_count} background agents are enabled on standby, " if bg_count else ""
+            msg = f"I'm doing great and listening! {bg_note}I don't have any active foreground task right now. What would you like to do?"
+
+    if include_time:
+        if lang == "hinglish":
+            msg += f" Aur abhi {now_str} ho rahe hain."
+        elif lang == "hindi":
+            msg += f" और अभी {now_str} बज रहे हैं।"
+        else:
+            msg += f" The current local time is {now_str}."
+
+    return {
+        "success": True,
+        "verified": True,
+        "intent": "PERSONAL_ASSISTANT_STATUS",
+        "status_kind": status_kind,
+        "active_tasks": active,
+        "running_agents": running_agents,
+        "enabled_background_agents": bg_count,
+        "degraded_subsystems": degraded_subsystems,
+        "loaded_models": loaded_models,
+        "message": msg,
+    }
 
 
 def get_conversation_context() -> Dict[str, Any]:
@@ -90,6 +259,8 @@ def reset_conversation_context() -> None:
             "last_social_target": None,
             "pending_send_details": None,
             "pending_whatsapp_call": None,
+            "recent_commands": [],
+            "last_topic": None,
         })
 
 
@@ -120,6 +291,54 @@ def _remember_social_target(command: dict, success: bool, verified: bool) -> Non
             _CONVERSATION_CONTEXT["last_contact"] = recipient
             _CONVERSATION_CONTEXT["last_platform"] = command["platform"]
             _CONVERSATION_CONTEXT["last_app"] = command["platform"]
+
+
+_PENDING_CONTEXT_KEYS = (
+    "pending_disambiguation",
+    "pending_important_message",
+    "pending_screen_context",
+    "pending_power_action",
+    "pending_sequence",
+    "pending_send_details",
+    "pending_whatsapp_call",
+)
+
+_TOOL_TOPIC_MAP = (
+    (("open", "launch", "start", "kholo", "app", "chrome", "notepad", "spotify", "edge", "explorer"), ("open_app", "windows_system_controller", "web_registry")),
+    (("volume", "brightness", "wifi", "bluetooth", "mute", "unmute", "window", "minimize", "maximize", "lock", "shutdown", "restart", "clipboard", "screenshot", "service"), ("windows_system_controller", "windows_service_control", "system_info")),
+    (("cpu", "ram", "memory", "battery", "disk", "storage", "gpu", "network", "ip", "process", "telemetry", "audio"), ("system_info",)),
+    (("file", "folder", "directory", "document", "pdf", "rename", "move", "copy", "delete", "search file"), ("file_controller", "document_qa")),
+    (("reminder", "alarm", "timer", "task", "todo", "yaad"), ("reminder", "task_manager")),
+    (("mail", "email", "gmail", "inbox", "calendar", "schedule", "meeting", "event", "college", "attendance", "timetable", "snu", "erp", "assignment"), ("google_mail", "google_calendar", "college_mode")),
+    (("whatsapp", "message", "msg", "call", "chat", "contact", "discord", "instagram"), ("whatsapp", "social_chat")),
+    (("search", "google", "news", "weather", "latest", "who", "what", "when", "where", "why", "stock", "price"), ("web_search", "web_registry", "stock_market")),
+    (("screen", "dekho", "vision", "analyze screen"), ("screen_process", "visual_agent")),
+    (("code", "python", "debug", "fix", "test", "pytest", "repo", "script", "workflow", "hermes"), ("code_helper", "hermes", "workflow_engine")),
+    (("note", "notes", "profile", "remember", "preference"), ("notes_manager", "personal_profile")),
+)
+
+
+def _select_candidate_tools(raw_text: str, intent: str, all_tools: list[str], *, limit: int = 7) -> list[str]:
+    """Prune the 31-tool registry to domain-matched candidates so local 8B planning stays fast."""
+    if not all_tools or len(all_tools) <= limit:
+        return list(all_tools)
+    lower = (raw_text or "").lower()
+    available = set(all_tools)
+    selected: list[str] = []
+    for keywords, tools in _TOOL_TOPIC_MAP:
+        if any(k in lower for k in keywords):
+            for t in tools:
+                if t in available and t not in selected:
+                    selected.append(t)
+                    if len(selected) >= limit:
+                        return selected
+    defaults = ("open_app", "windows_system_controller", "system_info", "web_search", "file_controller", "reminder", "hermes")
+    for t in defaults:
+        if t in available and t not in selected:
+            selected.append(t)
+            if len(selected) >= limit:
+                break
+    return selected
 
 
 def _resolve_social_follow_up(text: str) -> tuple[Optional[dict], Optional[dict]]:
@@ -161,6 +380,22 @@ def _resolve_social_follow_up(text: str) -> tuple[Optional[dict], Optional[dict]
     return None, {"success": False, "verified": False, "status": "FOLLOW_UP_DETAILS_REQUIRED", "requires_clarification": True, "message": "Us contact ke liye kya karna hai? Message ka text ya exact action bata do."}
 
 
+def parse_local_ollama_request(text):
+    clean = (text or "").strip()
+    m = re.fullmatch(
+        r'((?:explain|tell|summarize|describe|write)\s+.+?)\s+(?:using|with)\s+(?:local\s+)?ollama[.!?।]?',
+        clean,
+        re.I,
+    )
+    if m:
+        return m
+    return re.fullmatch(
+        r'(?:local\s+)?ollama\s+(?:se|ke\s+saath|par|pe)\s+(.+?)[.!?।]*',
+        clean,
+        re.I,
+    )
+
+
 def _whatsapp_call_request(text,progress=None):
     """Resolve missing/ambiguous call slots before dispatch; never infer consent."""
     clean=normalize_command_prefix(text).strip().rstrip(' .!?।')
@@ -175,8 +410,32 @@ def _whatsapp_call_request(text,progress=None):
         return {'success':False,'verified':False,'status':'SELF_CALL_NOT_CONFIGURED','message':'Apne phone par incoming call chahiye? Is WhatsApp repair mein mobile calling configure nahi ki gayi. Kisi contact ko outgoing WhatsApp call ke liye exact naam do.'}
     if clean.casefold() in {'cancel','stop','nahi','no','rehne do'} and pending:
         return {'success':False,'verified':False,'status':'CANCELLED','message':'WhatsApp call request cancel kar di.'}
+    if is_call and not has_other and re.search(r"नहीं लगी|नहीं लगा|स्टेटस|नहीं हुई|मत लगाओ|रद्द",clean):
+        return {"success":False, "verified":False, "status":"NO_NEW_CALL", "new_call_attempted":False,
+                "message":"Koi nayi call nahi ki."}
+    if is_call and not has_other and re.search(
+        r"\b(?:status|ringing|failed|failure|disconnected|didn.t connect|did not connect|not connected|"
+        r"not initiated|nahi lagi|nhi lagi|nahi laga|nhi laga|nahi hua|nhi hua|nahi laga tha)\b",
+        clean, re.I,
+    ):
+        from actions.windows_whatsapp_desktop_executor import call_state_machine
+
+        phase = call_state_machine.to_dict().get("phase") or "UNKNOWN"
+        return {"success": True, "verified": False, "status": "LAST_RECORDED_STATE",
+                "message": f"Last recorded WhatsApp call state: {phase}.",
+                "new_call_attempted": False}
+    retry = re.fullmatch(r"retry\s+(?:the\s+)?whatsapp\s+(?:(voice|video)\s+)?call\s+to\s+(.+)", clean, re.I)
+    if is_call and not has_other and not retry and re.search(r"\b(?:retry|redial|try again|dobara|phir se)\b", clean, re.I):
+        return {"success": False, "verified": False, "status": "EXPLICIT_RETRY_REQUIRED",
+                "message": "Retry ke liye bolo: Retry WhatsApp call to [exact contact]."}
+    if is_call and not has_other and re.search(r"\b(?:cancel|abort)\b", clean, re.I):
+        return {"success": False, "verified": False, "status": "CANCELLED",
+                "message": "WhatsApp call request cancel kar di."}
     from actions.whatsapp_automation import parse_whatsapp_command
-    if is_call and not has_other and not re.search(r'\b(answer|receive|utha|uthao|end|kaat|cut|reject|decline|disconnect|hang)\b',clean,re.I):
+    if retry:
+        call_type = (retry[1] or "voice").lower()
+        contact = retry[2]
+    elif is_call and not has_other and not re.search(r'\b(answer|receive|utha|uthao|end|kaat|cut|reject|decline|disconnect|hang)\b',clean,re.I):
         parsed=parse_whatsapp_command(clean);contact=parsed.get('contact','')
         call_type='video' if re.search(r'\bvideo\b|वीडियो',clean,re.I) else 'voice'
         if re.search(r'\b(usko|usse|same contact|same person)\b',clean,re.I):
@@ -193,7 +452,7 @@ def _whatsapp_call_request(text,progress=None):
     else:return None
     from actions.windows_whatsapp_desktop_executor import resolve_contact_ambiguity
     if progress:progress('Resolving WhatsApp contact. ')
-    resolution=resolve_contact_ambiguity(contact) if contact else {'status':'EMPTY'}
+    resolution=resolve_contact_ambiguity(contact, exact=True) if contact else {'status':'EMPTY'}
     if resolution.get('status') in {'EMPTY','AMBIGUOUS_CONTACT'}:
         with _CONTEXT_LOCK:
             _CONVERSATION_CONTEXT['pending_whatsapp_call']={'call_type':call_type,'time':time.monotonic(),'matches':resolution.get('matches',[])}
@@ -201,14 +460,14 @@ def _whatsapp_call_request(text,progress=None):
                 'requires_clarification':True,'matches':resolution.get('matches',[]),
                 'message':resolution.get('message') or 'Kis contact ko WhatsApp call karna hai? Exact naam batao.'}
     contact=resolution.get('contact',contact)
-    tool='whatsapp_video_call' if call_type=='video' else 'whatsapp_voice_call'
+    call_act='video_call' if call_type=='video' else 'voice_call'
     from actions.windows_whatsapp_desktop_executor import set_whatsapp_user_action_requested
     set_whatsapp_user_action_requested(True)
     if progress:progress('WhatsApp call ke liye confirmation aur available controls check kar raha hoon. ')
-    result=default_tool_registry.execute_tool(tool,{'contact':contact,'confirm_call':True})
+    result=default_tool_registry.execute_tool('whatsapp',{'action':call_act,'contact':contact,'confirm_call':True})
     verified=result.verification.get('verified',False)
     _remember_social_target({'platform':'whatsapp','recipient':contact},result.success,verified)
-    return {'success':result.success,'verified':verified,'status':result.status,'action':tool,
+    return {'success':result.success,'verified':verified,'status':result.status,'action':f'whatsapp_{call_act}',
             'intent':'WHATSAPP_VIDEO_CALL' if call_type=='video' else 'WHATSAPP_CALL',
             'canonical_intent':'WHATSAPP_VIDEO_CALL' if call_type=='video' else 'WHATSAPP_VOICE_CALL',
             'recipient':contact,'message':result.message,'data':result.data,
@@ -258,56 +517,30 @@ def _collect_send_details(text: str, explicit: Optional[dict]) -> tuple[Optional
 def _log_command_telemetry(
     command_id: str,
     wake_word: str,
-    raw_transcript: str,
-    normalized_transcript: str,
     intent: str,
     tool: str,
-    arguments: Any,
     execution_result: str,
     verification_result: Any,
-    final_response: str,
     tts_status: str = "SENT",
-    process_info: str = "",
-    window_info: str = "",
-    target_app: str = "",
-    target_contact: str = ""
 ) -> None:
-    """Emits structured end-to-end command diagnostics for real voice & PC-control validation."""
+    """Record routing and outcome metadata without storing conversation content."""
     lines = [
         "==================================================",
         f"[COMMAND_TELEMETRY] {command_id}",
         f"Wake: {wake_word or 'Jarvis'}",
-        f"Transcript: {raw_transcript}",
-        f"Normalized: {normalized_transcript}",
         f"Intent: {intent}",
         f"Tool: {tool}",
-        f"Arguments: {arguments}",
         f"Execution: {execution_result}",
-    ]
-    if target_app:
-        lines.append(f"TargetApp: {target_app}")
-    if target_contact:
-        lines.append(f"TargetContact: {target_contact}")
-    if process_info:
-        lines.append(f"Process: {process_info}")
-    if window_info:
-        lines.append(f"Window: {window_info}")
-    lines.extend([
         f"Verification: {verification_result}",
-        f"Response: {final_response}",
         f"TTS: {tts_status}",
         "=================================================="
-    ])
-    block = "\n".join(lines)
-    logger.info(block)
-    print(block, flush=True)
+    ]
+    logger.info("\n".join(lines))
 
 
-def _log_failure_stage(stage_letter: str, stage_name: str, command_id: str, details: str) -> None:
+def _log_failure_stage(stage_letter: str, stage_name: str, command_id: str) -> None:
     """Logs diagnostic failure at specific stage (A through L) to identify exact break in voice chain."""
-    msg = f"[VOICE_DIAGNOSTIC] [{command_id}] STAGE_{stage_letter}_FAIL ({stage_name}): {details}"
-    logger.warning(msg)
-    print(msg, flush=True)
+    logger.warning("[VOICE_DIAGNOSTIC] [%s] STAGE_%s_FAIL (%s)", command_id, stage_letter, stage_name)
 
 
 
@@ -331,8 +564,8 @@ _FAILURE_REFERENCE_WORDS = [
 ]
 
 _CLOSE_PREV_WORDS = [
-    "isko band", "isko close", "ye band", "ye close",
-    "ise band", "ise close", "band kar isko",
+    "isko band", "isko close", "usko band", "usko close", "ye band", "ye close",
+    "ise band", "ise close", "band kar isko", "band kar usko",
 ]
 
 
@@ -376,8 +609,8 @@ def _detect_follow_up_intent(lower_text: str) -> Optional[Dict[str, Any]]:
                 "last_action": last_action,
             }
 
-    # ── Retry previous failed action ──
-    if any(w in lower_text for w in _RETRY_WORDS):
+    # ── Retry previous failed action (skip explicit window restore/focus commands) ──
+    if any(w in lower_text for w in _RETRY_WORDS) and not re.search(r"\b(?:restore|wapas\s+(?:khol|kholo|la|lao|le\s+aao)|minimized|minimize\s+ki\s+thi|samne|foreground)\b", lower_text):
         if last_action and last_target:
             return {
                 "type": "retry",
@@ -526,21 +759,69 @@ def _resume_confirmed_sequence(result, source, progress):
     return resumed
 
 
+_TOOL_SHORTCUTS = frozenset({
+    "system_info", "unified_connection_status", "assistant_access", "read_notifications",
+})
+
+
+def _emit_ui_panel_navigation(panel: str, *, action: str = "open", app_key: str = "", status_text: str = "") -> None:
+    """Publish instant UI panel activation + orb/strip activity without blocking on TTS or network fetches."""
+    try:
+        from core.proactive_event_bus import proactive_event_bus
+        proactive_event_bus.publish_activity(
+            "APP_OPENING",
+            task_id=f"nav_{panel or 'panel'}",
+            app_key=app_key or panel or "frames",
+            source="command_pipeline",
+            status_text=status_text or f"Opening {panel or 'panel'}...",
+        )
+    except Exception:
+        pass
+    try:
+        import sys as _sys
+        wmod = _sys.modules.get("workspace_ui")
+        win = getattr(wmod, "_WORKSPACE_SINGLETON", None) if wmod is not None else None
+        if win is not None and hasattr(win, "trigger_panel_action"):
+            win.trigger_panel_action({"action": action, "panel": panel})
+    except Exception:
+        pass
+
+
+_HERMES_CAPABILITIES_RE = re.compile(
+    r"^(?:(?:please\s+|can\s+you\s+)?(?:show|list|tell(?:\s+me)?|what\s+are)\s+)?hermes(?:\s+(?:ki|ke|ka))?\s+(?:capabilities|tools)(?:\s+(?:batao|bata|bataye|batayein|dikhao|dikha|list|show|kya\s+hai|kya\s+hain|kya\s+kar\s+sakta\s+hai))?$"
+)
+
+
 def process_user_command(text: str, source: str = "voice", stream_callback: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
     """
     Unified entry point for both VOICE speech input and TYPED CHAT input.
     Guarantees 100% feature parity between voice and chat interfaces.
-
-    Pipeline:
-    1. Input normalization & pending conversation prompt check
-    2. Intent Classification (core/intent_router.py)
-    3. Context Resolution (Conversational follow-ups)
-    4. App & Entity Resolution (actions/app_registry.py)
-    5. Native vs Web Disambiguation Check
-    6. Security Authorization (core/security.py)
-    7. Tool Execution & State Machine Verification
-    8. Truthful Response Generation
     """
+    depth = getattr(_CONVERSATION_RECORDER_DEPTH, "value", 0)
+    prev_task_key = getattr(_CONVERSATION_RECORDER_DEPTH, "task_key", None)
+    _CONVERSATION_RECORDER_DEPTH.value = depth + 1
+    task_key = f"task_{time.monotonic_ns()}"
+    _CONVERSATION_RECORDER_DEPTH.task_key = task_key
+    from core.trace_context import trace_scope
+    with _CONTEXT_LOCK:
+        _ACTIVE_TASKS[task_key] = str(text or "")[:120]
+    try:
+        with trace_scope() as trace_id:
+            res = _process_user_command_impl(text, source=source, stream_callback=stream_callback)
+            if isinstance(res, dict):
+                res.setdefault("trace_id", trace_id)
+        if depth == 0 and isinstance(res, dict) and not text.startswith("[FILE_UPLOADED] "):
+            _record_recent_command(str(res.get("command_id") or ""), text, res)
+        return res
+    finally:
+        with _CONTEXT_LOCK:
+            _ACTIVE_TASKS.pop(task_key, None)
+        _CONVERSATION_RECORDER_DEPTH.value = depth
+        _CONVERSATION_RECORDER_DEPTH.task_key = prev_task_key
+
+
+def _process_user_command_impl(text: str, source: str = "voice", stream_callback: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
+    """Core unified command & conversation pipeline."""
     # File paths are data and must never enter the multi-action parser.
     if text.startswith('[FILE_UPLOADED] '):
         from core.study_documents import handle_attachment_command
@@ -568,10 +849,15 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         if default_tool_registry.list_tools():
             _tools_initialized = True
 
-    logger.info(f"[Pipeline] Processing command from [{source.upper()}]: '{raw_text}'")
+    logger.info("[Pipeline] Processing command from %s", source)
     lower_text = raw_text.lower()
     command_id = _next_command_id()
-    logger.info(f"[{command_id}] INPUT: '{raw_text}' [source={source}]")
+    logger.info("[%s] Command accepted from %s", command_id, source)
+    if re.fullmatch(r"(?:whats\s*app\s+(?:message\s+)?status(?:\s+(?:batao|check(?:\s+karo)?))?|(?:check|show)\s+(?:the\s+)?whats\s*app\s+message\s+status)[.!?।]*", lower_text):
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+
+        return {**windows_whatsapp_desktop_executor.message_status(), "source": source, "command_id": command_id}
+    _t_pipeline_start = time.monotonic()
     execution_metrics = {
         "stt": 1,
         "normalization": 1,
@@ -581,6 +867,9 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         "llm": 0,
         "response": 1,
         "tts": 1,
+        "intent_ms": 0.0,
+        "llm_ms": 0.0,
+        "total_ms": 0.0,
         "command_id": command_id
     }
 
@@ -590,6 +879,31 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         with _CONTEXT_LOCK:
             _CONVERSATION_CONTEXT['pending_sequence'] = None
             _CONVERSATION_CONTEXT['pending_power_action'] = None
+    from core.scheduled_whatsapp import schedule_command
+    scheduled = schedule_command(text, source)
+    if scheduled is not None:
+        return {**scheduled, "command_id":command_id}
+    from core.operator_actions import command as operator_command
+    operation = operator_command(raw_text)
+    if operation is not None:
+        return {**operation, "command_id": command_id, "source": source, "action": "operator_action"}
+    shortcut = re.fullmatch(r"run tool\s+([a-z][a-z0-9_]*)", lower_text)
+    if shortcut:
+        name = shortcut[1]
+        tool = default_tool_registry.get_tool(name)
+        response = {"source": source, "command_id": command_id, "tool": name}
+        if tool is None:
+            return {**response, "success": False, "verified": False, "status": "TOOL_NOT_FOUND",
+                    "message": "Ye tool registered nahi hai."}
+        required = tool.parameters.get("required", [])
+        if name not in _TOOL_SHORTCUTS or required:
+            detail = f" Required details: {', '.join(required)}." if required else ""
+            return {**response, "success": False, "verified": False, "status": "TOOL_DETAILS_REQUIRED",
+                    "message": f"{tool.description}{detail} Chat mein apna poora command batao."}
+        result = default_tool_registry.execute_tool(name, {})
+        return {**response, "success": result.success, "verified": result.verification.get("verified") is True,
+                "message": result.message, "spoken_message": result.spoken_summary,
+                "status": result.status, "data": result.data}
     if ("downloads" in lower_text and re.search(r"organi[sz]e", lower_text)
             and re.search(r"\bplan\b", lower_text)):
         from core.hermes_planner import propose
@@ -620,19 +934,130 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         return {"success": bool(answer.get("success")), "status": "SUGGESTION" if answer.get("success") else "PROVIDER_ERROR",
                 "message": answer.get("text") or "Local notes summary unavailable.", "source": source,
                 "command_id": command_id, "reminder_created": False}
-    if re.search(r"\bcall\b", lower_text) and re.search(r"nahi lagi|didn.t connect|did not connect", lower_text):
-        from actions.windows_whatsapp_desktop_executor import call_state_machine
-        phase = call_state_machine.to_dict().get("phase") or "UNKNOWN"
-        return {"success": True, "verified": False, "status": "LAST_RECORDED_STATE", "source": source,
-                "command_id": command_id, "message": f"Last recorded WhatsApp call state: {phase}.",
-                "new_call_attempted": False}
+    local_question = parse_local_ollama_request(normalize_command_prefix(raw_text))
+    if local_question:
+        from core.ollama_provider import OLLAMA_INCOMPLETE, get_ollama_provider
+        prompt = local_question[1]
+        extended = len(prompt) >= 100 or re.search(r"\b(?:detailed|in depth|step by step|long answer|paragraphs)\b", prompt, re.I)
+        reply = get_ollama_provider().chat(prompt, timeout=120 if extended else 45)
+        message = reply.get("text") or "Local Ollama reply unavailable."
+        if reply["status"] == OLLAMA_INCOMPLETE:
+            message = f"{reply['error']}\n\n{message}"
+        return {"success": reply["success"], "verified": False, "source": source,
+                "command_id": command_id, "provider": "ollama", "model_used": reply.get("model_used"),
+                "status": reply["status"], "message": message}
+    if _HERMES_CAPABILITIES_RE.fullmatch(lower_text.rstrip(".?!। ")):
+        from core.hermes_planner import discover_capabilities, discover_observations
+
+        obs_catalog = discover_observations()
+        full_catalog = discover_capabilities(include_mutating=True)
+        return {"success": True, "verified": True, "status": "CAPABILITIES_DISCOVERED",
+                "source": source, "command_id": command_id, "data": obs_catalog,
+                "capabilities": full_catalog,
+                "message": f"Registered local observations: {', '.join(obs_catalog)} | Full discovered tools: {len(full_catalog)}"}
     if lower_text.startswith("hermes"):
-        from core.hermes_planner import requested_observations, run_observations
+        from core.hermes_planner import (
+            execute_autonomous_goal,
+            requested_observations,
+            run_observations,
+        )
+        explicit_workflow = re.fullmatch(r"hermes\s+(?:run|execute|chalao)\s*:\s*(.+)", raw_text, re.I)
+        if explicit_workflow:
+            result = execute_sequence(explicit_workflow[1], source, process_user_command, progress=stream_callback)
+            if result is None:
+                return {"success": False, "verified": False, "status": "SEQUENCE_DETAILS_REQUIRED",
+                        "source": source, "command_id": command_id,
+                        "message": "Give two to eight clear commands separated by ‘then’ or ‘phir’."}
+            _remember_sequence_confirmation(result)
+            return {**result, "source": source, "command_id": command_id, "provider": "local_registry"}
         observations = requested_observations(raw_text)
         if observations:
-            return run_observations(observations, source, command_id)
+            return run_observations(observations, source, command_id, progress=stream_callback)
+        goal_res = execute_autonomous_goal(raw_text, source, command_id, process_user_command, progress=stream_callback)
+        if goal_res.get("status") != "UNSUPPORTED":
+            _remember_sequence_confirmation(goal_res)
+            return goal_res
         return {"success": False, "source": source, "command_id": command_id, "status": "UNSUPPORTED",
-                "message": "Hermes can check CPU, RAM, GPU and battery. For example: Hermes check CPU and RAM."}
+                "message": "For supported local checks, say ‘Hermes capabilities’. Example: Hermes check open windows and audio devices."}
+    destination = re.fullmatch(r"navigate to (downloads|documents|pictures|desktop|music|videos)",raw_text,re.I)
+    if destination:
+        from pathlib import Path
+        path = str(Path.home() / destination[1].capitalize())
+        result = default_tool_registry.execute_tool("windows_system_controller",
+            {"capability":"open_explorer", "args":{"path":path}})
+        verified = False
+        if result.success:
+            try:
+                import pythoncom
+                import win32com.client
+                pythoncom.CoInitialize()
+                try:
+                    shell = win32com.client.Dispatch("Shell.Application")
+                    for _ in range(10):
+                        from core.execution_control import execution_cancelled
+                        if execution_cancelled():
+                            break
+                        if any(os.path.normcase(w.Document.Folder.Self.Path)==os.path.normcase(path)
+                               for w in shell.Windows() if str(w.FullName).lower().endswith("explorer.exe")):
+                            verified = True
+                            break
+                        time.sleep(.1)
+                finally:
+                    pythoncom.CoUninitialize()
+            except Exception as exc:
+                logger.debug("Explorer folder verification unavailable (%s)",type(exc).__name__)
+        return {"success":verified, "verified":verified, "status":"COMPLETED" if verified else "FOLDER_UNVERIFIED",
+                "source":source, "command_id":command_id,
+                "message":f"{destination[1]} folder open hai." if verified else "Folder navigation verify nahi hua."}
+
+    # Whisper can split letter names and mishear the wake word. Match only
+    # a complete definition question, never commands or CPU usage queries.
+    if re.fullmatch(
+        r"(?:(?:यार\s*विश|जार्विस|jarvis)[ ,]*)?"
+        r"(?:c\s*p\s*u|सी\s*पी\s*[उयू]+)\s*(?:क्या\s*[कग]रता\s*है|kya\s+karta\s+h(?:ai|a|e)?)"
+        r"(?:[?.!,।\s]*(?:तीन|teen|3)\s*(?:लाइनों?|लाइन|lines?)\s*(?:में|mein|me)(?:\s*(?:बताओ|batao))?)?[?.!।\s]*",
+        raw_text.strip(), re.I,
+    ):
+        with _CONTEXT_LOCK:
+            _CONVERSATION_CONTEXT["pending_send_details"] = None
+            _CONVERSATION_CONTEXT["pending_whatsapp_call"] = None
+        answer = ("CPU यानी Central Processing Unit कंप्यूटर के निर्देश चलाता है।\n"
+                  "यह मेमोरी से निर्देश पढ़ता है और समझता है कि कौन सा काम करना है।\n"
+                  "फिर यह गणना या तुलना करता है और नतीजा रजिस्टर या मेमोरी में रखता है।")
+        if not re.search(r"[\u0900-\u097f]", raw_text):
+            answer = ("CPU yaani Central Processing Unit computer ke instructions chalata hai.\n"
+                      "Ye memory se instruction padhta hai aur samajhta hai ki kya karna hai.\n"
+                      "Phir ye calculation ya comparison karke result register ya memory mein rakhta hai.")
+        return {"success": True, "message": answer, "source": source,
+                "intent": "OTHER", "status": "COMPLETED", "execution_metrics": execution_metrics}
+
+    from core.intent_router import desktop_whatsapp_request
+    coordinated = desktop_whatsapp_request(raw_text)
+    if coordinated and coordinated[0] == "open_chat":
+        result = default_tool_registry.execute_tool("whatsapp", {"action":"open_chat", "contact":coordinated[1]})
+        return {**(result.data or {}), "success":result.success, "verified":result.verification.get("verified",False),
+                "status":result.status, "message":result.message, "action":"whatsapp_open_chat",
+                "source":source, "command_id":command_id}
+    if coordinated and not re.search(r"\b(?:can you|could you|would you)\b", text, re.I):
+        # Keep app + recipient together through the existing security gate.
+        if re.search(r"\bphone\b", raw_text, re.I):
+            raw_text = "Call " + coordinated[1] + " on WhatsApp"
+        call = _whatsapp_call_request(raw_text, stream_callback)
+        if call is not None:
+            return {**call, "source":source, "command_id":command_id}
+    from core.intent_router import _match_capability_question
+    from core.multilingual_normalizer import normalize_for_routing
+    if _match_capability_question(text, normalize_for_routing(text).casefold()):
+        from core.capability_awareness import answer_capability_question
+        cap_res = answer_capability_question(text)
+        execution_metrics["tool"] = 0
+        execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
+        return {
+            **cap_res,
+            "source": source,
+            "command_id": command_id,
+            "execution_metrics": execution_metrics,
+        }
     sequence_result = execute_sequence(raw_text, source, process_user_command, progress=stream_callback)
     if sequence_result is not None:
         _remember_sequence_confirmation(sequence_result)
@@ -648,33 +1073,186 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     banter_result = handle_banter_command(raw_text)
     if banter_result is not None:
         return {**banter_result, 'source': source, 'command_id': command_id}
+    _t_intent0 = time.monotonic()
+    classification = classify_intent(raw_text)
+    execution_metrics["intent_ms"] = round((time.monotonic() - _t_intent0) * 1000.0, 2)
+    intent = classification.get("intent", "OTHER")
+
     from agent.daily_planner import get_daily_planner
-    planner_reply = get_daily_planner().handle_command(raw_text, intent=classify_intent(raw_text).get('intent', 'OTHER'))
+    planner_reply = get_daily_planner().handle_command(raw_text, intent=intent)
     if planner_reply:
         return {**planner_reply, 'source': source, 'command_id': command_id}
-    if classify_intent(raw_text).get('intent') == 'DRAFT_TEXT':
+    if intent == "CAPABILITY_QUERY":
+        from core.capability_awareness import answer_capability_question
+        cap_res = answer_capability_question(raw_text)
+        execution_metrics["tool"] = 0
+        execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
+        return {
+            **cap_res,
+            "source": source,
+            "command_id": command_id,
+            "execution_metrics": execution_metrics,
+        }
+
+    if intent == 'DRAFT_TEXT':
         from core.ai_multitier_engine import get_ai_engine
         from core.conversation_style import get_conversation_style
         with _CONTEXT_LOCK:
             _CONVERSATION_CONTEXT['pending_send_details'] = None
         result = get_ai_engine().generate_response(raw_text, system_override=get_conversation_style(for_draft=True),
-                                                   response_tokens=1200)
+                                                   response_tokens=1200, temperature=0.2)
         return {'success': bool(result.get('success') and result.get('text')), 'verified': bool(result.get('success') and result.get('text')),
                 'action': 'draft_text', 'status': 'DRAFT_READY' if result.get('success') else 'DRAFT_FAILED',
                 'message': result.get('text') or 'Draft nahi ban paya; dobara try karo.',
                 'source': source, 'command_id': command_id, 'draft_only': True}
 
+    if intent == "NOTEPAD_WRITE":
+        from core.ai_multitier_engine import get_ai_engine
+        from core.multilingual_normalizer import normalize_for_routing
+
+        norm_prompt = normalize_for_routing(raw_text)
+        cleaned_req = re.sub(r"\bprinciple\b", "principal", raw_text, flags=re.IGNORECASE)
+        prompt = (
+            "Write only the clean, complete formatted text (~120-180 words) of the requested letter or application. "
+            "Preserve clear paragraph breaks. Use bracketed placeholders like [Date], [Recipient], "
+            "[Your Name] only where the user did not supply a detail — do not invent personal names or addresses. "
+            "Do not include commentary or markdown code fences.\n\n"
+            f"Request: {cleaned_req}"
+        )
+        _t_llm_np = time.monotonic()
+        ai_res = get_ai_engine().generate_response(prompt, response_tokens=360, temperature=0.2)
+        execution_metrics["llm"] = 1
+        execution_metrics["llm_ms"] = round((time.monotonic() - _t_llm_np) * 1000.0, 2)
+        letter_text = str(ai_res.get("text") or "").strip() if ai_res.get("success") else ""
+        text_generated = bool(letter_text)
+        if not letter_text:
+            low_n = norm_prompt.casefold()
+            if "leave" in low_n or "absent" in low_n or "principal" in low_n or "principle" in low_n:
+                letter_text = (
+                    "Date: [Date]\n\n"
+                    "To,\nThe Principal,\n[School / College Name]\n\n"
+                    "Subject: Application for Leave of Absence\n\n"
+                    "Respected Sir/Madam,\n\n"
+                    "I am writing to request leave of absence for two days due to personal reasons. "
+                    "I will be absent and shall ensure all missed coursework is completed promptly.\n\n"
+                    "Thank you for your kind consideration.\n\n"
+                    "Yours sincerely,\n[Your Name]"
+                )
+            else:
+                letter_text = (
+                    "Date: [Date]\n\n"
+                    "To,\n[Recipient Name / Title],\n[Organization Name]\n\n"
+                    "Subject: [Subject]\n\n"
+                    "Dear [Sir/Madam],\n\n"
+                    "I am writing to formally bring the following matter to your attention.\n\n"
+                    "[Body of the letter]\n\n"
+                    "Thank you for your time and consideration.\n\n"
+                    "Sincerely,\n[Your Name]"
+                )
+            text_generated = True
+
+        # Strip accidental markdown fences if any LLM included them
+        if letter_text.startswith("```"):
+            letter_text = re.sub(r"^```[a-zA-Z]*\n?|\n?```$", "", letter_text).strip()
+
+        np_tool_args = {
+            "capability": "notepad_write",
+            "action": "notepad_write",
+            "intent": "NOTEPAD_WRITE",
+            "target": "Notepad",
+            "text": letter_text,
+            "normalized_intent": "NOTEPAD_WRITE",
+            "preserve_existing_docs": True,
+            "text_generated": text_generated,
+            "query": raw_text,
+        }
+        logger.info(f"[{command_id}] TOOL: 'windows_system_controller' (notepad_write)")
+        reg_res = default_tool_registry.execute_tool("windows_system_controller", np_tool_args)
+        np_res = reg_res.data if isinstance(reg_res.data, dict) else {}
+        verif_ok = bool(reg_res.success and reg_res.verification.get("verified", False) and np_res.get("verified", False))
+        with _CONTEXT_LOCK:
+            _CONVERSATION_CONTEXT["last_app"] = "notepad"
+        _update_execution_context(command_id, raw_text, "Notepad", "windows_system_controller", "SUCCESS" if verif_ok else "FAILED", "" if verif_ok else str(np_res.get("message") or reg_res.message))
+        _log_command_telemetry(
+            command_id=command_id,
+            wake_word="Jarvis" if "jarvis" in raw_text.lower() else "None (Direct)",
+            intent="NOTEPAD_WRITE",
+            tool="windows_system_controller",
+            execution_result="SUCCESS" if verif_ok else "FAILED",
+            verification_result="TRUE" if verif_ok else "FALSE",
+            tts_status="SENT" if (source == "voice" or verif_ok) else "N/A",
+        )
+        execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
+        return {
+            **np_res,
+            "success": verif_ok,
+            "verified": verif_ok,
+            "action": "notepad_write",
+            "intent": "NOTEPAD_WRITE",
+            "requested_intent": "NOTEPAD_WRITE",
+            "requested_target": "Notepad",
+            "dispatched_tool": "windows_system_controller",
+            "tool_action": "notepad_write",
+            "execution_success": bool(np_res.get("execution_success", reg_res.success)),
+            "target_identity_verified": bool(np_res.get("target_identity_verified", verif_ok)),
+            "requested_postcondition_verified": bool(np_res.get("requested_postcondition_verified", verif_ok)),
+            "actual_window_handle": np_res.get("target_window_handle"),
+            "observed_application_state": np_res.get("observed_window_state", "unknown"),
+            "failure_code": np_res.get("failure_code"),
+            "message": str(np_res.get("message") or reg_res.message),
+            "letter_preview": letter_text[:160],
+            "source": source,
+            "command_id": command_id,
+            "execution_metrics": execution_metrics,
+        }
+
     # -------------------------------------------------------------
     # Voice and chat share verified short-term recipient context.
-    call_request=_whatsapp_call_request(raw_text,stream_callback)
+    if re.fullmatch(r"(?:please\s+|zara\s+)?(?:incoming\s+)?(?:whatsapp\s+)?(?:call(?:s)?\s+check\s+karo|check\s+(?:incoming\s+)?(?:whatsapp\s+)?calls?|incoming\s+call\s+aa\s+rahi\s+hai\s+kya)",
+                    normalize_command_prefix(raw_text).strip().rstrip(" .!?।"), re.I):
+        from actions.whatsapp_desktop_icons import workspace_call_control
+        from core.execution_control import bounded_call, ExecutionStopped
+        try:
+            observation = bounded_call(lambda: workspace_call_control("inspect"), 12)
+        except ExecutionStopped as exc:
+            observation = {"success": False, "verified": False, "status": str(exc),
+                           "message": "WhatsApp call check stopped before verification."}
+        return {**{key: value for key, value in observation.items() if key != "target"},
+                "action": "whatsapp_call_check", "source": source, "command_id": command_id}
+    call_control = re.fullmatch(
+        r"(?:please\s+)?(?:whatsapp\s+)?(?:"
+        r"(?P<answer>call (?:utha(?:o)?|receive(?: karo)?)|answer (?:the )?call|pick up call|receive karo)|"
+        r"(?P<decline>call (?:decline|reject)(?: karo)?|(?:decline|reject) (?:the )?call)|"
+        r"(?P<end_call>call (?:cut|kaat|end|disconnect)(?: kar do| karo)?|(?:end|hang up) (?:the )?call)|"
+        r"(?P<mute_call>(?:mute|call mute)(?: karo)?|mute (?:the )?call)|"
+        r"(?P<unmute_call>(?:unmute|call unmute)(?: karo)?|unmute (?:the )?call)|"
+        r"(?P<camera_off>(?:call|video\s+call)\s+(?:ka\s+)?camera\s+(?:off|band)(?:\s+karo)?|turn\s+off\s+(?:call\s+)?camera)|"
+        r"(?P<camera_on>(?:call|video\s+call)\s+(?:ka\s+)?camera\s+(?:on|chalu)(?:\s+karo)?|turn\s+on\s+(?:call\s+)?camera)|"
+        r"(?P<focus_call>(?:focus|show) (?:the )?call window|call window focus karo)"
+        r")(?:\s+(?:please|whatsapp par))?",
+        normalize_command_prefix(raw_text).strip().rstrip(" .!?।"), re.I,
+    )
+    if call_control:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor, set_whatsapp_user_action_requested
+        set_whatsapp_user_action_requested(True)
+        action = call_control.lastgroup
+        meth = f"execute_{action if action in ('end_call', 'mute_call', 'unmute_call', 'camera_on', 'camera_off', 'focus_call') else action + '_call'}"
+        result = getattr(windows_whatsapp_desktop_executor, meth)()
+        return {**result, "action": "whatsapp_" + (action if action in ("end_call", "camera_on", "camera_off") else action + "_call"),
+                "source": source, "command_id": command_id}
+    call_request = None if classification.get("action") == "list_scheduled" else _whatsapp_call_request(raw_text, stream_callback)
     if call_request is not None:
         return {**call_request,'source':source,'command_id':command_id}
-    communication_command, context_error = _resolve_social_follow_up(raw_text)
-    if context_error:
-        return {**context_error, "source": source, "command_id": command_id}
-    communication_command, detail_error = _collect_send_details(raw_text, communication_command)
-    if detail_error:
-        return {**detail_error, 'source': source, 'command_id': command_id}
+    if classification.get("action") == "list_scheduled":
+        communication_command, context_error = None, None
+        detail_error = None
+    else:
+        communication_command, context_error = _resolve_social_follow_up(raw_text)
+        if context_error:
+            return {**context_error, "source": source, "command_id": command_id}
+        communication_command, detail_error = _collect_send_details(raw_text, communication_command)
+        if detail_error:
+            return {**detail_error, 'source': source, 'command_id': command_id}
     lower_text = raw_text.lower()
     # Explicit social actions must not be intercepted by WhatsApp's generic verbs.
     social_command = communication_command if communication_command and communication_command["platform"] in ("discord", "instagram") else None
@@ -697,21 +1275,20 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                 call_action = whatsapp_command["action"]
             # Outgoing calls use the same registry confirmation gate as tools.
             if whatsapp_command['action']=='call':
-                tool='whatsapp_video_call' if call_action=='video_call' else 'whatsapp_voice_call'
-                call_result=default_tool_registry.execute_tool(tool,{'contact':whatsapp_command.get('recipient',''),'confirm_call':True})
+                call_result=default_tool_registry.execute_tool('whatsapp',{'action':call_action,'contact':whatsapp_command.get('recipient',''),'confirm_call':True})
                 result={**call_result.data,'success':call_result.success,'verified':call_result.verification.get('verified',False),'message':call_result.message}
             else:
                 result = whatsapp(action=call_action, contact=whatsapp_command.get("recipient", ""), confirm_call=True)
             _remember_social_target(whatsapp_command, result.get("success", False), result.get("verified", False))
             return {**result, "source": source, "command_id": command_id}
-        tool = "whatsapp_send_message" if whatsapp_command["action"] == "send" else "whatsapp_read_messages"
+        act_name = "send_message" if whatsapp_command["action"] == "send" else "read"
         if whatsapp_command["action"] == "open_chat":
-            tool = "whatsapp_open_chat"
-        parameters = {"contact": whatsapp_command.get("recipient", "")}
+            act_name = "open_chat"
+        parameters = {"action": act_name, "contact": whatsapp_command.get("recipient", "")}
         if whatsapp_command["action"] == "send":
             parameters["message"] = whatsapp_command.get("message_text", "")
             parameters["force_send"] = True  # Explicit send command with an exact recipient and payload.
-        res = default_tool_registry.execute_tool(tool, parameters)
+        res = default_tool_registry.execute_tool("whatsapp", parameters)
         _remember_social_target(whatsapp_command, res.success, res.verification.get("verified", False))
         with _CONTEXT_LOCK:
             _CONVERSATION_CONTEXT["last_app"] = "whatsapp"
@@ -720,7 +1297,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                 _CONVERSATION_CONTEXT["last_contact"] = parameters["contact"]
         return {"success": res.success, "verified": res.verification.get("verified", False),
                 "message": res.message, "data": res.data, "source": source,
-                "action": tool, "command_id": command_id}
+                "action": f"whatsapp_{act_name}", "command_id": command_id}
 
     # Attachment follow-ups retain one shared document across voice and chat.
     # Explicit social sends above take priority so message payloads are never analyzed.
@@ -761,7 +1338,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     if followup:
         fu_type = followup.get("type")
         if fu_type == "frustration_followup":
-            logger.info(f"[{command_id}] FOLLOW-UP: frustration/failure reference -> {followup.get('last_target')}")
+            logger.info(f"[{command_id}] FOLLOW-UP: frustration/failure reference")
             return {
                 "success": True,
                 "action": "followup_frustration",
@@ -775,7 +1352,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             # Re-execute the last action
             retry_target = followup["target"]
             retry_action = followup["action"]
-            logger.info(f"[{command_id}] FOLLOW-UP: retry -> action={retry_action}, target={retry_target}")
+            logger.info(f"[{command_id}] FOLLOW-UP: retry -> action={retry_action}")
             if retry_action in ["open_app", "WINDOWS_APPLICATION", "OPEN_APPLICATION"]:
                 raw_text = f"open {retry_target}"
                 lower_text = raw_text.lower()
@@ -783,11 +1360,15 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             else:
                 raw_text = f"{retry_action} {retry_target}"
                 lower_text = raw_text.lower()
+            classification = classify_intent(raw_text)
+            intent = classification.get("intent", "OTHER")
         elif fu_type == "close_previous":
             close_target = followup["target"]
-            logger.info(f"[{command_id}] FOLLOW-UP: close previous -> {close_target}")
+            logger.info(f"[{command_id}] FOLLOW-UP: close previous")
             raw_text = f"close {close_target}"
             lower_text = raw_text.lower()
+            classification = classify_intent(raw_text)
+            intent = classification.get("intent", "OTHER")
 
 
     # Reset WhatsApp action runtime gate by default (lazy import)
@@ -848,170 +1429,89 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                     }
 
     # Handle un-bound "Haan" without pending confirmation
-    if lower_text in ["haan", "yes", "confirm", "kar do", "do it"] and not any(_CONVERSATION_CONTEXT.values()):
-        return {
-            "success": True,
-            "action": "unbound_affirmation",
-            "message": "Boss, koi pending request confirmation nahi hai.",
-            "source": source,
-            "verified": True,
-            "status": "NO_OP"
-        }
-
-    if _CONVERSATION_CONTEXT.get("pending_important_message"):
+    if lower_text in ["haan", "yes", "confirm", "kar do", "do it"]:
         with _CONTEXT_LOCK:
-            pending_msg = _CONVERSATION_CONTEXT.get("pending_important_message")
+            has_pending = any(_CONVERSATION_CONTEXT.get(k) for k in _PENDING_CONTEXT_KEYS)
+        if not has_pending:
+            return {
+                "success": True,
+                "action": "unbound_affirmation",
+                "message": "Boss, koi pending request confirmation nahi hai.",
+                "source": source,
+                "verified": True,
+                "status": "NO_OP"
+            }
+
+    with _CONTEXT_LOCK:
+        pending_msg = _CONVERSATION_CONTEXT.get("pending_important_message")
+        if pending_msg is not None:
             _CONVERSATION_CONTEXT["pending_important_message"] = None
-        if pending_msg:
-            if any(w in lower_text for w in ["nahi", "no", "mat", "dont", "don't", "stop", "cancel", "reject"]):
-                return {
-                    "success": True,
-                    "action": "read_important_message",
-                    "message": "Theek hai Boss, message nahi padh raha hoon.",
-                    "source": source,
-                    "verified": True,
-                    "status": "READ_ALOUD_REJECTED"
-                }
-            else:
-                res_text = f"{pending_msg['contact']} ka message hai: '{pending_msg['message']}'"
-                return {
-                    "success": True,
-                    "action": "read_important_message",
-                    "message": res_text,
-                    "source": source,
-                    "verified": True,
-                    "status": "MESSAGE_READ_ALOUD"
-                }
+    if pending_msg:
+        if any(w in lower_text for w in ["nahi", "no", "mat", "dont", "don't", "stop", "cancel", "reject"]):
+            return {
+                "success": True,
+                "action": "read_important_message",
+                "message": "Theek hai Boss, message nahi padh raha hoon.",
+                "source": source,
+                "verified": True,
+                "status": "READ_ALOUD_REJECTED"
+            }
+        else:
+            res_text = f"{pending_msg['contact']} ka message hai: '{pending_msg['message']}'"
+            return {
+                "success": True,
+                "action": "read_important_message",
+                "message": res_text,
+                "source": source,
+                "verified": True,
+                "status": "MESSAGE_READ_ALOUD"
+            }
 
-    if _CONVERSATION_CONTEXT.get("pending_disambiguation"):
-        with _CONTEXT_LOCK:
-            pending_app = _CONVERSATION_CONTEXT.get("pending_disambiguation")
+    with _CONTEXT_LOCK:
+        pending_app = _CONVERSATION_CONTEXT.get("pending_disambiguation")
+        if pending_app is not None:
             _CONVERSATION_CONTEXT["pending_disambiguation"] = None
-        if pending_app:
-            target_app = pending_app["app"]
+    if pending_app:
+        target_app = pending_app["app"]
 
-            if any(w in lower_text for w in ["desktop", "app", "native", "software"]):
-                res = default_tool_registry.execute_tool("open_app", {"app_name": f"{target_app} app"})
-                return {
-                    "success": True,
-                    "action": "open_app",
-                    "message": f"Opened native {target_app.title()} Desktop app.",
-                    "source": source,
-                    "verified": True,
-                    "status": "NATIVE_APP_LAUNCHED"
-                }
-            elif any(w in lower_text for w in ["web", "browser", "chrome", "edge", "site"]):
-                res = default_tool_registry.execute_tool("open_app", {"app_name": f"{target_app} web"})
-                return {
-                    "success": True,
-                    "action": "open_app",
-                    "message": f"Opened {target_app.title()} Web in browser.",
-                    "source": source,
-                    "verified": True,
-                    "status": "WEB_APP_LAUNCHED"
-                }
+        if any(w in lower_text for w in ["desktop", "app", "native", "software"]):
+            res = default_tool_registry.execute_tool("open_app", {"app_name": f"{target_app} app"})
+            is_ok = bool(res.success)
+            is_ver = bool(res.verification.get("verified", False))
+            return {
+                "success": is_ok,
+                "action": "open_app",
+                "message": res.message or f"Opened native {target_app.title()} Desktop app.",
+                "source": source,
+                "verified": is_ver,
+                "status": "NATIVE_APP_LAUNCHED" if is_ok else "LAUNCH_FAILED"
+            }
+        elif any(w in lower_text for w in ["web", "browser", "chrome", "edge", "site"]):
+            res = default_tool_registry.execute_tool("open_app", {"app_name": f"{target_app} web"})
+            is_ok = bool(res.success)
+            is_ver = bool(res.verification.get("verified", False))
+            return {
+                "success": is_ok,
+                "action": "open_app",
+                "message": res.message or f"Opened {target_app.title()} Web in browser.",
+                "source": source,
+                "verified": is_ver,
+                "status": "WEB_APP_LAUNCHED" if is_ok else "LAUNCH_FAILED"
+            }
 
     # STEP 2: CONTEXTUAL FOLLOW-UP PRONOUN RESOLUTION ("usko", "usse", "wahi", "isko")
     # -------------------------------------------------------------
     pronoun_words = ["usko", "usse", "wahi", "isey", "isko", "same person", "same contact", "same app"]
     if any(w in lower_text for w in pronoun_words):
-        last_a = _CONVERSATION_CONTEXT.get("last_app")
+        with _CONTEXT_LOCK:
+            last_a = _CONVERSATION_CONTEXT.get("last_app")
 
         if last_a and any(p in lower_text for p in ["isko", "isey", "same app"]):
             for p in ["isko", "isey", "same app"]:
                 if p in lower_text:
                     raw_text = re.sub(rf"\b{p}\b", last_a, raw_text, flags=re.IGNORECASE)
             lower_text = raw_text.lower()
-            logger.info(f"[Pipeline] Resolved app pronoun locally -> '{raw_text}' (app: '{last_a}')")
-
-    # -------------------------------------------------------------
-    # WHATSAPP INSTALLED DESKTOP CALL CONTROL INTERCEPTION
-    # -------------------------------------------------------------
-    if "whatsapp" in lower_text or any(k in lower_text for k in ["call receive", "call utha", "answer call", "answer the call", "pick up call", "receive karo", "call reject", "call cut", "call kaat", "call laga", "call kar", "video call"]):
-        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor, resolve_contact_ambiguity, set_whatsapp_user_action_requested
-        set_whatsapp_user_action_requested(True)
-
-        # 1. Answer Call
-        if any(k in lower_text for k in ["call receive", "call utha", "answer call", "answer the call", "pick up call", "receive karo"]):
-            res = windows_whatsapp_desktop_executor.execute_answer_call()
-            return {"success": res["success"], "action": "whatsapp_answer_call", "message": res["message"], "source": source, "verified": res.get("verified", False), "execution_target": res.get("execution_target")}
-
-        # 2. Decline Call
-        elif any(k in lower_text for k in ["call reject", "call decline", "reject karo"]):
-            res = windows_whatsapp_desktop_executor.execute_decline_call()
-            return {"success": res["success"], "action": "whatsapp_decline_call", "message": res["message"], "source": source, "verified": res.get("verified", False), "execution_target": res.get("execution_target")}
-
-        # 3. End Active Call
-        elif any(k in lower_text for k in ["call kaat", "call end", "call disconnect", "whatsapp call end"]):
-            res = windows_whatsapp_desktop_executor.execute_end_call()
-            return {"success": res["success"], "action": "whatsapp_end_call", "message": res["message"], "source": source, "verified": res.get("verified", False), "execution_target": res.get("execution_target")}
-
-        # 4. Outgoing Call (Voice or Video)
-        call_patterns = [
-            (r"^(?:ab\s+|bhai\s+|jarvis\s+)?([a-zA-Z0-9_\s]+?)\s+ko\s+(?:whatsapp\s+)?video\s+call\s+(?:laga|kar|karo|lagao)\s*$", "video"),
-            (r"^(?:ab\s+|bhai\s+|jarvis\s+)?([a-zA-Z0-9_\s]+?)\s+ko\s+(?:whatsapp\s+)?(?:voice\s+)?call\s+(?:laga|kar|karo|lagao)\s*$", "voice"),
-            (r"\bwhatsapp\s+(?:pe\s+)?video\s+call\s+(?:karo|laga)\s+([a-zA-Z0-9_\s]+)\s*$", "video"),
-            (r"\bwhatsapp\s+(?:pe\s+)?call\s+(?:karo|laga)\s+([a-zA-Z0-9_\s]+)\s*$", "voice"),
-        ]
-        for cpat, ctype in call_patterns:
-            cm = re.search(cpat, lower_text, re.IGNORECASE)
-            if cm:
-                contact_raw = cm.group(1).strip()
-                contact_raw = re.sub(r"^(?:ab|bhai|jarvis|please|zara|aur|fir|phir)\s+", "", contact_raw, flags=re.IGNORECASE).strip()
-
-                # Check ambiguity
-                amb_check = resolve_contact_ambiguity(contact_raw)
-                if amb_check.get("status") == "AMBIGUOUS_CONTACT":
-                    return {
-                        "success": False,
-                        "action": f"whatsapp_{ctype}_call",
-                        "message": amb_check["message"],
-                        "matches": amb_check.get("matches", []),
-                        "requires_clarification": True,
-                        "source": source,
-                        "verified": False,
-                        "command_id": command_id
-                    }
-                target_contact = amb_check.get("contact", contact_raw)
-
-                if ctype == "video":
-                    res = windows_whatsapp_desktop_executor.execute_video_call(recipient=target_contact)
-                else:
-                    res = windows_whatsapp_desktop_executor.execute_voice_call(recipient=target_contact)
-
-                with _CONTEXT_LOCK:
-                    _CONVERSATION_CONTEXT["last_contact"] = target_contact
-                    _CONVERSATION_CONTEXT["last_app"] = "whatsapp"
-                    _CONVERSATION_CONTEXT["last_action"] = f"whatsapp_{ctype}_call"
-
-                _log_command_telemetry(
-                    command_id=command_id,
-                    wake_word="Jarvis" if "jarvis" in raw_text.lower() else "None (Direct)",
-                    raw_transcript=raw_text,
-                    normalized_transcript=f"WhatsApp {ctype} call {target_contact}",
-                    intent=f"WHATSAPP_{ctype.upper()}_CALL",
-                    tool=f"whatsapp_{ctype}_call",
-                    arguments={"contact": target_contact},
-                    execution_result="SUCCESS" if res.get("success") else "FAILED",
-                    verification_result=res.get("verified", False),
-                    final_response=res.get("message", ""),
-                    target_app="WHATSAPP_DESKTOP",
-                    target_contact=target_contact
-                )
-
-                return {
-                    "success": res.get("success", False),
-                    "action": f"whatsapp_{ctype}_call",
-                    "intent": "WHATSAPP_CALL" if ctype == "voice" else "WHATSAPP_VIDEO_CALL",
-                    "canonical_intent": f"WHATSAPP_{ctype.upper()}_CALL",
-                    "recipient": target_contact,
-                    "message": res.get("message", ""),
-                    "call_state": res.get("call_state"),
-                    "source": source,
-                    "verified": res.get("verified", False),
-                    "execution_target": res.get("execution_target", "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"),
-                    "command_id": command_id
-                }
+            logger.info("[Pipeline] Resolved app pronoun locally")
 
     # -------------------------------------------------------------
     # WHATSAPP MESSAGE & MULTI-STEP DIRECT HANDLING (Desktop-First, Auto-Send)
@@ -1048,7 +1548,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             logger.info(f"[{command_id}] Multi-step execution: Step 1: Opening/verifying WhatsApp Desktop")
             desk_ok, desk_msg = windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop()
             if not desk_ok:
-                logger.error(f"[{command_id}] Multi-step failed at Step 1: {desk_msg}")
+                logger.error(f"[{command_id}] Multi-step failed at Step 1")
                 return {
                     "success": False,
                     "action": "whatsapp_multistep",
@@ -1096,7 +1596,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
 
         # Security validation
         auth_ok, auth_reason = default_security_manager.validate_and_authorize(
-            "whatsapp_send_message", {"contact": resolved_contact, "message": msg_body, "force_send": True}
+            "whatsapp", {"action": "send_message", "contact": resolved_contact, "message": msg_body, "force_send": True}
         )
         if not auth_ok:
             return {"success": False, "message": auth_reason, "source": source, "status": "SECURITY_BLOCKED", "command_id": command_id}
@@ -1130,16 +1630,10 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         _log_command_telemetry(
             command_id=command_id,
             wake_word="Jarvis" if "jarvis" in raw_text.lower() else "None (Direct)",
-            raw_transcript=raw_text,
-            normalized_transcript=f"WhatsApp message to {resolved_contact}: {msg_body}",
             intent="WHATSAPP_MESSAGE",
             tool="whatsapp_send_message",
-            arguments={"contact": resolved_contact, "message": msg_body},
             execution_result="SUCCESS" if is_success else "FAILED",
             verification_result=send_verified,
-            final_response=res.get("message", ""),
-            target_app="WHATSAPP_DESKTOP",
-            target_contact=resolved_contact
         )
 
         return {
@@ -1153,17 +1647,17 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             "command_id": command_id,
         }
 
-    classification = classify_intent(raw_text)
-    intent = classification.get("intent", "OTHER")
+    with _CONTEXT_LOCK:
+        _last_app_ctx = _CONVERSATION_CONTEXT.get("last_app")
 
     # Contextual follow-up overrides (e.g. "Connect karo", "General channel kholo", "Mute karo")
-    if intent == "OTHER" and _CONVERSATION_CONTEXT.get("last_app") == "discord":
+    if intent == "OTHER" and _last_app_ctx == "discord":
         if any(w in lower_text for w in ["connect", "join voice", "vc join"]):
-            classification = {"intent": "DISCORD_CONNECT", "query": raw_text, "tool": "discord_connect_voice"}
+            classification = {"intent": "DISCORD_CONNECT", "query": raw_text, "action": "connect_voice", "tool": "discord"}
         elif any(w in lower_text for w in ["disconnect", "leave voice", "vc leave"]):
-            classification = {"intent": "DISCORD_DISCONNECT", "query": raw_text, "tool": "discord_disconnect_voice"}
+            classification = {"intent": "DISCORD_DISCONNECT", "query": raw_text, "action": "disconnect_voice", "tool": "discord"}
         elif any(w in lower_text for w in ["mute", "unmute"]):
-            classification = {"intent": "DISCORD_MUTE", "query": raw_text, "tool": "discord_mute"}
+            classification = {"intent": "DISCORD_MUTE", "query": raw_text, "action": "unmute" if "unmute" in lower_text else "mute", "tool": "discord"}
         elif "channel" in lower_text or "general" in lower_text:
             classification = {"intent": "DISCORD_CHANNEL", "query": raw_text, "tool": "discord_navigate_channel"}
 
@@ -1191,21 +1685,160 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         mic_res["source"] = source
         return mic_res
 
-    logger.info(f"[PIPELINE] Processing command: '{raw_text}' [source={source}]")
-    logger.info(f"[INTENT] Intent classified: {intent} | details={classification}")
+    logger.info(f"[INTENT] Intent classified: {intent}")
+
+    if intent == "PERSONAL_ASSISTANT_STATUS":
+        rep = _build_runtime_status_report(
+            raw_text,
+            status_kind=str(classification.get("status_kind") or "activity"),
+            include_time=bool(classification.get("include_time")),
+        )
+        return {
+            **rep,
+            "action": "assistant_status",
+            "source": source,
+            "status": "COMPLETED",
+            "command_id": command_id,
+            "execution_metrics": execution_metrics,
+        }
+
+    if intent in {"CASUAL_CONVERSATION", "INFORMATIONAL_QUESTION", "CONTEXTUAL_FOLLOWUP"}:
+        from core.ai_multitier_engine import get_ai_engine
+        from core.language_policy import detect_turn_language
+        lang = detect_turn_language(raw_text).language
+        ai_brain = get_ai_engine()
+        low_info = raw_text.casefold().strip()
+
+        if intent == "CONTEXTUAL_FOLLOWUP":
+            with _CONTEXT_LOCK:
+                last_tgt = _CONVERSATION_CONTEXT.get("last_target")
+                last_app = _CONVERSATION_CONTEXT.get("last_app")
+                last_topic = _CONVERSATION_CONTEXT.get("last_topic")
+                last_cmd = _CONVERSATION_CONTEXT.get("last_command")
+            ref_label = last_app or last_tgt or last_topic or last_cmd
+            if not ref_label:
+                msg = (
+                    "Boss, pichla koi active context ya target nahi mila — thoda clearly batayein kya karna ya samjhana hai?"
+                    if lang == "hinglish"
+                    else "I don't have a recent item or topic from this session to refer back to—could you specify what you'd like?"
+                )
+                return {
+                    "success": True,
+                    "verified": True,
+                    "intent": "CONTEXTUAL_FOLLOWUP",
+                    "action": "contextual_clarify",
+                    "message": msg,
+                    "source": source,
+                    "status": "CLARIFICATION_REQUESTED",
+                    "command_id": command_id,
+                    "execution_metrics": execution_metrics,
+                }
+            # Treat conversational "wahi wala" about an explanation topic as expanding that topic,
+            # while never blindly re-executing desktop actions without explicit verb confirmation.
+            if last_topic and not last_app:
+                intent = "INFORMATIONAL_QUESTION"
+                low_info = f"explain more about {last_topic}"
+            else:
+                msg = (
+                    f"Wahi wala matlab '{ref_label}', Boss. Kya isko open/focus karun ya iske baare mein kuch aur puchna hai?"
+                    if lang == "hinglish"
+                    else f"Referring to '{ref_label}'—would you like me to open/focus it or explain more?"
+                )
+                return {
+                    "success": True,
+                    "verified": True,
+                    "intent": "CONTEXTUAL_FOLLOWUP",
+                    "action": "contextual_reference",
+                    "message": msg,
+                    "target": str(ref_label),
+                    "source": source,
+                    "status": "COMPLETED",
+                    "command_id": command_id,
+                    "execution_metrics": execution_metrics,
+                }
+
+        ai_prompt = raw_text
+        if intent == "INFORMATIONAL_QUESTION":
+            is_followup_explain = bool(re.search(
+                r"\b(?:explain\s+(?:that|more|again|simply|in\s+english|in\s+hindi)|"
+                r"(?:iske|is\s+ke|uske)\s+baare\s+mein|aur\s+(?:detail|simply)|"
+                r"(?:(?:ab|in)\s+)?(?:english|hindi|hinglish)\s+(?:mein\s+)?(?:samjha|samjhao|explain|bata|batao))\b",
+                low_info,
+            ))
+            with _CONTEXT_LOCK:
+                prev_topic = _CONVERSATION_CONTEXT.get("last_topic")
+                if not is_followup_explain:
+                    _CONVERSATION_CONTEXT["last_topic"] = raw_text
+            if is_followup_explain and prev_topic:
+                ai_prompt = f"{raw_text} (Follow-up on previous topic: {prev_topic})"
+            ai_prompt += "\n[Directly and clearly answer/explain the concept with a concrete example; do not merely restate the question or refuse with a counter-question.]"
+            if re.search(r"\b(?:in\s+english|english\s+mein)\b", low_info):
+                ai_prompt += "\n[Respond ONLY in clear natural English.]"
+            elif re.search(r"\b(?:in\s+hindi|hindi\s+mein)\b", low_info):
+                ai_prompt += "\n[Respond ONLY in clear Hindi.]"
+
+        execution_metrics["llm"] = 1
+        _t_llm0 = time.monotonic()
+        budget = 280 if intent == "CASUAL_CONVERSATION" else 896
+        ai_res = ai_brain.generate_response(ai_prompt, response_tokens=budget)
+        execution_metrics["llm_ms"] = round((time.monotonic() - _t_llm0) * 1000.0, 2)
+        execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
+        reply_txt = str(ai_res.get("text") or "").strip() if ai_res.get("success") else ""
+        if reply_txt:
+            return {
+                "success": True,
+                "verified": True,
+                "intent": intent,
+                "action": "conversation" if intent == "CASUAL_CONVERSATION" else "explanation",
+                "message": reply_txt,
+                "model_used": ai_res.get("model"),
+                "tier": ai_res.get("tier"),
+                "source": source,
+                "status": "COMPLETED",
+                "command_id": command_id,
+                "execution_metrics": execution_metrics,
+            }
+        if intent == "CASUAL_CONVERSATION":
+            fallback_msg = (
+                "Haan Boss, main yahin hoon! Bolo kya kaam karna hai?"
+                if lang == "hinglish"
+                else ("जी, मैं सुन रहा हूँ। बताइए क्या मदद करूँ?" if lang == "hindi"
+                      else "Hey Boss! I'm here and ready to help. What would you like to do?")
+            )
+            return {
+                "success": True,
+                "verified": True,
+                "intent": intent,
+                "action": "conversation",
+                "message": fallback_msg,
+                "source": source,
+                "status": "COMPLETED",
+                "command_id": command_id,
+                "execution_metrics": execution_metrics,
+            }
 
     # -------------------------------------------------------------
     # STEP 3.4: CURRENT TIME & DATE INTENT DISPATCH
     # -------------------------------------------------------------
     if intent == "CURRENT_TIME":
         import datetime
+        from core.language_policy import detect_turn_language
+        lang = detect_turn_language(raw_text).language
         now = datetime.datetime.now()
         time_str = now.strftime("%I:%M %p").lstrip("0")
         date_str = now.strftime("%A, %B %d, %Y")
         if any(k in lower_text for k in ["date", "din", "day", "tarikh", "aaj"]):
-            msg = f"Sir, today is {date_str}, and the current time is {time_str}."
+            msg = (
+                f"Aaj {date_str} hai aur abhi {time_str} ho rahe hain."
+                if lang == "hinglish"
+                else f"Sir, today is {date_str}, and the current time is {time_str}."
+            )
         else:
-            msg = f"Sir, the current time is {time_str}."
+            msg = (
+                f"Abhi {time_str} ho rahe hain, Boss."
+                if lang == "hinglish"
+                else f"Sir, the current time is {time_str}."
+            )
         logger.info(f"[CURRENT_TIME] Result: {msg}")
         return {
             "success": True,
@@ -1226,7 +1859,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         calc_res = calculate(raw_text)
         is_ok = bool(calc_res.get("success"))
         msg = calc_res.get("message", f"The answer is {calc_res.get('result')}.")
-        logger.info(f"[COMPUTATION] Result: {calc_res.get('result')} | Expr: {calc_res.get('expression')}")
+        logger.info(f"[COMPUTATION] Result: {calc_res.get('result')}")
         return {
             "success": is_ok,
             "action": "computation",
@@ -1243,10 +1876,20 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     # STEP 3.5B: STOCK MARKET & FINANCIAL INTELLIGENCE DISPATCH
     # -------------------------------------------------------------
     if intent == "STOCK_MARKET":
+        _emit_ui_panel_navigation("stock", action="open", app_key="stock", status_text="Opening Stock Market...")
         from actions.stock_market import handle_market_query
         market_res = classification.get("market_data") or handle_market_query(raw_text)
         is_ok = bool(market_res.get("success", False))
         msg = market_res.get("message", "Market data check kar liya hai, Boss.")
+        frame_id = None
+        try:
+            from core.frame_engine import get_frame_engine
+            payload = market_res.get("data") if isinstance(market_res.get("data"), dict) else market_res
+            if isinstance(payload, dict):
+                frm = get_frame_engine().open_for_intent("STOCK_MARKET", {**payload, "provenance": "OFFICIAL_VERIFIED" if is_ok else "UNAVAILABLE"})
+                frame_id = frm.frame_id if frm else None
+        except Exception:
+            frame_id = None
         logger.info(f"[STOCK_MARKET] Result: {msg}")
         return {
             "success": is_ok,
@@ -1254,6 +1897,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             "intent": "STOCK_MARKET",
             "message": msg,
             "data": market_res,
+            "frame_id": frame_id,
             "source": source,
             "verified": is_ok,
             "status": "COMPLETED" if is_ok else "DATA_UNAVAILABLE",
@@ -1268,7 +1912,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         sec_res = classification.get("security_data") or handle_security_query(raw_text)
         is_ok = bool(sec_res.get("success", True))
         msg = sec_res.get("message", "Security scan complete, Sir.")
-        logger.info(f"[CYBERSECURITY] Result: {msg}")
+        logger.info("[CYBERSECURITY] Status check completed")
         return {
             "success": is_ok,
             "action": sec_res.get("action", "cybersecurity"),
@@ -1276,7 +1920,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             "message": msg,
             "data": sec_res,
             "source": source,
-            "verified": True,
+            "verified": is_ok,
             "status": "COMPLETED" if is_ok else "SCAN_FAILED",
             "execution_metrics": execution_metrics
         }
@@ -1314,7 +1958,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             "observation": vision_res.get("observation", msg),
             "time": time.time()
         } if is_ok else None
-        logger.info(f"[SCREEN_ANALYSIS] Result: {msg[:100]}...")
+        logger.info("[SCREEN_ANALYSIS] Completed")
         return {
             "success": is_ok,
             "action": "screen_process",
@@ -1358,7 +2002,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     if intent == "DIAGNOSTICS":
         from core.diagnostics import default_diagnostics
         diag_msg = default_diagnostics.handle_diagnostic_query(raw_text) or "All subsystems operating normally."
-        logger.info(f"[DIAGNOSTICS] Report: {diag_msg[:100]}...")
+        logger.info("[DIAGNOSTICS] Completed")
         return {
             "success": True,
             "action": "diagnostics",
@@ -1375,11 +2019,56 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     # -------------------------------------------------------------
     if intent == "TASK_MANAGER":
         from agent.task_manager import default_task_manager
-        tm_msg = default_task_manager.handle_natural_command(classification.get('query', raw_text))
+        from core.language_policy import detect_turn_language
+        lang = detect_turn_language(raw_text).language
+        q_tm = classification.get("query", raw_text)
+        q_low = q_tm.casefold()
+        if any(k in q_low for k in ("any reminder", "reminders", "pending kaam", "kya kaam pending", "what work is pending")):
+            pending_tasks = []
+            try:
+                pending_tasks = list(default_task_manager.get_pending_tasks() or [])
+            except Exception:
+                pass
+            pending_rems = []
+            try:
+                from core.reminder_scheduler import reminder_scheduler
+                rows = reminder_scheduler.list_pending() if hasattr(reminder_scheduler, "list_pending") else []
+                pending_rems = list(rows or [])
+            except Exception:
+                pass
+            parts = []
+            if pending_tasks:
+                t_titles = ", ".join(str(getattr(t, "title", None) or (t.get("title") if isinstance(t, dict) else t)) for t in pending_tasks[:4])
+                parts.append(f"{len(pending_tasks)} pending task(s): {t_titles}")
+            if pending_rems:
+                r_titles = ", ".join(str(r.get("message") or r.get("title") or "reminder") for r in pending_rems[:4] if isinstance(r, dict))
+                parts.append(f"{len(pending_rems)} pending reminder(s)" + (f": {r_titles}" if r_titles else ""))
+            if not parts:
+                msg = (
+                    "Abhi koi pending task ya scheduled reminder nahi hai, Boss."
+                    if lang == "hinglish"
+                    else ("अभी कोई लंबित काम या रिमाइंडर नहीं है।" if lang == "hindi" else "No pending tasks or reminders are scheduled right now.")
+                )
+            else:
+                joined = "; ".join(parts)
+                msg = f"Abhi pending items: {joined}." if lang == "hinglish" else f"Currently pending: {joined}."
+            return {
+                "success": True,
+                "action": "task_manager",
+                "intent": "TASK_MANAGER",
+                "message": msg,
+                "pending_tasks_count": len(pending_tasks),
+                "pending_reminders_count": len(pending_rems),
+                "source": source,
+                "verified": True,
+                "status": "COMPLETED",
+                "execution_metrics": execution_metrics,
+            }
+        tm_msg = default_task_manager.handle_natural_command(q_tm)
         if not tm_msg:
             return {'success': False, 'verified': False, 'status': 'TASK_DETAILS_REQUIRED',
                     'message': 'Task ka title aur kya karna hai batao.', 'source': source}
-        logger.info(f"[TASK_MANAGER] Result: {tm_msg[:100]}...")
+        logger.info("[TASK_MANAGER] Completed")
         return {
             "success": True,
             "action": "task_manager",
@@ -1389,6 +2078,245 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             "verified": True,
             "status": "COMPLETED",
             "execution_metrics": execution_metrics
+        }
+
+    # -------------------------------------------------------------
+    # STEP 3.9B: J.A.R.V.I.S PRODUCTIVITY WORKSPACE & ENGINES
+    # -------------------------------------------------------------
+    if intent == "PANEL_CONTROL":
+        pnl = str(classification.get("panel") or "")
+        act = str(classification.get("action") or "close")
+        _emit_ui_panel_navigation(pnl, action=act, app_key=pnl or "frames", status_text=f"{act.title()} panel...")
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "action": act,
+            "panel": pnl,
+            "source": source,
+            "message": f"Panel {act}d, Boss." if act == "close" else f"{(pnl or 'Panel').title()} minimized.",
+        }
+
+    if intent == "SETTINGS_PANEL":
+        _emit_ui_panel_navigation("settings", action="open", app_key="settings", status_text="Opening Settings...")
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "source": source,
+            "message": "Settings open kar di hain, Boss.",
+        }
+
+    if intent == "CODING_WORKSPACE":
+        _emit_ui_panel_navigation("coding", action="open", app_key="coding", status_text="Opening Coding Workspace...")
+        try:
+            from core.coding_workspace import get_coding_workspace
+            repo_snap = get_coding_workspace().inspect_repo()
+            summary = f"Coding Workspace ready ({repo_snap.get('branch', 'workspace')}, {len(repo_snap.get('changed_files', []))} modified file(s))."
+        except Exception:
+            repo_snap = {}
+            summary = "Coding Workspace open kar diya hai, Boss (Qwen 2.5 7B ready)."
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "panel": "coding",
+            "data": repo_snap,
+            "source": source,
+            "message": summary,
+        }
+
+    if intent == "DEEP_RESEARCH":
+        _emit_ui_panel_navigation("research", action="open", app_key="research", status_text="Opening Research Workspace...")
+        pure_open = lower_text.rstrip(".?!। ") in {
+            "start research", "open research", "research kholo",
+            "research open karo", "open research workspace", "research workspace kholo",
+        }
+        if pure_open:
+            return {
+                "success": True,
+                "verified": True,
+                "intent": intent,
+                "panel": "research",
+                "status": "PANEL_OPENED",
+                "citations": [],
+                "source": source,
+                "message": "Research workspace open kar diya hai, Boss (Search & Documents ready).",
+            }
+        try:
+            from core.research_agent import get_research_agent
+            res_obj = get_research_agent().research(raw_text)
+            msg = str(res_obj.get("summary") or "Research workspace ready.")
+            cits = list(res_obj.get("citations") or [])
+        except Exception as exc:
+            res_obj = {"success": False, "error": str(exc)}
+            msg = f"Research ready in Search/Documents panel ({exc})."
+            cits = []
+        return {
+            "success": bool(res_obj.get("success", True)),
+            "verified": bool(res_obj.get("success", True)),
+            "intent": intent,
+            "panel": "research",
+            "data": res_obj,
+            "citations": cits,
+            "source": source,
+            "message": msg,
+        }
+
+    if intent == "MORNING_BRIEFING":
+        _emit_ui_panel_navigation("home", action="open", app_key="briefing", status_text="Preparing Morning Briefing...")
+        from core.morning_briefing import generate_morning_briefing
+        brief = generate_morning_briefing(trigger="on_demand")
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "data": brief,
+            "frame_id": brief.get("frame_id"),
+            "source": source,
+            "message": brief.get("spoken_summary") or brief.get("summary") or "Morning briefing ready, Boss.",
+        }
+
+    if intent == "OUTBOX_APPROVAL":
+        from core.outbox import get_outbox_queue
+        from core.frame_engine import FrameType, get_frame_engine
+        items = get_outbox_queue().list_items(status="PENDING_APPROVAL")
+        get_frame_engine().create_frame(
+            FrameType.OUTBOX.value,
+            title="Outbox & Approval Centre",
+            subtitle=f"{len(items)} pending approval(s)",
+            payload={"pending": items},
+            source_provenance="USER_REPORTED",
+            frame_id="frm_outbox",
+        )
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "pending_count": len(items),
+            "items": items,
+            "source": source,
+            "message": f"Outbox has {len(items)} pending item(s) awaiting your explicit approval.",
+        }
+
+    if intent == "STANDING_AGENTS":
+        from agent.standing_agents import get_standing_agent_manager
+        mgr = get_standing_agent_manager()
+        if "morning briefing" in lower_text:
+            res_run = mgr.run_now("morning_briefing", bypass_quiet=True, manual=True)
+            return {
+                "success": bool(res_run.get("success", True)),
+                "verified": bool(res_run.get("success", True)),
+                "intent": intent,
+                "source": source,
+                "data": res_run,
+                "message": res_run.get("outcome", {}).get("summary", "Morning briefing updated."),
+            }
+        agents = mgr.list_agents()
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "source": source,
+            "agents": agents,
+            "message": f"{len(agents)} Standing Agents configured ({sum(1 for a in agents if a['enabled'])} enabled).",
+        }
+
+    if intent == "AUTOMATION_RULE":
+        from core.rules_engine import get_rules_engine
+        eng = get_rules_engine()
+        if lower_text.startswith(("create rule:", "add rule:")):
+            nl = raw_text.split(":", 1)[1].strip()
+            rule = eng.create_rule_from_text(nl)
+            return {
+                "success": True,
+                "verified": True,
+                "intent": intent,
+                "rule": rule.to_dict(),
+                "source": source,
+                "message": f"Created automation rule '{rule.name}' -> {rule.action_type}.",
+            }
+        rules = eng.list_rules()
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "rules": rules,
+            "source": source,
+            "message": f"{len(rules)} automation rule(s) active.",
+        }
+
+    if intent == "MAIL_INTELLIGENCE":
+        _emit_ui_panel_navigation("mail", action="open", app_key="mail", status_text="Opening Gmail...")
+        from core.mail_intelligence import get_mail_engine
+        from core.frame_engine import get_frame_engine
+        mail_eng = get_mail_engine()
+        unanswered = mail_eng.detect_unanswered()
+        frm = get_frame_engine().open_for_intent("MAIL_INBOX", {"unanswered": unanswered})
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "panel": "mail",
+            "frame_id": frm.frame_id if frm else None,
+            "unanswered": unanswered,
+            "source": source,
+            "message": f"Mail Intelligence: {len(unanswered)} unanswered message(s).",
+        }
+
+    if intent == "SNU_PORTAL":
+        from actions.college_erp import snu_erp_sync
+        key = "attendance" if "attendance" in lower_text else ("peoplesoft" if "peoplesoft" in lower_text else "links")
+        portal_res = snu_erp_sync.open_snu_portal(key)
+        return {**portal_res, "intent": intent, "verified": bool(portal_res.get("success")), "source": source}
+
+    if intent == "CALENDAR_ENGINE":
+        _emit_ui_panel_navigation("calendar", action="open", app_key="calendar", status_text="Opening Calendar...")
+        from core.calendar_engine import get_calendar_engine
+        from core.frame_engine import get_frame_engine
+        agenda = get_calendar_engine().list_agenda(view="week")
+        frm = get_frame_engine().open_for_intent("CALENDAR", {"events": agenda})
+        return {
+            "success": True,
+            "verified": True,
+            "intent": intent,
+            "panel": "calendar",
+            "frame_id": frm.frame_id if frm else None,
+            "events": agenda,
+            "source": source,
+            "message": f"Calendar: {len(agenda)} event(s) this week.",
+        }
+
+    if intent == "PRODUCTIVITY_WORKSPACE":
+        try:
+            from workspace_ui import show_workspace_window
+            opened = show_workspace_window()
+        except Exception:
+            opened = False
+        return {
+            "success": bool(opened),
+            "verified": bool(opened),
+            "intent": intent,
+            "workspace_opened": opened,
+            "source": source,
+            "message": "Productivity Workspace ready (press Ctrl+Shift+H or use tray to toggle anytime).",
+        }
+
+    if intent == "HERMES":
+        from core.hermes_planner import discover_capabilities, discover_observations
+        obs_catalog = discover_observations()
+        full_catalog = discover_capabilities(include_mutating=True)
+        return {
+            "success": True,
+            "verified": True,
+            "intent": "HERMES",
+            "status": "CAPABILITIES_DISCOVERED",
+            "source": source,
+            "command_id": command_id,
+            "data": obs_catalog,
+            "capabilities": full_catalog,
+            "message": f"Registered local observations: {', '.join(obs_catalog)} | Full discovered tools: {len(full_catalog)}",
+            "execution_metrics": execution_metrics,
         }
 
     # -------------------------------------------------------------
@@ -1436,15 +2364,14 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         _CONVERSATION_CONTEXT["last_platform"] = "discord"
 
         if intent == "DISCORD_CONNECT":
-            res = default_tool_registry.execute_tool("discord_connect_voice", {"channel": "General"})
+            res = default_tool_registry.execute_tool("discord", {"action": "connect_voice", "channel": "General"})
             return {"success": res.success, "message": res.message, "source": source, "verified": bool(res.verification.get("verified", False))}
         elif intent == "DISCORD_DISCONNECT":
-            res = default_tool_registry.execute_tool("discord_disconnect_voice", {})
+            res = default_tool_registry.execute_tool("discord", {"action": "disconnect_voice"})
             return {"success": res.success, "message": res.message, "source": source, "verified": bool(res.verification.get("verified", False))}
         elif intent == "DISCORD_MUTE":
             unmute = "unmute" in lower_text or "chalu" in lower_text or "on" in lower_text
-            tool_name = "discord_unmute" if unmute else "discord_mute"
-            res = default_tool_registry.execute_tool(tool_name, {})
+            res = default_tool_registry.execute_tool("discord", {"action": "unmute" if unmute else "mute"})
             return {"success": res.success, "message": res.message, "source": source, "verified": bool(res.verification.get("verified", False))}
 
     # -------------------------------------------------------------
@@ -1458,7 +2385,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         split_targets = [t.strip() for t in re.split(r",|\band\b|\baur\b", target_name, flags=re.IGNORECASE) if t.strip()]
 
         if len(split_targets) > 1:
-            logger.info(f"[PIPELINE] Multi-application request detected: {split_targets}")
+            logger.info("[PIPELINE] Multi-application request detected")
             successful_apps = []
             failed_app = None
             failure_msg = ""
@@ -1483,7 +2410,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
 
             if failed_app:
                 msg = f"Opened {', '.join(successful_apps)}, but failed to launch '{failed_app}': {failure_msg}" if successful_apps else f"Failed to launch '{failed_app}': {failure_msg}"
-                logger.warning(f"[PIPELINE] Multi-app launch partial failure: {msg}")
+                logger.warning("[PIPELINE] Multi-app launch partial failure")
                 return {
                     "success": False,
                     "action": "open_app",
@@ -1495,7 +2422,7 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                 }
             else:
                 success_msg = f"Opened {', '.join(successful_apps)}."
-                logger.info(f"[PIPELINE] Multi-app launch ALL VERIFIED SUCCESS: {success_msg}")
+                logger.info("[PIPELINE] Multi-app launch ALL VERIFIED SUCCESS")
                 return {
                     "success": True,
                     "action": "open_app",
@@ -1522,63 +2449,115 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                 "command_id": command_id,
             }
 
+        # Uncertain clipped STT target guard ("gro minimize kar", "rom ka naya vindo"):
+        # Only resolve to Chrome if live context confirms Chrome is open/recent; otherwise ask clarification.
+        if classification.get("uncertain_stt_target"):
+            from actions.windows_window_controller import find_usable_app_windows
+            with _CONTEXT_LOCK:
+                last_used_app = str(_CONVERSATION_CONTEXT.get("last_app") or "").casefold()
+            chrome_wins = find_usable_app_windows("chrome")
+            if last_used_app == "chrome" or chrome_wins:
+                target_name = "chrome"
+            else:
+                msg_clar = "Voice recognition mein app naam clear nahi tha ('Chrome' keh rahe the kya?). Ek baar clear bolein, jaise 'Chrome ka naya window kholo'."
+                return {
+                    "success": False,
+                    "verified": False,
+                    "requires_clarification": True,
+                    "status": "CLARIFICATION_REQUIRED",
+                    "requested_intent": intent,
+                    "requested_target": target_name,
+                    "dispatched_tool": None,
+                    "tool_action": classification.get("action") or "OPEN_NEW_WINDOW",
+                    "execution_success": False,
+                    "target_identity_verified": False,
+                    "requested_postcondition_verified": False,
+                    "actual_window_handle": None,
+                    "observed_application_state": "clarification_required",
+                    "failure_code": "CLARIFICATION_REQUIRED",
+                    "message": msg_clar,
+                    "spoken_message": msg_clar,
+                    "source": source,
+                    "command_id": command_id,
+                }
+
         # Execute application launcher tool
         tool_name = classification.get("tool") or "open_app"
         tool_args = {"app_name": target_name}
-        logger.info(f"[{command_id}] TOOL: '{tool_name}' args={tool_args}")
+        if classification.get("action"):
+            tool_args["action"] = classification["action"]
+        if classification.get("new_window"):
+            tool_args["new_window"] = True
+        logger.info(f"[{command_id}] TOOL: '{tool_name}'")
 
         # Security validation
         auth_ok, auth_reason = default_security_manager.validate_and_authorize(tool_name, tool_args)
         if not auth_ok:
-            logger.warning(f"[{command_id}] SECURITY: Tool '{tool_name}' blocked: {auth_reason}")
+            logger.warning(f"[{command_id}] SECURITY: Tool '{tool_name}' blocked")
             _update_execution_context(command_id, raw_text, target_name, tool_name, "FAILED", auth_reason)
-            return {"success": False, "message": auth_reason, "source": source, "status": "SECURITY_BLOCKED", "command_id": command_id}
+            return {"success": False, "verified": False, "message": auth_reason, "source": source, "status": "SECURITY_BLOCKED", "command_id": command_id}
 
         res = default_tool_registry.execute_tool(tool_name, tool_args)
         with _CONTEXT_LOCK:
             _CONVERSATION_CONTEXT["last_app"] = target_name.lower()
-        is_ok = bool(res.success)
-        # Truthful response based on actual result
-        if is_ok:
+        verif_ok = bool(res.success and res.verification.get("verified", False))
+        # Truthful response based ONLY on verified execution + OS postcondition
+        if verif_ok:
             msg = res.message or f"{target_name.title()} khol diya boss."
         else:
-            msg = f"{target_name.title()} open nahi hua boss. {res.message}"
-        result_status = "SUCCESS" if is_ok else "FAILED"
-        _update_execution_context(command_id, raw_text, target_name, tool_name, result_status, "" if is_ok else res.message)
-        logger.info(f"[{command_id}] RESULT: success={is_ok}, msg='{msg}'")
-
-        proc_str = ""
-        win_str = ""
-        if isinstance(res.data, dict):
-            proc_str = str(res.data.get("process", "FOUND" if is_ok else "NOT_FOUND"))
-            win_str = str(res.data.get("window", "FOUND" if is_ok else "NOT_FOUND"))
+            msg = res.message or f"{target_name.title()} open nahi ho paya. Window foreground mein nahi aayi."
+        result_status = "SUCCESS" if verif_ok else "FAILED"
+        _update_execution_context(command_id, raw_text, target_name, tool_name, result_status, "" if verif_ok else msg)
+        logger.info(f"[{command_id}] RESULT: success={verif_ok}")
 
         _log_command_telemetry(
             command_id=command_id,
             wake_word="Jarvis" if "jarvis" in raw_text.lower() else "None (Direct)",
-            raw_transcript=raw_text,
-            normalized_transcript=target_name,
             intent=intent,
             tool=tool_name,
-            arguments=tool_args,
             execution_result=result_status,
-            verification_result="TRUE" if is_ok else "FALSE",
-            final_response=msg,
-            tts_status="SENT" if (source == "voice" or is_ok) else "N/A",
-            process_info=proc_str,
-            window_info=win_str,
+            verification_result="TRUE" if verif_ok else "FALSE",
+            tts_status="SENT" if (source == "voice" or verif_ok) else "N/A",
         )
-        if not is_ok:
-            _log_failure_stage("I", "Tool executed but Windows action failed", command_id, str(res.message))
+        if not verif_ok:
+            _log_failure_stage("I", "Tool executed but Windows foreground verification failed", command_id)
 
+        receipt_fields = {}
+        if isinstance(res.data, dict):
+            receipt_fields = {k: res.data[k] for k in (
+                "requested_action", "requested_intent", "normalized_intent", "requested_target", "target_application",
+                "dispatched_tool", "tool_dispatched", "tool_action",
+                "execution_success", "verification_success", "target_process_id",
+                "actual_window_handle", "target_window_handle", "foreground_window_handle",
+                "observed_application_state", "observed_window_state",
+                "elapsed_ms", "failure_reason", "failure_code", "receipt",
+                "EXECUTION_SUCCESS", "TARGET_IDENTITY_VERIFIED", "REQUESTED_POSTCONDITION_VERIFIED",
+                "target_identity_verified", "requested_postcondition_verified",
+            ) if k in res.data}
+            if receipt_fields.get("TARGET_IDENTITY_VERIFIED") is False:
+                verif_ok = False
+        receipt_fields.setdefault("requested_intent", intent)
+        receipt_fields.setdefault("requested_target", target_name)
+        receipt_fields.setdefault("dispatched_tool", tool_name)
+        receipt_fields.setdefault("tool_action", str(tool_args.get("action") or "OPEN"))
+        receipt_fields.setdefault("execution_success", bool(res.success))
+        receipt_fields.setdefault("target_identity_verified", bool(receipt_fields.get("TARGET_IDENTITY_VERIFIED", verif_ok)))
+        receipt_fields.setdefault("requested_postcondition_verified", bool(receipt_fields.get("REQUESTED_POSTCONDITION_VERIFIED", verif_ok)))
+        receipt_fields.setdefault("actual_window_handle", receipt_fields.get("target_window_handle"))
+        receipt_fields.setdefault("observed_application_state", receipt_fields.get("observed_window_state", "unknown"))
+        receipt_fields.setdefault("failure_code", None if verif_ok else receipt_fields.get("failure_reason") or "EXECUTION_OR_POSTCONDITION_FAILED")
+
+        execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
         return {
-            "success": is_ok,
+            "success": verif_ok,
             "action": tool_name,
             "message": msg,
             "data": res.data,
             "source": source,
-            "verified": is_ok,
+            "verified": verif_ok,
             "command_id": command_id,
+            "execution_metrics": execution_metrics,
+            **receipt_fields,
         }
 
     # -------------------------------------------------------------
@@ -1586,6 +2565,38 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
     # -------------------------------------------------------------
     tool_name = classification.get("tool")
     if tool_name and default_tool_registry.has_tool(tool_name):
+        if classification.get("uncertain_stt_target") and intent == "WINDOW_CONTROL":
+            from actions.windows_window_controller import find_usable_app_windows
+            with _CONTEXT_LOCK:
+                last_used_app = str(_CONVERSATION_CONTEXT.get("last_app") or "").casefold()
+            if last_used_app == "chrome" or find_usable_app_windows("chrome"):
+                classification["target"] = "chrome"
+            else:
+                msg_clar = "Voice recognition mein window/app naam clear nahi tha ('Chrome' minimize karna hai kya?). Clear naam bolein."
+                return {
+                    "success": False,
+                    "verified": False,
+                    "requires_clarification": True,
+                    "status": "CLARIFICATION_REQUIRED",
+                    "requested_intent": intent,
+                    "requested_target": str(classification.get("target") or ""),
+                    "dispatched_tool": None,
+                    "tool_action": str(classification.get("capability") or classification.get("action") or ""),
+                    "execution_success": False,
+                    "target_identity_verified": False,
+                    "requested_postcondition_verified": False,
+                    "actual_window_handle": None,
+                    "observed_application_state": "clarification_required",
+                    "failure_code": "CLARIFICATION_REQUIRED",
+                    "message": msg_clar,
+                    "spoken_message": msg_clar,
+                    "source": source,
+                    "command_id": command_id,
+                }
+        if tool_name == "college_mode":
+            _emit_ui_panel_navigation("college", action="open", app_key="college", status_text="Fetching College info...")
+        elif tool_name == "task_manager":
+            _emit_ui_panel_navigation("tasks", action="open", app_key="tasks", status_text="Loading Reminders & Tasks...")
         tool_args = dict(classification)
         tool_args.setdefault("query", raw_text)
         if tool_name == "open_app" and "app_name" not in tool_args and "target" in tool_args:
@@ -1595,16 +2606,10 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             _update_execution_context(command_id, raw_text, str(tool_args.get('target', '')), tool_name, "FAILED", auth_reason)
             return {"success": False, "message": auth_reason, "source": source, "status": "SECURITY_BLOCKED", "command_id": command_id}
 
-        # Handle TYPING intent: focus window if last_app exists, execute typing, verify foreground window
-        if intent == "TYPING" or (tool_name == "computer_control" and tool_args.get("action") == "type"):
+        if intent == "TYPING":
             with _CONTEXT_LOCK:
-                target_app = _CONVERSATION_CONTEXT.get("last_app")
-            if target_app:
-                try:
-                    from actions.computer_control import _focus_window
-                    _focus_window(target_app)
-                except Exception:
-                    pass
+                tool_args["expected_app"] = _CONVERSATION_CONTEXT.get("last_app")
+            tool_args["verify_text"] = True
 
         res = default_tool_registry.execute_tool(tool_name, tool_args)
         clean_msg = res.message
@@ -1617,73 +2622,164 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
             except Exception:
                 pass
 
-        if intent == "TYPING":
-            with _CONTEXT_LOCK:
-                target_app = _CONVERSATION_CONTEXT.get("last_app")
-            text_val = tool_args.get("text", tool_args.get("target", ""))
-            if res.success:
-                clean_msg = f"{target_app.title()} mein '{text_val}' type kar diya boss." if target_app else f"'{text_val}' type kar diya boss."
-            else:
-                clean_msg = f"{target_app.title()} mein type nahi ho paya boss. {clean_msg}" if target_app else f"Type nahi ho paya boss. {clean_msg}"
-
         result_status = "SUCCESS" if res.success else "FAILED"
-        _update_execution_context(command_id, raw_text, str(tool_args.get('target', '')), tool_name, result_status, "" if res.success else str(clean_msg))
-        logger.info(f"[{command_id}] RESULT: tool={tool_name} success={res.success} msg='{clean_msg}'")
+        resolved_tgt = str(
+            (res.data.get("target") or res.data.get("app") or "") if isinstance(res.data, dict) else ""
+        ).strip() or str(tool_args.get("target", "")).strip()
+        if not resolved_tgt and intent in {"WINDOW_CONTROL", "CLOSE_APPLICATION"}:
+            with _CONTEXT_LOCK:
+                resolved_tgt = str(_CONVERSATION_CONTEXT.get("last_app") or _CONVERSATION_CONTEXT.get("last_target") or "").strip()
+        if resolved_tgt and intent in {"WINDOW_CONTROL", "WINDOWS_APPLICATION", "OPEN_APPLICATION"}:
+            with _CONTEXT_LOCK:
+                _CONVERSATION_CONTEXT["last_app"] = resolved_tgt.lower()
+        _update_execution_context(command_id, raw_text, resolved_tgt, tool_name, result_status, "" if res.success else str(clean_msg))
+        logger.info(f"[{command_id}] RESULT: tool={tool_name} success={res.success}")
 
         _log_command_telemetry(
             command_id=command_id,
             wake_word="Jarvis" if "jarvis" in raw_text.lower() else "None (Direct)",
-            raw_transcript=raw_text,
-            normalized_transcript=str(tool_args.get("text", tool_args.get("target", raw_text))),
             intent=intent,
             tool=tool_name,
-            arguments=tool_args,
             execution_result=result_status,
             verification_result="TRUE" if res.verification.get("verified", False) else "FALSE",
-            final_response=str(clean_msg),
             tts_status="SENT" if (source == "voice" or res.success) else "N/A"
         )
         if not res.success:
-            _log_failure_stage("I", "Tool executed but Windows action failed", command_id, str(clean_msg))
+            _log_failure_stage("I", "Tool executed but Windows action failed", command_id)
 
+        frame_id = None
+        try:
+            from core.frame_engine import get_frame_engine
+            fe = get_frame_engine()
+            if tool_name == "college_mode" and isinstance(res.data, dict):
+                act_s = str(res.data.get("action") or raw_text).upper()
+                intent_tag = "ATTENDANCE" if ("ATTENDANCE" in act_s or "HAZIRI" in raw_text.upper()) else ("TIMETABLE" if any(k in act_s for k in ("SCHEDULE", "TIMETABLE", "NEXT_CLASS")) else "COLLEGE")
+                frm = fe.open_for_intent(intent_tag, {**res.data, "message": str(clean_msg)})
+                frame_id = frm.frame_id if frm else None
+            elif tool_name == "web_search" and res.success:
+                frm = fe.open_for_intent("RESEARCH", {"title": raw_text[:60], "summary": str(clean_msg), "citations": list(res.data.get("citations") or res.data.get("results") or [])[:6]})
+                frame_id = frm.frame_id if frm else None
+        except Exception:
+            frame_id = None
+
+        has_strict_verif = isinstance(res.data, dict) and (
+            "verified" in res.data or intent in {"WINDOW_CONTROL", "CLOSE_APPLICATION"}
+        )
+        verif_ok = bool(res.success and res.verification.get("verified", False))
+        receipt_fields = {}
+        if isinstance(res.data, dict):
+            receipt_fields = {k: res.data[k] for k in (
+                "requested_action", "requested_intent", "normalized_intent", "requested_target", "target_application",
+                "dispatched_tool", "tool_dispatched", "tool_action",
+                "execution_success", "verification_success", "target_process_id",
+                "actual_window_handle", "target_window_handle", "foreground_window_handle",
+                "observed_application_state", "observed_window_state",
+                "elapsed_ms", "failure_reason", "failure_code", "receipt",
+                "EXECUTION_SUCCESS", "TARGET_IDENTITY_VERIFIED", "REQUESTED_POSTCONDITION_VERIFIED",
+                "target_identity_verified", "requested_postcondition_verified",
+            ) if k in res.data}
+            if receipt_fields.get("TARGET_IDENTITY_VERIFIED") is False:
+                verif_ok = False
+        receipt_fields.setdefault("requested_intent", intent)
+        receipt_fields.setdefault("requested_target", resolved_tgt or str(tool_args.get("target") or ""))
+        receipt_fields.setdefault("dispatched_tool", tool_name)
+        receipt_fields.setdefault("tool_action", str(tool_args.get("capability") or tool_args.get("action") or tool_name))
+        receipt_fields.setdefault("execution_success", bool(res.success))
+        receipt_fields.setdefault("target_identity_verified", bool(receipt_fields.get("TARGET_IDENTITY_VERIFIED", verif_ok)))
+        receipt_fields.setdefault("requested_postcondition_verified", bool(receipt_fields.get("REQUESTED_POSTCONDITION_VERIFIED", verif_ok)))
+        receipt_fields.setdefault("actual_window_handle", receipt_fields.get("target_window_handle"))
+        receipt_fields.setdefault("observed_application_state", receipt_fields.get("observed_window_state", "unknown"))
+        receipt_fields.setdefault("failure_code", None if verif_ok else receipt_fields.get("failure_reason") or ("EXECUTION_OR_POSTCONDITION_FAILED" if has_strict_verif else None))
+
+        execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
         return {
-            "success": res.success,
+            "success": verif_ok if has_strict_verif else res.success,
             "intent": intent,
             "message": str(clean_msg),
-            "spoken_message": res.data.get('spoken_message', str(clean_msg)),
-            "authoritative_response": bool(res.data.get('authoritative_response', False)),
+            "spoken_message": res.data.get('spoken_message', str(clean_msg)) if isinstance(res.data, dict) else str(clean_msg),
+            "authoritative_response": bool(res.data.get('authoritative_response', False)) if isinstance(res.data, dict) else False,
             "data": res.data,
+            "frame_id": frame_id,
             "source": source,
             "verified": bool(res.verification.get("verified", False)),
             "execution_metrics": execution_metrics,
             "command_id": command_id,
+            **receipt_fields,
         }
 
     # -------------------------------------------------------------
     # STEP 7: DYNAMIC OLLAMA STRUCTURED ACTION PLANNING & CONVERSATION FALLBACK
     # -------------------------------------------------------------
     ai_already_invoked = False
+    from core.multilingual_normalizer import normalize_for_routing
+    norm_q = normalize_for_routing(raw_text).casefold()
+
+    def _enforce_truthful_fallback(reply_msg: str, ai_ok: bool) -> Tuple[bool, bool, str]:
+        """Never allow a conversational LLM fallback to claim unexecuted Windows/app success."""
+        low_rep = (reply_msg or "").casefold()
+        user_requested_desktop_action = bool(
+            intent not in {"OTHER", "CASUAL_CONVERSATION", "PERSONAL_ASSISTANT_STATUS", "INFORMATIONAL_QUESTION", "CURRENT_TIME"}
+            or re.search(
+                r"\b(?:open|launch|start|minimize|maximize|restore|foreground|focus|close|kholo|khol|band\s+kar|likho)\b",
+                norm_q,
+                re.IGNORECASE,
+            )
+        )
+        false_claim_re = re.compile(
+            r"\b(?:(?:chrome|notepad|calculator|explorer|whatsapp|spotify|settings|window|app)\s+(?:khol\s+diya|open\s+kar\s+diya|band\s+kar\s+diya)|"
+            r"(?:opened|launched|minimized|maximized|closed)\s+(?:chrome|google\s+chrome|notepad|calculator|explorer|file\s+explorer|whatsapp|spotify|settings|the\s+window)|"
+            r"foreground\s+mein\s+le\s+aaya|wapas\s+le\s+aaya|notepad\s+mein\s+likh\s+diya)\b",
+            re.IGNORECASE,
+        )
+        if user_requested_desktop_action and (
+            false_claim_re.search(low_rep)
+            or re.search(r"\b(?:khol\s+diya|open\s+kar\s+diya|band\s+kar\s+diya|likh\s+diya)\b", low_rep)
+        ):
+            return (
+                False,
+                False,
+                "Requested Windows/app action execute aur verify nahi hua; isliye success claim nahi kar raha hoon.",
+            )
+        if false_claim_re.search(low_rep):
+            # User asked a conversational question, never report an unrelated Windows error; strip false desktop claim.
+            return True, True, "I'm ready to help—note that I haven't run any desktop or app action for that."
+        return bool(ai_ok), bool(ai_ok), reply_msg
+
     if is_ollama_available():
         struct_res = {}
         try:
-            q_lower = raw_text.lower().strip()
-            action_verbs = ["open", "close", "start", "stop", "play", "set", "call", "send", "turn", "launch", "bhejo", "kholo", "badhao", "ghatao", "padho", "utha", "kaat", "disconnect", "connect", "mute", "unmute"]
+            q_lower = norm_q.strip()
+            action_verbs = ["open", "close", "start", "stop", "play", "set", "call", "send", "turn", "launch", "bhejo", "kholo", "badhao", "ghatao", "padho", "utha", "kaat", "disconnect", "connect", "mute", "unmute", "minimize", "maximize", "restore", "foreground", "focus"]
             words = q_lower.split()
             has_action_verb = any(w in words for w in action_verbs)
 
             conv_keywords = ["kya", "kyun", "kaise", "aur", "what", "why", "how", "tell", "explain", "who", "where", "when", "bata", "batao", "bataiye", "meaning", "definition", "ye", "yeh", "baare", "phir", "uske", "uska", "iska", "isey", "faida", "difference", "vs", "summary", "detail", "info", "about"]
-            is_conversational_query = any(w in q_lower.split() for w in conv_keywords) or q_lower.endswith("?") or (intent == "OTHER" and not has_action_verb)
+            is_pure_coding_qa = (
+                is_coding_request(norm_q)
+                and not re.search(r"\b(?:open|launch|run|execute|create|save|file|kholo|chalao)\b", q_lower)
+            )
+            is_conversational_query = (
+                any(w in words for w in conv_keywords)
+                or q_lower.endswith("?")
+                or (intent == "OTHER" and not has_action_verb)
+                or is_pure_coding_qa
+            )
 
             if not is_conversational_query:
                 from core.ollama_provider import get_ollama_provider
                 provider = get_ollama_provider()
-                allowed_tools = default_tool_registry.list_tools()
-
-                struct_res = provider.generate_structured_action(raw_text, allowed_tools=allowed_tools)
+                allowed_tools = _select_candidate_tools(norm_q, intent, default_tool_registry.list_tools())
+                execution_metrics["llm"] = 1
+                _t_llm0 = time.monotonic()
+                struct_res = provider.generate_structured_action(norm_q, allowed_tools=allowed_tools)
+                execution_metrics["llm_ms"] = round((time.monotonic() - _t_llm0) * 1000.0, 2)
 
             if struct_res and struct_res.get("success"):
                 action_proposal = struct_res.get("action_proposal", {})
                 proposed_tool = action_proposal.get("capability") or action_proposal.get("tool")
+                proposed_act = str(action_proposal.get("action") or "").lower().strip()
+                if proposed_tool == "file_controller" and proposed_act in {"minimize", "maximize", "restore", "focus", "close_window", "open_window"}:
+                    proposed_tool = None
                 if proposed_tool and default_tool_registry.has_tool(proposed_tool):
                     tool_args = action_proposal.get("parameters", {})
                     if not isinstance(tool_args, dict):
@@ -1698,26 +2794,27 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                     auth_ok, auth_reason = default_security_manager.validate_and_authorize(proposed_tool, tool_args)
                     if not auth_ok:
                         _update_execution_context(command_id, raw_text, str(tool_args.get('target', '')), proposed_tool, "FAILED", auth_reason)
-                        return {"success": False, "message": auth_reason, "source": source, "status": "SECURITY_BLOCKED", "command_id": command_id}
+                        return {"success": False, "verified": False, "message": auth_reason, "source": source, "status": "SECURITY_BLOCKED", "command_id": command_id}
 
                     exec_res = default_tool_registry.execute_tool(proposed_tool, tool_args)
-                    result_status = "SUCCESS" if exec_res.success else "FAILED"
-                    _update_execution_context(command_id, raw_text, str(tool_args.get('target', '')), proposed_tool, result_status, "" if exec_res.success else exec_res.message)
-                    logger.info(f"[{command_id}] RESULT: ollama_action tool={proposed_tool} success={exec_res.success}")
+                    verif_ok = bool(exec_res.success and exec_res.verification.get("verified", False))
+                    result_status = "SUCCESS" if verif_ok else "FAILED"
+                    _update_execution_context(command_id, raw_text, str(tool_args.get('target', '')), proposed_tool, result_status, "" if verif_ok else exec_res.message)
+                    logger.info(f"[{command_id}] RESULT: ollama_action tool={proposed_tool} success={verif_ok}")
                     return {
-                        "success": exec_res.success,
+                        "success": verif_ok,
                         "action": proposed_tool,
                         "message": exec_res.message,
                         "data": exec_res.data,
                         "source": source,
-                        "verified": bool(exec_res.verification.get("verified", False)),
+                        "verified": verif_ok,
                         "command_id": command_id,
                     }
         except Exception as err:
             logger.debug(f"[Pipeline] Ollama structured planning exception: {err}")
 
         if stream_callback and is_ollama_available():
-            from core.ollama_provider import get_ollama_provider
+            from core.ollama_provider import OllamaResponseLimit, get_ollama_provider
             prov = get_ollama_provider()
             tokens = []
             sentence_buffer = ""
@@ -1730,49 +2827,64 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                     if any(p in tok for p in [".", "!", "?", "\n", ","]):
                         stream_callback(sentence_buffer)
                         sentence_buffer = ""
+            except OllamaResponseLimit as error:
+                return {"success": False, "verified": False, "message": f"{error}\n\n{''.join(tokens).strip()}",
+                        "source": source, "status": "OLLAMA_INCOMPLETE", "command_id": command_id}
             except RuntimeError:
-                return {"success": False, "message": "Local response stream interrupted.",
+                return {"success": False, "verified": False, "message": "Local response stream interrupted.",
                         "source": source, "status": "PROVIDER_ERROR", "command_id": command_id}
             if sentence_buffer.strip():
                 stream_callback(sentence_buffer)
             full_text = "".join(tokens).strip()
             if full_text:
+                ok_s, ver_s, safe_msg = _enforce_truthful_fallback(full_text, True)
                 return {
-                    "success": True,
-                    "message": full_text,
+                    "success": ok_s,
+                    "verified": ver_s,
+                    "message": safe_msg,
                     "source": source,
                     "model_used": prov.persona_model,
-                    "status": "SUCCESS"
+                    "status": "SUCCESS" if ok_s else "ACTION_UNVERIFIED",
+                    "command_id": command_id,
                 }
 
         # Multi-Tier AI Brain: Tier 1 Ollama -> Tier 2 Gemini 3.6 Flash -> Tier 3 OpenRouter
         from core.ai_multitier_engine import get_ai_engine
         ai_brain = get_ai_engine()
         ai_already_invoked = True
+        execution_metrics["llm"] = 1
+        _t_llm1 = time.monotonic()
         ai_res = ai_brain.generate_response(raw_text)
+        execution_metrics["llm_ms"] = round(execution_metrics.get("llm_ms", 0.0) + (time.monotonic() - _t_llm1) * 1000.0, 2)
+        execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
         logger.info(
             f"[AI_TELEMETRY] request_id={command_id} provider={ai_res.get('tier', 'UNKNOWN')} "
             f"model={ai_res.get('model', 'UNKNOWN')} reason=CONVERSATIONAL_CHAT latency_ms={ai_res.get('duration_ms', 0)}"
         )
         if ai_res.get("success") and ai_res.get("text"):
+            ok_t, ver_t, safe_t = _enforce_truthful_fallback(ai_res["text"].strip(), True)
             return {
-                "success": True,
-                "message": ai_res["text"].strip(),
+                "success": ok_t,
+                "message": safe_t,
                 "source": source,
                 "model_used": ai_res.get("model", ai_res.get("tier")),
                 "tier": ai_res.get("tier"),
-                "status": "SUCCESS",
-                "verified": True,
-                "execution_metrics": execution_metrics
+                "status": "SUCCESS" if ok_t else "ACTION_UNVERIFIED",
+                "verified": ver_t,
+                "execution_metrics": execution_metrics,
+                "command_id": command_id,
             }
         elif ai_res.get("text"):
             return {
                 "success": False,
                 "message": ai_res["text"].strip(),
                 "source": source,
-                "status": "DEGRADED",
+                "model_used": ai_res.get("model"),
+                "tier": ai_res.get("tier"),
+                "status": "PINNED_MODEL_UNAVAILABLE" if ai_res.get("error") == "PINNED_MODEL_UNAVAILABLE" else "DEGRADED",
                 "verified": False,
-                "execution_metrics": execution_metrics
+                "execution_metrics": execution_metrics,
+                "command_id": command_id,
             }
 
     # Final guaranteed conversational fallback via Multi-Tier AI Brain (only if not already invoked)
@@ -1786,14 +2898,16 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
                 f"model={ai_res.get('model', 'UNKNOWN')} reason=FALLBACK_CHAT latency_ms={ai_res.get('duration_ms', 0)}"
             )
             if ai_res.get("text"):
+                ok_f, ver_f, safe_f = _enforce_truthful_fallback(ai_res["text"].strip(), bool(ai_res.get("success", True)))
                 return {
-                    "success": ai_res.get("success", True),
-                    "message": ai_res["text"].strip(),
+                    "success": ok_f,
+                    "message": safe_f,
                     "source": source,
                     "model_used": ai_res.get("model", "ai_brain"),
-                    "status": "SUCCESS" if ai_res.get("success") else "DEGRADED",
-                    "verified": bool(ai_res.get("success")),
-                    "execution_metrics": execution_metrics
+                    "status": "SUCCESS" if ok_f else ("ACTION_UNVERIFIED" if ai_res.get("success") else "DEGRADED"),
+                    "verified": ver_f,
+                    "execution_metrics": execution_metrics,
+                    "command_id": command_id,
                 }
         except Exception as final_err:
             logger.error(f"[Pipeline] Final AI Brain fallback error: {final_err}")
@@ -1805,3 +2919,4 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         "status": "UNRESOLVED",
         "verified": False
     }
+

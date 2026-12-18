@@ -51,26 +51,29 @@ class ApplicationDescriptor:
 
 def normalize_app_name(input_name: str) -> str:
     """
-    Generic application name normalization:
-    - Lowercase
-    - Removes punctuation & speech noise words ('open', 'launch', 'start', 'run', 'app', 'application')
-    - Compacts whitespace
+    Normalize requested application names while preserving genuine app tokens
+    such as 'run' in 'Open Run' or 'Open Windows Run'.
     """
     if not input_name:
         return ""
     text = input_name.lower().strip()
     text = re.sub(r"[^\w\s]", " ", text)
     words = text.split()
-    
-    fillers = {
-        "open", "launch", "start", "run", "take", "me", "to", "go", "check", "show",
-        "my", "the", "a", "an", "app", "application", "please", "kholo", "khol", "karo"
-    }
-    
-    filtered = [w for w in words if w not in fillers]
-    if filtered:
-        return " ".join(filtered)
-    return text.strip()
+    if not words:
+        return ""
+
+    leading_verbs = {"open", "launch", "start", "take", "me", "to", "go", "check", "show", "please", "my", "the", "a", "an"}
+    trailing_fillers = {"app", "application", "please", "kholo", "khol", "karo", "kar", "do", "de"}
+
+    # Strip leading command verbs only while multiple tokens remain; only strip leading 'run' if not 'windows run'
+    while len(words) > 1 and (
+        words[0] in leading_verbs or (words[0] == "run" and words[1] != "dialog")
+    ):
+        words.pop(0)
+    while len(words) > 1 and words[-1] in trailing_fillers:
+        words.pop()
+    # Keep standalone filler fallback clean if input was 'run' or similar
+    return " ".join(words).strip() or text.strip()
 
 
 # Seed map for canonical alias mapping (hints for common aliases -> display names)
@@ -85,6 +88,7 @@ COMMON_ALIASES_MAP: Dict[str, List[str]] = {
     "notepad": ["notepad", "text editor"],
     "explorer": ["file explorer", "explorer", "my computer", "this pc", "windows explorer", "folders"],
     "settings": ["windows settings", "system settings", "settings"],
+    "run": ["run", "windows run", "run dialog"],
     "antigravity": ["antigravity", "anti gravity", "antigravity app"],
     "cmd": ["command prompt", "cmd", "terminal"],
     "powershell": ["powershell", "windows powershell"],
@@ -203,7 +207,7 @@ class InstalledAppCatalog:
         if platform.system() != "Windows":
             return
         try:
-            ps_cmd = 'Get-StartApps | Select-Name, AppID | ConvertTo-Json'
+            ps_cmd = 'Get-StartApps | Select Name, AppID | ConvertTo-Json'
             res = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd], capture_output=True, text=True, timeout=5)
             if res.returncode == 0 and res.stdout.strip():
                 import json
@@ -532,12 +536,14 @@ class UniversalApplicationResolver:
                         self._resolution_cache[norm_name] = desc
                         return self._enrich_descriptor(desc, raw_input)
 
-        # STEP 4: Running Application Process / Window Title Match
+        # STEP 4: Running Application Process / Window Title Match (whole-token only; no mid-word hijacks)
+        q_words = [t for t in re.split(r"[\W_]+", norm_name) if t]
         if _HAS_PSUTIL:
             try:
                 for proc in psutil.process_iter(["name", "pid"]):
                     pname = (proc.info.get("name") or "").lower().replace(".exe", "")
-                    if pname and (pname == norm_name or norm_name in pname or pname in norm_name):
+                    p_words = [t for t in re.split(r"[\W_]+", pname) if t]
+                    if pname and (pname == norm_name or (len(norm_name) >= 3 and norm_name in p_words)):
                         for desc in catalog.values():
                             if any(pname in p.lower() for p in desc.process_names):
                                 logger.info(f"[UniversalAppResolver] STEP 4: Running process match found -> {desc.display_name}")
@@ -546,13 +552,36 @@ class UniversalApplicationResolver:
             except Exception:
                 pass
 
-        # STEP 5: Token Overlap & Substring Match
+        # STEP 5: Whole-Token & Boundary Overlap Match (never raw mid-word substring like 'run' in 'QuasarUnknownApp404')
+        step5_candidates: List[Tuple[float, ApplicationDescriptor]] = []
+        q_token_set = set(q_words)
         for desc_key, desc in catalog.items():
-            if norm_name in desc_key or desc_key in norm_name:
-                if len(norm_name) >= 3 and len(desc_key) >= 3:
-                    logger.info(f"[UniversalAppResolver] STEP 5: Substring match '{norm_name}' with catalog '{desc_key}' -> {desc.display_name}")
-                    self._resolution_cache[norm_name] = desc
-                    return self._enrich_descriptor(desc, raw_input)
+            k_words = [t for t in re.split(r"[\W_]+", desc_key) if t]
+            k_token_set = set(k_words)
+            if not q_token_set or not k_token_set:
+                continue
+            if q_token_set == k_token_set:
+                step5_candidates.append((0.92, desc))
+            elif len(norm_name) >= 3 and q_token_set.issubset(k_token_set):
+                coverage = len(q_token_set) / max(1, len(k_token_set))
+                if coverage >= 0.45:
+                    step5_candidates.append((round(0.68 + 0.20 * coverage, 3), desc))
+            elif len(desc_key) >= 3 and k_token_set.issubset(q_token_set):
+                coverage = len(k_token_set) / max(1, len(q_token_set))
+                if coverage >= 0.45:
+                    step5_candidates.append((round(0.66 + 0.20 * coverage, 3), desc))
+
+        if step5_candidates:
+            step5_candidates.sort(key=lambda item: item[0], reverse=True)
+            best_s, best_d = step5_candidates[0]
+            second_s, second_d = step5_candidates[1] if len(step5_candidates) > 1 else (0.0, None)
+            if second_d is not None and (best_s - second_s) < 0.05 and best_d.display_name != second_d.display_name and best_s < 0.85:
+                logger.warning(f"[UniversalAppResolver] STEP 5: Ambiguous token overlap for '{norm_name}' ({best_d.display_name} vs {second_d.display_name}); skipping.")
+            elif best_s >= 0.72:
+                best_d.confidence = best_s
+                logger.info(f"[UniversalAppResolver] STEP 5: Token overlap match '{norm_name}' -> {best_d.display_name} ({best_s:.2f})")
+                self._resolution_cache[norm_name] = best_d
+                return self._enrich_descriptor(best_d, raw_input)
 
         # STEP 6: System PATH Binary Lookup (shutil.which)
         import shutil
@@ -575,16 +604,23 @@ class UniversalApplicationResolver:
             self._resolution_cache[norm_name] = path_desc
             return path_desc
 
-        # STEP 7: Safe Fuzzy Matching with Confidence Threshold Guardrails
+        # STEP 7: Safe Fuzzy Matching with Confidence & Numeric-Identifier Guardrails
+        input_digits = re.findall(r"\d+", norm_name)
         candidates: List[Tuple[float, ApplicationDescriptor]] = []
         for desc_key, desc in catalog.items():
+            # If user supplied explicit version/error numbers (e.g. App404, Browser999), candidate must contain them
+            if input_digits and not all(d in desc_key for d in input_digits):
+                continue
             ratio = SequenceMatcher(None, norm_name, desc_key).ratio()
-            if ratio >= 0.75:
+            if ratio >= 0.80:
                 candidates.append((ratio, desc))
             else:
                 for alias in desc.aliases:
-                    alias_ratio = SequenceMatcher(None, norm_name, normalize_app_name(alias)).ratio()
-                    if alias_ratio >= 0.75:
+                    al_norm = normalize_app_name(alias)
+                    if input_digits and not all(d in al_norm for d in input_digits):
+                        continue
+                    alias_ratio = SequenceMatcher(None, norm_name, al_norm).ratio()
+                    if alias_ratio >= 0.80:
                         candidates.append((alias_ratio, desc))
                         break
 
@@ -592,14 +628,13 @@ class UniversalApplicationResolver:
             candidates.sort(key=lambda x: x[0], reverse=True)
             top_score, top_desc = candidates[0]
 
-            # STEP 8: Ambiguity Protection Check
+            # STEP 8: Ambiguity Protection Check — refuse speculative ambiguous guesses
             if len(candidates) > 1:
                 second_score, second_desc = candidates[1]
-                if (top_score - second_score < 0.05) and (top_desc.display_name != second_desc.display_name):
-                    logger.warning(f"[UniversalAppResolver] STEP 8: Ambiguous match between '{top_desc.display_name}' ({top_score:.2f}) and '{second_desc.display_name}' ({second_score:.2f})")
-                    top_desc.confidence = top_score
-                    self._resolution_cache[norm_name] = top_desc
-                    return self._enrich_descriptor(top_desc, raw_input)
+                if (top_score - second_score < 0.05) and (top_desc.display_name != second_desc.display_name) and top_score < 0.98:
+                    logger.warning(f"[UniversalAppResolver] STEP 8: Ambiguous match between '{top_desc.display_name}' ({top_score:.2f}) and '{second_desc.display_name}' ({second_score:.2f}); rejecting guess.")
+                    self._resolution_cache[norm_name] = None
+                    return None
 
             logger.info(f"[UniversalAppResolver] STEP 7: Fuzzy match '{norm_name}' -> {top_desc.display_name} (score: {top_score:.2f})")
             top_desc.confidence = top_score

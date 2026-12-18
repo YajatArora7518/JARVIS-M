@@ -18,18 +18,18 @@ def test_whatsapp_message_preserves_exact_payload(query, contact, message):
     from core.command_pipeline import process_user_command
     from core.tool_registry import ToolResult
     assert parse_whatsapp_command(query) == {"contact": contact, "message": message}
-    result = ToolResult(tool="whatsapp_send_message", success=True, message="fixture", verification={"verified": True})
+    result = ToolResult(tool="whatsapp", success=True, message="fixture", verification={"verified": True})
     with patch("core.command_pipeline.default_tool_registry.execute_tool", return_value=result) as execute:
         process_user_command(query, source="voice")
-    execute.assert_called_once_with("whatsapp_send_message", {"contact": contact, "message": message, "force_send": True})
+    execute.assert_called_once_with("whatsapp", {"action": "send_message", "contact": contact, "message": message, "force_send": True})
 
 
 def test_named_whatsapp_read_does_not_read_wrong_chat():
     from core.command_pipeline import process_user_command
     from core.tool_registry import ToolResult
-    with patch("core.command_pipeline.default_tool_registry.execute_tool", return_value=ToolResult(tool="whatsapp_read_messages", success=False, message="not found", verification={"verified": False})) as execute:
+    with patch("core.command_pipeline.default_tool_registry.execute_tool", return_value=ToolResult(tool="whatsapp", success=False, message="not found", verification={"verified": False})) as execute:
         result = process_user_command("Divyansh ka WhatsApp message batao")
-    execute.assert_called_once_with("whatsapp_read_messages", {"contact": "Divyansh"})
+    execute.assert_called_once_with("whatsapp", {"action": "read", "contact": "Divyansh"})
     assert not result["success"]
 
 
@@ -180,29 +180,10 @@ def test_live_empty_tool_completion_keeps_execution_ledger():
 def test_pipeline_does_not_promote_an_unverified_call_to_verified():
     from core.command_pipeline import process_user_command
     from core.tool_registry import ToolResult
-    attempted = ToolResult(tool="discord_disconnect_voice", success=True, message="attempted", verification={"verified": False})
+    attempted = ToolResult(tool="discord", success=True, message="attempted", verification={"verified": False})
     with patch("core.command_pipeline.classify_intent", return_value={"intent": "DISCORD_DISCONNECT"}), patch("core.command_pipeline.default_tool_registry.execute_tool", return_value=attempted):
         result = process_user_command("disconnect discord")
     assert result["success"] and not result["verified"]
-
-
-@pytest.mark.parametrize("target", ["Divyansh", "123 & echo fixture", "123;whoami"])
-def test_phone_call_requires_resolved_number_before_dispatch(target):
-    from actions.universal_calls_sms import make_call
-    with patch("actions.universal_calls_sms.subprocess.run") as dispatch, patch("actions.universal_calls_sms.os.startfile") as launch:
-        result = make_call(target, confirm_call=True)
-    assert not result["success"] and not result["verified"]
-    dispatch.assert_not_called()
-    launch.assert_not_called()
-
-
-def test_phone_intent_is_not_claimed_as_a_connected_call():
-    from actions.universal_calls_sms import make_call
-    with patch("actions.universal_calls_sms.shutil.which", return_value="adb.exe"), patch("actions.universal_calls_sms.subprocess.run", return_value=SimpleNamespace(returncode=0)) as dispatch:
-        result = make_call("+1 202 555 0123", confirm_call=True)
-    assert result["success"] and not result["verified"]
-    assert dispatch.call_args.kwargs["shell"] is False
-    assert dispatch.call_args.args[0][-1] == "tel:+12025550123"
 
 
 def test_instagram_login_query_on_signed_in_inbox_is_not_a_login_page():

@@ -3,6 +3,10 @@ import logging
 from urllib.parse import quote_plus, urljoin, urlsplit
 
 
+class GoogleVerificationRequired(RuntimeError):
+    """Google is waiting for its own browser verification or consent."""
+
+
 async def _search(query, limit, browser="chrome", engine=None):
     from actions.browser_automation import browser_automation_engine as automation
     from actions.web_search import _source_url
@@ -69,6 +73,48 @@ async def _search(query, limit, browser="chrome", engine=None):
     return _relevant_results(query, found)[:limit]
 
 
+def _follow_google_result(cdp_url, link, deadline):
+    """Follow a visible Google result in a temporary tab using Chrome's navigation."""
+    import json
+    import time
+    import urllib.request
+    from urllib.parse import quote
+    from actions.web_search import _source_url
+
+    remaining = min(4.0, deadline - time.monotonic())
+    if remaining <= 0:
+        return ''
+    deadline = time.monotonic() + remaining
+    tab_id = None
+    try:
+        request = urllib.request.Request(cdp_url + '/json/new?' + quote(link, safe=''), method='PUT')
+        with urllib.request.urlopen(request, timeout=min(remaining, 2.0)) as reply:
+            tab_id = json.load(reply)['id']
+        while (remaining := deadline - time.monotonic()) > 0:
+            with urllib.request.urlopen(cdp_url + '/json/list', timeout=min(remaining, 1.0)) as reply:
+                tabs = json.load(reply)
+            tab = next((row for row in tabs if row.get('id') == tab_id), None)
+            if tab is None:
+                return ''
+            url = _source_url(tab.get('url', ''))
+            host = urlsplit(url).hostname or ''
+            if host and host != 'google.com' and not host.endswith('.google.com'):
+                return url
+            if host == 'consent.google.com' or urlsplit(url).path.startswith('/sorry/'):
+                return ''
+            time.sleep(0.15)
+    except (OSError, KeyError, ValueError) as error:
+        logging.getLogger(__name__).debug('Google result navigation failed (%s)', type(error).__name__)
+    finally:
+        if tab_id:
+            try:
+                with urllib.request.urlopen(cdp_url + '/json/close/' + quote(tab_id, safe=''), timeout=1.0):
+                    pass
+            except OSError:
+                pass
+    return ''
+
+
 def _google_chrome_results(query, limit):
     """Open a Google search tab in controlled Chrome and read visible organic links."""
     import json
@@ -87,6 +133,7 @@ def _google_chrome_results(query, limit):
         tab = json.load(response)
     socket = websocket.create_connection(tab["webSocketDebuggerUrl"], timeout=4, suppress_origin=True)
     expression = """(() => {
+        if (location.pathname.startsWith('/sorry/') || location.hostname === 'consent.google.com') return {blocked: true};
         if (location.hostname !== 'www.google.com' || location.pathname !== '/search') return [];
         return Array.from(document.querySelectorAll('a h3')).filter(h => h.getClientRects().length)
             .map(h => [h.innerText, h.closest('a').href]);
@@ -102,28 +149,45 @@ def _google_chrome_results(query, limit):
             if message.get("id") != sequence:
                 continue
             rows = message.get("result", {}).get("result", {}).get("value", [])
+            if isinstance(rows, dict) and rows.get("blocked"):
+                logging.getLogger(__name__).info("Google requires browser verification or consent")
+                raise GoogleVerificationRequired()
+            if not isinstance(rows, list):
+                continue
             results = {}
-            for title, link in rows:
+            for title, link in rows[:10]:
+                if not title.strip():
+                    continue
                 target = _source_url(link)
-                host = urlsplit(target).hostname if target else None
-                if host and host != "google.com" and not host.endswith(".google.com") and title.strip():
+                location = urlsplit(target)
+                if (location.scheme == 'https' and location.netloc in ('google.com', 'www.google.com')
+                        and location.path in ('/goto', '/url') and location.query):
+                    target = _follow_google_result(CDP_URL, target, deadline)
+                host = urlsplit(target).hostname
+                if host and host != "google.com" and not host.endswith(".google.com"):
                     results[target] = {"title":title,"url":target,"source":host,"snippet":"",
                                        "date":None,"search_provider":"Browser Google"}
-            if results:
-                return list(results.values())[:limit]
+                if len(results) >= limit:
+                    break
+            if rows:
+                return list(results.values())
             time.sleep(.3)
         return []
     finally:
         socket.close()
 
 
-def search_in_browser(query, limit=3, browser="chrome", engine=None):
+def search_in_browser(query, limit=3, browser="chrome", engine=None, *, report_verification=False):
     from actions.browser_automation import browser_automation_engine as automation
     try:
         from actions.search_preferences import get_search_preferences
         if browser == "chrome" and engine == "google" and get_search_preferences()["global"].get("chrome_google_only") is True:
             return _google_chrome_results(str(query), max(1, min(10, int(limit))))
         return automation.run(_search(str(query), max(1, min(3, int(limit))), browser, engine), timeout=55)
+    except GoogleVerificationRequired:
+        if report_verification:
+            raise
+        return []
     except Exception as exc:
         logging.getLogger(__name__).warning('Browser search unavailable (%s)', type(exc).__name__)
         return []  # Source-based answering will explicitly report unavailable evidence.

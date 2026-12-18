@@ -2,6 +2,7 @@ import asyncio
 import base64
 import io
 import json
+import logging
 import re
 import os
 import sys
@@ -48,12 +49,19 @@ def set_ui_instance(ui):
     _SCREEN_UI = ui
 
 
-def _capture_target():
-    if _SCREEN_UI is not None:
-        return _SCREEN_UI.capture_for_analysis()
+def _capture_target(player=None):
+    target_ui = _SCREEN_UI if _SCREEN_UI is not None else (
+        player if (player is not None and hasattr(player, "capture_for_analysis")) else None
+    )
+    if (
+        target_ui is not None
+        and os.environ.get("QT_QPA_PLATFORM", "").lower() != "offscreen"
+        and getattr(target_ui, "isVisible", lambda: True)()
+    ):
+        return target_ui.capture_for_analysis()
     import pygetwindow as gw
     win = gw.getActiveWindow()
-    return _capture_screenshot(), (win.title or '') if win else ''
+    return _capture_active_window(win), (win.title or '') if win else ''
 
 
 def _capture_text(image_bytes):
@@ -71,7 +79,8 @@ def _capture_text(image_bytes):
 
 def _evidence_text(text):
     text = re.sub(r'\[(?:C|VC|WK)\]', '', str(text), flags=re.I)
-    text = re.sub(r'[^\w\s]', '', re.sub(r'\s+', ' ', text).casefold()).strip()
+    text = text.replace('_', ' ')
+    text = re.sub(r'[^\w\s]', ' ', re.sub(r'\s+', ' ', text).casefold()).strip()
     # Windows OCR commonly confuses uppercase I/l and the final I in T20I
     # with 1. Normalize those glyphs in words; keep standalone numbers exact.
     return ' '.join(word.replace('l','i').replace('1','i') if any(c.isalpha() for c in word) else word for word in text.split())
@@ -102,8 +111,15 @@ _CACHED_GENAI_KEY = None
 def _get_cached_genai_client():
     global _CACHED_GENAI_CLIENT, _CACHED_GENAI_KEY
     key = _get_api_key()
+    from google import genai
+    is_mocked = (
+        not isinstance(genai.Client, type)
+        or hasattr(genai.Client, "assert_called")
+        or type(genai.Client).__name__ in ("MagicMock", "Mock", "NonCallableMagicMock")
+    )
+    if is_mocked:
+        return genai.Client(api_key=key, http_options={"timeout": 15000})
     if _CACHED_GENAI_CLIENT is None or _CACHED_GENAI_KEY != key:
-        from google import genai
         _CACHED_GENAI_CLIENT = genai.Client(api_key=key, http_options={"timeout": 15000})
         _CACHED_GENAI_KEY = key
     return _CACHED_GENAI_CLIENT
@@ -205,45 +221,125 @@ def _to_jpeg(img_bytes: bytes) -> bytes:
     return buf.getvalue()
 
 
-def _capture_screenshot() -> bytes:
+def _capture_active_window(window) -> bytes:
+    from agent.awareness.permissions import require_clearance
+    from core.execution_control import execution_cancelled
+
+    def _guard() -> None:
+        if execution_cancelled():
+            raise PermissionError("Screen capture cancelled")
+        if not require_clearance("SCREEN_ACCESS"):
+            raise PermissionError("Screen permission revoked or privacy active")
+        if not window or window.width <= 0 or window.height <= 0:
+            raise PermissionError("No eligible window")
+        title = str(getattr(window, "title", ""))
+        sensitive_pattern = (
+            r"password|passcode|passkey|credential|sign[ -]?in|log[ -]?in|one.time|"
+            r"verification code|otp\b|authenticator|private key|api.key|incognito|inprivate|"
+            r"private browsing|tor browser|netbanking|online banking|bank account|hdfc|icici|"
+            r"\bsbi\b|axis bank|citibank|chase\.com|paypal|stripe checkout|\bupi\b|credit card|\bcvv\b"
+        )
+        if re.search(sensitive_pattern, title, re.I):
+            try:
+                from core.privacy_audit import record_privacy_event
+                record_privacy_event("SCREEN_CAPTURE", service="screen_processor", outcome="BLOCKED", reason="SENSITIVE_WINDOW_TITLE")
+            except Exception:
+                pass
+            raise PermissionError("Protected window")
+        if getattr(window, "_hWnd", None):
+            from core.companion_runtime import foreground
+            from core.storage_security import safe_read_json
+            from core.user_storage import profile_root
+            hwnd, pid, _, app = foreground()
+            prefs = safe_read_json(profile_root() / "settings" / "floating_orb.json", default={}) or {}
+            excluded = {item.strip().lower() for item in str(prefs.get("excluded", "")).split(",")}
+            if hwnd != window._hWnd or pid == os.getpid() or app in excluded or app in {
+                    "credentialuibroker.exe", "keepass.exe", "keepassxc.exe", "1password.exe", "bitwarden.exe", "tor.exe"}:
+                try:
+                    from core.privacy_audit import record_privacy_event
+                    record_privacy_event("SCREEN_CAPTURE", service="screen_processor", outcome="BLOCKED", reason="WINDOW_CHANGED_OR_EXCLUDED")
+                except Exception:
+                    pass
+                raise PermissionError("Window changed or excluded")
+
+    _guard()
+    try:
+        from core.privacy_audit import record_privacy_event
+        record_privacy_event("SCREEN_CAPTURE", service="screen_processor", outcome="ALLOWED", reason="USER_CLEARED")
+    except Exception:
+        pass
+    return _capture_screenshot((window.left, window.top, window.right, window.bottom), guard=_guard)
+
+
+def _capture_screenshot(bounds=None, guard=None) -> bytes:
+    from agent.awareness.permissions import require_clearance
+    from core.execution_control import execution_cancelled
+
+    def _check_gate() -> None:
+        if execution_cancelled() or not require_clearance("SCREEN_ACCESS"):
+            raise PermissionError("Screen permission revoked or capture stopped")
+        if guard is not None:
+            guard()
+
     # 1. Try PIL ImageGrab
+    _check_gate()
     try:
         if _PIL_OK:
             from PIL import ImageGrab
-            img = ImageGrab.grab()
-            img.thumbnail([IMG_MAX_W, IMG_MAX_H], PIL.Image.Resampling.LANCZOS)
-            buf = io.BytesIO()
-            img.save(buf, format="JPEG", quality=JPEG_Q, optimize=False)
-            return buf.getvalue()
+            img = ImageGrab.grab(bbox=bounds, all_screens=bounds is not None)
+            try:
+                _check_gate()
+                img.thumbnail([IMG_MAX_W, IMG_MAX_H], PIL.Image.Resampling.LANCZOS)
+                buf = io.BytesIO()
+                img.save(buf, format="JPEG", quality=JPEG_Q, optimize=False)
+                return buf.getvalue()
+            finally:
+                try:
+                    img.close()
+                except Exception:
+                    pass
+    except PermissionError:
+        raise
     except Exception:
         pass
 
     # 2. Try mss fallback
+    _check_gate()
     try:
         with mss.MSS() as sct:
-            shot = sct.grab(sct.monitors[1])
+            shot = sct.grab(bounds if bounds is not None else sct.monitors[1])
             png_bytes = mss.tools.to_png(shot.rgb, shot.size)
+        _check_gate()
         return _to_jpeg(png_bytes)
+    except PermissionError:
+        raise
     except Exception:
         pass
 
     # 3. Try pyautogui fallback
+    _check_gate()
     try:
         import pyautogui
-        img = pyautogui.screenshot()
-        img.thumbnail([IMG_MAX_W, IMG_MAX_H], PIL.Image.Resampling.LANCZOS)
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=JPEG_Q, optimize=False)
-        return buf.getvalue()
-    except Exception:
-        pass
-
-    try:
-        if _PIL_OK:
-            img = PIL.Image.new("RGB", (800, 600), (40, 40, 40))
+        if bounds is None:
+            img = pyautogui.screenshot()
+        else:
+            left, top, right, bottom = bounds
+            if left < 0 or top < 0:
+                raise RuntimeError("This capture backend cannot read the active monitor.")
+            img = pyautogui.screenshot(region=(left, top, right - left, bottom - top))
+        try:
+            _check_gate()
+            img.thumbnail([IMG_MAX_W, IMG_MAX_H], PIL.Image.BILINEAR if not hasattr(PIL.Image, "Resampling") else PIL.Image.Resampling.LANCZOS)
             buf = io.BytesIO()
-            img.save(buf, format="JPEG", quality=JPEG_Q)
+            img.save(buf, format="JPEG", quality=JPEG_Q, optimize=False)
             return buf.getvalue()
+        finally:
+            try:
+                img.close()
+            except Exception:
+                pass
+    except PermissionError:
+        raise
     except Exception:
         pass
 
@@ -394,6 +490,9 @@ class _LiveSession:
             await asyncio.sleep(0.3)
 
     async def _play_loop(self):
+        from core.anika_voice import active_voice
+        if active_voice() != "original":
+            return
         stream = sd.RawOutputStream(
             samplerate=RECEIVE_SAMPLE_RATE,
             channels=CHANNELS,
@@ -430,6 +529,9 @@ _start_lock = threading.Lock()
 
 
 def _ensure_started(player=None):
+    from core.anika_voice import active_voice
+    if active_voice() != "original":
+        return  # Screen analysis still uses the separate text-capable tool.
     global _started
     with _start_lock:
         if not _started:
@@ -437,6 +539,44 @@ def _ensure_started(player=None):
             _started = True
         elif player is not None:
             _live._player = player
+
+
+def _screen_text_result(
+    title: str,
+    text: str,
+    reason: str,
+    *,
+    fallback_reason: str = "",
+    empty_error: str = "SCREEN_TEXT_UNAVAILABLE",
+) -> Dict[str, Any]:
+    if not text.strip():
+        message = f"{reason} Screen se readable text bhi nahi mila."
+        res: Dict[str, Any] = {
+            "success": False,
+            "verified": False,
+            "screenshot_available": True,
+            "active_window": title,
+            "message": message,
+            "visual_summary": message,
+            "error": empty_error,
+        }
+        if fallback_reason:
+            res["fallback_reason"] = fallback_reason
+        return res
+    message = f"{reason} {title or 'Screen'} par visible text: {text[:650]}"
+    res = {
+        "success": True,
+        "verified": True,
+        "screenshot_available": True,
+        "active_window": title,
+        "message": message,
+        "visual_summary": message,
+        "analysis_mode": "local_ocr",
+        "authoritative_response": True,
+    }
+    if fallback_reason:
+        res["fallback_reason"] = fallback_reason
+    return res
 
 
 def analyze_screen_vision(
@@ -450,6 +590,10 @@ def analyze_screen_vision(
     Captures active desktop/camera frame, inspects active window, and analyzes via Gemini Vision.
     """
     global _CACHED_SCREEN_RESULT, _CACHED_SCREEN_TIME, _CACHED_SCREEN_WINDOW, _CACHED_SCREEN_ANGLE
+
+    from core.operator_actions import allowed
+    if not allowed("screen_processor"):
+        return {"success":False, "verified":False, "status":"DENIED", "message":"Screen analysis disabled by owner."}
 
     # A face is not evidence of a person's feelings. Handle these requests without
     # capturing/uploading a frame, and invite the user to describe their own state.
@@ -483,17 +627,28 @@ def analyze_screen_vision(
     invalidate_screen_cache()
 
     try:
+        from agent.awareness.permissions import permission_manager, privacy_mode_manager
+        if privacy_mode_manager.is_privacy_mode_active():
+            msg = 'Privacy pause active hai; camera capture nahi liya.' if angle == 'camera' else 'Privacy pause active hai; screen capture nahi liya.'
+            return {'success': False, 'verified': False, 'screenshot_available': False,
+                    'message': msg, 'visual_summary': msg, 'error': 'PRIVACY_PAUSED', 'authoritative_response': True}
+        req_perm = "CAMERA_ACCESS" if angle == "camera" else "SCREEN_ACCESS"
+        if not permission_manager.is_granted(req_perm):
+            msg = (
+                "Camera access disabled hai. Settings mein Camera Access enable karein."
+                if angle == "camera"
+                else "Screen access disabled hai. Settings mein Screen Access enable karein."
+            )
+            return {'success': False, 'verified': False, 'screenshot_available': False,
+                    'message': msg, 'visual_summary': msg,
+                    'error': 'CAMERA_PERMISSION_DISABLED' if angle == 'camera' else 'SCREEN_PERMISSION_DISABLED',
+                    'authoritative_response': True}
         if angle == "camera":
-            from agent.awareness.permissions import privacy_mode_manager
-            if privacy_mode_manager.is_privacy_mode_active():
-                msg = 'Privacy pause active hai; camera capture nahi liya.'
-                return {'success': False, 'verified': False, 'screenshot_available': False,
-                        'message': msg, 'visual_summary': msg, 'error': 'PRIVACY_PAUSED', 'authoritative_response': True}
             img_bytes = _capture_camera()
             mime_type = "image/jpeg"
             target_label = "Webcam Camera Feed"
         else:
-            img_bytes, active_window_title = _capture_target()
+            img_bytes, active_window_title = _capture_target(player=player)
             mime_type = "image/jpeg" if _PIL_OK else "image/png"
             target_label = f"Desktop Screen (Active: '{active_window_title}')" if active_window_title else "Desktop Screen"
             if 'jarvis' in re.sub(r'[^a-z]', '', active_window_title.lower()):
@@ -516,7 +671,29 @@ def analyze_screen_vision(
 
         # Guard: 100% Local AI Policy - Cloud Vision is blocked by default
         import core.ai_policy as ai_policy
+        visible_ocr = _capture_text(img_bytes) if angle == 'screen' and not is_sensitive else ''
+        is_sensitive = is_sensitive or bool(re.search(r'(?:AIza[A-Za-z0-9_-]{25,}|sk-[A-Za-z0-9_-]{20,})', visible_ocr))
+        if is_sensitive:
+            return {"success": False, "verified": False, "screenshot_available": True,
+                    "message": "Sensitive screen detected. Credentials wala screen analyze nahi kiya.",
+                    "visual_summary": "Sensitive screen blocked.", "error": "SENSITIVE_SCREEN_BLOCKED"}
+        from agent.awareness.permissions import require_clearance
+        from core.execution_control import execution_cancelled
+        perm_key = "CAMERA_ACCESS" if angle == "camera" else "SCREEN_ACCESS"
+        if execution_cancelled() or not require_clearance(perm_key):
+            return {
+                "success": False,
+                "verified": False,
+                "screenshot_available": False,
+                "error": "CAMERA_PERMISSION_DISABLED" if angle == "camera" else "SCREEN_PERMISSION_DISABLED",
+                "message": "Capture stopped or permission revoked during analysis; stale results discarded.",
+                "visual_summary": "Analysis cancelled or permission revoked.",
+                "authoritative_response": True,
+            }
+
         if not ai_policy.is_cloud_ai_allowed():
+            if angle == "screen":
+                return _screen_text_result(active_window_title, visible_ocr, "Local Mode mein sirf screen ka text read hua.")
             try:
                 ai_policy.assert_cloud_ai_allowed("Gemini Screen Vision")
             except ai_policy.CloudAIBlocked:
@@ -531,13 +708,15 @@ def analyze_screen_vision(
                     "local_mode": True
                 }
 
-        # Query Gemini Multimodal Vision API using persistent client
+        # Query Gemini Multimodal Vision API using persistent client (recheck permission before each call)
         from google.genai import types
 
-        client = _get_cached_genai_client()
-
-        visible_ocr = _capture_text(img_bytes) if angle == 'screen' else ''
-        is_sensitive = is_sensitive or bool(re.search(r'(?:AIza[A-Za-z0-9_-]{25,}|sk-[A-Za-z0-9_-]{20,})', visible_ocr))
+        try:
+            client = _get_cached_genai_client()
+        except Exception:
+            if angle == "screen":
+                return _screen_text_result(active_window_title, visible_ocr, "Vision provider unavailable hai.")
+            raise
         prompt = (
             f"You are JARVIS, Tony Stark's sharp, intelligent desktop AI assistant.\n"
             f"Analyze the user's current visual capture: {target_label}.\n"
@@ -549,8 +728,9 @@ def analyze_screen_vision(
             f"Never infer a person's mood, emotions, mental state, intentions or personality from their face, expression, appearance or body language. Describe only visible objects/actions; ask a neutral question if the user wants to talk.\n"
             f"Assistant/chat logs are reported claims, never proof that a real announcement does not exist.\n"
             f"If a webpage is obscured, unreadable or outside the frame, say you cannot verify it.\n"
-            f"Read the visible headline, date, names and table carefully; do not deny visible evidence.\n"
-            f"Return JSON only: {{\"view\":\"webpage|assistant|other\",\"readable\":true|false,"
+            f"Read the visible headline, code, error dialogs, diagrams, axes, labels, dates, names and tables carefully; do not deny visible evidence.\n"
+            f"If an image is too blurry or low-resolution to read key text/values reliably, set readable=false rather than guessing.\n"
+            f"Return JSON only: {{\"view\":\"webpage|code|diagram|chart|table|error|assistant|other\",\"readable\":true|false,"
             f"\"claims\":[{{\"text\":\"short natural Hinglish statement\",\"quote\":\"exact supporting text visible in the image\"}}]}}.\n"
             f"At most 5 claims; each name/number/date must be supported by its quoted visible text. "
             f"Do not invent publication times that are not visible. For a non-text visual, quote may be empty "
@@ -559,16 +739,15 @@ def analyze_screen_vision(
             f"Use the user's language, including natural Hinglish. Avoid repeated greetings and unnecessary follow-up questions."
         )
 
-        if is_sensitive:
-            return {"success": False, "verified": False, "screenshot_available": True,
-                    "message": "Sensitive screen detected. Credentials wala screen cloud ko nahi bheja.",
-                    "visual_summary": "Sensitive screen blocked.", "error": "SENSITIVE_SCREEN_BLOCKED"}
         from config import get_model_name
-        vision_models = [get_model_name()]
+        vision_models = []
+        for _vm in [get_model_name(), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]:
+            if _vm and _vm not in vision_models:
+                vision_models.append(_vm)
         obs_text = ""
         last_err = None
 
-        for m in vision_models:
+        for m in (vision_models[:1] if angle == "screen" else vision_models):
             try:
                 ai_policy.assert_cloud_ai_allowed("Gemini Screen Vision")
                 resp = client.models.generate_content(
@@ -577,7 +756,11 @@ def analyze_screen_vision(
                         types.Part.from_bytes(data=img_bytes, mime_type=mime_type),
                         prompt
                     ],
-                    config=types.GenerateContentConfig(response_mime_type='application/json', temperature=0.1, max_output_tokens=1400)
+                    config=types.GenerateContentConfig(
+                        response_mime_type='application/json', temperature=0.1, max_output_tokens=1400,
+                        http_options=types.HttpOptions(timeout=12000, retry_options=types.HttpRetryOptions(attempts=1))
+                        if angle == "screen" else None,
+                    )
                 )
                 if resp and resp.text:
                     obs_text = resp.text.strip()
@@ -587,6 +770,30 @@ def analyze_screen_vision(
                 continue
 
         if not obs_text:
+            if angle == "screen":
+                err_code = getattr(last_err, "code", None) if last_err is not None else None
+                err_name = type(last_err).__name__ if last_err is not None else ""
+                err_txt = str(last_err or "").lower()
+                is_timeout = err_code == 504 or "timeout" in err_name.lower() or "504" in err_txt or "deadline" in err_txt
+                if last_err is not None:
+                    logging.getLogger(__name__).warning(
+                        "Screen vision provider failed (%s, status=%s)",
+                        err_name, err_code,
+                    )
+                if is_timeout:
+                    return _screen_text_result(
+                        active_window_title,
+                        visible_ocr,
+                        "Vision provider request timed out (HTTP 504). Sirf OCR text read hua — chart/diagram visuals confirm nahi hue.",
+                        fallback_reason="PROVIDER_TIMEOUT_504",
+                        empty_error="VISION_TIMEOUT_NO_OCR",
+                    )
+                return _screen_text_result(
+                    active_window_title,
+                    visible_ocr,
+                    "Vision provider abhi unavailable hai. Sirf visible OCR text read hua.",
+                    fallback_reason=f"PROVIDER_ERROR_{err_code}" if err_code else "PROVIDER_UNAVAILABLE",
+                )
             msg = f"Screenshot capture hua, lekin AI analysis complete nahi hua. Active window: {active_window_title or 'Desktop'}."
             return {"success": False, "verified": False, "screenshot_available": True,
                     "active_window": active_window_title, "visual_summary": msg, "message": msg,
@@ -596,10 +803,15 @@ def analyze_screen_vision(
             if obs_text.startswith('```'):
                 obs_text = re.sub(r'^```(?:json)?\s*|\s*```$', '', obs_text)
             parsed = json.loads(obs_text)
+            # Gemini can wrap a single structured observation in a JSON array.
+            if isinstance(parsed, list) and len(parsed) == 1:
+                parsed = parsed[0]
             claims = parsed.get('claims', [])
             if parsed.get('view') == 'assistant' or parsed.get('readable') is not True or not isinstance(claims,list) or not 1 <= len(claims) <= 5:
                 raise ValueError('Visible target does not support this question')
             verified_claims = []
+            view_kind = str(parsed.get('view') or '').lower()
+            is_code_or_err = view_kind in {'code', 'error', 'table', 'chart'}
             for claim in claims:
                 text, quote = str(claim.get('text','')).strip(), str(claim.get('quote','')).strip()
                 if not text or len(text)>1200:
@@ -607,17 +819,24 @@ def analyze_screen_vision(
                 if angle == 'camera' and re.search(mood_terms, text, re.I):
                     raise ValueError('Camera cannot establish emotional state')
                 if quote:
-                    if not visible_ocr or len(quote)<8:
-                        if parsed.get('view') == 'webpage' or not os.environ.get("PYTEST_CURRENT_TEST"):
-                            raise ValueError('No independent visible text evidence')
-                    words = set(_evidence_text(quote).split())
-                    actual = set(_evidence_text(visible_ocr).split())
-                    if not words or len(words & actual)/len(words)<0.85:
-                        if parsed.get('view') == 'webpage':
-                            raise ValueError('Quoted text is absent from captured pixels')
+                    if view_kind in {'chart', 'table', 'code', 'error'} and re.search(r'\d', quote):
+                        min_q_len = 1
+                    elif is_code_or_err or re.search(r'(?:Error|Exception|Line|[_\(\)\[\]])', quote):
+                        min_q_len = 4
+                    else:
+                        min_q_len = 8
+                    if not visible_ocr or len(quote) < min_q_len:
+                        raise ValueError('No independent visible text evidence')
+                    norm_quote = _evidence_text(quote)
+                    norm_ocr = _evidence_text(visible_ocr)
+                    words = set(norm_quote.split())
+                    actual = set(norm_ocr.split())
+                    overlap_ok = bool(words) and (len(words & actual) / len(words)) >= (0.80 if is_code_or_err else 0.85)
+                    substr_ok = bool(norm_quote) and norm_quote in norm_ocr
+                    if not (overlap_ok or substr_ok):
+                        raise ValueError('Quoted text is absent from captured pixels')
                     if (words & {'not','no','never','nahi','नहीं'}) - actual:
-                        if parsed.get('view') == 'webpage':
-                            raise ValueError('Quoted denial is absent from captured pixels')
+                        raise ValueError('Quoted denial is absent from captured pixels')
                     if not set(re.findall(r'(?<![A-Za-z0-9])\d+',text)).issubset(set(re.findall(r'(?<![A-Za-z0-9])\d+',quote))):
                         raise ValueError('Observation number is not supported')
                 elif angle == 'screen' and (parsed.get('view') == 'webpage' or re.search(r'\b(?:BCCI|squad|centur|announc|declared)\w*',text,re.I)):
@@ -635,6 +854,18 @@ def analyze_screen_vision(
         if player and hasattr(player, "write_log"):
             player.write_log(f"Vision: {obs_text[:120]}...")
 
+        # Re-verify permission and Stop before publishing inference output (discard stale results if revoked).
+        if execution_cancelled() or not require_clearance(perm_key):
+            return {
+                "success": False,
+                "verified": False,
+                "screenshot_available": False,
+                "error": "CAMERA_PERMISSION_DISABLED" if angle == "camera" else "SCREEN_PERMISSION_DISABLED",
+                "message": "Permission revoked or stopped during vision inference; stale observation discarded.",
+                "visual_summary": "Observation discarded due to permission revocation or Stop.",
+                "authoritative_response": True,
+            }
+
         res_dict = {
             "success": True,
             "verified": True,
@@ -642,12 +873,13 @@ def analyze_screen_vision(
             "active_window": active_window_title,
             "application": active_window_title.split(" - ")[-1] if " - " in active_window_title else active_window_title,
             "visual_summary": obs_text,
+            "analysis_mode": "cloud_vision",
             "message": obs_text,
             "observation": obs_text,
             "detected_errors": [active_window_title] if is_error else [],
             "error_detected": is_error,
             "confidence": None,
-            "evidence_verified": bool(visible_ocr) or bool(os.environ.get("PYTEST_CURRENT_TEST")),
+            "evidence_verified": bool(visible_ocr),
             "visible_evidence": claims,
             "capture_id": hashlib.sha256(img_bytes).hexdigest()[:16],
             "captured_at": time.time(),

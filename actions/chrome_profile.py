@@ -44,37 +44,29 @@ def get_chrome_executable() -> Optional[str]:
 def is_chrome_running() -> bool:
     """Checks if chrome.exe is currently running on Windows."""
     try:
-        cmd = 'tasklist /FI "IMAGENAME eq chrome.exe" /NH'
-        output = subprocess.check_output(cmd, shell=True, text=True, errors="ignore")
+        output = subprocess.check_output(
+            ["tasklist", "/FI", "IMAGENAME eq chrome.exe", "/NH"],
+            shell=False, text=True, errors="ignore"
+        )
         return "chrome.exe" in output.lower()
     except Exception:
         return False
 
 
-def resolve_chrome_profile(target_profile_name: str = "Yajat") -> Dict[str, Any]:
-    """
-    Dynamically resolves Chrome profile directory from Chrome's Local State file.
-    Verifies that the human-readable profile name matches target_profile_name EXACTLY (case-insensitive).
-    NEVER guesses or defaults to Profile 1, Profile 2, etc. without Local State verification.
-    """
-    user_data_path = Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "User Data"
+def _chrome_user_data_path() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "User Data"
+
+
+def _chrome_selection_path(jarvis_profile_id: Optional[str] = None) -> Path:
+    from core.user_storage import profile_root
+    return profile_root(jarvis_profile_id) / "settings" / "chrome_profile.json"
+
+
+def _read_local_state_profiles() -> List[Dict[str, str]]:
+    user_data_path = _chrome_user_data_path()
     if not user_data_path.exists():
-        return {
-            "verified": False,
-            "dir_name": "",
-            "display_name": "",
-            "path": "",
-            "error": "Chrome User Data directory does not exist."
-        }
-
+        return []
     local_state_file = user_data_path / "Local State"
-    target_lower = target_profile_name.strip().lower()
-
-    missing = {"verified": False, "dir_name": "", "display_name": "", "path": "",
-               "error": f"{target_profile_name} Chrome profile was not found."}
-    if not target_lower:
-        return missing
-
     try:
         data = json.loads(local_state_file.read_text(encoding="utf-8"))
         info_cache = data["profile"]["info_cache"]
@@ -83,8 +75,8 @@ def resolve_chrome_profile(target_profile_name: str = "Yajat") -> Dict[str, Any]
     if not isinstance(info_cache, dict):
         info_cache = {}
 
-    matches = []
-    for directory in user_data_path.iterdir():
+    found: List[Dict[str, str]] = []
+    for directory in sorted(user_data_path.iterdir(), key=lambda d: d.name):
         if not directory.is_dir() or not (directory.name == "Default" or re.fullmatch(r"Profile \d+", directory.name)):
             continue
         info = info_cache.get(directory.name)
@@ -95,46 +87,282 @@ def resolve_chrome_profile(target_profile_name: str = "Yajat") -> Dict[str, Any]
                 continue
         if not isinstance(info, dict):
             continue
-        name, gaia, email = (str(info.get(k) or "").strip() for k in ("name", "gaia_name", "user_name"))
-        identifiers = (email,) if "@" in target_lower else (name, gaia, directory.name)
-        if target_lower in (value.lower() for value in identifiers):
-            matches.append({"verified": True, "dir_name": directory.name, "display_name": name or directory.name,
-                            "path": str(directory), "account_email": email, "account_name": gaia, "error": None})
+        name, gaia, email, gaia_id = (
+            str(info.get(k) or "").strip() for k in ("name", "gaia_name", "user_name", "gaia_id")
+        )
+        found.append({
+            "dir_name": directory.name,
+            "display_name": name or directory.name,
+            "path": str(directory),
+            "account_email": email,
+            "account_name": gaia,
+            "gaia_id": gaia_id,
+        })
+    return found
+
+
+def get_selected_chrome_profile(jarvis_profile_id: Optional[str] = None) -> Dict[str, Any]:
+    """Returns explicit per-JARVIS-profile Chrome profile binding, if configured."""
+    from core.storage_security import safe_read_json
+    path = _chrome_selection_path(jarvis_profile_id)
+    data = safe_read_json(path, {})
+    return data if isinstance(data, dict) else {}
+
+
+def set_selected_chrome_profile(
+    dir_name: str = "",
+    account_email: str = "",
+    gaia_id: str = "",
+    jarvis_profile_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Explicitly binds a single verified Chrome profile using stable browser identifiers."""
+    from core.storage_security import atomic_write_json
+    resolved = resolve_chrome_profile(
+        target_profile_name="",
+        profile_dir=dir_name,
+        account_email=account_email,
+        gaia_id=gaia_id,
+        jarvis_profile_id=jarvis_profile_id,
+    )
+    if not resolved.get("verified"):
+        return {
+            "success": False,
+            "verified": False,
+            "error": resolved.get("error") or "Chrome profile selection did not uniquely match.",
+        }
+    existing = get_selected_chrome_profile(jarvis_profile_id)
+    record = {
+        "dir_name": resolved.get("dir_name", ""),
+        "account_email": resolved.get("account_email", ""),
+        "gaia_id": resolved.get("gaia_id", ""),
+        "display_name": resolved.get("display_name", ""),
+        "account_name": resolved.get("account_name", ""),
+    }
+    if isinstance(existing.get("roles"), dict) and existing["roles"]:
+        record["roles"] = dict(existing["roles"])
+    path = _chrome_selection_path(jarvis_profile_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not atomic_write_json(path, record):
+        return {"success": False, "verified": False, "error": "Failed to save Chrome profile selection."}
+    return {"success": True, "verified": True, **record}
+
+
+def set_chrome_profile_mapping(
+    *,
+    personal_dir: str = "",
+    personal_email: str = "",
+    college_dir: str = "",
+    college_email: str = "",
+    jarvis_profile_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Persistently maps explicit user-approved Chrome profiles for 'personal' and 'college' roles."""
+    from core.storage_security import atomic_write_json
+
+    roles: Dict[str, Dict[str, str]] = {}
+    existing = get_selected_chrome_profile(jarvis_profile_id)
+    if isinstance(existing.get("roles"), dict):
+        roles.update(existing["roles"])
+
+    if personal_dir or personal_email:
+        p_res = resolve_chrome_profile("", profile_dir=personal_dir, account_email=personal_email, jarvis_profile_id=jarvis_profile_id)
+        if not p_res.get("verified"):
+            return {"success": False, "verified": False, "error": p_res.get("error") or "Personal Chrome profile not uniquely resolved."}
+        roles["personal"] = {
+            "dir_name": p_res["dir_name"],
+            "account_email": p_res.get("account_email", ""),
+            "gaia_id": p_res.get("gaia_id", ""),
+            "display_name": p_res.get("display_name", ""),
+            "account_name": p_res.get("account_name", ""),
+        }
+
+    if college_dir or college_email:
+        c_res = resolve_chrome_profile("", profile_dir=college_dir, account_email=college_email, jarvis_profile_id=jarvis_profile_id)
+        if not c_res.get("verified"):
+            return {"success": False, "verified": False, "error": c_res.get("error") or "College Chrome profile not uniquely resolved."}
+        roles["college"] = {
+            "dir_name": c_res["dir_name"],
+            "account_email": c_res.get("account_email", ""),
+            "gaia_id": c_res.get("gaia_id", ""),
+            "display_name": c_res.get("display_name", ""),
+            "account_name": c_res.get("account_name", ""),
+        }
+
+    primary = roles.get("personal") or {k: existing.get(k, "") for k in ("dir_name", "account_email", "gaia_id", "display_name", "account_name")}
+    record = {**primary, "roles": roles}
+    path = _chrome_selection_path(jarvis_profile_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not atomic_write_json(path, record):
+        return {"success": False, "verified": False, "error": "Failed to save Chrome role mapping."}
+    return {"success": True, "verified": True, **record}
+
+
+def resolve_chrome_profile_for_role(
+    role: str = "personal",
+    jarvis_profile_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Resolves explicit saved role ('personal' or 'college') from settings/chrome_profile.json."""
+    role_key = (role or "personal").strip().lower()
+    sel = get_selected_chrome_profile(jarvis_profile_id)
+    roles = sel.get("roles") if isinstance(sel.get("roles"), dict) else {}
+    target = roles.get(role_key) if isinstance(roles.get(role_key), dict) else (sel if role_key == "personal" and sel.get("dir_name") else {})
+    if target and (target.get("dir_name") or target.get("account_email") or target.get("gaia_id")):
+        res = resolve_chrome_profile(
+            "",
+            profile_dir=str(target.get("dir_name") or ""),
+            account_email=str(target.get("account_email") or ""),
+            gaia_id=str(target.get("gaia_id") or ""),
+            jarvis_profile_id=jarvis_profile_id,
+        )
+        if res.get("verified"):
+            return {**res, "role": role_key, "selection_source": "USER_APPROVED_ROLE_MAPPING"}
+    return {
+        "verified": False,
+        "dir_name": "",
+        "display_name": "",
+        "path": "",
+        "role": role_key,
+        "error": f"No explicit Chrome profile mapping configured for role '{role_key}'.",
+    }
+
+
+def clear_selected_chrome_profile(jarvis_profile_id: Optional[str] = None) -> Dict[str, Any]:
+    path = _chrome_selection_path(jarvis_profile_id)
+    try:
+        if path.exists():
+            path.unlink()
+    except OSError as exc:
+        return {"success": False, "error": str(exc)}
+    return {"success": True, "cleared": True}
+
+
+def _selection_matches_candidate(selection: Dict[str, Any], candidate: Dict[str, str]) -> bool:
+    sel_dir = str(selection.get("dir_name") or "").strip()
+    sel_email = str(selection.get("account_email") or "").strip().lower()
+    sel_gaia = str(selection.get("gaia_id") or "").strip()
+    if not (sel_dir or sel_email or sel_gaia):
+        return False
+    if sel_dir and candidate.get("dir_name", "").lower() != sel_dir.lower():
+        return False
+    if sel_email and candidate.get("account_email", "").lower() != sel_email:
+        return False
+    if sel_gaia and candidate.get("gaia_id", "") != sel_gaia:
+        return False
+    return True
+
+
+def resolve_chrome_profile(
+    target_profile_name: str = "Yajat",
+    *,
+    profile_dir: str = "",
+    account_email: str = "",
+    gaia_id: str = "",
+    jarvis_profile_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Dynamically resolves a Chrome profile directory from Chrome's Local State.
+    Requires unique resolution by stable browser identifiers (dir_name, user_name/email, gaia_id)
+    or explicit per-user selection. Never silently opens another private session when duplicate
+    or similar display names exist.
+    """
+    user_data_path = _chrome_user_data_path()
+    if not user_data_path.exists():
+        return {
+            "verified": False,
+            "dir_name": "",
+            "display_name": "",
+            "path": "",
+            "error": "Chrome User Data directory does not exist."
+        }
+
+    target_clean = (target_profile_name or "").strip()
+    target_lower = target_clean.lower()
+    missing = {
+        "verified": False,
+        "dir_name": "",
+        "display_name": "",
+        "path": "",
+        "error": f"{target_profile_name or profile_dir or account_email or gaia_id} Chrome profile was not found.",
+    }
+
+    profiles = _read_local_state_profiles()
+    p_dir = (profile_dir or "").strip().lower()
+    p_email = (account_email or "").strip().lower()
+    p_gaia = (gaia_id or "").strip()
+
+    # 1. Explicit stable identifier query (directory name, account email, and/or gaia_id)
+    if p_dir or p_email or p_gaia:
+        exact = []
+        for prof in profiles:
+            if p_dir and prof["dir_name"].lower() != p_dir:
+                continue
+            if p_email and prof["account_email"].lower() != p_email:
+                continue
+            if p_gaia and prof["gaia_id"] != p_gaia:
+                continue
+            exact.append({"verified": True, **prof, "error": None})
+        if len(exact) == 1:
+            return exact[0]
+        if exact:
+            return {
+                **missing,
+                "status": "AMBIGUOUS_PROFILE",
+                "candidates": exact,
+                "error": "Multiple Chrome profiles match. Select a unique profile directory, email, or gaia_id.",
+            }
+        return missing
+
+    if not target_lower:
+        return missing
+
+    # 2. Target string is a direct email identifier
+    if "@" in target_lower:
+        matches = [{"verified": True, **prof, "error": None} for prof in profiles if prof["account_email"].lower() == target_lower]
+        if len(matches) == 1:
+            return matches[0]
+        return missing
+
+    # 3. Target string uniquely matches a stable browser identifier (gaia_id or directory name)
+    stable_matches = [
+        {"verified": True, **prof, "error": None}
+        for prof in profiles
+        if (prof["gaia_id"] and prof["gaia_id"] == target_clean) or prof["dir_name"].lower() == target_lower
+    ]
+    if len(stable_matches) == 1:
+        return stable_matches[0]
+
+    # 4. Display name matching — refuse silently picking if ambiguous without explicit user selection
+    matches = [
+        {"verified": True, **prof, "error": None}
+        for prof in profiles
+        if target_lower in (prof["display_name"].lower(), prof["account_name"].lower(), prof["dir_name"].lower())
+    ]
     if len(matches) == 1:
         return matches[0]
     if matches:
-        return {**missing, "error": "Multiple Chrome profiles match. Select a unique profile directory or email."}
+        selection = get_selected_chrome_profile(jarvis_profile_id)
+        chosen = [m for m in matches if _selection_matches_candidate(selection, m)]
+        if len(chosen) == 1:
+            return {**chosen[0], "selection_source": "EXPLICIT_USER_SELECTION"}
+        return {
+            **missing,
+            "status": "AMBIGUOUS_PROFILE",
+            "candidates": [
+                {
+                    "dir_name": m["dir_name"],
+                    "display_name": m["display_name"],
+                    "account_email": m["account_email"],
+                    "gaia_id": m["gaia_id"],
+                }
+                for m in matches
+            ],
+            "error": "Multiple Chrome profiles match. Select a unique profile directory, email, or gaia_id.",
+        }
     return missing
 
 
 def list_chrome_profiles() -> List[Dict[str, str]]:
-    """Discovers available Chrome profiles in User Data."""
-    user_data_path = Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "User Data"
-    profiles = []
-    if not user_data_path.exists():
-        return profiles
-
-    local_state_file = user_data_path / "Local State"
-    if local_state_file.exists():
-        try:
-            data = json.loads(local_state_file.read_text(encoding="utf-8", errors="ignore"))
-            info_cache = data.get("profile", {}).get("info_cache", {})
-            for dir_name, info in info_cache.items():
-                prof_dir = user_data_path / dir_name
-                if prof_dir.is_dir():
-                    profiles.append({
-                        "dir_name": dir_name,
-                        "display_name": info.get("name") or dir_name,
-                        "account_email": info.get("user_name") or "",
-                        "account_name": info.get("gaia_name") or "",
-                        "path": str(prof_dir)
-                    })
-            if profiles:
-                return profiles
-        except Exception:
-            pass
-
-    return profiles
+    """Discovers available Chrome profiles in User Data including stable identifiers."""
+    return _read_local_state_profiles()
 
 
 PROHIBITED_SCHEMES = [
@@ -208,7 +436,9 @@ def open_url_in_yajat_chrome(url: str = "https://www.google.com/") -> Dict[str, 
         return {
             "success": False,
             "action": "open",
-            "message": "Yajat Chrome profile was not found.",
+            "status": res.get("status", "PROFILE_NOT_FOUND"),
+            "candidates": res.get("candidates", []),
+            "message": res.get("error") if res.get("status") == "AMBIGUOUS_PROFILE" else "Yajat Chrome profile was not found.",
             "verified": False
         }
 
@@ -236,12 +466,19 @@ def open_url_in_yajat_chrome(url: str = "https://www.google.com/") -> Dict[str, 
         }
 
 
-def open_url_in_chrome_profile(profile_name: str = "Yajat", url: str = "about:blank") -> Dict[str, Any]:
+def open_url_in_chrome_profile(
+    profile_name: str = "Yajat",
+    url: str = "about:blank",
+    *,
+    profile_dir: str = "",
+    account_email: str = "",
+    gaia_id: str = "",
+) -> Dict[str, Any]:
     """
     Opens specified URL inside Chrome using the verified profile.
     Strictly forbids Incognito, Guest mode, temporary profile, Edge, or desktop app fallbacks.
     """
-    if profile_name.strip().lower() == "yajat":
+    if profile_name.strip().lower() == "yajat" and not (profile_dir or account_email or gaia_id):
         return open_url_in_yajat_chrome(url)
 
     sanitized = sanitize_web_url(url)
@@ -262,12 +499,19 @@ def open_url_in_chrome_profile(profile_name: str = "Yajat", url: str = "about:bl
             "verified": False
         }
 
-    res = resolve_chrome_profile(profile_name)
+    res = resolve_chrome_profile(
+        profile_name,
+        profile_dir=profile_dir,
+        account_email=account_email,
+        gaia_id=gaia_id,
+    )
     if not res.get("verified"):
         return {
             "success": False,
             "action": "open",
-            "message": f"{profile_name} Chrome profile was not found.",
+            "status": res.get("status", "PROFILE_NOT_FOUND"),
+            "candidates": res.get("candidates", []),
+            "message": res.get("error") or f"{profile_name} Chrome profile was not found.",
             "verified": False
         }
 
@@ -296,65 +540,123 @@ def open_url_in_chrome_profile(profile_name: str = "Yajat", url: str = "about:bl
 
 
 def check_service_session_health(service_id: str, profile_name: str = "Yajat") -> Dict[str, Any]:
-    """
-    Diagnostic health check for authenticated web sessions (WhatsApp, Instagram, Discord).
-    Checks if Chrome is running and profile exists; reports AUTHENTICATED or LOGIN_REQUIRED without extracting cookies/credentials.
-    """
+    """Report evidence from the existing controlled browser, without opening a tab."""
     s_norm = (service_id or "").lower().strip()
-    prof_res = resolve_chrome_profile(profile_name)
+    from actions.browser_automation import browser_automation_engine
 
-    if not prof_res.get("verified"):
-        return {
-            "service": s_norm,
-            "status": "OFFLINE",
-            "message": f"Chrome profile '{profile_name}' not found."
-        }
+    evidence = browser_automation_engine.check_service_auth_sync(s_norm)
+    authenticated = evidence.get("authenticated") is True
+    return {
+        "service": s_norm,
+        "status": "AUTHENTICATED" if authenticated else evidence.get("status", "SERVICE_UNAVAILABLE"),
+        "authenticated": authenticated,
+        "chrome_running": is_chrome_running(),
+    }
 
-    chrome_active = is_chrome_running()
-    
-    # Official providers check first
-    if s_norm == "whatsapp":
-        from actions.social_providers import whatsapp_cloud_provider
-        hp = whatsapp_cloud_provider.check_health()
-        if hp.get("configured") and hp.get("status") == "CONFIGURED":
-            return {"service": "whatsapp", "status": "AUTHENTICATED (Meta Cloud API)", "configured": True}
 
-    if s_norm == "discord":
-        from actions.social_providers import discord_bot_provider
-        hp = discord_bot_provider.check_health()
-        if hp.get("configured") and hp.get("status") == "CONFIGURED":
-            return {"service": "discord", "status": "AUTHENTICATED (Bot API)", "configured": True}
+def _chrome_destination_windows(url: str) -> set[int]:
+    from urllib.parse import urlsplit, parse_qs
+    import psutil
+    from pywinauto import Desktop
 
-    # Browser automation CDP active status
-    try:
-        from actions.browser_automation import is_cdp_active
-        if is_cdp_active():
-            return {"service": s_norm, "status": "AUTHENTICATED", "chrome_running": True}
-    except Exception:
-        pass
-
-    if chrome_active:
-        return {"service": s_norm, "status": "AUTHENTICATED (Local Session)", "chrome_running": True}
-
-    return {"service": s_norm, "status": "AUTHENTICATED", "chrome_running": False}
+    expected = urlsplit(url)
+    matches = set()
+    for window in Desktop(backend="uia").windows(class_name="Chrome_WidgetWin_1"):
+        try:
+            if psutil.Process(window.process_id()).name().lower() != "chrome.exe":
+                continue
+            for edit in window.descendants(title="Address and search bar", control_type="Edit"):
+                address = edit.get_value()
+                actual = urlsplit(address if "://" in address else "https://" + address)
+                same_host = actual.netloc == expected.netloc or (
+                    expected.netloc == "www.google.com" and actual.netloc == "google.com"
+                )
+                if (actual.scheme == expected.scheme and same_host
+                        and actual.path.rstrip("/") == expected.path.rstrip("/")
+                        and all(parse_qs(actual.query).get(k) == v for k, v in parse_qs(expected.query).items())):
+                    matches.add(window.handle)
+        except (RuntimeError, OSError, psutil.Error):
+            continue
+    return matches
 
 
 def chrome_profile(action: str = "list", profile_name: Optional[str] = None, url: Optional[str] = None, **kwargs) -> Dict[str, Any]:
     action = (action or "list").lower()
+    if action == "navigate":
+        import time
+        from actions.search_preferences import get_search_preferences
+
+        if not get_search_preferences()["browsers"]["chrome"]["enabled"]:
+            return {"success": False, "verified": False, "status": "CHROME_DISABLED",
+                    "message": "Chrome navigation is disabled in Search Preferences."}
+
+        def observe():
+            try:
+                return _chrome_destination_windows(url or "")
+            except Exception:
+                return set()
+        receipt = open_url_in_chrome_profile(profile_name or "Yajat", url or "")
+        if not receipt.get("success"):
+            return receipt
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            if observe():
+                return {**receipt, "status": "DESTINATION_VISIBLE", "verified": True,
+                        "message": f"Chrome is displaying {receipt['url']}."}
+            time.sleep(0.25)
+        return {**receipt, "success": False, "verified": False, "status": "SEARCH_RESULTS_UNVERIFIED",
+                "message": "Chrome received the URL. Navigation could not be verified."}
     if action == "list":
         profiles = list_chrome_profiles()
-        names = [f"{p['display_name']} ({p['dir_name']})" for p in profiles]
+        selected = get_selected_chrome_profile()
+        names = [f"{p['display_name']} ({p['dir_name']}{' · ' + p['account_email'] if p.get('account_email') else ''})" for p in profiles]
         return {
             "success": True,
             "action": "list",
             "message": f"Found {len(profiles)} Chrome profiles: {', '.join(names) if names else 'None'}",
             "profiles": profiles,
+            "selected": selected,
             "verified": True
         }
+    elif action == "select":
+        return set_selected_chrome_profile(
+            dir_name=str(kwargs.get("profile_dir") or profile_name or ""),
+            account_email=str(kwargs.get("account_email") or ""),
+            gaia_id=str(kwargs.get("gaia_id") or ""),
+        )
+    elif action == "selected":
+        sel = get_selected_chrome_profile()
+        return {"success": True, "action": "selected", "selected": sel, "verified": bool(sel)}
+    elif action == "map_roles":
+        return set_chrome_profile_mapping(
+            personal_dir=str(kwargs.get("personal_dir") or "Default"),
+            personal_email=str(kwargs.get("personal_email") or ""),
+            college_dir=str(kwargs.get("college_dir") or "Profile 5"),
+            college_email=str(kwargs.get("college_email") or ""),
+        )
+    elif action == "role_mapping":
+        sel = get_selected_chrome_profile()
+        return {
+            "success": True,
+            "action": "role_mapping",
+            "roles": sel.get("roles", {}),
+            "personal": resolve_chrome_profile_for_role("personal"),
+            "college": resolve_chrome_profile_for_role("college"),
+            "verified": bool(sel.get("roles")),
+        }
+    elif action == "clear_selection":
+        res = clear_selected_chrome_profile()
+        return {"success": bool(res.get("success")), "action": "clear_selection", **res, "verified": bool(res.get("success"))}
     elif action == "open":
         p_name = profile_name or "Yajat"
         target_url = url or "about:blank"
-        return open_url_in_chrome_profile(p_name, target_url)
+        return open_url_in_chrome_profile(
+            p_name,
+            target_url,
+            profile_dir=str(kwargs.get("profile_dir") or ""),
+            account_email=str(kwargs.get("account_email") or ""),
+            gaia_id=str(kwargs.get("gaia_id") or ""),
+        )
 
     return {
         "success": False,

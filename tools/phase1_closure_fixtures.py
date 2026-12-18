@@ -4,6 +4,34 @@ from types import SimpleNamespace
 import json
 
 
+def seed_academic_schedule(settings):
+    """Create the synthetic schedule used by the legacy acceptance tests."""
+    settings.mkdir(parents=True, exist_ok=True)
+    timetable = {
+        "Monday": [{"course": "CSD 1001", "time": "12:45 - 14:10", "room": "G201"}],
+        "Tuesday": [{"course": "PHY 1011", "time": "14:00 - 16:00", "room": "ROOM UNVERIFIED",
+                     "room_verified": False, "session": "P9"}],
+    }
+    for day, count in (("Monday", 4), ("Tuesday", 3), ("Wednesday", 3), ("Thursday", 3), ("Friday", 3)):
+        rows = timetable.setdefault(day, [])
+        while len(rows) < count:
+            hour = len(rows) + 14
+            rows.append({"course": "Fixture Seminar", "time": f"{hour}:00 - {hour}:45", "room": "T1"})
+    attendance = {course: {"attended": attended, "total": total} for course, attended, total in [
+        ("CSD 1001", 18, 20), ("PHY 1011", 16, 20),
+        ("Fixture A", 14, 16), ("Fixture B", 14, 16),
+        ("Fixture C", 14, 16), ("Fixture D", 14, 15),
+    ]}
+    schedule = {
+        "college_mode_enabled": True, "timetable": timetable, "attendance": attendance,
+        "attendance_official": False, "attendance_source": "USER_REPORTED",
+        "assignments": [{"id": "ASG-1", "title": "Fixture assignment"}],
+        "user_overrides": {"locked": True, "source": "USER_OVERRIDE"}, "courses": [],
+    }
+    (settings / "college_schedule.json").write_text(json.dumps(schedule), encoding="utf-8")
+    (settings / "college_intelligence.user.json").write_text(json.dumps({"email": "student@example.edu"}), encoding="utf-8")
+
+
 def sdk_web(monkeypatch):
     import ddgs
     import requests
@@ -89,13 +117,17 @@ def screen(monkeypatch):
     import io
     from PIL import Image
     import actions.screen_processor as screen
+    import agent.awareness.permissions as perms
     import core.ai_policy as policy
     buffer=io.BytesIO()
     Image.new('RGB',(40,40),'white').save(buffer,format='JPEG')
-    monkeypatch.setattr(screen,'_capture_target',lambda:(buffer.getvalue(),'VS Code'))
+    monkeypatch.setattr(screen,'_capture_target',lambda player=None:(buffer.getvalue(),'VS Code'))
     monkeypatch.setattr(screen,'_capture_text',lambda data:'VS Code Python code AttributeError visible')
     monkeypatch.setattr(policy,'is_cloud_ai_allowed',lambda:True)
     monkeypatch.setattr(policy,'assert_cloud_ai_allowed',lambda *a:None)
+    orig_is_granted=perms.permission_manager.is_granted
+    monkeypatch.setattr(perms.privacy_mode_manager,'is_privacy_mode_active',lambda:False)
+    monkeypatch.setattr(perms.permission_manager,'is_granted',lambda perm:True if perm=='SCREEN_ACCESS' else orig_is_granted(perm))
     monkeypatch.setattr(screen,'_get_cached_genai_client',lambda:__import__('google.genai',fromlist=['Client']).Client(api_key='fixture-not-a-key'))
 
 
@@ -150,4 +182,4 @@ def discord(monkeypatch):
         if state:
             await state['browser'].close()
             await state['manager'].stop()
-    return lambda:engine.run(close(),timeout=15)
+    return lambda: (engine.run(close(), timeout=15) if state else None)

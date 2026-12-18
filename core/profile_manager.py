@@ -11,6 +11,7 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
+from core.storage_security import atomic_write_json
 from core.user_storage import profile_root, DEFAULT_PROFILE, vault_service
 
 logger = logging.getLogger("JARVIS.ProfileManager")
@@ -35,9 +36,7 @@ def get_active_profile_id() -> str:
 
 def set_active_profile_id(profile_id: str) -> None:
     """Sets the process-level active profile identifier."""
-    if profile_id != DEFAULT_PROFILE:
-        # Validate format is canonical UUID
-        uuid.UUID(profile_id)
+    profile_root(profile_id)
     os.environ["JARVIS_PROFILE_ID"] = profile_id
 
 
@@ -61,16 +60,19 @@ def get_profile_metadata(profile_id: Optional[str] = None) -> Dict[str, Any]:
     meta_file = root / "settings" / "profile.json"
     if meta_file.exists():
         try:
-            return json.loads(meta_file.read_text(encoding="utf-8"))
-        except Exception as e:
-            logger.warning(f"Failed to read profile metadata from {meta_file}: {e}")
+            metadata = json.loads(meta_file.read_text(encoding="utf-8-sig"))
+            if isinstance(metadata, dict):
+                return metadata
+            logger.warning("Profile metadata must be a JSON object")
+        except (OSError, ValueError) as error:
+            logger.warning("Failed to read profile metadata (%s)", type(error).__name__)
     
     # Defaults
     pid = profile_id or get_active_profile_id()
     is_default = (pid == DEFAULT_PROFILE)
     return {
         "profile_id": pid,
-        "display_name": "Yajat" if is_default else "User",
+        "display_name": "User",
         "assistant_nickname": "JARVIS",
         "language_preference": "Hinglish",
         "communication_style": "Short Natural",
@@ -85,13 +87,12 @@ def get_profile_metadata(profile_id: Optional[str] = None) -> Dict[str, Any]:
 def save_profile_metadata(metadata: Dict[str, Any], profile_id: Optional[str] = None) -> bool:
     """Saves profile configuration metadata."""
     root = profile_root(profile_id)
-    ensure_profile_structure(root)
     meta_file = root / "settings" / "profile.json"
     try:
-        meta_file.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        return True
-    except Exception as e:
-        logger.error(f"Failed to save profile metadata to {meta_file}: {e}")
+        ensure_profile_structure(root)
+        return atomic_write_json(meta_file, metadata, create_backup=False)
+    except (OSError, TypeError, ValueError) as error:
+        logger.error("Failed to save profile metadata (%s)", type(error).__name__)
         return False
 
 
@@ -126,8 +127,9 @@ def create_profile(
     if extra_prefs:
         meta.update(extra_prefs)
 
-    save_profile_metadata(meta, new_id)
-    logger.info(f"Created new isolated profile: {display_name} ({new_id})")
+    if not save_profile_metadata(meta, new_id):
+        raise OSError("Profile settings could not be saved")
+    logger.info("Created new isolated profile")
     return new_id
 
 

@@ -106,5 +106,5 @@ def test_unavailable_transcript_is_reported(monkeypatch):
 def test_registered_tool_keeps_73_tools():
     from core.register_tools import default_tool_registry
     from actions.youtube_video import youtube_video
-    assert len(default_tool_registry.list_tools()) == 73
+    assert len(default_tool_registry.list_tools()) == 31
     assert callable(youtube_video)

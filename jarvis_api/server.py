@@ -48,7 +48,8 @@ def create_fastapi_app(jarvis: Optional[JarvisAPI] = None):
 
     # Auth Dependency
     def verify_api_key(x_jarvis_api_key: Optional[str] = Header(None)):
-        if cfg.api_server_key and x_jarvis_api_key != cfg.api_server_key:
+        import hmac
+        if cfg.api_server_key and not hmac.compare_digest(str(x_jarvis_api_key or ""), str(cfg.api_server_key)):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or missing X-JARVIS-API-KEY header."
@@ -197,6 +198,13 @@ class JarvisServer:
                 elif self.path == "/api/v1/tool":
                     res = client.call_tool(body.get("tool", ""), body.get("arguments", {}))
                     self._send_json(res.to_dict())
+                elif self.path == "/mcp":
+                    from jarvis_api.mcp_server import get_mcp_server
+                    auth = str(self.headers.get("Authorization") or "")
+                    tok = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+                    rpc_res = get_mcp_server().handle_jsonrpc(tok, body)
+                    code = 401 if (rpc_res.get("error", {}).get("code") == -32001) else (429 if rpc_res.get("error", {}).get("code") == -32029 else 200)
+                    self._send_json(rpc_res, code)
                 else:
                     self._send_json({"error": "Not Found"}, 404)
 

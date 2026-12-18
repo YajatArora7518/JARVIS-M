@@ -9,7 +9,7 @@ sys.path.insert(0, str(BASE_DIR))
 
 from jarvis_api import JarvisAPI
 
-def test_sdk_methods() -> tuple[bool, str]:
+def check_sdk_methods() -> tuple[bool, str]:
     try:
         jarvis = JarvisAPI()
 
@@ -39,6 +39,12 @@ def test_sdk_methods() -> tuple[bool, str]:
     except Exception as e:
         return False, f"SDK test exception: {e}"
 
+
+def test_sdk_methods() -> None:
+    ok, msg = check_sdk_methods()
+    assert ok, msg
+
+
 if __name__ == "__main__":
-    passed, msg = test_sdk_methods()
+    passed, msg = check_sdk_methods()
     print(f"SDK Test: {'PASS' if passed else 'FAIL'} - {msg}")

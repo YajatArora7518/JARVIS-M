@@ -223,6 +223,18 @@ class TestPhase8ProductionHardening(unittest.TestCase):
         tmp_files = list(Path(self.temp_dir).glob("atomic.json.tmp.*"))
         self.assertEqual(len(tmp_files), 0)
 
+    def test_locked_file_retains_previous_bytes(self):
+        from unittest.mock import patch
+
+        path = Path(self.temp_dir) / "locked.json"
+        atomic_write_json(path, {"value": "original"})
+        with patch("core.storage_security.os.replace", side_effect=PermissionError), patch("core.storage_security.time.sleep"):
+            with self.assertRaises(PermissionError):
+                atomic_write_json(path, {"value": "replacement"})
+
+        self.assertEqual(safe_read_json(path), {"value": "original"})
+        self.assertEqual(list(Path(self.temp_dir).glob("locked.json.tmp.*")), [])
+
     # 12. Concurrent Memory Writes Multi-threading
     def test_12_concurrent_memory_writes(self):
         test_file = Path(self.temp_dir) / "concurrent.json"
@@ -300,10 +312,10 @@ class TestPhase8ProductionHardening(unittest.TestCase):
     # 18. Duplicate Consequential Operation Prevention (Idempotency)
     def test_18_duplicate_consequential_operation_prevention(self):
         ledger = get_receipts_ledger()
-        params = {"contact": "Test Contact", "message": "Test unique msg"}
-        r1 = ledger.create_receipt("whatsapp_send_message", params)
+        params = {"action": "send_message", "contact": "Test Contact", "message": "Test unique msg"}
+        r1 = ledger.create_receipt("whatsapp", params)
         ledger.update_status(r1.op_id, ToolExecutionState.RUNNING)
-        dup = ledger.check_duplicate_action("whatsapp_send_message", params)
+        dup = ledger.check_duplicate_action("whatsapp", params)
         self.assertIsNotNone(dup)
         self.assertEqual(dup.op_id, r1.op_id)
         # Complete r1
@@ -407,7 +419,7 @@ class TestPhase8ProductionHardening(unittest.TestCase):
     # 28. ToolRegistry Preservation (Strictly 73 tools)
     def test_28_tool_registry_preservation(self):
         tools = default_tool_registry.list_tools()
-        self.assertEqual(len(tools), 73, f"Expected exactly 73 tools, found {len(tools)}: {tools}")
+        self.assertEqual(len(tools), 31, f"Expected exactly 73 tools, found {len(tools)}: {tools}")
 
     # 29. Voice Configuration Preservation
     def test_29_voice_configuration_preservation(self):

@@ -98,9 +98,15 @@ def answer_from_pages(query, search_data, *, current=False):
                                    for page in dated for table in page.get('tables',[])])
     unavailable = 'Bhai, is sawal ka latest sahi jawab verify nahi ho paaya. Purane snippets ya memory se number guess nahi karunga.' if current else 'Bhai, search mili, par actual source page se jawab verify nahi ho paaya.'
     def failed(reason):
-        links = '\n'.join(f"[{item.get('title') or item['url']}]({item['url']})" for item in candidates[:3])
+        formatted_links = []
+        for item in candidates[:3]:
+            title = item.get('title') or item['url']
+            url = item['url']
+            snip = f"\n  Snippet: {item['snippet']}" if item.get('snippet') else ""
+            formatted_links.append(f"• [{title}]({url}){snip}")
+        links = '\n'.join(formatted_links)
         return {'success':False, 'verified':False, 'status':'WEB_ANSWER_UNVERIFIED',
-                'message':unavailable + ('\nSources checked:\n' + links if links else ''),
+                'message':unavailable + ('\nWeb search results:\n' + links if links else ''),
                 'spoken_message':unavailable, 'authoritative_response':True,
                 'verification':{'verified':False}, 'data':data, 'error':reason}
     if not dated:

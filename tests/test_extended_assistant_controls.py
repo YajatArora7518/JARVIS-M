@@ -39,34 +39,6 @@ def test_notification_growth_is_bounded(aggregator):
     assert len(aggregator._notifications) == 200
 
 
-@pytest.mark.parametrize("method", ["read_call_log", "read_sms_messages"])
-def test_disconnected_phone_does_not_claim_an_empty_inbox(method):
-    from actions import universal_calls_sms
-    with patch("actions.universal_calls_sms.shutil.which", return_value=None):
-        result = getattr(universal_calls_sms, method)()
-    assert not result["success"] and not result["verified"]
-
-
-def test_sms_draft_quotes_remote_shell_and_does_not_claim_delivery():
-    from actions.universal_calls_sms import send_sms_message
-    message = 'नमस्ते; echo bad $(whoami) "quote"'
-    with patch("actions.universal_calls_sms.shutil.which", return_value="adb.exe"), patch("actions.universal_calls_sms.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run:
-        result = send_sms_message("+1 202 555 0123", message)
-    command = run.call_args.args[0]
-    assert command[:2] == ["adb.exe", "shell"]
-    assert shlex.split(command[2])[-1] == message
-    assert run.call_args.kwargs["shell"] is False
-    assert result["status"] == "SMS_DRAFT_REQUESTED" and not result["verified"]
-
-
-def test_named_sms_read_uses_exact_phone_filter():
-    from actions.universal_calls_sms import read_sms_messages
-    with patch("actions.universal_calls_sms.shutil.which", return_value="adb.exe"), patch("actions.universal_calls_sms.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="Row: 0 address=+12025550123, body=fixture")) as run:
-        result = read_sms_messages("+1 202 555 0123")
-    assert result["verified"]
-    assert shlex.split(run.call_args.args[0][2])[-1] == "address='+12025550123'"
-
-
 def test_browser_connection_is_reused():
     from actions.browser_automation import BrowserAutomationEngine
     engine = BrowserAutomationEngine()
@@ -170,19 +142,19 @@ def test_whatsapp_reply_dispatches_once_with_authorized_exact_payload():
     send.assert_called_once_with(recipient="Fixture", message="Exact Reply")
 
 
-@pytest.mark.parametrize("name,wrapper,flag", [("whatsapp_send_message", "whatsapp_send_message_tool", "force_send"), ("whatsapp_voice_call", "whatsapp_voice_call_tool", "confirm_call"), ("whatsapp_video_call", "whatsapp_video_call_tool", "confirm_call")])
-def test_registry_wrappers_preserve_confirmation_without_bypassing_security(name, wrapper, flag):
+@pytest.mark.parametrize("action_name,flag", [("send_message", "force_send"), ("voice_call", "confirm_call"), ("video_call", "confirm_call")])
+def test_registry_wrappers_preserve_confirmation_without_bypassing_security(action_name, flag):
     from core.register_tools import initialize_all_tools
     from core.tool_registry import default_tool_registry
+    from core.security import RiskLevel
     initialize_all_tools()
-    tool = default_tool_registry.get_tool(name)
-    with patch("actions.whatsapp."+wrapper, return_value={"success": True, "verified": True}) as handler:
-        tool.execute({"contact": "Fixture", "message": "Exact Text", flag: True})
-    assert handler.call_args.kwargs[flag] is True
-    assert handler.call_args.kwargs["contact"] == "Fixture"
-    if flag == "confirm_call":
-        from core.security import RiskLevel
-        assert tool.risk_level == RiskLevel.HIGH
+    tool = default_tool_registry.get_tool("whatsapp")
+    with patch("actions.whatsapp.whatsapp", return_value={"success": True, "verified": True}) as handler:
+        tool.execute({"action": action_name, "contact": "Fixture", "message": "Exact Text", flag: True})
+    called = handler.call_args.kwargs.get("parameters") or handler.call_args.kwargs
+    assert called[flag] is True
+    assert called["contact"] == "Fixture"
+    assert default_tool_registry.security_manager.classify_risk("whatsapp", {"action": action_name}) == RiskLevel.HIGH
 
 
 def test_broken_live_audio_exits_for_reconnect_after_one_failed_frame():

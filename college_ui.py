@@ -1,20 +1,44 @@
 """Native College Intelligence controls hosted by the existing JARVIS window."""
 import json
+import weakref
 from PyQt6.QtCore import QThread,pyqtSignal
 from PyQt6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QLineEdit,QCheckBox,
-    QPushButton,QTextEdit,QComboBox,QScrollArea,QWidget,QMessageBox,QInputDialog,QLabel)
+    QPushButton,QTextEdit,QComboBox,QScrollArea,QWidget,QMessageBox,QInputDialog,QLabel,QFileDialog)
 from agent.awareness.college_google import CollegeError
 
 
 class CollegeOperation(QThread):
+    _LIVE_INSTANCES = weakref.WeakSet()
     completed=pyqtSignal(object)
     def __init__(self,operation,parent):
         super().__init__(parent);self.operation=operation
+        self._LIVE_INSTANCES.add(self)
     def run(self):
         try: result={'success':True,'data':self.operation()}
         except CollegeError as exc: result={'success':False,'error':str(exc)}
         except Exception: result={'success':False,'error':'COLLEGE_OPERATION_FAILED'}
-        self.completed.emit(result)
+        if not self.isInterruptionRequested():
+            self.completed.emit(result)
+
+    @classmethod
+    def stop_all_live(cls, timeout_ms: int = 5000) -> int:
+        stopped = 0
+        try:
+            from PyQt6 import sip
+        except Exception:
+            sip = None
+        for job in list(cls._LIVE_INSTANCES):
+            try:
+                if sip is not None and sip.isdeleted(job):
+                    continue
+                if job.isRunning():
+                    job.requestInterruption()
+                    job.quit()
+                    job.wait(timeout_ms)
+                    stopped += 1
+            except Exception:
+                pass
+        return stopped
 
 
 class CollegeDialog(QDialog):
@@ -34,11 +58,28 @@ class CollegeDialog(QDialog):
             value=cfg[key];field=QLineEdit(', '.join(value) if isinstance(value,list) else value)
             self.fields[key]=field;form.addRow(label,field)
         for key,label in [('notifications','Text notifications'),('voice','Speak college notifications'),
-                          ('owns_number','I own the configured phone number'),('automatic_calls','Enable automatic urgent calls to my verified number')]:
-            field=QCheckBox(label);field.setChecked(cfg[key]);self.checks[key]=field;form.addRow(field)
+                          ('owns_number','I own the configured phone number'),('automatic_calls','Enable automatic urgent calls to my verified number'),
+                          ('semester_auto_sync','Automatically update my university timetable')]:
+            field=QCheckBox(label);field.setChecked(cfg.get(key, False));self.checks[key]=field;form.addRow(field)
         self.permissions={}
-        for permission,label in [('EMAIL_READ','Allow college email reading'),('CALENDAR_WRITE','Allow separately approved calendar changes'),('COLLEGE_CALL','Allow calls and phone verification')]:
+        for permission,label in [('EMAIL_READ','Allow college email reading'),('CALENDAR_READ','Allow calendar reading'),('CALENDAR_WRITE','Allow separately approved calendar changes'),('DRIVE_READ','Allow Drive metadata reading'),('COLLEGE_CALL','Allow calls and phone verification')]:
             field=QCheckBox(label);field.setChecked(permission_manager.is_granted(permission));self.permissions[permission]=field;form.addRow(field)
+        self.notification_categories={}
+        category_labels=[
+            ('announcements','Notify: New college announcements'),
+            ('quizzes','Notify: Upcoming quizzes'),
+            ('assignments','Notify: Assignment submissions'),
+            ('exams','Notify: Exam schedules'),
+            ('seating','Notify: Seating arrangements'),
+            ('materials','Notify: Released study materials'),
+            ('schedule_changes','Notify: Class schedule changes'),
+            ('attendance_warnings','Notify: Attendance warnings'),
+            ('tomorrow_timetable',"Notify: Tomorrow's timetable"),
+        ]
+        saved_cats=cfg.get('notification_categories',{})
+        for cat_key,cat_label in category_labels:
+            cb=QCheckBox(cat_label);cb.setChecked(saved_cats.get(cat_key,True) is True)
+            self.notification_categories[cat_key]=cb;form.addRow(cb)
         self.subjects=QTextEdit(json.dumps(cfg['subjects'],indent=2));self.subjects.setMaximumHeight(90)
         form.addRow('Subjects and keywords, e.g. {"Physics": ["PHY101", "physics"]}',self.subjects)
         from actions.college_mode import load_college_config
@@ -48,12 +89,13 @@ class CollegeDialog(QDialog):
         self.output=QTextEdit();self.output.setReadOnly(True);self.output.setMaximumHeight(160)
         self.selection=QComboBox();layout.addWidget(self.selection)
         rows=[ [('Save settings',self.save_settings),('Save timetable',self.save_timetable),('Status',lambda:self.run(self.service.status))],
-               [('Connect Gmail',lambda:self.run(lambda:self.service.connect('gmail'))),('Disconnect',lambda:self.confirm('Disconnect college accounts?',lambda:self.service.disconnect())),('Revoke access',lambda:self.confirm('Revoke Google access for both college grants?',lambda:self.service.disconnect(revoke=True)))],
-               [('Pause',lambda:self.run(self.service.pause)),('Resume',lambda:self.run(self.service.resume)),('Check mail',lambda:self.run(self.service.poll)),('Briefing',lambda:self.run(self.service.briefing))],
+               [('Import Google OAuth client',self.import_client),('Connect / reconnect Gmail',lambda:self.run(lambda:self.service.connect('gmail'))),('Disconnect',lambda:self.confirm('Disconnect college accounts?',lambda:self.service.disconnect())),('Revoke access',lambda:self.confirm('Revoke saved college Google grants?',lambda:self.service.disconnect(revoke=True)))],
+               [('Pause',lambda:self.run(self.service.pause)),('Resume',lambda:self.run(self.service.resume)),('Check mail',lambda:self.run(self.service.check_mail)),('Briefing',lambda:self.run(self.service.briefing))],
                [('Review notices / history',self.refresh_notices),('Approve notice',self.review_notice),('Apply approved schedule change',lambda:self.selected('Apply this reviewed notice to the schedule?',self.service.approve_schedule)),('Acknowledge',lambda:self.selected('Acknowledge this notice?',self.service.acknowledge))],
-               [('Connect Calendar',lambda:self.run(lambda:self.service.connect('calendar'))),('Create calendar event',lambda:self.selected('Create this reviewed event on your primary Google calendar?',self.service.calendar_insert)),('Download attachment',self.download)],
-               [('Verify my number',lambda:self.confirm('Send a verification SMS to your configured own number?',self.send_verification)),('Enter verification code',self.verify_code),('Check call status',self.call_status)],
-               [('Delete college history',lambda:self.confirm('Delete local college history and downloaded college files? Existing tasks/calendar entries stay unchanged.',self.service.delete_history)),('Remove account',lambda:self.confirm('Disconnect accounts and remove local college history/configuration?',lambda:self.service.disconnect(remove=True)))] ]
+               [('Connect Calendar (read)',lambda:self.run(lambda:self.service.connect('calendar_read'))),('Check Calendar events',lambda:self.run(self.service.fetch_calendar_events)),('Free scheduling slots',lambda:self.run(self.service.suggest_scheduling_slots)),('Connect Calendar (write)',lambda:self.run(lambda:self.service.connect('calendar')))],
+               [('Connect Drive metadata',lambda:self.run(lambda:self.service.connect('drive'))),('Check Drive metadata',lambda:self.run(lambda:self.service.check_google_data('drive'))),('Create calendar event',lambda:self.selected('Create this reviewed event on your primary Google calendar?',self.service.calendar_insert)),('Download attachment',self.download)],
+               [('Check mail (bounded)',lambda:self.run(self.service.check_mail_summary)),('Test local notification',lambda:self.run(self.service.trigger_local_test_notification)),('Verify my number',lambda:self.confirm('Send a verification SMS to your configured own number?',self.send_verification)),('Enter verification code',self.verify_code)],
+               [('Check call status',self.call_status),('Delete college history',lambda:self.confirm('Delete local college history and downloaded college files? Existing tasks/calendar entries stay unchanged.',self.service.delete_history)),('Remove account',lambda:self.confirm('Disconnect accounts and remove local college history/configuration?',lambda:self.service.disconnect(remove=True)))] ]
         for buttons in rows:
             row=QHBoxLayout()
             for label,callback in buttons:
@@ -72,6 +114,15 @@ class CollegeDialog(QDialog):
 
     def finished_operation(self,result): self.output.setPlainText(json.dumps(result,indent=2,ensure_ascii=False))
 
+    def import_client(self):
+        labels={'Gmail':'gmail', 'Calendar read':'calendar_read', 'Calendar write':'calendar', 'Drive metadata':'drive'}
+        selected, ok = QInputDialog.getItem(self, 'Google OAuth client', 'Choose a service', list(labels), editable=False)
+        if not ok:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, 'Select Google Desktop OAuth client JSON', '', 'JSON (*.json)')
+        if path:
+            self.run(lambda: self.service.configure_google_client(labels[selected], path))
+
     def confirm(self,text,operation):
         if QMessageBox.question(self,'Confirm college action',text)==QMessageBox.StandardButton.Yes: self.run(operation)
 
@@ -81,6 +132,7 @@ class CollegeDialog(QDialog):
             updates={k:v.text().strip() for k,v in self.fields.items()}
             for key in ('trusted_senders','trusted_domains'): updates[key]=[x.strip() for x in updates[key].split(',') if x.strip()]
             updates.update({k:v.isChecked() for k,v in self.checks.items()});updates['subjects']=json.loads(self.subjects.toPlainText())
+            updates['notification_categories']={k:v.isChecked() for k,v in self.notification_categories.items()}
             result=self.service.configure(updates)
             for name,field in self.permissions.items():
                 if not permission_manager.set_permission(name,field.isChecked()): raise CollegeError('PERMISSION_SAVE_FAILED')

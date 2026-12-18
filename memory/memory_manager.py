@@ -1,4 +1,6 @@
 import json
+from typing import Any, Dict, List, Optional
+from uuid import uuid4
 import re
 from datetime import datetime
 from threading import Lock
@@ -287,17 +289,26 @@ def _call_llm_for_memory(prompt: str, system: str = "", max_tokens: int = 512, t
             from google import genai
             from google.genai import types
             g_client = genai.Client(api_key=g_key)
+            from config import get_model_name
             full_prompt = f"{system}\n\n{prompt}" if system else prompt
-            response = g_client.models.generate_content(
-                model="gemini-flash-latest",
-                contents=full_prompt,
-                config=types.GenerateContentConfig(
-                    max_output_tokens=max_tokens,
-                    temperature=temperature,
-                )
-            )
-            if response and hasattr(response, "text") and response.text:
-                return response.text.strip()
+            _mem_models = []
+            for _m in [get_model_name(), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"]:
+                if _m and _m not in _mem_models:
+                    _mem_models.append(_m)
+            for _m in _mem_models:
+                try:
+                    response = g_client.models.generate_content(
+                        model=_m,
+                        contents=full_prompt,
+                        config=types.GenerateContentConfig(
+                            max_output_tokens=max_tokens,
+                            temperature=temperature,
+                        )
+                    )
+                    if response and hasattr(response, "text") and response.text:
+                        return response.text.strip()
+                except Exception:
+                    continue
     except Exception:
         pass
 
@@ -511,15 +522,20 @@ def parse_memory_command(text: str) -> Optional[str]:
     if not txt:
         return None
 
+    # Query command
+    query_match = re.search(r"what\s+do\s+you\s+remember\s+about\s+(.+)", txt, re.IGNORECASE)
+    if query_match:
+        return query_memory(query_match.group(1).rstrip("?").strip())
+
     # Remember command
-    rem_match = re.search(r"(?:remember|save)\s+(?:that|this)?\s*(.+)", txt, re.IGNORECASE)
+    rem_match = re.search(r"\b(?:remember|save)\s+(?:(?:that|this)\s+)?(.+)", txt, re.IGNORECASE)
     if rem_match:
         content = rem_match.group(1).strip()
         if ":" in content:
             k, v = content.split(":", 1)
             return remember(k.strip().replace(" ", "_"), v.strip())
         else:
-            key_name = f"note_{int(time.time()) % 10000}"
+            key_name = f"note_{uuid4().hex}"
             return remember(key_name, content)
 
     # Forget command
@@ -527,11 +543,6 @@ def parse_memory_command(text: str) -> Optional[str]:
     if forg_match:
         target = forg_match.group(1).strip()
         return forget(target)
-
-    # Query command
-    query_match = re.search(r"what\s+do\s+you\s+remember\s+about\s+(.+)", txt, re.IGNORECASE)
-    if query_match:
-        return query_memory(query_match.group(1).strip())
 
     return None
 

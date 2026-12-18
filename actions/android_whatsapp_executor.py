@@ -37,11 +37,31 @@ def check_android_device() -> Tuple[bool, Optional[str], str]:
     return True, primary.serial, f"Android device active ({primary.model}, serial={primary.serial})"
 
 
+def _valid_serial(serial: str) -> str:
+    value = str(serial or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._:-]+", value):
+        raise ValueError(f"Invalid ADB device serial: {serial!r}")
+    return value
+
+
+def _adb_safe_text(value: str) -> str:
+    return (
+        str(value or "")
+        .replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace('"', '\\"')
+        .replace(" ", "%s")
+    )
+
+
 def detect_installed_whatsapp_package(serial: str) -> Optional[str]:
     """Checks whether com.whatsapp or com.whatsapp.w4b is installed on the target device."""
     try:
-        cmd = f"adb -s {serial} shell pm list packages"
-        res = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=4.0)
+        clean_serial = _valid_serial(serial)
+        res = subprocess.run(
+            ["adb", "-s", clean_serial, "shell", "pm", "list", "packages"],
+            shell=False, capture_output=True, text=True, timeout=4.0
+        )
         output = res.stdout.strip()
         for pkg in SUPPORTED_PACKAGES:
             if f"package:{pkg}" in output:
@@ -54,8 +74,11 @@ def detect_installed_whatsapp_package(serial: str) -> Optional[str]:
 def get_foreground_activity(serial: str) -> str:
     """Returns the current focused window/activity on Android device."""
     try:
-        cmd = f"adb -s {serial} shell dumpsys window"
-        res = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=3.0)
+        clean_serial = _valid_serial(serial)
+        res = subprocess.run(
+            ["adb", "-s", clean_serial, "shell", "dumpsys", "window"],
+            shell=False, capture_output=True, text=True, timeout=3.0
+        )
         for line in res.stdout.splitlines():
             if "mCurrentFocus" in line or "mFocusedApp" in line:
                 return line.strip()
@@ -67,8 +90,15 @@ def get_foreground_activity(serial: str) -> str:
 def dump_ui_hierarchy(serial: str) -> str:
     """Dumps current Android UI hierarchy XML string via UiAutomator."""
     try:
-        subprocess.run(f"adb -s {serial} shell uiautomator dump /sdcard/window_dump.xml", shell=True, capture_output=True, timeout=5.0)
-        res = subprocess.run(f"adb -s {serial} shell cat /sdcard/window_dump.xml", shell=True, capture_output=True, text=True, timeout=5.0)
+        clean_serial = _valid_serial(serial)
+        subprocess.run(
+            ["adb", "-s", clean_serial, "shell", "uiautomator", "dump", "/sdcard/window_dump.xml"],
+            shell=False, capture_output=True, timeout=5.0
+        )
+        res = subprocess.run(
+            ["adb", "-s", clean_serial, "shell", "cat", "/sdcard/window_dump.xml"],
+            shell=False, capture_output=True, text=True, timeout=5.0
+        )
         return res.stdout or ""
     except Exception as e:
         logger.warning(f"[AndroidWhatsApp] UI hierarchy dump error: {e}")
@@ -160,38 +190,48 @@ class AndroidWhatsAppExecutor:
         logger.info(f"[AndroidWhatsAppExecutor] Executing send to '{recipient}' via package '{pkg}' on device serial='{serial}'...")
 
         # 5. Safe Foreground & Intent Launch
+        clean_serial = _valid_serial(serial)
         clean_num = re.sub(r"[^\d+]", "", recipient)
         intent_success = False
 
         if len(clean_num) >= 10:
             encoded_text = urllib.parse.quote(message)
-            am_cmd = f'adb -s {serial} shell am start -a android.intent.action.VIEW -d "https://api.whatsapp.com/send?phone={clean_num}&text={encoded_text}" {pkg}'
-            res = subprocess.run(am_cmd, shell=True, capture_output=True, text=True, timeout=5.0)
+            res = subprocess.run(
+                [
+                    "adb", "-s", clean_serial, "shell", "am", "start",
+                    "-a", "android.intent.action.VIEW",
+                    "-d", f"https://api.whatsapp.com/send?phone={clean_num}&text={encoded_text}",
+                    pkg,
+                ],
+                shell=False, capture_output=True, text=True, timeout=5.0,
+            )
             if res.returncode == 0:
                 intent_success = True
                 time.sleep(1.2)
 
         if not intent_success:
-            fg = get_foreground_activity(serial)
+            fg = get_foreground_activity(clean_serial)
             if pkg not in fg:
-                launch_cmd = f"adb -s {serial} shell monkey -p {pkg} -c android.intent.category.LAUNCHER 1"
-                subprocess.run(launch_cmd, shell=True, capture_output=True, timeout=4.0)
+                subprocess.run(
+                    ["adb", "-s", clean_serial, "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"],
+                    shell=False, capture_output=True, timeout=4.0,
+                )
                 time.sleep(1.5)
 
-            subprocess.run(f"adb -s {serial} shell input keyevent 84", shell=True, capture_output=True, timeout=2.0)
+            subprocess.run(["adb", "-s", clean_serial, "shell", "input", "keyevent", "84"], shell=False, capture_output=True, timeout=2.0)
             time.sleep(0.5)
-            safe_contact = recipient.replace(" ", "%s")
-            subprocess.run(f"adb -s {serial} shell input text '{safe_contact}'", shell=True, capture_output=True, timeout=3.0)
+            safe_contact = _adb_safe_text(recipient)
+            subprocess.run(["adb", "-s", clean_serial, "shell", "input", "text", safe_contact], shell=False, capture_output=True, timeout=3.0)
             time.sleep(1.0)
-            subprocess.run(f"adb -s {serial} shell input keyevent 66", shell=True, capture_output=True, timeout=2.0)
+            subprocess.run(["adb", "-s", clean_serial, "shell", "input", "keyevent", "66"], shell=False, capture_output=True, timeout=2.0)
             time.sleep(1.0)
 
-            safe_msg = message.replace(" ", "%s")
-            subprocess.run(f"adb -s {serial} shell input text '{safe_msg}'", shell=True, capture_output=True, timeout=3.0)
+            safe_msg = _adb_safe_text(message)
+            subprocess.run(["adb", "-s", clean_serial, "shell", "input", "text", safe_msg], shell=False, capture_output=True, timeout=3.0)
             time.sleep(0.5)
 
         # 6. Trigger actual Send button press
-        subprocess.run(f"adb -s {serial} shell input keyevent 66", shell=True, capture_output=True, timeout=2.0)
+        subprocess.run(["adb", "-s", clean_serial, "shell", "input", "keyevent", "66"], shell=False, capture_output=True, timeout=2.0)
         time.sleep(0.8)
 
         # 7. Post-Send Verification via UI Dump / State check

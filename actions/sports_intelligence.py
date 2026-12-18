@@ -38,7 +38,7 @@ def classify_sports_query(query: str) -> Dict[str, Any]:
     """Classify a query without asserting any factual sports result."""
     text = " ".join(str(query or "").split())
     lowered = text.casefold()
-    cricket = sorted(term for term in _CRICKET_TERMS if term in lowered)
+    cricket = sorted(term for term in _CRICKET_TERMS if re.search(r"(?<![a-z])" + re.escape(term) + r"(?![a-z])", lowered))
     if not cricket and sum(term in lowered for term in _CRICKET_TEAM_HINTS) >= 2:
         cricket = ["team-specific cricket query"]
     esports = sorted(term for term in _ESPORTS_TERMS if term in lowered)

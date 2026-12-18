@@ -30,7 +30,7 @@ def test_voice_and_chat_use_recent_verified_contact_and_preserve_reply(source, p
         assert second["verified"]
     args = execute.call_args.args[1]
     if platform == "whatsapp":
-        assert args == {"contact": "Fixture", "message": "Please USKO mat bolna 👋", "force_send": True}
+        assert args == {"action": "send_message", "contact": "Fixture", "message": "Please USKO mat bolna 👋", "force_send": True}
     else:
         assert args == {"platform": platform, "recipient": "Fixture", "action": "send", "message_text": "Please USKO mat bolna 👋"}
     assert execute.call_count == 2
@@ -130,7 +130,7 @@ def test_send_details_are_collected_across_chat_and_voice_without_ai_guesses():
         third = process_user_command('Jarvis, kkrh?', source='voice')
     assert first['status'] == second['status'] == 'SEND_DETAILS_REQUIRED'
     assert third['verified']
-    execute.assert_called_once_with('whatsapp_send_message', {'contact': 'Fixture', 'message': 'kkrh?', 'force_send': True})
+    execute.assert_called_once_with('whatsapp', {'action': 'send_message', 'contact': 'Fixture', 'message': 'kkrh?', 'force_send': True})
 
 
 @pytest.mark.parametrize('reply,expired', [('haan', False), ('cancel', False), ('kkrh?', True), ('open Chrome', False)])
@@ -162,7 +162,8 @@ def test_explicit_native_call_reaches_exact_recipient_once(source):
     with patch("core.security.default_security_manager.confirmation_callback", return_value=True), patch("actions.whatsapp.whatsapp", return_value={"success": False, "verified": False, "message": "fixture", "status": "CALL_UNVERIFIED"}) as call:
         result = process_user_command("Jarvis, WhatsApp par Fixture ko call karo", source=source)
     assert not result["verified"]
-    call.assert_called_once_with(action="call", contact="Fixture", call_type="voice", confirm_call=True)
+    call.assert_called_once()
+    assert (call.call_args.kwargs.get("parameters") or call.call_args.kwargs) == {"action": "voice_call", "contact": "Fixture", "confirm_call": True}
 
 
 @pytest.mark.parametrize("source", ["chat", "voice"])

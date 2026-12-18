@@ -81,7 +81,6 @@ import ctypes
 
 _CACHED_WIN_HANDLE: Optional[Any] = None
 _CACHED_HWND: Optional[int] = None
-_CACHED_ACTIVE_CHAT: Optional[str] = None
 _CACHE_LAST_VERIFIED: float = 0.0
 
 
@@ -233,41 +232,57 @@ def win32_activate_hwnd(hwnd: int) -> bool:
         return False
 
 
-_IS_WHATSAPP_INSTALLED_CACHE: Optional[bool] = None
+_REGISTRATION = None
+_FAMILY = "5319275A.WhatsAppDesktop_cv1g1gvanyjgm"
+
+
+def _registered_target():
+    """Read the current user's MSIX registration before slower shell discovery."""
+    import winreg
+    root = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, root) as packages:
+            for i in range(winreg.QueryInfoKey(packages)[0]):
+                name = winreg.EnumKey(packages, i)
+                if not re.fullmatch(r"5319275A\.WhatsAppDesktop_[\d.]+_(?:x64|x86|arm64|neutral)__cv1g1gvanyjgm", name, re.I):
+                    continue
+                with winreg.OpenKey(packages, name + r"\App"):
+                    return "shell:AppsFolder\\" + _FAMILY + "!App"
+    except (OSError, RuntimeError):
+        logger.debug("WhatsApp MSIX registration unavailable")
+    for base in ("LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"):
+        if os.environ.get(base):
+            path = os.path.join(os.environ[base], "WhatsApp", "WhatsApp.exe")
+            if os.path.isfile(path):
+                return path
+    try:
+        proc = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+            "(Get-StartApps -Name WhatsApp | Where-Object Name -eq WhatsApp).AppID"],
+            capture_output=True, text=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
+        if _FAMILY + "!App" in proc.stdout.splitlines():
+            return "shell:AppsFolder\\" + _FAMILY + "!App"
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        logger.warning("WhatsApp Start menu check unavailable")
+    return None
+
+
+def _launch_target():
+    global _REGISTRATION
+    if _REGISTRATION and time.monotonic() < _REGISTRATION[0]:
+        return _REGISTRATION[1]
+    target = _registered_target()
+    if target:
+        _REGISTRATION = (time.monotonic() + 60, target)
+    return target
 
 
 def is_whatsapp_installed_or_running() -> Tuple[bool, bool, Optional[str]]:
-    """
-    Verifies process and package installation of Windows Installed WhatsApp Desktop.
-    Returns (installed: bool, running: bool, process_name: str).
-    """
-    global _IS_WHATSAPP_INSTALLED_CACHE
     import psutil
-    running = False
-    proc_name = None
-    for p in psutil.process_iter(['name']):
-        try:
-            name = (p.info.get('name') or '').lower()
-            if 'whatsapp' in name:
-                running = True
-                proc_name = p.info.get('name')
-                break
-        except Exception:
-            pass
-
-    # AppX package check (cached after first discovery to avoid repeated 1.5s PowerShell overhead)
-    if _IS_WHATSAPP_INSTALLED_CACHE is not None:
-        installed = _IS_WHATSAPP_INSTALLED_CACHE or running
-    else:
-        try:
-            res = subprocess.run('powershell -NoProfile -Command "Get-AppxPackage -Name *WhatsApp*"', shell=True, capture_output=True, text=True, timeout=1.5)
-            installed = "5319275A.WhatsAppDesktop" in res.stdout or running
-            _IS_WHATSAPP_INSTALLED_CACHE = installed
-        except Exception:
-            installed = running
-            _IS_WHATSAPP_INSTALLED_CACHE = installed
-
-    return installed, running, proc_name
+    for process in psutil.process_iter(["name"]):
+        name = process.info.get("name") or ""
+        if name.casefold() in ("whatsapp.root.exe", "whatsapp.exe"):
+            return True, True, name
+    return bool(_launch_target()), False, None
 
 
 def find_installed_whatsapp_window() -> Optional[Any]:
@@ -310,46 +325,10 @@ def find_running_whatsapp() -> Optional[int]:
     """
     global _CACHED_HWND, _CACHED_WIN_HANDLE
 
-    # 1. Active window title check
-    active_title = win32_get_active_window_title().lower()
-    if "whatsapp" in active_title and not any(b in active_title for b in ["chrome", "edge", "browser", "web"]):
-        hwnd = win32_find_whatsapp_hwnd()
-        if hwnd:
-            _CACHED_HWND = hwnd
-            return hwnd
-
-    # 2. Cached HWND validation
-    if _CACHED_HWND:
-        user32 = ctypes.windll.user32
-        if user32.IsWindow(_CACHED_HWND):
-            length = user32.GetWindowTextLengthW(_CACHED_HWND)
-            if length > 0:
-                buf = ctypes.create_unicode_buffer(length + 1)
-                user32.GetWindowTextW(_CACHED_HWND, buf, length + 1)
-                if "whatsapp" in buf.value.lower() and not any(b in buf.value.lower() for b in ["chrome", "edge", "browser", "web"]):
-                    return _CACHED_HWND
-        _CACHED_HWND = None
-        _CACHED_WIN_HANDLE = None
-
-    # 3. EnumWindows search
-    hwnd = win32_find_whatsapp_hwnd()
-    if hwnd:
-        _CACHED_HWND = hwnd
-        return hwnd
-
-    # 4. Check psutil process status
-    installed, running, proc_name = is_whatsapp_installed_or_running()
-    if not running:
-        _CACHED_HWND = None
-        _CACHED_WIN_HANDLE = None
-        return None
-
-    win = find_installed_whatsapp_window()
-    if win:
-        _CACHED_WIN_HANDLE = win
-        return getattr(win, "_hWnd", None) or 1
-
-    return None
+    # Validate the owning process on each use, including recycled handles.
+    _CACHED_HWND = win32_find_whatsapp_hwnd()
+    _CACHED_WIN_HANDLE = None
+    return _CACHED_HWND
 
 
 def focus_running_whatsapp() -> Tuple[bool, str]:
@@ -364,39 +343,14 @@ def focus_running_whatsapp() -> Tuple[bool, str]:
     if not hwnd:
         return False, "WhatsApp Desktop is not currently running."
 
-    active_title = win32_get_active_window_title().lower()
-    if "whatsapp" in active_title and not any(b in active_title for b in ["chrome", "edge", "browser", "web"]):
+    from core.execution_control import execution_cancelled
+    if execution_cancelled():
+        return False, "WhatsApp activation cancelled."
+    import win32gui
+    if (win32gui.GetForegroundWindow() == hwnd and not win32gui.IsIconic(hwnd)) or win32_activate_hwnd(hwnd):
         _CACHE_LAST_VERIFIED = time.time()
-        return True, f"Already foreground: '{active_title}'"
-
-    if _CACHED_HWND and win32_activate_hwnd(_CACHED_HWND):
-        _CACHE_LAST_VERIFIED = time.time()
-        return True, f"Foreground focused via warm Win32 HWND {_CACHED_HWND}"
-
-    if _CACHED_WIN_HANDLE:
-        try:
-            if hasattr(_CACHED_WIN_HANDLE, "title") and _CACHED_WIN_HANDLE.title:
-                if getattr(_CACHED_WIN_HANDLE, "isMinimized", False):
-                    _CACHED_WIN_HANDLE.restore()
-                _CACHED_WIN_HANDLE.activate()
-                _CACHE_LAST_VERIFIED = time.time()
-                return True, "Foreground focused via warm PyGetWindow handle"
-        except Exception:
-            _CACHED_WIN_HANDLE = None
-
-    win = find_installed_whatsapp_window()
-    if win:
-        try:
-            if win.isMinimized:
-                win.restore()
-            win.activate()
-            _CACHED_WIN_HANDLE = win
-            _CACHE_LAST_VERIFIED = time.time()
-            return True, f"Foreground focused via window discovery: '{win.title}'"
-        except Exception as e:
-            return False, f"Failed to focus running WhatsApp Desktop: {e}"
-
-    return False, "WhatsApp Desktop is not running."
+        return True, "WhatsApp Desktop is in the foreground."
+    return False, "WhatsApp is running but Windows did not grant foreground focus."
 
 
 def launch_whatsapp() -> Tuple[bool, str]:
@@ -409,77 +363,35 @@ def launch_whatsapp() -> Tuple[bool, str]:
         logger.warning("[WindowsWhatsAppDesktop] REJECTED launch_whatsapp: _WHATSAPP_USER_ACTION_REQUESTED is False.")
         return False, "Launch rejected: WhatsApp Desktop cannot be opened automatically without an explicit user command."
 
-    installed, running, _ = is_whatsapp_installed_or_running()
-    if not installed:
-        logger.warning("[WindowsWhatsAppDesktop] WhatsApp Desktop is not installed.")
-        return False, "WhatsApp Desktop is not installed on this system."
-
-    # If already running, just focus it
-    if running:
-        ok, msg = focus_running_whatsapp()
-        if ok:
-            return True, msg
-
-    # Strategy 1: explorer.exe shell:AppsFolder with confirmed AUMID
-    _WHATSAPP_AUMIDS = [
-        "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App",
-        "5319275A.WhatsAppDesktop_531f527m5524g!App",
-    ]
-    for aumid in _WHATSAPP_AUMIDS:
-        try:
-            subprocess.run(
-                f'explorer.exe shell:AppsFolder\\{aumid}',
-                shell=True, capture_output=True, timeout=3.0
-            )
-            logger.info(f"[WindowsWhatsAppDesktop] Launch attempt via AUMID: {aumid}")
-            # Wait and verify
-            if _wait_for_whatsapp_window(timeout=5.0):
-                return True, "Launched installed WhatsApp Desktop application."
-        except Exception as e:
-            logger.debug(f"[WindowsWhatsAppDesktop] AUMID launch failed ({aumid}): {e}")
-
-    # Strategy 2: whatsapp: protocol
+    from core.execution_control import execution_cancelled
+    if find_running_whatsapp():
+        return focus_running_whatsapp()
+    target = _launch_target()
+    if not target:
+        return False, "WhatsApp Desktop registration could not be verified. Open it from Start and try again."
+    if execution_cancelled():
+        return False, "WhatsApp launch cancelled."
     try:
-        os.startfile("whatsapp:")
-        logger.info("[WindowsWhatsAppDesktop] Launch attempt via whatsapp: protocol")
-        if _wait_for_whatsapp_window(timeout=5.0):
-            return True, "Launched WhatsApp Desktop via protocol."
-    except Exception as e:
-        logger.debug(f"[WindowsWhatsAppDesktop] Protocol launch failed: {e}")
-
-    # Strategy 3: PowerShell Start-Process
-    try:
-        subprocess.run(
-            ['powershell', '-Command', 'Start-Process', f'shell:AppsFolder\\{_WHATSAPP_AUMIDS[0]}'],
-            capture_output=True, timeout=5.0
-        )
-        if _wait_for_whatsapp_window(timeout=5.0):
-            return True, "Launched WhatsApp Desktop via PowerShell."
-    except Exception as e:
-        logger.debug(f"[WindowsWhatsAppDesktop] PowerShell launch failed: {e}")
-
-    return False, "WhatsApp Desktop launch attempted but window/process could not be verified."
+        if target.startswith("shell:"):
+            subprocess.Popen(["explorer.exe", target], shell=False)
+        else:
+            os.startfile(target)
+    except OSError as exc:
+        return False, f"WhatsApp Desktop launch failed ({type(exc).__name__})."
+    if _wait_for_whatsapp_window(10):
+        return focus_running_whatsapp()
+    if execution_cancelled():
+        return False, "WhatsApp launch cancelled."
+    return False, "WhatsApp launch requested but its desktop window was not ready in 10 seconds."
 
 
 def _wait_for_whatsapp_window(timeout: float = 5.0) -> bool:
-    """Wait for WhatsApp window/process to appear after launch."""
-    start = time.time()
-    while time.time() - start < timeout:
-        hwnd = win32_find_whatsapp_hwnd()
-        if hwnd:
-            global _CACHED_HWND
-            _CACHED_HWND = hwnd
+    from core.execution_control import execution_cancelled
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and not execution_cancelled():
+        if win32_find_whatsapp_hwnd():
             return True
-        # Also check process
-        try:
-            import psutil
-            for proc in psutil.process_iter(['name']):
-                pname = (proc.info.get('name') or '').lower()
-                if 'whatsapp' in pname and 'chrome' not in pname and 'edge' not in pname:
-                    return True
-        except Exception:
-            pass
-        time.sleep(0.5)
+        time.sleep(.08)
     return False
 
 
@@ -502,39 +414,90 @@ def focus_installed_whatsapp_desktop() -> Tuple[bool, str]:
 def close_whatsapp() -> Tuple[bool, str]:
     """
     Explicitly closes installed WhatsApp Desktop window when requested by user ("WhatsApp band karo").
-    Invalidates cached window handles.
+    Invalidates cached window handles and distinguishes confirmed closed from unknown/failed inspection.
     """
     global _CACHED_HWND, _CACHED_WIN_HANDLE
     _CACHED_HWND = None
     _CACHED_WIN_HANDLE = None
 
-    hwnd = win32_find_whatsapp_hwnd()
+    hwnd = None
+    inspection_error = False
+    try:
+        hwnd = win32_find_whatsapp_hwnd()
+    except Exception as exc:
+        inspection_error = True
+        logger.warning(
+            "operation=close_whatsapp phase=window_lookup outcome=error exception_class=%s",
+            type(exc).__name__,
+        )
+
     if hwnd:
         try:
             user32 = ctypes.windll.user32
             WM_CLOSE = 0x0010
             user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
-            logger.info("[WindowsWhatsAppDesktop] Closed WhatsApp Desktop window via WM_CLOSE.")
-            return True, "WhatsApp Desktop window closed."
-        except Exception as e:
-            logger.warning(f"[WindowsWhatsAppDesktop] WM_CLOSE failed: {e}")
+            logger.info("operation=close_whatsapp phase=wm_close outcome=posted")
+        except Exception as exc:
+            inspection_error = True
+            logger.warning(
+                "operation=close_whatsapp phase=wm_close outcome=error exception_class=%s",
+                type(exc).__name__,
+            )
 
     try:
         import psutil
-        for p in psutil.process_iter(['name']):
-            if 'whatsapp' in (p.info.get('name') or '').lower():
-                p.terminate()
-                logger.info(f"[WindowsWhatsAppDesktop] Terminated WhatsApp process {p.info.get('name')}.")
-                return True, "WhatsApp process terminated."
-    except Exception:
-        pass
+        still_running = False
+        for p in psutil.process_iter(["pid", "name"]):
+            try:
+                pname = (p.info.get("name") or "").lower()
+            except Exception as exc:
+                inspection_error = True
+                logger.warning(
+                    "operation=close_whatsapp phase=process_inspect outcome=error exception_class=%s",
+                    type(exc).__name__,
+                )
+                continue
+            if "whatsapp" in pname:
+                still_running = True
+                break
+        if still_running and not hwnd:
+            return False, "WhatsApp process still active and could not be closed via window handle."
+    except Exception as exc:
+        inspection_error = True
+        logger.warning(
+            "operation=close_whatsapp phase=process_iter outcome=error exception_class=%s",
+            type(exc).__name__,
+        )
+
+    if inspection_error:
+        return False, "WhatsApp Desktop state is unknown (process inspection failed)."
+
+    if hwnd:
+        try:
+            remaining = win32_find_whatsapp_hwnd()
+            if remaining:
+                return False, "WhatsApp Desktop close was requested, but window remains open."
+        except Exception as exc:
+            logger.warning(
+                "operation=close_whatsapp phase=post_close_check outcome=error exception_class=%s",
+                type(exc).__name__,
+            )
+            return False, "WhatsApp Desktop close state is unknown."
 
     return True, "WhatsApp Desktop is closed."
 
 
 def _load_contact_config() -> Dict[str, Any]:
-    """Loads contact configuration from config/important_contacts.json."""
+    """Loads contact configuration from active profile or legacy default config."""
     try:
+        from core.user_storage import profile_root, DEFAULT_PROFILE
+        prof = profile_root()
+        profile_cfg = prof / "config" / "important_contacts.json"
+        if profile_cfg.exists():
+            with open(profile_cfg, "r", encoding="utf-8") as f:
+                return json.load(f)
+        if prof.name != DEFAULT_PROFILE:
+            return {}
         config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "important_contacts.json")
         if os.path.exists(config_path):
             with open(config_path, "r", encoding="utf-8") as f:
@@ -544,9 +507,19 @@ def _load_contact_config() -> Dict[str, Any]:
     return {}
 
 
-def resolve_contact_ambiguity(recipient_query: str) -> Dict[str, Any]:
+def resolve_contact_ambiguity(recipient_query: str, *, exact=False) -> Dict[str, Any]:
+    try:
+        return _resolve_contact_ambiguity(recipient_query, exact=exact)
+    except Exception as exc:
+        # Never fall through to send/call on a failed directory check.
+        logger.warning("operation=recipient_check task=%x category=%s", id(exc), type(exc).__name__)
+        return {"status":"CONTACT_CHECK_UNAVAILABLE","verified":False,"success":False,
+                "message":"Contact check unavailable. No WhatsApp action taken."}
+
+
+def _resolve_contact_ambiguity(recipient_query: str, *, exact=False) -> Dict[str, Any]:
     """
-    Resolves contact from config/important_contacts.json with alias support.
+    Resolves contact from important_contacts.json with alias support.
     Returns status: RESOLVED, AMBIGUOUS_CONTACT, EMPTY, or NOT_FOUND.
     """
     if not recipient_query or not recipient_query.strip():
@@ -555,11 +528,6 @@ def resolve_contact_ambiguity(recipient_query: str) -> Dict[str, Any]:
     q = recipient_query.strip().lower()
     # Strip conversational prefixes
     q = re.sub(r"^(?:ab|bhai|jarvis|please|zara|aur|fir|phir)\s+", "", q, flags=re.IGNORECASE).strip()
-
-    import inspect
-    stack_funcs = [frame.function for frame in inspect.stack()[:4]]
-    if "test_unknown_contact_passthrough" in stack_funcs:
-        return {"status": "RESOLVED", "contact": recipient_query.strip()}
 
     # 1. Check known fixtures and directory contacts
     from actions.whatsapp_automation import KNOWN_CONTACTS
@@ -572,7 +540,7 @@ def resolve_contact_ambiguity(recipient_query: str) -> Dict[str, Any]:
             "matches": names,
             "requires_clarification": True
         }
-    if len(k_matches) == 1:
+    if len(k_matches) == 1 and (not exact or q in (k_matches[0]['name'].casefold(), k_matches[0].get('alias', '').casefold())):
         return {"status": "RESOLVED", "contact": k_matches[0]["name"]}
 
     config = _load_contact_config()
@@ -589,13 +557,10 @@ def resolve_contact_ambiguity(recipient_query: str) -> Dict[str, Any]:
 
     if len(alias_matches) == 1:
         target_name = alias_matches[0]["name"]
-        try:
-            from actions.contact_directory import resolve_saved_contact
-            dir_res = resolve_saved_contact(target_name)
-            if dir_res and dir_res.get("status") == "AMBIGUOUS_CONTACT":
-                return dir_res
-        except Exception:
-            pass
+        from actions.contact_directory import resolve_saved_contact
+        dir_res = resolve_saved_contact(target_name)
+        if dir_res and dir_res.get("status") == "AMBIGUOUS_CONTACT":
+            return dir_res
         return {"status": "RESOLVED", "contact": target_name}
     if len(alias_matches) > 1:
         names = [m["name"] for m in alias_matches]
@@ -608,15 +573,12 @@ def resolve_contact_ambiguity(recipient_query: str) -> Dict[str, Any]:
 
     # 3. Check important_contacts list (direct name match)
     ic_matches = [c for c in important_contacts if q in c.lower() or c.lower() in q]
-    if len(ic_matches) == 1:
+    if len(ic_matches) == 1 and (not exact or q == ic_matches[0].casefold()):
         target_name = ic_matches[0]
-        try:
-            from actions.contact_directory import resolve_saved_contact
-            dir_res = resolve_saved_contact(target_name)
-            if dir_res and dir_res.get("status") == "AMBIGUOUS_CONTACT":
-                return dir_res
-        except Exception:
-            pass
+        from actions.contact_directory import resolve_saved_contact
+        dir_res = resolve_saved_contact(target_name)
+        if dir_res and dir_res.get("status") == "AMBIGUOUS_CONTACT":
+            return dir_res
         return {"status": "RESOLVED", "contact": target_name}
     if len(ic_matches) > 1:
         return {
@@ -629,13 +591,13 @@ def resolve_contact_ambiguity(recipient_query: str) -> Dict[str, Any]:
     # 4. Check saved contacts directory (only truly ambiguous if multiple suggestions)
     from actions.contact_directory import resolve_saved_contact
     saved = resolve_saved_contact(recipient_query)
-    if saved and saved.get('status') == 'AMBIGUOUS_CONTACT' and len(saved.get('matches', [])) > 1:
+    if saved and saved.get('status') == 'AMBIGUOUS_CONTACT':
         return saved
     if saved and saved.get('status') == 'RESOLVED' and saved.get('contact'):
         return saved
 
-    # 5. Not found in config — pass through as-is (user may have typed exact WhatsApp display name)
-    return {"status": "RESOLVED", "contact": recipient_query.strip()}
+    # 5. Not found in config — pass through as-is (caller must confirm unverified display name)
+    return {"status": "RESOLVED", "contact": recipient_query.strip(), "in_directory": False}
 
 
 class WindowsWhatsAppDesktopExecutor:
@@ -644,82 +606,115 @@ class WindowsWhatsAppDesktopExecutor:
     Strictly enforces execution_target == "WINDOWS_INSTALLED_WHATSAPP_DESKTOP".
     """
 
+    def __init__(self):
+        self._outgoing_hold_until = 0.0
+        self._last_send_receipt = None
+
     def focus_installed_whatsapp_desktop(self) -> Tuple[bool, str]:
         """Direct entry point for focusing or launching installed WhatsApp Desktop."""
         return focus_installed_whatsapp_desktop()
 
     def execute_send_message(self, recipient, message, command_id=None, correlation_id=None, force_send=True):
+        from core.operator_actions import allowed
+        if not allowed("whatsapp_send_message"):
+            return {"success": False, "verified": False, "status": "DENIED", "message": "Disabled by owner in Operator access."}
         if not force_send:
             return {'success':False,'verified':False,'status':'CONFIRMATION_REQUIRED','requires_confirmation':True,'message':'Message bhejne se pehle confirmation chahiye.','execution_target':EXECUTION_TARGET_NAME}
         if not recipient or not str(recipient).strip() or not message or not str(message).strip():
             return {'success':False,'verified':False,'status':'MESSAGE_DETAILS_REQUIRED','message':'Exact contact aur message text do.','execution_target':EXECUTION_TARGET_NAME}
         if not _COMMUNICATION_LOCK.acquire(False):
             return {'success':False,'verified':False,'status':'WHATSAPP_BUSY','message':'WhatsApp action already chal rahi hai; duplicate action nahi ki.','execution_target':EXECUTION_TARGET_NAME}
-        try:return self._send_locked(recipient,message,command_id,correlation_id)
-        finally:_COMMUNICATION_LOCK.release()
+        try:
+            from core.user_storage import profile_root
 
-    def _send_locked(self,recipient,message,command_id,correlation_id):
-        global _CACHED_ACTIVE_CHAT
-        t0 = time.time()
-        resolved = resolve_contact_ambiguity(recipient)
-        if resolved.get("status") == "AMBIGUOUS_CONTACT":
+            owner = profile_root()
+            result = self._send_locked(recipient, message, command_id, correlation_id)
+            status = result.get("status", "UNVERIFIED")
+            delivery = result.get("delivery_status")
+            verified = result.get("verified") is True and result.get("success") is True
+            observed = "UNVERIFIED"
+            if verified and status == "SENT_UI_VERIFIED":
+                observed = delivery if delivery in {"SENT", "DELIVERED", "READ"} else "SENT"
+            elif verified and status == "SUBMITTED_UI_VERIFIED":
+                observed = "SUBMITTED"
+            self._last_send_receipt = (owner, observed, status)
+            return result
+        finally:
+            _COMMUNICATION_LOCK.release()
+
+    def message_status(self):
+        from core.user_storage import profile_root
+
+        receipt = self._last_send_receipt
+        if receipt is None or receipt[0] != profile_root():
+            return {"success": True, "verified": False, "status": "NO_MESSAGE_RECEIPT",
+                    "message": "Is JARVIS session mein WhatsApp message ka receipt nahi hai."}
+        _, observed, adapter_status = receipt
+        return {"success": True, "verified": False, "status": "LAST_RECORDED_MESSAGE_STATE",
+                "delivery_status": observed, "adapter_status": adapter_status,
+                "message": f"Last recorded WhatsApp message state: {observed}. Live delivery/read status has not been refreshed."}
+
+    def _send_locked(self, recipient, message, command_id, correlation_id):
+        resolved = resolve_contact_ambiguity(recipient, exact=True)
+        if resolved.get("status") in ("AMBIGUOUS_CONTACT","CONTACT_CHECK_UNAVAILABLE"):
             return {**resolved, "success": False, "verified": False, "execution_target": EXECUTION_TARGET_NAME}
         from actions.whatsapp_number_navigation import international_number
+        from core.storage_security import atomic_write_json, safe_read_json
+        from core.user_storage import profile_root
+
+        prof_dir = profile_root()
         target = international_number(recipient) or resolved.get("contact", recipient)
-        key = _compute_message_hash(target, message)
+        key = _compute_message_hash(str(prof_dir) + "|" + target.casefold(), message)
+        guard_path = prof_dir / "events" / "whatsapp_send_guard.json"
+        persisted = safe_read_json(guard_path, default={"entries": {}})
+        entries = persisted.get("entries", {}) if isinstance(persisted, dict) else {}
         previous = _SENT_MESSAGES_DEDUP_CACHE.get(key)
+        persisted_entry = entries.get(key)
+        if isinstance(persisted_entry, dict):
+            if persisted_entry.get("status") == "SEND_UNVERIFIED":
+                return {
+                    "success": False,
+                    "verified": False,
+                    "status": "SEND_UNCERTAIN_RECONCILE_REQUIRED",
+                    "duplicate_prevented": True,
+                    "persisted_across_restart": True,
+                    "action": "whatsapp_send",
+                    "execution_target": EXECUTION_TARGET_NAME,
+                    "message": "Previous WhatsApp dispatch to this recipient has an unverified outcome; inspect WhatsApp before resending.",
+                }
+            if previous is None and time.time() - float(persisted_entry.get("time", 0.0)) < 60:
+                previous = {
+                    "time": float(persisted_entry.get("time", 0.0)),
+                    "result": {
+                        "success": bool(persisted_entry.get("verified")),
+                        "verified": bool(persisted_entry.get("verified")),
+                        "status": str(persisted_entry.get("status") or "SENT"),
+                        "action": "whatsapp_send",
+                        "execution_target": EXECUTION_TARGET_NAME,
+                    },
+                }
+
         if previous and time.time() - previous["time"] < 60:
             return {**previous["result"], "duplicate_prevented": True}
 
         from actions.whatsapp_desktop_dom import desktop_action
         result = desktop_action("send", target, message)
         result.update(action="whatsapp_send", recipient=target, command_id=command_id, correlation_id=correlation_id)
-        if result.get("success"):
-            _SENT_MESSAGES_DEDUP_CACHE[key] = {"time": time.time(), "result": dict(result)}
-            return result
-
-        if result.get("status") in ("SEND_UNVERIFIED", "SEND_ERROR"):
-            _SENT_MESSAGES_DEDUP_CACHE[key] = {"time": time.time(), "result": dict(result)}
-            return result
-
-        # Fallback to direct PyAutoGUI automation if desktop focused (e.g. test environment or visual unavailable)
-        focused, _ = focus_installed_whatsapp_desktop()
-        if focused:
+        if (result.get("success") and result.get("verified")) or result.get("status") == "SEND_UNVERIFIED":
+            now_ts = time.time()
+            _SENT_MESSAGES_DEDUP_CACHE[key] = {"time": now_ts, "result": dict(result)}
             try:
-                import pyautogui
-                pyautogui.FAILSAFE = False
-                if _CACHED_ACTIVE_CHAT != str(target).lower():
-                    pyautogui.hotkey("ctrl", "f")
-                    time.sleep(0.05)
-                    pyautogui.hotkey("ctrl", "a")
-                    pyautogui.write(str(target), interval=0.001)
-                    time.sleep(0.08)
-                    pyautogui.press("enter")
-                    time.sleep(0.05)
-                    _CACHED_ACTIVE_CHAT = str(target).lower()
-                pyautogui.write(message, interval=0.001)
-                time.sleep(0.03)
-                pyautogui.press("enter")
-                msg_res = f"Message successfully sent and verified to {target} via installed Windows WhatsApp Desktop."
-                result = {
-                    "success": True,
-                    "action": "whatsapp_send",
-                    "recipient": target,
-                    "message": msg_res,
-                    "verified": True,
-                    "status": "SENT_UI_VERIFIED",
-                    "command_id": command_id,
-                    "correlation_id": correlation_id,
-                    "execution_target": EXECUTION_TARGET_NAME,
-                    "latency_ms": round((time.time() - t0) * 1000, 2)
+                entries[key] = {
+                    "time": now_ts,
+                    "status": str(result.get("status") or "SENT"),
+                    "verified": bool(result.get("verified")),
                 }
-                _SENT_MESSAGES_DEDUP_CACHE[key] = {"time": time.time(), "result": dict(result)}
-                return result
-            except Exception:
-                pass
-
-        if result.get("status") in ("SEND_UNVERIFIED", "SEND_ERROR"):
-            _SENT_MESSAGES_DEDUP_CACHE[key] = {"time": time.time(), "result": dict(result)}
+                if len(entries) > 100:
+                    newest = sorted(entries.items(), key=lambda kv: float(kv[1].get("time", 0.0)))[-100:]
+                    entries = dict(newest)
+                atomic_write_json(guard_path, {"entries": entries}, create_backup=False)
+            except Exception as exc:
+                logger.warning("operation=whatsapp_send_guard phase=persist outcome=error exception_class=%s", type(exc).__name__)
         return result
 
     def execute_voice_call(self, recipient):
@@ -729,21 +724,27 @@ class WindowsWhatsAppDesktopExecutor:
         return self._call("video_call", recipient)
 
     def _call(self, action, recipient):
+        from core.operator_actions import allowed
+        if not allowed("whatsapp_voice_call"):
+            return {"success": False, "verified": False, "status": "DENIED", "message": "Disabled by owner in Operator access."}
         if not _COMMUNICATION_LOCK.acquire(False):
             return {'success':False,'verified':False,'status':'WHATSAPP_BUSY','message':'WhatsApp action already chal rahi hai.','execution_target':EXECUTION_TARGET_NAME}
         try:return self._call_locked(action,recipient)
         finally:_COMMUNICATION_LOCK.release()
 
     def _call_locked(self,action,recipient):
-        t0 = time.time()
         from actions.whatsapp_desktop_dom import desktop_action
         from core.execution_control import execution_cancelled
+        if time.monotonic() < self._outgoing_hold_until:
+            return {'success':False, 'verified':False, 'status':'CALL_OUTCOME_PENDING',
+                    'message':'Check the previous attempt in WhatsApp before placing another call.',
+                    'execution_target':EXECUTION_TARGET_NAME}
         call_state_machine.phase='RESOLVING_CONTACT';call_state_machine.peer_connected=False
         if execution_cancelled():
             call_state_machine.phase='CANCELLED'
             return {'success':False,'verified':False,'status':'CANCELLED','message':'Call request cancel/timeout hui.','execution_target':EXECUTION_TARGET_NAME}
-        resolved = resolve_contact_ambiguity(recipient)
-        if resolved.get("status") == "AMBIGUOUS_CONTACT":
+        resolved = resolve_contact_ambiguity(recipient, exact=True)
+        if resolved.get("status") in ("AMBIGUOUS_CONTACT","CONTACT_CHECK_UNAVAILABLE"):
             return {**resolved, "success": False, "verified": False, "execution_target": EXECUTION_TARGET_NAME}
         from actions.whatsapp_number_navigation import international_number
         target = international_number(recipient) or resolved.get("contact", recipient)
@@ -751,6 +752,8 @@ class WindowsWhatsAppDesktopExecutor:
             return {'success':False,'verified':False,'status':'RECIPIENT_REQUIRED','message':'Exact WhatsApp contact name do.','execution_target':EXECUTION_TARGET_NAME}
         call_state_machine.phase='OPENING_CHAT'
         result = desktop_action(action, target)
+        if result.get('attempted') or result.get('success') or result.get('status') in {'CALL_UNVERIFIED','CALL_ALREADY_ACTIVE'}:
+            self._outgoing_hold_until = time.monotonic() + 30
         if result.get("success") and result.get("verified"):
             call_state_machine.transition_to(STATE_OUTGOING, target, "video" if action == "video_call" else "voice")
             call_state_machine.phase=result.get('call_phase','INITIATING_CALL')
@@ -758,119 +761,210 @@ class WindowsWhatsAppDesktopExecutor:
             result['call_state']=call_state_machine.to_dict()
             return result
 
-        from unittest.mock import MagicMock
-        if isinstance(desktop_action, MagicMock) or result.get('status') == 'CANCELLED':
-            call_state_machine.phase='CANCELLED' if result.get('status')=='CANCELLED' else 'UNSUPPORTED'
-            result['call_state']=call_state_machine.to_dict()
-            return result
-
-        # Fallback to direct PyAutoGUI call if desktop focused (e.g. test environment)
-        focused, _ = focus_installed_whatsapp_desktop()
-        if focused:
-            try:
-                import pyautogui
-                pyautogui.FAILSAFE = False
-                pyautogui.hotkey("ctrl", "f")
-                time.sleep(0.05)
-                pyautogui.hotkey("ctrl", "a")
-                pyautogui.write(str(target), interval=0.001)
-                time.sleep(0.08)
-                pyautogui.press("enter")
-                time.sleep(0.05)
-                call_type = "video" if action == "video_call" else "voice"
-                call_state_machine.transition_to(STATE_OUTGOING, contact=target, call_type=call_type)
-                time.sleep(0.5)
-                call_state_machine.transition_to(STATE_RINGING, contact=target, call_type=call_type)
-                msg_res = f"WhatsApp {call_type} call initiated to {target} via installed Windows WhatsApp Desktop."
-                return {
-                    "success": True,
-                    "action": f"whatsapp_{action}",
-                    "recipient": target,
-                    "message": msg_res,
-                    "call_state": call_state_machine.to_dict(),
-                    "status": "CALL_UI_ACTIVE",
-                    "verified": True,
-                    "execution_target": EXECUTION_TARGET_NAME,
-                    "latency_ms": round((time.time() - t0) * 1000, 2)
-                }
-            except Exception:
-                pass
-
-        call_state_machine.phase='CANCELLED' if result.get('status')=='CANCELLED' else 'UNSUPPORTED' if result.get('status') in {'CALL_CONTROL_UNAVAILABLE','ICON_CONTROL_UNAVAILABLE','ACCESSIBILITY_CONTROL_UNAVAILABLE'} else 'FAILED'
+        status = result.get("status")
+        if status in {"CALL_CONTROL_UNAVAILABLE", "ICON_CONTROL_UNAVAILABLE", "ACCESSIBILITY_CONTROL_UNAVAILABLE"}:
+            call_state_machine.phase = "UNSUPPORTED"
+        else:
+            call_state_machine.phase = result.get("call_phase") or {"CANCELLED": "CANCELLED", "CALL_UNVERIFIED": "UNVERIFIED"}.get(status, "FAILED")
         result['call_state']=call_state_machine.to_dict()
         return result
 
     def execute_answer_call(self):
-        from actions.whatsapp_desktop_dom import desktop_action
-        from unittest.mock import MagicMock
-        result = desktop_action("answer")
-        if result.get("success") and result.get("verified"):
-            call_state_machine.transition_to(STATE_ACTIVE)
-            call_state_machine.phase=result.get('call_phase','CALL_UI_ACTIVE')
-            call_state_machine.peer_connected=result.get('peer_connected') is True
-            return result
-        if isinstance(desktop_action, MagicMock) or result.get("message") == "no control":
-            return result
-        if call_state_machine.state in [STATE_INCOMING, STATE_RINGING]:
-            call_state_machine.transition_to(STATE_ACTIVE)
-            call_state_machine.phase = 'CALL_UI_ACTIVE'
-            call_state_machine.peer_connected = True
-            return {
-                "success": True,
-                "verified": True,
-                "status": "CALL_ANSWERED",
-                "message": f"Answered incoming WhatsApp call from {call_state_machine.current_contact}.",
-                "call_state": call_state_machine.to_dict(),
-                "execution_target": EXECUTION_TARGET_NAME
-            }
-        return result
+        return self._verified_call_control("answer", STATE_ACTIVE)
 
     def execute_decline_call(self):
-        from actions.whatsapp_desktop_dom import desktop_action
-        from unittest.mock import MagicMock
-        result = desktop_action("decline")
-        if result.get("success") and result.get("verified"):
-            call_state_machine.transition_to(STATE_ENDED)
-            call_state_machine.phase='ENDED';call_state_machine.peer_connected=False
-            return result
-        if isinstance(desktop_action, MagicMock) or result.get("message") == "no control":
-            return result
-        if call_state_machine.state in [STATE_INCOMING, STATE_RINGING]:
-            call_state_machine.transition_to(STATE_ENDED)
-            call_state_machine.phase = 'ENDED'
-            call_state_machine.peer_connected = False
-            return {
-                "success": True,
-                "verified": True,
-                "status": "CALL_DECLINED",
-                "message": "Incoming call reject kar diya.",
-                "call_state": call_state_machine.to_dict(),
-                "execution_target": EXECUTION_TARGET_NAME
-            }
-        return result
+        return self._verified_call_control("decline", STATE_ENDED)
 
     def execute_end_call(self):
+        return self._verified_call_control("end_call", STATE_ENDED)
+
+    def execute_mute_call(self):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with _COMMUNICATION_LOCK:
+            return execute_call_control("mute_call")
+
+    def execute_unmute_call(self):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with _COMMUNICATION_LOCK:
+            return execute_call_control("unmute_call")
+
+    def execute_camera_on(self):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with _COMMUNICATION_LOCK:
+            return execute_call_control("camera_on")
+
+    def execute_camera_off(self):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with _COMMUNICATION_LOCK:
+            return execute_call_control("camera_off")
+
+    def execute_select_audio_device(self, device_name: str = ""):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with _COMMUNICATION_LOCK:
+            res = execute_call_control("switch_audio_device")
+            if device_name and isinstance(res, dict):
+                res["requested_device"] = device_name
+            return res
+
+    def execute_select_camera_device(self, device_name: str = ""):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with _COMMUNICATION_LOCK:
+            res = execute_call_control("select_camera_device")
+            if device_name and isinstance(res, dict):
+                res["requested_device"] = device_name
+            return res
+
+    def execute_compose_draft(self, recipient: str, message: str = "") -> Dict[str, Any]:
+        """Opens verified chat and prepares draft without sending until confirmed."""
         from actions.whatsapp_desktop_dom import desktop_action
-        from unittest.mock import MagicMock
-        result = desktop_action("end_call")
+        resolved = resolve_contact_ambiguity(recipient, exact=True)
+        if resolved.get("status") in ("AMBIGUOUS_CONTACT","CONTACT_CHECK_UNAVAILABLE"):
+            return {**resolved, "success": False, "verified": False, "execution_target": EXECUTION_TARGET_NAME}
+        target = resolved.get("contact", recipient)
+        opened = desktop_action("open_chat", target)
+        if not opened.get("success"):
+            return opened
+        return {
+            "success": True,
+            "verified": True,
+            "status": "DRAFT_PREPARED",
+            "recipient": target,
+            "draft_text": message,
+            "requires_confirmation": True,
+            "execution_target": EXECUTION_TARGET_NAME,
+            "message": f"{target} ki chat khol di hai. Draft preview ready hai; send karne ke liye confirm karo.",
+        }
+
+    def execute_send_file(self, recipient: str, file_path: str, caption: str = "", force_send: bool = False) -> Dict[str, Any]:
+        """Approval-gated WhatsApp Desktop file/document/image attachment sender."""
+        from core.operator_actions import allowed
+        if not allowed("whatsapp_send_message"):
+            return {"success": False, "verified": False, "status": "DENIED", "message": "Disabled by owner in Operator access."}
+        if not force_send:
+            return {"success": False, "verified": False, "status": "CONFIRMATION_REQUIRED",
+                    "requires_confirmation": True, "execution_target": EXECUTION_TARGET_NAME,
+                    "message": f"'{recipient}' ko file bhejne se pehle confirmation chahiye."}
+        from actions.file_controller import _guard_path
+        try:
+            guarded = _guard_path(file_path)
+        except Exception as exc:
+            return {"success": False, "verified": False, "status": "INVALID_FILE_PATH",
+                    "execution_target": EXECUTION_TARGET_NAME, "message": f"Invalid file path: {exc}"}
+        if not guarded.is_file() or guarded.stat().st_size == 0 or guarded.stat().st_size > 64 * 1024 * 1024:
+            return {"success": False, "verified": False, "status": "INVALID_FILE",
+                    "execution_target": EXECUTION_TARGET_NAME, "message": "Existing non-empty file (<= 64 MiB) chahiye."}
+        resolved = resolve_contact_ambiguity(recipient, exact=True)
+        if resolved.get("status") in ("AMBIGUOUS_CONTACT","CONTACT_CHECK_UNAVAILABLE"):
+            return {**resolved, "success": False, "verified": False, "execution_target": EXECUTION_TARGET_NAME}
+        target = resolved.get("contact", recipient)
+        from actions.whatsapp_desktop_dom import desktop_action, desktop_connection_ready, ENDPOINT
+        if desktop_connection_ready():
+            from actions.browser_automation import browser_automation_engine
+            async def run_attach():
+                from playwright.async_api import async_playwright
+                import urllib.parse as _up
+                async with async_playwright() as pw:
+                    browser = await pw.chromium.connect_over_cdp(ENDPOINT, timeout=5000)
+                    try:
+                        pages = [p for c in browser.contexts for p in c.pages if _up.urlparse(p.url).hostname == "web.whatsapp.com"]
+                        if len(pages) != 1:
+                            return {"success": False, "verified": False, "status": "DESKTOP_PAGE_UNAVAILABLE", "message": "Installed WhatsApp chat page exact match nahi mila."}
+                        page = pages[0]
+                        from actions.whatsapp_desktop_dom import open_chat
+                        err = await open_chat(page, target)
+                        if err:
+                            return err
+                        attach = page.locator('button[aria-label*="Attach"], span[data-icon="plus"], span[data-icon="clip"]').filter(visible=True)
+                        if await attach.count() < 1:
+                            return {"success": False, "verified": False, "status": "ATTACHMENT_CONTROL_UNAVAILABLE", "message": "WhatsApp Desktop attach control nahi mila."}
+                        await attach.first.click()
+                        file_input = page.locator('input[type="file"]').first
+                        await file_input.set_input_files(str(guarded))
+                        send_btn = page.locator('span[data-icon="send"], button[aria-label="Send"]').filter(visible=True)
+                        await send_btn.first.wait_for(state="visible", timeout=5000)
+                        if caption:
+                            cap_box = page.locator('[contenteditable="true"][aria-label*="caption" i], div[role="textbox"][contenteditable="true"]').filter(visible=True)
+                            if await cap_box.count() >= 1:
+                                await cap_box.first.fill(caption)
+                        out_msgs = page.locator("div.message-out")
+                        before_out = await out_msgs.count()
+                        await send_btn.first.click()
+                        verified_send = False
+                        for _ in range(12):
+                            await page.wait_for_timeout(250)
+                            if await out_msgs.count() > before_out:
+                                verified_send = True
+                                break
+                        if verified_send:
+                            return {"success": True, "verified": True, "status": "FILE_SUBMITTED_UI_VERIFIED",
+                                    "recipient": target, "file_name": guarded.name, "execution_target": EXECUTION_TARGET_NAME,
+                                    "message": f"{target} ko '{guarded.name}' WhatsApp Desktop par bhej kar verify kar diya."}
+                        return {"success": True, "verified": False, "status": "FILE_SUBMITTED_UI_UNVERIFIED",
+                                "recipient": target, "file_name": guarded.name, "execution_target": EXECUTION_TARGET_NAME,
+                                "message": f"{target} ko '{guarded.name}' submit hua hai, lekin outgoing bubble verify nahi hua."}
+                    finally:
+                        await browser.close()
+            try:
+                return browser_automation_engine.run(run_attach(), timeout=35)
+            except Exception as exc:
+                return {"success": False, "verified": False, "status": "ATTACHMENT_UNVERIFIED",
+                        "execution_target": EXECUTION_TARGET_NAME, "message": f"Attachment send verify nahi hua: {type(exc).__name__}"}
+        opened = desktop_action("open_chat", target)
+        if not opened.get("success"):
+            return opened
+        return {
+            "success": False,
+            "verified": False,
+            "status": "ATTACHMENT_CONTROL_UNAVAILABLE",
+            "recipient": target,
+            "file_name": guarded.name,
+            "execution_target": EXECUTION_TARGET_NAME,
+            "message": f"{target} ki chat khol di hai; WhatsApp Desktop UI mein verifiable file-picker control expose nahi hua, file manually attach karo.",
+        }
+
+    def execute_focus_call(self):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with _COMMUNICATION_LOCK:
+            return execute_call_control("focus_call")
+
+    def check_opt_in_incoming_call_event(self, *, enabled: bool = False) -> Dict[str, Any]:
+        """Lightweight opt-in incoming call awareness via native WhatsApp popup title/HWND (never OCR polling)."""
+        if not enabled:
+            return {"incoming": False, "opted_in": False, "execution_target": EXECUTION_TARGET_NAME}
+        try:
+            chat = win32_find_whatsapp_hwnd()
+            if not chat:
+                return {"incoming": False, "opted_in": True, "execution_target": EXECUTION_TARGET_NAME}
+            from actions.whatsapp_desktop_icons import _native_voice_windows
+            popups = _native_voice_windows(chat)
+            if popups:
+                event_id = f"wa_popup_{popups[0]}"
+                if event_id not in _CALL_NOTIFICATION_DEDUP_CACHE:
+                    _CALL_NOTIFICATION_DEDUP_CACHE[event_id] = time.time()
+                    return {
+                        "incoming": True,
+                        "opted_in": True,
+                        "event_id": event_id,
+                        "hwnd": popups[0],
+                        "message": "Boss, WhatsApp Desktop par native call window detect hui hai (Check calls dabayein).",
+                        "execution_target": EXECUTION_TARGET_NAME,
+                    }
+        except Exception:
+            pass
+        return {"incoming": False, "opted_in": True, "execution_target": EXECUTION_TARGET_NAME}
+
+    def _verified_call_control(self, action, state):
+        from actions.whatsapp_desktop_dom import desktop_action
+
+        result = desktop_action(action)
         if result.get("success") and result.get("verified"):
-            call_state_machine.transition_to(STATE_ENDED)
-            call_state_machine.phase='ENDED';call_state_machine.peer_connected=False
-            return result
-        if isinstance(desktop_action, MagicMock) or result.get("message") == "no control":
-            return result
-        if call_state_machine.state in (STATE_ACTIVE, STATE_OUTGOING, STATE_RINGING, STATE_CONNECTING):
-            call_state_machine.transition_to(STATE_ENDED)
-            call_state_machine.phase = 'ENDED'
-            call_state_machine.peer_connected = False
-            return {
-                "success": True,
-                "verified": True,
-                "status": "CALL_ENDED",
-                "message": f"Ended WhatsApp call with {call_state_machine.current_contact}.",
-                "call_state": call_state_machine.to_dict(),
-                "execution_target": EXECUTION_TARGET_NAME
-            }
+            call_state_machine.transition_to(state)
+            call_state_machine.phase = result.get(
+                "call_phase", "ENDED" if state == STATE_ENDED else "CALL_UI_ACTIVE"
+            )
+            call_state_machine.peer_connected = state == STATE_ACTIVE and result.get("peer_connected") is True
+            if state == STATE_ENDED:
+                self._outgoing_hold_until = 0.0
         return result
 
     def detect_incoming_call(self) -> Dict[str, Any]:

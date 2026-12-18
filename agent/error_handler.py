@@ -140,14 +140,34 @@ def _get_api_key() -> str:
     return get_api_key("gemini_api_key")
 
 
+def _generate_recovery_text(prompt: str, system_instruction: str, service_label: str) -> str:
+    """Use local Ollama when cloud AI is disabled, otherwise official google.genai."""
+    import core.ai_policy as ai_policy
+
+    if not ai_policy.is_cloud_ai_allowed():
+        from core.local_ai_provider import get_local_ai_provider
+        return get_local_ai_provider().chat(prompt, system=system_instruction, temperature=0.2)
+
+    ai_policy.assert_cloud_ai_allowed(service_label)
+    from google import genai
+    from google.genai import types
+    from config import get_model_name
+
+    client = genai.Client(api_key=_get_api_key())
+    response = client.models.generate_content(
+        model=get_model_name(),
+        contents=prompt,
+        config=types.GenerateContentConfig(system_instruction=system_instruction),
+    )
+    return (response.text or "").strip()
+
+
 def analyze_error(
     step: dict,
     error: str,
     attempt: int = 1,
     max_attempts: int = 2
 ) -> dict:
-    import google.generativeai as genai
-
     if attempt >= max_attempts:
         print(f"[ErrorHandler] ⚠️ Max attempts reached for step {step.get('step')} — forcing replan")
         return {
@@ -157,13 +177,6 @@ def analyze_error(
             "max_retries":   0,
             "user_message":  "Trying a different approach, sir."
         }
-
-    genai.configure(api_key=_get_api_key())
-    model = genai.GenerativeModel(
-        model_name="gemini-2.5-flash",
-        system_instruction=ERROR_ANALYST_PROMPT
-    )
-
 
     prompt = f"""Failed step:
 Tool: {step.get('tool')}
@@ -177,9 +190,8 @@ Error:
 Attempt number: {attempt}"""
 
     try:
-        response = model.generate_content(prompt)
-        text     = response.text.strip()
-        text     = re.sub(r"```(?:json)?", "", text).strip().rstrip("`").strip()
+        text = _generate_recovery_text(prompt, ERROR_ANALYST_PROMPT, "Gemini Error Analyst").strip()
+        text = re.sub(r"```(?:json)?", "", text).strip().rstrip("`").strip()
 
         result = json.loads(text)
         decision_str = result.get("decision", "replan").lower()
@@ -190,7 +202,6 @@ Attempt number: {attempt}"""
             "abort":  ErrorDecision.ABORT,
         }
         result["decision"] = decision_map.get(decision_str, ErrorDecision.REPLAN)
-
 
         if step.get("critical") and result["decision"] == ErrorDecision.SKIP:
             result["decision"]     = ErrorDecision.REPLAN
@@ -213,15 +224,8 @@ Attempt number: {attempt}"""
 def generate_fix(step: dict, error: str, fix_suggestion: str) -> dict:
     """
     When decision is REPLAN and a fix suggestion exists,
-    generates a replacement step using generated_code as fallback.
-
-    Returns a modified step dict.
+    generates a replacement step using local or policy-permitted AI.
     """
-    import google.generativeai as genai
-
-    genai.configure(api_key=_get_api_key())
-    model = genai.GenerativeModel(model_name="gemini-3.5-flash-lite")
-
     prompt = f"""A task step failed. Generate a replacement step.
 
 Original step:
@@ -236,8 +240,11 @@ Write a Python script that accomplishes the same goal differently.
 Return ONLY the Python code, no explanation."""
 
     try:
-        response = model.generate_content(prompt)
-        code = response.text.strip()
+        code = _generate_recovery_text(
+            prompt,
+            "You are an expert Python error-recovery developer. Return ONLY valid Python code.",
+            "Gemini Fix Generator",
+        )
         code = re.sub(r"```(?:python)?", "", code).strip().rstrip("`").strip()
 
         return {
@@ -258,9 +265,9 @@ Return ONLY the Python code, no explanation."""
         print(f"[ErrorHandler] ⚠️ Fix generation failed: {e}")
         return {
             "step":        step.get("step"),
-            "tool":        "generated_code",
-            "description": f"Fallback for: {step.get('description')}",
-            "parameters":  {"description": step.get("description", "")},
+            "tool":        "web_search",
+            "description": f"Search alternative for: {step.get('description')}",
+            "parameters":  {"query": step.get("description", "")[:200]},
             "depends_on":  step.get("depends_on", []),
             "critical":    step.get("critical", False)
         }

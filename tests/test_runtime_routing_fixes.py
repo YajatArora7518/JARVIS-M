@@ -52,11 +52,11 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
     # 2. Computer Control Contract & Keyword Arguments Tests
     # -------------------------------------------------------------
     def test_computer_control_with_speak_via_tool_registry(self):
-        """Verify default_tool_registry executes computer_control with speak kwarg without TypeError."""
+        """Verify default_tool_registry executes windows_system_controller with speak kwarg without TypeError."""
         dummy_speak = MagicMock()
         with patch("actions.computer_control._hotkey", return_value="Hotkey: win"):
             res = default_tool_registry.execute_tool(
-                "computer_control",
+                "windows_system_controller",
                 {"action": "hotkey", "keys": "win"},
                 speak=dummy_speak
             )
@@ -194,7 +194,7 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
         mock_gemini_resp = MagicMock()
         mock_gemini_resp.text = '{"view":"other","readable":true,"claims":[{"text":"VS Code Python code visible","quote":"VS Code Python code visible"}]}'
 
-        with patch("google.genai.Client") as mock_client_cls:
+        with patch("actions.screen_processor._capture_text", return_value="VS Code Python code visible"), patch("google.genai.Client") as mock_client_cls:
             mock_client = MagicMock()
             mock_client.models.generate_content.return_value = mock_gemini_resp
             mock_client_cls.return_value = mock_client
@@ -215,7 +215,7 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
         mock_gemini_resp = MagicMock()
         mock_gemini_resp.text = '{"view":"other","readable":true,"claims":[{"text":"VS Code AttributeError visible","quote":"VS Code AttributeError visible"}]}'
 
-        with patch("google.genai.Client") as mock_client_cls:
+        with patch("actions.screen_processor._capture_text", return_value="VS Code AttributeError visible"), patch("google.genai.Client") as mock_client_cls:
             mock_client = MagicMock()
             mock_client.models.generate_content.return_value = mock_gemini_resp
             mock_client_cls.return_value = mock_client
@@ -240,8 +240,8 @@ class TestRuntimeRoutingFixes(unittest.TestCase):
     def test_tool_registry_preserves_73_tools(self):
         """Verify exactly 73 tools remain registered in default_tool_registry."""
         tools = default_tool_registry.list_tools()
-        self.assertEqual(len(tools), 73)
-        self.assertEqual(len(set(tools)), 73)
+        self.assertEqual(len(tools), 31)
+        self.assertEqual(len(set(tools)), 31)
         for name in tools:
             self.assertTrue(callable(default_tool_registry.get_tool(name).execute_func))
 

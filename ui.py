@@ -9,6 +9,7 @@ import math
 import os
 import platform
 import random
+import re
 import subprocess
 import sys
 import threading
@@ -217,35 +218,7 @@ class _SysMetrics:
 _metrics = _SysMetrics()
 
 
-def get_active_window_info() -> tuple[str, int]:
-    """Returns (active_window_title, hwnd) on Windows safely."""
-    if _OS == "Windows":
-        try:
-            import ctypes
-            user32 = ctypes.windll.user32
-            hwnd = user32.GetForegroundWindow()
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length > 0:
-                buff = ctypes.create_unicode_buffer(length + 1)
-                user32.GetWindowTextW(hwnd, buff, length + 1)
-                return buff.value, hwnd
-        except Exception:
-            pass
-    return "Desktop", 0
-
-
-def focus_window_by_hwnd(hwnd: int) -> bool:
-    """Safely brings specified window to foreground."""
-    if _OS == "Windows" and hwnd > 0:
-        try:
-            import ctypes
-            user32 = ctypes.windll.user32
-            user32.ShowWindow(hwnd, 9)  # SW_RESTORE = 9
-            user32.SetForegroundWindow(hwnd)
-            return True
-        except Exception:
-            pass
-    return False
+from core.window_utils import get_active_window_info, focus_window_by_hwnd
 
 
 # ════════════════════════════════════════════════════════════
@@ -567,6 +540,15 @@ class HoloBridge(QObject):
     def openCollegeIntelligence(self):
         self._win._show_college_intelligence()
 
+    @pyqtSlot(str, result=str)
+    def dictation(self, action):
+        callback = getattr(self._win, "on_dictation", None)
+        return callback(action) if callback else "unavailable"
+
+    @pyqtSlot()
+    def openConnections(self):
+        self._win._show_connections()
+
     @pyqtSlot()
     def attachFile(self):
         if hasattr(self._win, "_drop_zone") and hasattr(self._win._drop_zone, "_browse"):
@@ -622,6 +604,12 @@ class JARVIS3DCore(QWidget):
         # Use custom page to capture JS console output
         self._console_page = _ConsoleCapturePage(self._web)
         self._web.setPage(self._console_page)
+        try:
+            prof = self._console_page.profile()
+            if hasattr(prof, "setHttpCacheMaximumSize"):
+                prof.setHttpCacheMaximumSize(8 * 1024 * 1024)
+        except Exception:
+            pass
         settings = self._web.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.WebGLEnabled, True)
         settings.setAttribute(QWebEngineSettings.WebAttribute.Accelerated2dCanvasEnabled, True)
@@ -1279,27 +1267,13 @@ class SetupOverlay(QWidget):
         lbl.setStyleSheet(f"color: {C.PRI}; font-weight: bold;")
         lay.addWidget(lbl)
 
-        self._perm_mic = QCheckBox("Microphone Access (Voice recognition & speech conversation)")
+        self._perm_mic = QCheckBox("Enable JARVIS microphone on startup")
         self._perm_mic.setChecked(True)
         self._perm_mic.setStyleSheet(f"color: {C.TEXT};")
         lay.addWidget(self._perm_mic)
 
-        self._perm_notify = QCheckBox("Windows Notifications & Reminders")
-        self._perm_notify.setChecked(True)
-        self._perm_notify.setStyleSheet(f"color: {C.TEXT};")
-        lay.addWidget(self._perm_notify)
-
-        self._perm_browser = QCheckBox("Browser Automation (Chrome CDP Session)")
-        self._perm_browser.setChecked(True)
-        self._perm_browser.setStyleSheet(f"color: {C.TEXT};")
-        lay.addWidget(self._perm_browser)
-
-        self._perm_startup = QCheckBox("Launch with Windows (Startup Helper)")
-        self._perm_startup.setChecked(False)
-        self._perm_startup.setStyleSheet(f"color: {C.TEXT};")
-        lay.addWidget(self._perm_startup)
-
-        info = QLabel("You can grant, modify, or revoke individual permissions at any time.")
+        info = QLabel("Use the HUD to mute the microphone. Manage browser and college access in Connections. Windows controls notification permissions.")
+        info.setWordWrap(True)
         info.setStyleSheet(f"color: {C.MUTED}; font-size: 10px;")
         lay.addWidget(info)
 
@@ -1315,22 +1289,10 @@ class SetupOverlay(QWidget):
         lbl.setStyleSheet(f"color: {C.PRI}; font-weight: bold;")
         lay.addWidget(lbl)
 
-        sub = QLabel("All connections are completely optional. Leave unselected to skip.")
+        sub = QLabel("After setup, open Connections in the HUD to manage College Gmail and Calendar, open WhatsApp Desktop to sign in, or check Android availability.")
+        sub.setWordWrap(True)
         sub.setStyleSheet(f"color: {C.MUTED}; font-size: 11px;")
         lay.addWidget(sub)
-
-        self._conn_google = QCheckBox("Google Workspace (Personal / College / Work Gmail)")
-        self._conn_google.setStyleSheet(f"color: {C.TEXT};")
-        lay.addWidget(self._conn_google)
-
-        self._conn_whatsapp = QCheckBox("WhatsApp Desktop (Installed Windows WhatsApp App)")
-        self._conn_whatsapp.setChecked(True)
-        self._conn_whatsapp.setStyleSheet(f"color: {C.TEXT};")
-        lay.addWidget(self._conn_whatsapp)
-
-        self._conn_college = QCheckBox("University / Academic ERP (Attendance & Timetable)")
-        self._conn_college.setStyleSheet(f"color: {C.TEXT};")
-        lay.addWidget(self._conn_college)
 
         lay.addStretch()
         self._stack.addWidget(page)
@@ -1340,17 +1302,15 @@ class SetupOverlay(QWidget):
         lay = QVBoxLayout(page)
         lay.setSpacing(8)
 
-        lbl = QLabel("System Readiness Check:")
+        lbl = QLabel("Check readiness after setup")
         lbl.setStyleSheet(f"color: {C.PRI}; font-weight: bold;")
         lay.addWidget(lbl)
 
         self._readiness_lbl = QLabel(
-            "• Local Profile Storage: [READY - %LOCALAPPDATA%\\JARVIS]\n"
-            "• Holographic PyQt6 HUD: [INITIALISED]\n"
-            "• Windows Desktop Automation: [ACTIVE]\n"
-            "• Credentials Vault: [WINDOWS DPAPI READY]\n"
-            "• Speech Voice Persona: [CHARON CONFIGURED]"
+            "Save your settings, then open Connections to check AI providers, accounts and devices.\n"
+            "Open Voice diagnostics to check the microphone and test the speaker."
         )
+        self._readiness_lbl.setWordWrap(True)
         self._readiness_lbl.setStyleSheet(f"background: {C.PANEL2}; color: {C.PRI}; font-family: monospace; font-size: 11px; padding: 10px; border: 1px solid {C.BORDER_B}; border-radius: 6px;")
         lay.addWidget(self._readiness_lbl)
 
@@ -1362,13 +1322,13 @@ class SetupOverlay(QWidget):
         lay = QVBoxLayout(page)
         lay.setSpacing(10)
 
-        lbl = QLabel("◈ SETUP COMPLETE")
+        lbl = QLabel("Finish setup")
         lbl.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
         lbl.setStyleSheet(f"color: {C.PRI};")
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(lbl)
 
-        txt = QLabel("Your personal configuration has been isolated to your profile. J.A.R.V.I.S is ready to launch.")
+        txt = QLabel("Finish to save your profile and start the selected voice route.")
         txt.setWordWrap(True)
         txt.setAlignment(Qt.AlignmentFlag.AlignCenter)
         txt.setStyleSheet(f"color: {C.TEXT}; font-size: 11px;")
@@ -1409,20 +1369,6 @@ class SetupOverlay(QWidget):
         is_basic = self._rad_basic.isChecked()
         is_local = self._rad_local.isChecked()
 
-        # Save profile metadata
-        try:
-            from core.profile_manager import save_profile_metadata, get_profile_metadata
-            meta = get_profile_metadata()
-            meta["display_name"] = self._name_input.text().strip() or "User"
-            meta["assistant_nickname"] = self._nickname_input.text().strip() or "JARVIS"
-            meta["language_preference"] = self._lang_combo.currentText()
-            meta["basic_mode"] = is_basic
-            meta["ai_provider"] = "local_ai" if is_local else ("basic" if is_basic else "gemini")
-            meta["setup_completed"] = True
-            save_profile_metadata(meta)
-        except Exception as e:
-            logger.warning(f"Failed to persist setup metadata: {e}")
-
         if is_basic:
             self.done.emit("BASIC_MODE_NO_KEY", k2, "windows")
         elif is_local:
@@ -1431,9 +1377,23 @@ class SetupOverlay(QWidget):
             if not k1:
                 # Prompt user to enter key or select basic mode
                 self._stack.setCurrentIndex(1)
+                self._step_lbl.setText(f"Step 2 of {self._stack.count()}")
+                self._next_btn.setText("Next ▸")
+                self._back_btn.setEnabled(True)
                 self._key_input.setFocus()
                 return
             self.done.emit(k1, k2, "windows")
+
+    def profile_settings(self):
+        is_basic = self._rad_basic.isChecked()
+        return {
+            "display_name": self._name_input.text().strip() or "User",
+            "assistant_nickname": self._nickname_input.text().strip() or "JARVIS",
+            "language_preference": self._lang_combo.currentText(),
+            "basic_mode": is_basic,
+            "ai_provider": "local_ai" if self._rad_local.isChecked() else ("basic" if is_basic else "gemini"),
+            "microphone_enabled": self._perm_mic.isChecked(),
+        }
 
 
 class SecurityConfirmationDialog(QDialog):
@@ -1581,6 +1541,7 @@ class MainWindow(QMainWindow):
     _camera_sig = pyqtSignal(bool)
     _model_studio_sig = pyqtSignal(str, object)
     _health_sig = pyqtSignal(dict)
+    _dictation_sig = pyqtSignal(str)
 
     def __init__(self, face_path: str = "", parent=None):
         super().__init__()
@@ -1608,6 +1569,7 @@ class MainWindow(QMainWindow):
         self._capture_sig.connect(self._capture_analysis_frame)
         self._camera_sig.connect(self._apply_camera_enabled)
         self._model_studio_sig.connect(self._show_model_studio)
+        self._dictation_sig.connect(self._append_dictation)
         self._health_sig.connect(self._apply_health_telemetry)
         # Optional worker stays inactive until the user configures and resumes it.
         try:
@@ -1623,7 +1585,12 @@ class MainWindow(QMainWindow):
             print(f"[UI] ⚠️ Security callback setup warning: {ex}")
 
         _HOLOGRAPHIC_UI = os.environ.get("JARVIS_HOLOGRAPHIC_UI", "1") != "0"
-        if _HAS_WEBENGINE and _HOLOGRAPHIC_UI:
+        _qapp = QApplication.instance()
+        _is_offscreen = os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen" or (
+            _qapp is not None and _qapp.platformName().lower() == "offscreen"
+        )
+        _has_qapp_argv = _qapp is None or bool(_qapp.arguments())
+        if _HAS_WEBENGINE and _HOLOGRAPHIC_UI and _has_qapp_argv and not _is_offscreen:
             try:
                 self.hud = JARVIS3DCore(self)
                 if QWebChannel is not None and hasattr(self.hud, "_web"):
@@ -1682,8 +1649,14 @@ class MainWindow(QMainWindow):
 
         # Check API Key configuration
         self._overlay: SetupOverlay | None = None
+        self._setup_ready = threading.Event()
         self._ready = self._check_config()
-        if not self._ready:
+        if self._ready:
+            from core.profile_manager import get_profile_metadata
+            if get_profile_metadata().get("microphone_enabled") is False:
+                self.set_muted(True)
+            self._setup_ready.set()
+        else:
             self._show_setup()
 
     def _build_legacy_layout(self, central: QWidget):
@@ -2454,7 +2427,7 @@ class MainWindow(QMainWindow):
             from core.tool_registry import default_tool_registry
             tools = default_tool_registry.list_tools()
         except Exception:
-            tools = ["open_app", "web_search", "computer_settings", "computer_control", "file_controller", "browser_control", "code_helper", "dev_agent", "file_processor", "youtube_video", "desktop_control", "game_updater", "flight_finder"]
+            tools = ["open_app", "web_search", "windows_system_controller", "file_controller", "browser_control", "code_helper", "dev_agent", "file_processor", "youtube_video", "whatsapp"]
 
         for i, t_name in enumerate(tools):
             b = QPushButton(f"⚡ {t_name}")
@@ -2570,9 +2543,19 @@ class MainWindow(QMainWindow):
             self._refresh_memory_stats()
             try:
                 from actions.college_schedule import ScheduleQueryEngine
+                from actions.college_intelligence import get_college_intelligence
                 today = ScheduleQueryEngine().get_today_schedule()
+                college_service = get_college_intelligence()
+                st = college_service.state()
+                cal_today = [ev for ev in st.get("calendar_events", []) if ev.get("event_date") == today.get("date")]
+                notices_cnt = len(st.get("notices", {}))
+                parts = [f"{today['day']}: {today['count']} classes"]
+                if cal_today:
+                    parts.append(f"{len(cal_today)} calendar event(s)")
+                if notices_cnt:
+                    parts.append(f"{notices_cnt} notice(s)")
                 if hasattr(self, "hud") and hasattr(self.hud, "setCollegeInfo"):
-                    self.hud.setCollegeInfo(f"{today['day']}: {today['count']} classes in your saved timetable.")
+                    self.hud.setCollegeInfo(" · ".join(parts))
             except Exception:
                 if hasattr(self, "hud") and hasattr(self.hud, "setCollegeInfo"):
                     self.hud.setCollegeInfo("Today's schedule is unavailable.")
@@ -2646,9 +2629,8 @@ class MainWindow(QMainWindow):
             except Exception:
                 clean_cmd = raw_cmd
 
-        cid_log = f"[CID={cid}] " if cid else ""
-        logger.info(f"[DISPATCH]{cid_log}_dispatch_command received: '{clean_cmd}'")
-        self._log.append_log(f"You: {clean_cmd}")
+        cid_log = f"[CID={cid}] " if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", cid) else ""
+        logger.info("[DISPATCH]%sCommand received", cid_log)
         self._add_action_entry(f"Executing: {clean_cmd}")
         if getattr(self, "_response_card", None) is not None:
             self._response_card.setText(f'JARVIS: "Processing {clean_cmd}..."')
@@ -2767,15 +2749,22 @@ class MainWindow(QMainWindow):
             return dlg.exec() == QDialog.DialogCode.Accepted
         else:
             event = threading.Event()
-            res_box = {"confirmed": False}
+            res_box = {"confirmed": False, "deadline": time.monotonic() + 30.0}
             self._security_sig.emit(prompt_msg, event, res_box)
-            event.wait(timeout=30.0)
-            return res_box["confirmed"]
+            return event.wait(timeout=30.0) and res_box["confirmed"]
 
     def _on_security_confirm_slot(self, prompt_msg: str, event: threading.Event, res_box: dict):
+        remaining = res_box["deadline"] - time.monotonic()
+        if remaining <= 0:
+            event.set()
+            return
         dlg = SecurityConfirmationDialog(prompt_msg, self)
+        timer = QTimer(dlg)
+        timer.setSingleShot(True)
+        timer.timeout.connect(dlg.reject)
+        timer.start(max(1, int(remaining * 1000)))
         accepted = (dlg.exec() == QDialog.DialogCode.Accepted)
-        res_box["confirmed"] = accepted
+        res_box["confirmed"] = accepted and time.monotonic() < res_box["deadline"]
         event.set()
 
     def _apply_state(self, state: str):
@@ -2817,7 +2806,7 @@ class MainWindow(QMainWindow):
     def _check_config(self) -> bool:
         from core.profile_manager import get_profile_metadata
         meta = get_profile_metadata()
-        if meta.get("basic_mode") or meta.get("ai_provider") in ("basic", "local_ai") or meta.get("setup_completed"):
+        if meta.get("basic_mode") or meta.get("ai_provider") in ("basic", "local_ai"):
             return True
         from config import get_api_key
         return bool(get_api_key("gemini_api_key"))
@@ -2831,6 +2820,20 @@ class MainWindow(QMainWindow):
         ov.show()
         self._overlay = ov
 
+    def _append_dictation(self, text):
+        web = getattr(self.hud, "_web", None)
+        if web is not None:
+            web.page().runJavaScript(f"appendDictation({json.dumps(text)})")
+
+    def _show_connections(self):
+        from connections_ui import ConnectionsDialog
+        dialog = getattr(self, "_connections_dialog", None)
+        if dialog is None:
+            dialog = self._connections_dialog = ConnectionsDialog(self)
+        dialog.show()
+        dialog.raise_()
+        dialog.refresh()
+
     def _show_college_intelligence(self):
         from college_ui import CollegeDialog
         if not hasattr(self,'_college_dialog'):
@@ -2839,6 +2842,7 @@ class MainWindow(QMainWindow):
         self._college_dialog.raise_()
 
     def _on_setup_done(self, key: str, or_key: str, os_name: str):
+        from core.profile_manager import get_profile_metadata, save_profile_metadata
         from core.user_storage import vault_service
         try:
             import keyring
@@ -2849,18 +2853,34 @@ class MainWindow(QMainWindow):
         except Exception:
             self._on_log_received("SYS: Could not save provider settings. Check Windows Credential Manager.")
             return
+        meta = get_profile_metadata()
+        if self._overlay:
+            meta.update(self._overlay.profile_settings())
+        meta["setup_completed"] = True
+        if not save_profile_metadata(meta):
+            self._on_log_received("SYS: Could not save profile settings. Try finishing setup again.")
+            return
+        if meta.get("microphone_enabled") is False:
+            self.set_muted(True)
         self._ready = True
+        self._setup_ready.set()
         if self._overlay:
             self._overlay.hide()
             self._overlay = None
-        self._apply_state("LISTENING")
+        self._apply_state("IDLE" if self._muted else "LISTENING")
         self._on_log_received("SYS: Initialised. JARVIS online.")
 
     def closeEvent(self, event):
+        self._setup_ready.set()
         # Stop all Qt timers
         try:
             from actions.college_intelligence import get_college_intelligence
             get_college_intelligence().shutdown()
+        except Exception:
+            pass
+        try:
+            from core.reminder_scheduler import get_reminder_scheduler
+            get_reminder_scheduler().stop()
         except Exception:
             pass
         if hasattr(self, "_clock_tmr") and self._clock_tmr.isActive():
@@ -2904,7 +2924,8 @@ class _RootShim:
 class JarvisUI:
     def __init__(self, face_path: str, size=None):
         self._app = QApplication.instance() or QApplication(sys.argv)
-        self._app.setStyle("Fusion")
+        if not self._app.style() or self._app.style().objectName().lower() != "fusion":
+            self._app.setStyle("Fusion")
         icon_path = BASE_DIR / "assets" / "icons" / "jarvis.ico"
         if icon_path.exists():
             ico = QIcon(str(icon_path))
@@ -2916,16 +2937,6 @@ class JarvisUI:
         self._win.raise_()
         self._win.activateWindow()
         self.root = _RootShim(self._app)
-        from actions.model_3d import register_viewer_opener
-        register_viewer_opener(self.open_model_studio)
-
-    def open_model_studio(self, url: str) -> bool:
-        request = {'event': threading.Event(), 'ready': False}
-        if QThread.currentThread() == self._app.thread():
-            self._win._show_model_studio(url, request)
-            return bool(request['ready'])
-        self._win._model_studio_sig.emit(url, request)
-        return request['event'].wait(8) and bool(request['ready'])
 
     @property
     def muted(self) -> bool:
@@ -2939,6 +2950,17 @@ class JarvisUI:
     @property
     def current_file(self) -> str | None:
         return self._win._drop_zone.current_file()
+
+    @property
+    def on_dictation(self):
+        return getattr(self._win, "on_dictation", None)
+
+    @on_dictation.setter
+    def on_dictation(self, callback):
+        self._win.on_dictation = callback
+
+    def append_dictation(self, text):
+        self._win._dictation_sig.emit(text)
 
     @property
     def on_text_command(self):
@@ -2991,16 +3013,13 @@ class JarvisUI:
         if hasattr(self._win, "_health_sig"):
             self._win._health_sig.emit(data)
 
+    def wait_for_setup(self) -> bool:
+        """Wait for the existing setup UI to save its provider selection or close."""
+        self._win._setup_ready.wait()
+        return self._win._ready
+
     def wait_for_api_key(self, timeout_sec: float = 5.0):
-        start_t = time.time()
-        while not getattr(self._win, "_ready", False):
-            if hasattr(self._win, "_check_config") and self._win._check_config():
-                self._win._ready = True
-                break
-            if time.time() - start_t > timeout_sec:
-                print("[UI] ⚠️ API key wait timeout reached — proceeding with runtime startup.")
-                break
-            time.sleep(0.1)
+        self._win._setup_ready.wait(timeout_sec)
 
     def start_speaking(self):
         self.set_state("SPEAKING")

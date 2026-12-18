@@ -152,3 +152,52 @@ def test_live_backup_failure_gets_its_own_cooldown_and_does_not_loop():
         assert not engine._speak_natural('Doosra reply')
     primary.assert_not_called()
     factory.assert_called_once()
+
+
+def test_persisted_tts_429_cooldown_skips_repeat_interactions_across_restart(tmp_path, monkeypatch):
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path / 'local'))
+    monkeypatch.setenv('JARVIS_PROFILE_DIR', str(tmp_path / 'profile'))
+    from core.tts_engine import UniversalTTSEngine
+
+    e1 = UniversalTTSEngine.__new__(UniversalTTSEngine)
+    e1._stop_requested = __import__('threading').Event()
+    e1._cloud_failures = 0
+    e1._tts_retry_after = 0.0
+    e1._cloud_retry_after = 0.0
+    e1._audio_cache = __import__('collections').OrderedDict()
+    e1._audio_cache_bytes = 0
+    e1._persist_cooldowns = True
+    e1._tts_model_cooldowns = e1._load_persisted_cooldowns()
+    e1._sapi_voice = MagicMock()
+    e1._on_notice_cb = MagicMock()
+
+    client = MagicMock()
+    client.post = AsyncMock(side_effect=quota_error(headers={'Retry-After': '1800'}))
+    context = MagicMock()
+    context.__aenter__ = AsyncMock(return_value=client)
+    context.__aexit__ = AsyncMock(return_value=False)
+    prefs = {'natural_chat_voice': True, 'natural_voice_backend': 'gemini_tts',
+             'tts_model': 'gemini-3.8-flash-lite-tts', 'tts_fallback_models': [],
+             'voice_name': 'Charon', 'allow_robotic_voice_fallback': False}
+
+    with patch('httpx.AsyncClient', return_value=context), patch('core.ai_policy.assert_cloud_ai_allowed'), patch('core.ai_policy.is_cloud_ai_allowed', return_value=True), patch('config.get_api_key', return_value='fixture'), patch('config.get_runtime_config', return_value=prefs):
+        assert not e1._speak_natural('First attempt hits 429')
+    assert client.post.await_count == 1
+    assert (tmp_path / 'local' / 'JARVIS' / 'profiles' / 'default' / 'cache' / 'tts_cooldowns.json').is_file()
+
+    # Simulated restart: fresh UniversalTTSEngine instance loads persisted cooldown & skips doomed POST
+    e2 = UniversalTTSEngine.__new__(UniversalTTSEngine)
+    e2._stop_requested = __import__('threading').Event()
+    e2._cloud_failures = 0
+    e2._tts_retry_after = 0.0
+    e2._cloud_retry_after = 0.0
+    e2._audio_cache = __import__('collections').OrderedDict()
+    e2._audio_cache_bytes = 0
+    e2._persist_cooldowns = True
+    e2._tts_model_cooldowns = e2._load_persisted_cooldowns()
+    e2._sapi_voice = MagicMock()
+    e2._on_notice_cb = MagicMock()
+
+    with patch('httpx.AsyncClient', return_value=context), patch('core.ai_policy.assert_cloud_ai_allowed'), patch('core.ai_policy.is_cloud_ai_allowed', return_value=True), patch('config.get_api_key', return_value='fixture'), patch('config.get_runtime_config', return_value=prefs):
+        assert not e2._speak_natural('Restarted attempt skips doomed 429 POST')
+    assert client.post.await_count == 1

@@ -106,6 +106,8 @@ def cli_status():
 
 def cli_test():
     """CLI entrypoint: 'jarvis-test' -> Runs automated platform test suite."""
+    if not (BASE_DIR / "tests" / "run_tests.py").is_file():
+        raise SystemExit("The JARVIS test suite is available from the source checkout.")
     from tests.run_tests import run_all_tests
     report = run_all_tests()
     all_pass = all(status in ("PASS", "UNAVAILABLE") for status, _ in report.values())

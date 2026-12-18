@@ -32,9 +32,31 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_DIR = profile_root() / "planning"
 MEMORY_DIR = profile_root() / "workflow-runtime"
 
-WORKFLOWS_FILE = CONFIG_DIR / "workflows.json"
-WORKFLOW_STATES_FILE = MEMORY_DIR / "workflow_states.json"
-WORKFLOW_HISTORY_FILE = MEMORY_DIR / "workflow_history.json"
+_DEFAULT_WORKFLOWS_FILE = CONFIG_DIR / "workflows.json"
+_DEFAULT_WORKFLOW_STATES_FILE = MEMORY_DIR / "workflow_states.json"
+_DEFAULT_WORKFLOW_HISTORY_FILE = MEMORY_DIR / "workflow_history.json"
+
+WORKFLOWS_FILE = _DEFAULT_WORKFLOWS_FILE
+WORKFLOW_STATES_FILE = _DEFAULT_WORKFLOW_STATES_FILE
+WORKFLOW_HISTORY_FILE = _DEFAULT_WORKFLOW_HISTORY_FILE
+
+
+def _active_workflows_file() -> Path:
+    if WORKFLOWS_FILE != _DEFAULT_WORKFLOWS_FILE:
+        return Path(WORKFLOWS_FILE)
+    return profile_root() / "planning" / "workflows.json"
+
+
+def _active_states_file() -> Path:
+    if WORKFLOW_STATES_FILE != _DEFAULT_WORKFLOW_STATES_FILE:
+        return Path(WORKFLOW_STATES_FILE)
+    return profile_root() / "workflow-runtime" / "workflow_states.json"
+
+
+def _active_history_file() -> Path:
+    if WORKFLOW_HISTORY_FILE != _DEFAULT_WORKFLOW_HISTORY_FILE:
+        return Path(WORKFLOW_HISTORY_FILE)
+    return profile_root() / "workflow-runtime" / "workflow_history.json"
 
 
 @dataclass
@@ -185,6 +207,10 @@ class WorkflowEngine:
 
     def __init__(self):
         self._lock = threading.RLock()
+        self._profile = profile_root()
+        self._workflows_file = _active_workflows_file()
+        self._states_file = _active_states_file()
+        self._history_file = _active_history_file()
         self._workflows: Dict[str, Workflow] = {}
         self._active_workflow: Optional[str] = None
         self._cancelled = False
@@ -196,10 +222,10 @@ class WorkflowEngine:
         self.recover_interrupted_workflows()
 
     def _load_saved_workflows(self):
-        """Loads reusable workflow definitions from config/workflows.json."""
+        """Loads reusable workflow definitions from profile workflows.json."""
         with self._lock:
             try:
-                data = safe_read_json(WORKFLOWS_FILE, default={"workflows": []})
+                data = safe_read_json(self._workflows_file, default={"workflows": []})
                 for wf_data in data.get("workflows", []):
                     wf = Workflow.from_dict(wf_data)
                     self._workflows[wf.name.lower()] = wf
@@ -208,19 +234,19 @@ class WorkflowEngine:
                 logger.warning(f"[WorkflowEngine] Could not load workflows: {e}")
 
     def _save_workflows(self):
-        """Persists reusable workflow definitions to config/workflows.json."""
+        """Persists reusable workflow definitions to profile workflows.json."""
         with self._lock:
             try:
                 data = {"workflows": [wf.to_dict() for wf in self._workflows.values()]}
-                atomic_write_json(WORKFLOWS_FILE, data, create_backup=True)
+                atomic_write_json(self._workflows_file, data, create_backup=True)
             except Exception as e:
                 logger.error(f"[WorkflowEngine] Save workflows failed: {e}")
 
     def _load_active_states(self):
-        """Loads runtime states from memory/workflow_states.json."""
+        """Loads runtime states from profile workflow_states.json."""
         with self._lock:
             try:
-                states_data = safe_read_json(WORKFLOW_STATES_FILE, default={"states": {}})
+                states_data = safe_read_json(self._states_file, default={"states": {}})
                 for key, wf_data in states_data.get("states", {}).items():
                     wf = Workflow.from_dict(wf_data)
                     if wf.name.lower() not in self._workflows or wf.last_run_at:
@@ -229,18 +255,18 @@ class WorkflowEngine:
                 logger.warning(f"[WorkflowEngine] Could not load workflow states: {e}")
 
     def _save_active_states(self):
-        """Persists runtime states to memory/workflow_states.json."""
+        """Persists runtime states to profile workflow_states.json."""
         with self._lock:
             try:
                 states = {name: wf.to_dict() for name, wf in self._workflows.items()}
-                atomic_write_json(WORKFLOW_STATES_FILE, {"states": states}, create_backup=True)
+                atomic_write_json(self._states_file, {"states": states}, create_backup=True)
             except Exception as e:
                 logger.error(f"[WorkflowEngine] Save states failed: {e}")
 
     def _record_history(self, wf: Workflow, results: List[Dict[str, Any]], duration: float):
-        """Appends execution trace to memory/workflow_history.json."""
+        """Appends execution trace to profile workflow_history.json."""
         try:
-            history = safe_read_json(WORKFLOW_HISTORY_FILE, default={"history": []})
+            history = safe_read_json(self._history_file, default={"history": []})
             entry = {
                 "workflow_id": wf.workflow_id,
                 "name": wf.name,
@@ -257,7 +283,7 @@ class WorkflowEngine:
             if len(history_list) > 200:
                 history_list = history_list[-200:]
             history["history"] = history_list
-            atomic_write_json(WORKFLOW_HISTORY_FILE, history, create_backup=False)
+            atomic_write_json(self._history_file, history, create_backup=False)
         except Exception as e:
             logger.warning(f"[WorkflowEngine] Record history failed: {e}")
 
@@ -807,11 +833,11 @@ _ENGINE_LOCK = threading.Lock()
 
 def get_workflow_engine() -> WorkflowEngine:
     global _WORKFLOW_ENGINE
-    if _WORKFLOW_ENGINE is None:
-        with _ENGINE_LOCK:
-            if _WORKFLOW_ENGINE is None:
-                _WORKFLOW_ENGINE = WorkflowEngine()
-    return _WORKFLOW_ENGINE
+    target_wf = _active_workflows_file()
+    with _ENGINE_LOCK:
+        if _WORKFLOW_ENGINE is None or _WORKFLOW_ENGINE._workflows_file != target_wf:
+            _WORKFLOW_ENGINE = WorkflowEngine()
+        return _WORKFLOW_ENGINE
 
 
 def workflow_engine(
@@ -893,8 +919,13 @@ def workflow_engine(
         return {"success": ok, "message": f"Deleted workflow '{name}'." if ok else f"Workflow '{name}' not found."}
 
     elif action == "history":
-        history = safe_read_json(WORKFLOW_HISTORY_FILE, default={"history": []})
+        history = safe_read_json(engine._history_file, default={"history": []})
         entries = history.get("history", [])
         return {"success": True, "count": len(entries), "history": entries[-10:], "message": f"Retrieved {len(entries)} historical workflow runs."}
+
+    elif action in ("run_macro", "create_macro", "list_macros", "delete_macro", "macro"):
+        from agent.macros import macro_executor
+        sub = {"run_macro": "run", "macro": "run", "create_macro": "create", "list_macros": "list", "delete_macro": "delete"}[action]
+        return macro_executor({**params, "action": sub}, player=player, speak=speak)
 
     return {"success": False, "message": f"Unknown workflow action: {action}"}

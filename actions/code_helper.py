@@ -28,7 +28,7 @@ BASE_DIR           = get_base_dir()
 API_CONFIG_PATH    = BASE_DIR / "config" / "api_keys.json"
 DESKTOP            = Path.home() / "Desktop"
 MAX_BUILD_ATTEMPTS = 3
-GEMINI_MODEL       = "gemini-2.5-flash"
+GEMINI_MODEL       = "gemini-3.5-flash-lite"
 
 
 def _get_api_key() -> str:
@@ -40,15 +40,8 @@ class _GenAIModelWrapper:
     def __init__(self, model_name: str, api_key: str):
         self.model_name = model_name
         self.api_key = api_key
-        try:
-            from google import genai
-            self.client = genai.Client(api_key=api_key)
-            self._use_new = True
-        except ImportError:
-            import google.generativeai as genai_legacy
-            genai_legacy.configure(api_key=api_key)
-            self.model = genai_legacy.GenerativeModel(model_name)
-            self._use_new = False
+        from google import genai
+        self.client = genai.Client(api_key=api_key)
 
     def generate_content(self, prompt, **kwargs):
         class _Resp:
@@ -68,18 +61,27 @@ class _GenAIModelWrapper:
                 pass
             ai_policy.assert_cloud_ai_allowed("Gemini Code Helper")
 
-        if self._use_new:
-            models_to_try = [self.model_name, "gemini-2.5-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-latest"]
-            for m in models_to_try:
-                try:
-                    resp = self.client.models.generate_content(model=m, contents=prompt)
-                    if resp and resp.text:
-                        return _Resp(resp.text)
-                except Exception:
-                    continue
-            raise RuntimeError("All Gemini models failed in code_helper.")
-        else:
-            return self.model.generate_content(prompt, **kwargs)
+        from config import get_model_name
+        models_to_try = []
+        for _m in [self.model_name, get_model_name(), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-flash-latest"]:
+            if _m and _m not in models_to_try:
+                models_to_try.append(_m)
+        for m in models_to_try:
+            try:
+                resp = self.client.models.generate_content(model=m, contents=prompt)
+                if resp and resp.text:
+                    return _Resp(resp.text)
+            except Exception:
+                continue
+        if isinstance(prompt, str):
+            try:
+                from core.local_ai_provider import get_local_ai_provider
+                res = get_local_ai_provider().chat(prompt, system="You are an expert software developer.")
+                if res:
+                    return _Resp(res)
+            except Exception:
+                pass
+        raise RuntimeError("All Gemini models failed in code_helper.")
 
 
 def _get_gemini(model: str = GEMINI_MODEL):
@@ -412,8 +414,25 @@ Explanation:"""
         return f"Could not explain code: {e}"
 
 
-def _run_action(file_path, args, timeout, player) -> str:
+def _run_action(file_path, args, timeout, player, code: str = "", language: str = "python") -> str:
     if not file_path:
+        if code and str(language or "python").lower() == "python":
+            import subprocess, sys, tempfile
+            tmp_path = None
+            try:
+                with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False, encoding="utf-8") as tf:
+                    tf.write(code)
+                    tmp_path = tf.name
+                if player:
+                    player.write_log("[Code] Running recovery script...")
+                res = subprocess.run([sys.executable, tmp_path], capture_output=True, text=True, timeout=min(max(int(timeout or 30), 5), 120))
+                if res.returncode != 0:
+                    err = (res.stderr or res.stdout or f"exit {res.returncode}").strip()
+                    raise RuntimeError(f"Recovery script failed: {err[:400]}")
+                return (res.stdout or "Recovery script completed.").strip()
+            finally:
+                if tmp_path:
+                    Path(tmp_path).unlink(missing_ok=True)
         return "Please provide a file path to run, sir."
     p = Path(file_path)
     if not p.exists():
@@ -480,6 +499,15 @@ Optimized code:"""
 
 
 def _screen_debug_action(description, file_path, player, speak=None) -> str:
+    try:
+        from agent.awareness.permissions import permission_manager
+        if not permission_manager.is_granted("SCREEN_READ"):
+            return "Screen debug permission denied. Enable SCREEN_READ under Settings -> Permissions first."
+        from core import ai_policy
+        if not ai_policy.is_cloud_ai_allowed():
+            return "Cloud vision is blocked while 100% Local AI Mode is active. Enable Hybrid/Cloud or describe the error directly."
+    except Exception:
+        pass
 
     if player:
         player.write_log("[Code] Taking screenshot for analysis...")
@@ -530,10 +558,25 @@ Be specific and actionable. If you see an error message, quote it exactly."""
             analysis_prompt,
         ]
 
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=contents,
-        )
+        from config import get_model_name
+        _code_models = []
+        for _m in [get_model_name(), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]:
+            if _m and _m not in _code_models:
+                _code_models.append(_m)
+        response = None
+        last_err = None
+        for _m in _code_models:
+            try:
+                response = client.models.generate_content(
+                    model=_m,
+                    contents=contents,
+                )
+                if response and getattr(response, "text", None):
+                    break
+            except Exception as _ex:
+                last_err = _ex
+        if not response or not getattr(response, "text", None):
+            raise RuntimeError(f"Code screen analysis failed: {last_err}")
 
         analysis = response.text.strip()
         print(f"[Code] ✅ Screen analysis complete")
@@ -612,7 +655,7 @@ def code_helper(
         return _explain_action(file_path, code, player)
 
     elif action == "run":
-        return _run_action(file_path, args, timeout, player)
+        return _run_action(file_path, args, timeout, player, code=code, language=language)
 
     elif action == "build":
         return _build(description, language, output_path, args, timeout, speak, player)

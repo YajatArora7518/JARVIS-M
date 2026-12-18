@@ -116,6 +116,20 @@ class TestAppRegistryAndLauncher(unittest.TestCase):
         self.assertTrue(res["success"])
         self.assertEqual(res["mode"], "desktop")
 
+    @patch("actions.open_app.verify_app_launched", return_value={"verified": True, "type": "process"})
+    @patch("actions.application_launch_executor.default_launch_executor.launch_application")
+    def test_notepad_background_process_cannot_verify_an_editor(self, launcher, process_check):
+        from actions.application_launch_executor import ActionResult
+
+        launcher.return_value = ActionResult(
+            "fixture", "LAUNCH_APPLICATION", "Notepad", "FAILED", message="No visible editor."
+        )
+        result = open_app_structured("Notepad")
+
+        launcher.assert_called_once()
+        process_check.assert_not_called()
+        self.assertFalse(result["verified"])
+
     # 14. Web Fallback (Mocked)
     @patch("actions.chrome_profile.open_url_in_yajat_chrome")
     @patch("actions.open_app._is_process_running", return_value=False)

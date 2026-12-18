@@ -766,7 +766,7 @@ class TestRegistryInvariance:
         """Phase 6 MUST NOT add or remove tools."""
         from core.register_tools import default_tool_registry
         tool_names = default_tool_registry.list_tool_names()
-        assert len(tool_names) == 73, (
+        assert len(tool_names) == 31, (
             f"Expected exactly 73 tools, got {len(tool_names)}. "
             f"Phase 6 must not alter the ToolRegistry."
         )

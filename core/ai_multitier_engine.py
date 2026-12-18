@@ -23,27 +23,48 @@ _AI_ENGINE_LOCK = threading.Lock()
 _EXHAUSTED_GEMINI_MODELS: Dict[str, float] = {}
 
 
+def provider_failure_detail(exc) -> tuple:
+    """Returns (canonical_category, specific_reason) without exposing sensitive error payloads."""
+    for child in getattr(exc, "exceptions", ()):
+        cat, sub = provider_failure_detail(child)
+        if cat != "PROVIDER_ERROR":
+            return cat, sub
+    detail = str(exc).upper()
+    tname = type(exc).__name__
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    resp = getattr(exc, "response", None)
+    if code is None and resp is not None:
+        code = getattr(resp, "status_code", None)
+    if code == 401 or "API_KEY_INVALID" in detail or "API KEY NOT VALID" in detail or "API KEY EXPIRED" in detail:
+        return "CREDENTIAL", "INVALID_OR_EXPIRED_KEY"
+    if code == 429 or "RESOURCE_EXHAUSTED" in detail or "RATELIMITEXCEEDED" in detail or "DAILYLIMITEXCEEDED" in detail:
+        return "QUOTA", "RATE_LIMITED_429"
+    if code == 403:
+        if "RATE" in detail or "QUOTA" in detail:
+            return "QUOTA", "RATE_LIMITED_403"
+        return "PERMISSION", "PERMISSION_DENIED_403"
+    if code == 404:
+        return "MODEL", "MODEL_NOT_FOUND_404"
+    if (
+        code in (408, 504)
+        or "DEADLINE_EXCEEDED" in detail
+        or "TIMED OUT" in detail
+        or isinstance(exc, TimeoutError)
+        or tname in {"TimeoutException", "ReadTimeout", "ConnectTimeout", "WriteTimeout", "PoolTimeout"}
+    ):
+        return "TIMEOUT", tname.upper() or "TIMEOUT"
+    if "NO SUCH HOST" in detail or "GETADDRINFO" in detail or "NAMERESOLUTIONERROR" in detail or tname == "gaierror":
+        return "NETWORK", "DNS_RESOLUTION_FAILED"
+    if "CONNECTION RESET" in detail or isinstance(exc, ConnectionResetError) or "REMOTEPROTOCOLERROR" in detail:
+        return "NETWORK", "CONNECTION_RESET"
+    if isinstance(exc, OSError) or tname in {"ConnectError", "NetworkError", "ConnectionError", "SSLError"}:
+        return "NETWORK", tname.upper() or "NETWORK_ERROR"
+    return "PROVIDER_ERROR", tname.upper() or "PROVIDER_ERROR"
+
+
 def provider_failure(exc):
     """Classify transport failures without forwarding provider error bodies."""
-    for child in getattr(exc, "exceptions", ()):
-        kind = provider_failure(child)
-        if kind != "PROVIDER_ERROR":
-            return kind
-    detail = str(exc).upper()
-    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    if code == 401 or "API_KEY_INVALID" in detail or "API KEY NOT VALID" in detail or "API KEY EXPIRED" in detail:
-        return "CREDENTIAL"
-    if code == 403:
-        return "PERMISSION"
-    if code == 404:
-        return "MODEL"
-    if code == 429 or "RESOURCE_EXHAUSTED" in detail:
-        return "QUOTA"
-    if code in (408, 504) or "DEADLINE_EXCEEDED" in detail or isinstance(exc, TimeoutError):
-        return "TIMEOUT"
-    if isinstance(exc, OSError) or type(exc).__name__ in {"ConnectError", "NetworkError"}:
-        return "NETWORK"
-    return "PROVIDER_ERROR"
+    return provider_failure_detail(exc)[0]
 
 
 def get_ai_engine() -> 'MultiTierAIEngine':
@@ -59,7 +80,7 @@ class MultiTierAIEngine:
     """
     Universal Multi-Tier Intelligence Coordinator.
     Implements:
-    - Tier 1: Local Ollama with keep_alive="30m" and startup prewarming.
+    - Tier 1: Local Ollama with configurable keep_alive and startup prewarming.
     - Tier 2: Google GenAI gemini-3.6-flash fallback.
     - Tier 3: OpenRouter fallback.
     - Charismatic Stark-inspired Hinglish & English personality.
@@ -76,11 +97,14 @@ class MultiTierAIEngine:
 
         self.gemini_api_key: Optional[str] = None
         self.openrouter_api_key: Optional[str] = None
-        self.ollama_model: Optional[str] = None
+        self.ollama_fast_model: Optional[str] = "gemma3:4b"
+        self.ollama_model: Optional[str] = "llama3.1:8b"
+        self.ollama_coding_model: Optional[str] = "qwen2.5:7b"
         self.cloud_model: str = "gemini-3.5-flash-lite"
 
         self._load_config()
         self._prewarmed = False
+        self._warmed_models: set[str] = set()
         self._prewarm_lock = threading.Lock()
 
         # Conversational Sliding Window (Max 6 meaningful turns)
@@ -147,42 +171,82 @@ class MultiTierAIEngine:
         self.openrouter_model = (os.environ.get("OPENROUTER_MODEL") or get_runtime_config().get("openrouter_model") or "openrouter/free").strip()
         self._router_retry_after = 0.0
         self.prefer_cloud = bool(get_runtime_config().get("prefer_cloud", False))
-        if self.profile.name == DEFAULT_PROFILE and self.config_path.exists():
+        if self.config_path.exists():
             try:
                 with open(self.config_path, "r", encoding="utf-8") as f:
                     cfg = json.load(f)
                 model_cfg = cfg.get("ollama_model")
-                self.ollama_model = model_cfg.strip() if isinstance(model_cfg, str) and model_cfg.strip() else None
+                coding_cfg = cfg.get("ollama_coding_model")
+                if isinstance(model_cfg, str) and model_cfg.strip():
+                    self.ollama_model = model_cfg.strip()
+                if isinstance(coding_cfg, str) and coding_cfg.strip():
+                    self.ollama_coding_model = coding_cfg.strip()
             except Exception as e:
                 logger.warning(f"[AIBrain] Failed to read api_keys.json: {e}")
+        if not self.ollama_model:
+            self.ollama_model = "llama3.1:8b"
+        if not self.ollama_coding_model:
+            self.ollama_coding_model = "qwen2.5:7b"
+
+    def _select_local_decision(self, prompt: str = "", *, allow_substitution: bool = False, num_predict: int = 512) -> Dict[str, Any]:
+        """Consult SmartModelRouter for Auto (gemma3:4b/llama3.1:8b/qwen2.5:7b) or user-pinned mode."""
+        from core.ollama_provider import get_available_ollama_models
+        from core.smart_model_router import get_smart_model_router
+        installed = get_available_ollama_models()
+        return get_smart_model_router().select_model(
+            prompt,
+            installed_models=installed,
+            allow_substitution=allow_substitution,
+            num_predict=num_predict,
+        )
+
+    def _selected_local_model(self, prompt: str = ""):
+        """Select optimal installed model tag via SmartModelRouter while keeping string return contract."""
+        dec = self._select_local_decision(prompt)
+        if dec.get("model"):
+            return dec["model"]
+        if dec.get("error") == "PINNED_MODEL_UNAVAILABLE":
+            return None
+        return self.ollama_model or "llama3.1:8b"
 
     def prewarm_background(self):
-        """Runs non-blocking pre-warming of Ollama model in a daemon thread."""
+        """Runs non-blocking pre-warming of ONE lightweight primary Ollama model in a daemon thread."""
         if self._prewarmed or not self._prewarm_lock.acquire(blocking=False):
             return
         t = threading.Thread(target=self._prewarm_worker, daemon=True, name="JARVIS_Ollama_Prewarm")
         t.start()
 
     def _prewarm_worker(self):
-        """Internal prewarm worker sending a lightweight ping with keep_alive to Ollama."""
+        """Pre-warm only the single preferred primary model (gemma3:4b in Auto, or pinned choice) respecting RAM pressure."""
         try:
-            from core.ollama_provider import is_ollama_available, generate_ollama_response
+            from core.ollama_provider import is_ollama_available, generate_ollama_response, get_available_ollama_models
+            from core.smart_model_router import get_smart_model_router, read_system_memory_pressure, defer_background_load
             if not is_ollama_available():
                 logger.info("[AIBrain] Ollama server offline during prewarm; skipping.")
                 return
-            
-            logger.info(f"[AIBrain] 🚀 Pre-warming Tier 1 local model '{self.ollama_model}' into memory...")
-            t0 = time.time()
+            mem = read_system_memory_pressure()
+            if defer_background_load(mem):
+                logger.info("Prewarm deferred: RAM usage %s%%, commit headroom %s bytes",
+                            mem.get("ram_pct"), mem.get("commit_free_bytes"))
+                return
+            router = get_smart_model_router()
+            installed = get_available_ollama_models()
+            selected_model = router.get_preferred_prewarm_model(installed)
+            logger.info(f"[AIBrain] 🚀 Pre-warming Tier 1 primary model '{selected_model or 'auto'}' into memory...")
+            t0 = time.monotonic()
             res = generate_ollama_response(
-                prompt="System check. Ready?",
-                system_prompt="You are JARVIS. Reply in 2 words.",
-                model=self.ollama_model,
-                timeout=15.0
+                prompt="Ready?",
+                system_prompt="Reply OK.",
+                model=selected_model,
+                num_predict=4,
+                timeout=30.0
             )
-            elapsed = round(time.time() - t0, 1)
+            elapsed = round(time.monotonic() - t0, 1)
             if res.get("success"):
                 self._prewarmed = True
-                logger.info(f"[AIBrain] ✅ Tier 1 model pre-warmed in {elapsed}s: '{res.get('text', '').strip()}'")
+                used = str(res.get("model_used") or selected_model or "")
+                self._warmed_models.add(used)
+                logger.info(f"[AIBrain] ✅ Tier 1 model '{used}' pre-warmed in {elapsed}s")
             else:
                 logger.warning(f"[AIBrain] ⚠️ Pre-warm did not complete: {res.get('error')}")
         except Exception as ex:
@@ -224,22 +288,22 @@ class MultiTierAIEngine:
             f"User Context: {mem_text}\n"
             f"{history_block}"
             "Personality Guidelines:\n"
-            "- Be calm, direct and useful. No movie roleplay, invented protocols, theatrical jokes or repeated introductions.\n"
-            "- Default to short everyday Hinglish (Hindi written in Latin script) unless the user asks for English or another language. Use normal phrases such as 'Haan, bolo', 'Chrome khol diya', 'Ye command samajh nahi aayi'.\n"
+            "- Be calm, direct, natural and helpful. No movie roleplay, invented protocols, theatrical jokes or repeated introductions.\n"
+            "- ALWAYS reply in the same language/register the user used: natural English for English prompts, Hindi for Devanagari Hindi prompts, and everyday Hinglish (Hindi in Latin script) for Hinglish prompts.\n"
             "- Never bring up coffee, lectures, college or old personal facts unless they answer the current request.\n"
-            "- Never invent missing phone numbers, contacts or unavailable tools. If no tool checked them, you do not know their state; ask for the missing command detail instead of claiming laptop access is unavailable.\n"
-            "- You are generating a conversation response, not executing laptop controls. Never claim to change volume, open an app, create a reminder, make coffee or perform any action. Only an actual verified tool result can establish those actions. If a requested action reached this chat fallback, state that it has not executed and ask for the needed detail.\n"
-            "- Use familiar, natural address such as an occasional 'bhai'; do not repeat a title in every reply.\n"
-            "- Deliver one useful response. Use lists when they help a plan or requested explanation.\n"
-            "- Keep ordinary conversation brief; provide complete writing drafts and explanations. No unrelated suggestions.\n"
+            "- Never invent missing phone numbers, contacts, background tasks or unavailable tools. Only state runtime/task status you actually know from the verified prompt context.\n"
+            "- Installed Capabilities: This desktop JARVIS application HAS 31 registered local tools for Windows app/window control, Notepad writing, file management, Chrome tabs/web search, reminders, WhatsApp Desktop, SNU college intelligence, and local Ollama models (gemma3:4b, llama3.1:8b, qwen2.5:7b) executed via JARVIS's verified command pipeline. Never falsely claim to be a text-only AI with no access to apps or laptop controls. Only distinguish confirmation-gated or unsupported actions truthfully.\n"
+            "- Conversation vs Action Reporting: During this text turn, never claim you ALREADY opened/closed an app, changed settings, created a reminder, or wrote to Notepad unless verified execution output for this turn says so.\n"
+            "- Use familiar, natural address such as an occasional 'Boss' or 'bhai'; do not overuse titles.\n"
+            "- Keep ordinary conversation crisp (1-3 sentences); provide clear, complete explanations and code/writing drafts when asked.\n"
             "- Explicit current user instructions MUST always override remembered context.\n"
-            "- Never say robotic phrases like 'As an AI model'. Never invent fake system statuses."
+            "- Never say robotic phrases like 'As an AI model' or technical errors like 'Requested action not verified' unless an actual requested desktop action failed."
         )
         from agent.emotional_context import get_emotional_context
         emotional = get_emotional_context()
         emotional.detect_state(user_prompt)
         from agent.daily_planner import get_daily_planner
-        return system_instructions + '\n' + get_conversation_style() + '\n' + emotional.get_response_modifier() + '\n' + get_daily_planner().prompt_context()
+        return system_instructions + '\n' + get_conversation_style(user_text=user_prompt) + '\n' + emotional.get_response_modifier() + '\n' + get_daily_planner().prompt_context()
 
     def _contains_sensitive_content(self, text: str) -> bool:
         """Checks if text contains private credentials or local security data."""
@@ -254,7 +318,7 @@ class MultiTierAIEngine:
         prefer_cloud: Optional[bool] = None,
         allow_sensitive_cloud: bool = False,
         _local_fallback: bool = False,
-        response_tokens: int = 512,
+        response_tokens: int = 896,
         record_history: bool = True,
         temperature: float = 0.7
     ) -> Dict[str, Any]:
@@ -278,42 +342,80 @@ class MultiTierAIEngine:
                             and (not is_sensitive or allow_sensitive_cloud))
 
         # -------------------------------------------------------------
-        # TIER 1: Local Ollama (100% Local AI)
+        # TIER 1: Local Ollama (Smart 3-Model Router: gemma3:4b / llama3.1:8b / qwen2.5:7b)
         # -------------------------------------------------------------
         if not prefer_cloud:
-            from core.ollama_provider import is_ollama_available, generate_ollama_response
+            from core.ollama_provider import OLLAMA_INCOMPLETE, is_ollama_available, generate_ollama_response
             if is_ollama_available():
                 try:
-                    logger.info(f"[AIBrain] [Tier 1: Ollama] Invoking model '{self.ollama_model}'...")
-                    t0 = time.time()
+                    decision = self._select_local_decision(prompt, num_predict=response_tokens)
+                    if decision.get("error") == "PINNED_MODEL_UNAVAILABLE":
+                        return {
+                            "success": False,
+                            "tier": "PINNED_MODEL_UNAVAILABLE",
+                            "model": decision.get("canonical"),
+                            "routing_reason": decision.get("routing_reason"),
+                            "suggested_substitute": decision.get("suggested_substitute"),
+                            "text": decision.get("message") or "Pinned model unavailable.",
+                            "error": "PINNED_MODEL_UNAVAILABLE",
+                        }
+                    target_local = decision.get("model") or self._selected_local_model(prompt)
+                    is_model_warm = bool(target_local and (target_local in self._warmed_models or not decision.get("will_switch")))
+                    logger.info(
+                        f"[AIBrain] [Tier 1: Ollama] Invoking '{target_local or self.ollama_model}' "
+                        f"(mode={decision.get('mode')}, reason={decision.get('routing_reason')})..."
+                    )
+                    t0 = time.monotonic()
+                    req_timeout = 60.0 if response_tokens > 512 else (18.0 if is_model_warm else 35.0)
                     res = generate_ollama_response(
                         prompt=prompt,
                         system_prompt=system_prompt,
-                        model=self.ollama_model,
-                        timeout=15.0,
+                        model=target_local,
+                        timeout=req_timeout,
                         num_predict=response_tokens,
                         temperature=temperature
                     )
+                    if res.get("status") == OLLAMA_INCOMPLETE:
+                        return {"success": False, "tier": "TIER_1_OLLAMA", "model": res["model_used"],
+                                "text": f"{res['error']}\n\n{res['text']}", "error": OLLAMA_INCOMPLETE}
                     if res.get("success") and res.get("text", "").strip():
-                        duration_ms = int((time.time() - t0) * 1000)
+                        self._prewarmed = True
+                        used_model = str(res.get("model_used") or target_local or self.ollama_model)
+                        self._warmed_models.add(used_model)
+                        duration_ms = int((time.monotonic() - t0) * 1000)
                         reply = res["text"].strip()
                         if record_history: self.add_turn("assistant", reply)
-                        logger.info(f"[AIBrain] [Tier 1: Ollama] Generated response in {duration_ms}ms")
+                        logger.info(f"[AIBrain] [Tier 1: Ollama] '{used_model}' responded in {duration_ms}ms")
                         try:
                             from core.runtime_supervisor import get_runtime_supervisor
-                            get_runtime_supervisor().record_success("OLLAMA", provider=f"Tier 1: {self.ollama_model}", latency_ms=duration_ms)
+                            get_runtime_supervisor().record_success("OLLAMA", provider=f"Tier 1: {used_model}", latency_ms=duration_ms)
                         except Exception:
                             pass
                         return {
                             "success": True,
                             "tier": "TIER_1_OLLAMA",
-                            "model": res.get("model_used", self.ollama_model),
+                            "model": used_model,
+                            "routing_mode": decision.get("mode"),
+                            "routing_reason": decision.get("routing_reason"),
+                            "load_ms": res.get("load_ms"),
+                            "tok_per_sec": res.get("tok_per_sec"),
                             "text": reply,
                             "duration_ms": duration_ms
                         }
                     else:
                         err_msg = str(res.get('error', 'empty_response'))
                         logger.warning(f"[AIBrain] [Tier 1: Ollama] Failed or empty: {err_msg}. Falling back to Tier 2...")
+                        if decision.get("pinned") and not ai_policy.is_cloud_ai_allowed():
+                            return {
+                                "success": False,
+                                "tier": "PINNED_MODEL_UNAVAILABLE",
+                                "model": target_local,
+                                "text": (
+                                    f"Pinned model '{target_local}' temporarily unavailable ({err_msg}). "
+                                    "Authorization required before substituting another model."
+                                ),
+                                "error": "PINNED_MODEL_UNAVAILABLE",
+                            }
                         try:
                             from core.runtime_supervisor import get_runtime_supervisor
                             get_runtime_supervisor().record_failure("OLLAMA", offline=False, error_msg=err_msg, category="OLLAMA_DEGRADED")
@@ -366,66 +468,90 @@ class MultiTierAIEngine:
         if self.gemini_api_key:
             from google import genai
             from google.genai import types
-            
+            import random
+            from core.execution_control import execution_cancelled
+
             gemini_candidates = [
                 self.cloud_model,
             ]
-            
-            # Prioritize models not currently rate-limited (429 circuit-breaker)
+
             now_t = time.time()
             gemini_candidates.sort(key=lambda m: 1 if _EXHAUSTED_GEMINI_MODELS.get(m, 0) > now_t else 0)
 
             for model_name in gemini_candidates:
                 if _EXHAUSTED_GEMINI_MODELS.get(model_name, 0) > time.time():
                     continue
-                try:
-                    ai_policy.assert_cloud_ai_allowed("Gemini Conversation")
-                    logger.info(f"[AIBrain] [Tier 2: Gemini] Querying '{model_name}'...")
-                    t0 = time.time()
-                    client = genai.Client(api_key=self.gemini_api_key, http_options=types.HttpOptions(timeout=10000))
-                    
-                    config = types.GenerateContentConfig(
-                        temperature=temperature,
-                        max_output_tokens=response_tokens,
-                        system_instruction=system_prompt
-                    )
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                        config=config
-                    )
-                    
-                    if response and response.text:
-                        reply = response.text.strip()
-                        if record_history: self.add_turn("assistant", reply)
-                        duration_ms = int((time.time() - t0) * 1000)
-                        logger.info(f"[AIBrain] [Tier 2: Gemini] Generated response with '{model_name}' in {duration_ms}ms")
-                        _EXHAUSTED_GEMINI_MODELS.pop(model_name, None)
+                for attempt in range(2):
+                    if execution_cancelled():
+                        return {
+                            "success": False,
+                            "tier": "CANCELLED",
+                            "text": "Cancelled.",
+                            "error": "EXECUTION_CANCELLED",
+                        }
+                    try:
+                        ai_policy.assert_cloud_ai_allowed("Gemini Conversation")
+                        logger.info(f"[AIBrain] [Tier 2: Gemini] Querying '{model_name}' (attempt {attempt + 1})...")
+                        t0 = time.monotonic()
+                        client = genai.Client(api_key=self.gemini_api_key, http_options=types.HttpOptions(timeout=10000))
+
+                        config = types.GenerateContentConfig(
+                            temperature=temperature,
+                            max_output_tokens=response_tokens,
+                            system_instruction=system_prompt
+                        )
+                        response = client.models.generate_content(
+                            model=model_name,
+                            contents=prompt,
+                            config=config
+                        )
+
+                        if response and getattr(response, "text", None) and response.text.strip():
+                            reply = response.text.strip()
+                            if record_history:
+                                self.add_turn("assistant", reply)
+                            duration_ms = int((time.monotonic() - t0) * 1000)
+                            logger.info(f"[AIBrain] [Tier 2: Gemini] Generated response with '{model_name}' in {duration_ms}ms")
+                            _EXHAUSTED_GEMINI_MODELS.pop(model_name, None)
+                            try:
+                                from core.runtime_supervisor import get_runtime_supervisor
+                                get_runtime_supervisor().record_success("CLOUD_PROVIDER", provider=f"Tier 2: {model_name}", latency_ms=duration_ms)
+                            except Exception:
+                                pass
+                            return {
+                                "success": True,
+                                "tier": "TIER_2_GEMINI",
+                                "model": model_name,
+                                "text": reply,
+                                "duration_ms": duration_ms
+                            }
                         try:
                             from core.runtime_supervisor import get_runtime_supervisor
-                            get_runtime_supervisor().record_success("CLOUD_PROVIDER", provider=f"Tier 2: {model_name}", latency_ms=duration_ms)
+                            get_runtime_supervisor().record_failure("CLOUD_PROVIDER", offline=False, error_msg="Gemini returned empty completion", category="GEMINI_EMPTY")
                         except Exception:
                             pass
-                        return {
-                            "success": True,
-                            "tier": "TIER_2_GEMINI",
-                            "model": model_name,
-                            "text": reply,
-                            "duration_ms": duration_ms
-                        }
-                except Exception as ge:
-                    ge_str = str(ge)
-                    if "429" in ge_str or "RESOURCE_EXHAUSTED" in ge_str:
-                        _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 60.0
-                    category = provider_failure(ge)
-                    if category in {"TIMEOUT", "NETWORK", "CREDENTIAL", "PERMISSION", "MODEL"}:
-                        _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 30
-                    logger.warning("[AIBrain] Gemini fallback: %s", category)
-                    try:
-                        from core.runtime_supervisor import get_runtime_supervisor
-                        get_runtime_supervisor().record_failure("CLOUD_PROVIDER", offline=False, error_msg=category, category="GEMINI_FAILOVER")
-                    except Exception:
-                        pass
+                        break
+                    except Exception as ge:
+                        category, detail_cat = provider_failure_detail(ge)
+                        if category == "QUOTA":
+                            _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 60.0
+                        elif category in {"TIMEOUT", "NETWORK", "CREDENTIAL", "PERMISSION", "MODEL"}:
+                            _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 30.0
+                        logger.warning("[AIBrain] Gemini fallback: %s (%s)", category, detail_cat)
+                        try:
+                            from core.runtime_supervisor import get_runtime_supervisor
+                            get_runtime_supervisor().record_failure(
+                                "CLOUD_PROVIDER",
+                                offline=(category == "NETWORK"),
+                                error_msg=f"{category}:{detail_cat}",
+                                category="GEMINI_FAILOVER",
+                            )
+                        except Exception:
+                            pass
+                        if attempt == 0 and category == "NETWORK" and detail_cat != "DNS_RESOLUTION_FAILED" and not execution_cancelled():
+                            time.sleep(random.uniform(0.2, 0.45))
+                            continue
+                        break
 
         # -------------------------------------------------------------
         # TIER 3: OpenRouter Fallback
@@ -492,4 +618,47 @@ class MultiTierAIEngine:
             "tier": "FAILED_ALL_TIERS",
             "text": "Boss, mere AI systems respond nahi kar rahe hain. Local Ollama check kar lijiye.",
             "error": "ALL_AI_TIERS_UNAVAILABLE"
+        }
+
+    def recommend_tier(self, prompt: str, *, allow_cloud: Optional[bool] = None) -> Dict[str, Any]:
+        """Selects optimal local/cloud tier via SmartModelRouter while preserving Charon voice settings."""
+        from core.ollama_provider import is_coding_request
+        from core.hermes_planner import requested_observations
+        from core.language_policy import detect_turn_language
+        from core.smart_model_router import get_smart_model_router
+
+        dec = get_smart_model_router().select_model(prompt)
+        coding = bool(is_coding_request(prompt))
+        hermes_obs = requested_observations(prompt)
+        lang = detect_turn_language(prompt).language
+        preferred_local = dec.get("model") or ((self.ollama_coding_model or "qwen2.5:7b") if coding else (self.ollama_model or "llama3.1:8b"))
+        return {
+            "task_kind": "hermes_hardware" if hermes_obs else dec.get("task_kind", "coding" if coding else "general"),
+            "recommended_local_model": preferred_local,
+            "routing_mode": dec.get("mode", "auto"),
+            "routing_reason": dec.get("routing_reason", "auto"),
+            "hermes_observations": hermes_obs,
+            "language": lang,
+            "voice_backend_preserved": "Charon",
+            "cloud_allowed": bool(self.prefer_cloud if allow_cloud is None else allow_cloud),
+        }
+
+    def get_routing_telemetry(self) -> Dict[str, Any]:
+        """Returns non-invasive runtime routing status for Workspace / Diagnostics."""
+        from core.anika_voice import active_voice
+        import core.ai_policy as ai_policy
+        from core.smart_model_router import get_smart_model_router
+        router = get_smart_model_router()
+        mode = "cloud_prefer" if self.prefer_cloud else ("hybrid" if ai_policy.is_cloud_ai_allowed() else "local_only")
+        return {
+            "ai_mode": mode,
+            "model_mode": router.get_mode(),
+            "cloud_policy": router.get_cloud_policy(),
+            "fast_model": self.ollama_fast_model or "gemma3:4b",
+            "general_model": self.ollama_model or "llama3.1:8b",
+            "coding_model": self.ollama_coding_model or "qwen2.5:7b",
+            "cloud_model": self.cloud_model or "gemini-3.5-flash-lite",
+            "active_voice": active_voice(),
+            "voice_name": "Charon",
+            "router_snapshot": router.get_dashboard_snapshot(live_probe=False),
         }

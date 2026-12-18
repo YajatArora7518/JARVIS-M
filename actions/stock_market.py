@@ -342,7 +342,7 @@ class StockMarketEngine:
             if (9, 0) <= hour_minute < (9, 15):
                 status = "PRE_MARKET"
                 reason = "PRE_MARKET_SESSION"
-                msg = "Market abhi PRE-MARKET session mein hai Boss (09:00 - 09:15 IST). Normal trading 09:15 par shuru hogi."
+                msg = "Indian market (NSE/BSE) abhi PRE-MARKET session mein hai (09:00 - 09:15 IST). Normal trading 09:15 IST par shuru hogi."
             elif (9, 15) <= hour_minute < (15, 30):
                 status = "OPEN"
                 reason = "REGULAR_TRADING"
@@ -350,7 +350,7 @@ class StockMarketEngine:
             elif (15, 30) <= hour_minute < (16, 0):
                 status = "POST_MARKET"
                 reason = "POST_MARKET_SESSION"
-                msg = "Market normal trading close ho chuki hai. Abhi POST-MARKET session chal raha hai."
+                msg = "Indian market (NSE/BSE) ki normal trading 15:30 IST par close ho gayi. Abhi POST-MARKET session chal raha hai."
             else:
                 status = "CLOSED"
                 reason = "OUTSIDE_HOURS"

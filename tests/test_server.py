@@ -10,7 +10,7 @@ sys.path.insert(0, str(BASE_DIR))
 from jarvis_api.server import create_fastapi_app
 from jarvis_api.client import JarvisAPI
 
-def test_rest_server_app() -> tuple[bool, str]:
+def check_rest_server_app() -> tuple[bool, str]:
     try:
         app = create_fastapi_app()
         if app is not None:
@@ -26,6 +26,12 @@ def test_rest_server_app() -> tuple[bool, str]:
     except Exception as e:
         return False, f"REST server test exception: {e}"
 
+
+def test_rest_server_app() -> None:
+    ok, msg = check_rest_server_app()
+    assert ok, msg
+
+
 if __name__ == "__main__":
-    passed, msg = test_rest_server_app()
+    passed, msg = check_rest_server_app()
     print(f"REST Server Test: {'PASS' if passed else 'FAIL'} - {msg}")

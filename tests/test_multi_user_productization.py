@@ -50,6 +50,51 @@ class TestMultiUserProfileIsolation:
         assert service_b == f"JARVIS.profile.{user_b_id}"
         assert service_a != service_b
 
+    def test_search_and_tone_settings_preserve_default_only_and_isolate_writes(self, monkeypatch, tmp_path):
+        from actions import search_preferences as search
+        from core import conversation_style as style
+
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+        monkeypatch.setenv("JARVIS_PROFILE_ID", DEFAULT_PROFILE)
+        search_legacy = tmp_path / "search.json"
+        search_config = search._default_config()
+        search_config["global"]["chrome_google_only"] = True
+        search_legacy.write_text(json.dumps(search_config), encoding="utf-8")
+        tone_legacy = tmp_path / "tone.json"
+        tone_legacy.write_text('{"banter":"unfiltered","other":true}', encoding="utf-8")
+        monkeypatch.setattr(search, "_LEGACY_CONFIG", search_legacy)
+        monkeypatch.setattr(style, "_LEGACY_PREFERENCES", tone_legacy)
+
+        assert get_user_display_name() == "User"
+        assert search.get_search_preferences()["global"]["chrome_google_only"] is True
+        assert style.get_banter_mode() == "unfiltered"
+        search.update_search_preferences(global_settings={"result_limit": 7})
+        assert style.handle_banter_command("respectful mode")["success"]
+        settings = profile_root() / "settings"
+        assert json.loads((settings / "conversation.json").read_text(encoding="utf-8"))["other"] is True
+
+        monkeypatch.setenv("JARVIS_PROFILE_ID", str(uuid.uuid4()))
+        assert search.get_search_preferences()["global"].get("chrome_google_only") is not True
+        assert style.get_banter_mode() == "respectful"
+        assert style.handle_banter_command("unfiltered mode")["success"]
+        search.update_search_preferences(global_settings={"result_limit": 3})
+
+        monkeypatch.setenv("JARVIS_PROFILE_ID", DEFAULT_PROFILE)
+        assert search.get_search_preferences()["global"]["result_limit"] == 7
+        assert style.get_banter_mode() == "respectful"
+        assert json.loads(tone_legacy.read_text(encoding="utf-8"))["banter"] == "unfiltered"
+
+    def test_malformed_default_metadata_falls_back_to_generic_name(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        monkeypatch.setenv("JARVIS_PROFILE_ID", DEFAULT_PROFILE)
+        metadata = profile_root() / "settings" / "profile.json"
+        metadata.parent.mkdir(parents=True)
+        metadata.write_text("[]", encoding="utf-8")
+
+        assert get_user_display_name() == "User"
+        assert get_profile_metadata()["display_name"] == "User"
+        assert metadata.read_text(encoding="utf-8") == "[]"
+
     def test_03_profile_crud_operations(self, monkeypatch, tmp_path):
         monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
         new_id = create_profile(

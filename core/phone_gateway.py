@@ -222,5 +222,64 @@ class PhoneNotificationGateway:
             "timestamp": datetime.now(timezone.utc).isoformat()
         }
 
+    def dispatch_with_policy(
+        self,
+        title: str,
+        message: str,
+        *,
+        priority: str = "MEDIUM",
+        dedupe_key: Optional[str] = None,
+        dedupe_window_sec: float = 300.0,
+        quiet_hours: Optional[tuple] = (22, 7),
+        hour_override: Optional[int] = None,
+        preferred_channel: NotificationChannel = NotificationChannel.DESKTOP,
+    ) -> Dict[str, Any]:
+        """Policy-aware dispatch supporting deduplication, quiet hours, and escalation."""
+        now_ts = time.time() if "time" in globals() else __import__("time").time()
+        cache = getattr(self, "_policy_dedupe_cache", None)
+        if cache is None:
+            cache = {}
+            self._policy_dedupe_cache = cache
+
+        key = dedupe_key or f"{title}:{message[:60]}"
+        last_ts = cache.get(key)
+        if last_ts is not None and (now_ts - last_ts) < max(0.0, float(dedupe_window_sec)):
+            return {
+                "success": True,
+                "suppressed": True,
+                "reason": "DEDUPE_WINDOW",
+                "dedupe_key": key,
+            }
+
+        prio = str(priority or "MEDIUM").upper()
+        if quiet_hours and prio not in ("HIGH", "CRITICAL"):
+            start_h, end_h = quiet_hours
+            if hour_override is None:
+                cur_h = datetime.now().astimezone().hour
+            else:
+                cur_h = int(hour_override)
+            in_quiet = (cur_h >= start_h or cur_h < end_h) if start_h > end_h else (start_h <= cur_h < end_h)
+            if in_quiet:
+                return {
+                    "success": True,
+                    "deferred": True,
+                    "reason": "QUIET_HOURS",
+                    "priority": prio,
+                }
+
+        cache[key] = now_ts
+        res = self.dispatch_alert(
+            title,
+            message,
+            channel=preferred_channel,
+            is_urgent=prio in ("HIGH", "CRITICAL"),
+        )
+        # Priority escalation if primary failed on HIGH/CRITICAL
+        if prio in ("HIGH", "CRITICAL") and not res.get("success") and preferred_channel != NotificationChannel.DESKTOP:
+            fallback_res = self._dispatch_desktop(title, f"[{prio}] {message}")
+            res["escalated_to"] = NotificationChannel.DESKTOP.value
+            res["escalation_result"] = fallback_res
+        return res
+
 
 phone_notification_gateway = PhoneNotificationGateway()

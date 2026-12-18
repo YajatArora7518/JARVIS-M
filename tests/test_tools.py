@@ -15,7 +15,7 @@ def dummy_handler(args: dict) -> str:
     return f"Success: {args.get('val', '')}"
 
 
-def test_tool_registry_unit() -> tuple[bool, str]:
+def check_tool_registry_unit() -> tuple[bool, str]:
     try:
         reg = ToolRegistry()
 
@@ -52,6 +52,11 @@ def test_tool_registry_unit() -> tuple[bool, str]:
         return False, f"ToolRegistry test exception: {e}"
 
 
+def test_tool_registry_unit() -> None:
+    ok, msg = check_tool_registry_unit()
+    assert ok, msg
+
+
 if __name__ == "__main__":
-    passed, msg = test_tool_registry_unit()
+    passed, msg = check_tool_registry_unit()
     print(f"Tool Test: {'PASS' if passed else 'FAIL'} - {msg}")

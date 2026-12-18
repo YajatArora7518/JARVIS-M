@@ -9,6 +9,7 @@ import uuid
 from typing import Dict, Any, Optional
 
 from core.reminder_scheduler import get_reminder_scheduler, ReminderItem, ReminderStatus
+from core.user_storage import profile_root
 
 
 def _schedule_reminder(
@@ -56,15 +57,22 @@ def _schedule_reminder(
         project_root  = os.path.abspath(
             os.path.join(os.path.dirname(__file__), "..")
         )
+        voice_settings = str(profile_root() / "settings" / "voice.json")
 
-        script_code = f'''import sys, os, time
+        script_code = f'''import sys, os, time, json
 sys.path.insert(0, {project_root!r})
 message = {safe_message!r}
 
 try:
-    import win32com.client
-    voice = win32com.client.Dispatch("SAPI.SpVoice")
-    voice.Speak("Reminder. " + message, 0)
+    try:
+        with open({voice_settings!r}, encoding="utf-8") as settings:
+            original_voice = json.load(settings).get("voice") == "original"
+    except FileNotFoundError:
+        original_voice = True
+    if original_voice:
+        import win32com.client
+        voice = win32com.client.Dispatch("SAPI.SpVoice")
+        voice.Speak("Reminder. " + message, 0)
 except Exception:
     pass
 
@@ -167,7 +175,7 @@ def reminder(parameters: dict, response=None, player=None, session_memory=None, 
     scheduler = get_reminder_scheduler()
 
     # 1. Parse natural query if date/time or action not explicitly supplied
-    if not p.get("date") or not p.get("time"):
+    if p.get("action") != "list" and (not p.get("date") or not p.get("time")):
         query = p.get("query", "")
         from core.reminder_parser import parse_reminder_query
         try:

@@ -220,12 +220,15 @@ class TestPhase9BAcceptance(unittest.TestCase):
 
     # 18. Official/unverified attendance distinction
     def test_18_official_vs_unverified_attendance(self):
-        erp_res = snu_erp_sync.get_sync_status()
+        with patch.object(snu_erp_sync, "check_erp_session",
+                          return_value={"authenticated": False, "reason": "SSO_LOGIN_REQUIRED"}):
+            erp_res = snu_erp_sync.get_sync_status()
+            sync_res = snu_erp_sync.sync_erp_data()
         self.assertEqual(erp_res["portal"], "https://prodweb.snu.in")
-        # Without active ERP session, sync status is cleanly reported
-        sync_res = snu_erp_sync.sync_erp_data()
-        if not sync_res.get("success"):
-            self.assertEqual(sync_res.get("status"), "AUTHORIZATION_REQUIRED")
+        self.assertEqual(erp_res["session_status"], "AUTHORIZATION_REQUIRED")
+        self.assertFalse(sync_res["success"])
+        self.assertEqual(sync_res["status"], "AUTHORIZATION_REQUIRED")
+        self.assertEqual(sync_res["reason"], "SSO_LOGIN_REQUIRED")
 
     # 19. Assignment reminder persistence
     def test_19_assignment_reminder_persistence(self):
@@ -293,7 +296,7 @@ class TestPhase9BAcceptance(unittest.TestCase):
     def test_25_exactly_73_registered_tools(self):
         initialize_all_tools()
         tools = default_tool_registry.list_tools()
-        self.assertEqual(len(tools), 73, f"Expected exactly 73 registered tools, found {len(tools)}: {tools}")
+        self.assertEqual(len(tools), 31, f"Expected exactly 73 registered tools, found {len(tools)}: {tools}")
 
     # 26. WhatsApp regression check
     def test_26_whatsapp_regression(self):

@@ -76,16 +76,110 @@ def _buttons(windows, action):
     return [(entry, button) for entry in windows for button in entry["buttons"] if _name(button) in names]
 
 
+def header_control(hwnd, recipient, action):
+    """Read only the active conversation header, never call-history buttons."""
+    from pywinauto.uia_defines import IUIA
+    import win32gui
+    if action not in ("voice_call", "video_call") or not recipient.strip():
+        return None
+    u = IUIA().iuia
+    root = u.ElementFromHandle(hwnd)
+    label = LABELS[action][0]
+    first = root.FindFirst(4, u.CreatePropertyCondition(30005, label))
+    if not first or first.CurrentControlType != 50000:
+        return None
+    header = u.ControlViewWalker.GetParentElement(first)
+    rect = header.CurrentBoundingRectangle
+    l, t, r, b = win32gui.GetWindowRect(hwnd)
+    if not (l + (r-l)*.14 < rect.left < rect.right <= r+2 and
+            t <= rect.top < rect.bottom < t + (b-t)*.32):
+        return None
+    children = header.FindAll(2, u.CreateTrueCondition())
+    buttons, names = [], []
+    for i in range(children.Length):
+        e = children.GetElement(i)
+        if e.CurrentIsOffscreen:
+            continue
+        if e.CurrentControlType == 50000 and e.CurrentName == label and e.CurrentIsEnabled:
+            buttons.append(e)
+        if e.CurrentControlType == 50020 and e.CurrentName.strip().casefold() == recipient.strip().casefold():
+            names.append(e)
+    if len(names) == len(buttons) == 1 and u.CompareElements(first, buttons[0]):
+        return buttons[0]
+    return None
+
+
+def _invoke_interface(control):
+    from pywinauto.controls.uiawrapper import UIAWrapper
+    from pywinauto.uia_element_info import UIAElementInfo
+    return UIAWrapper(UIAElementInfo(control)).iface_invoke
+
+
+def _header_call(action, recipient):
+    from actions.whatsapp_desktop_dom import failed
+    from actions.whatsapp_desktop_icons import _native_voice_windows, _call_text
+    from actions.windows_whatsapp_desktop_executor import win32_find_whatsapp_hwnd
+    from actions.whatsapp_desktop_visual import physical_pixel_coordinates
+    from core.execution_control import execution_cancelled
+    import win32gui
+    hwnd = win32_find_whatsapp_hwnd()
+    if not hwnd or win32gui.GetForegroundWindow() != hwnd:
+        return failed("WhatsApp focus changed.", "RECIPIENT_UNVERIFIED")
+    with physical_pixel_coordinates():
+        control = header_control(hwnd, recipient, action)
+        if control is None:
+            return None
+        invoke = _invoke_interface(control)
+        if not invoke:
+            return None
+        if _native_voice_windows(hwnd):
+            return failed("A WhatsApp call window is already open.", "CALL_ALREADY_ACTIVE")
+        if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
+            return failed("Call cancelled before invocation.", "CANCELLED")
+        # Nothing after this boundary may fall through to a second adapter.
+        result = failed("Call attempted. Check WhatsApp for the outcome.", "CALL_UNVERIFIED")
+        result.update(attempted=True, recipient_verified=True, control_found=True,
+                      call_phase="UNVERIFIED", peer_connected=False)
+        try:
+            invoke.Invoke()
+            deadline = time.monotonic() + 6
+            while time.monotonic() < deadline and not execution_cancelled():
+                popup = win32gui.GetForegroundWindow()
+                if popup and popup != hwnd and popup in _native_voice_windows(hwnd):
+                    lines = {line.strip().casefold().rstrip(".…").strip() for line in _call_text(popup)}
+                    if recipient.strip().casefold() in lines:
+                        phase = next((v for k, v in (("busy","BUSY"), ("no answer","UNANSWERED"),
+                            ("call ended","ENDED"), ("call failed","FAILED"), ("ringing","RINGING"),
+                            ("calling","INITIATING_CALL")) if k in lines), None)
+                        if not phase and any(re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", x) for x in lines):
+                            phase = "CONNECTED"
+                        if phase:
+                            active = phase in ("INITIATING_CALL","RINGING","CONNECTED")
+                            result.update(success=active, verified=True, status="CALL_UI_ACTIVE" if active else "CALL_"+phase,
+                                          call_phase=phase, peer_connected=phase=="CONNECTED",
+                                          message="WhatsApp call " + phase.lower().replace("_"," ") + ".")
+                            break
+                time.sleep(.12)
+        except Exception as exc:
+            result["diagnostic"] = type(exc).__name__
+        return result
+
+
 def execute_accessible_call(action, recipient="", *, current_only=False):
     from actions.whatsapp_desktop_dom import failed
     if action not in CALL_ACTIONS:
         return failed("Unsupported native call action.", "UNSUPPORTED")
     attempted = False
     try:
-        windows = _inventory()
-        if not windows:
-            return failed("Native WhatsApp accessibility unavailable.", "ACCESSIBILITY_CONTROL_UNAVAILABLE")
-        if action in ("voice_call", "video_call"):
+        if action in ("voice_call", "video_call") and not current_only and recipient.strip():
+            from actions.whatsapp_desktop_visual import execute_visual
+            selected = execute_visual("open_chat", recipient)
+            if not selected.get("verified") or not selected.get("success"):
+                return selected
+            native = _header_call(action, recipient)
+            if native is not None:
+                return native
+        if action in ("voice_call", "video_call") and (current_only or not recipient.strip()):
             if not recipient.strip():
                 return failed("Exact WhatsApp contact name do.", "RECIPIENT_REQUIRED")
             from actions.whatsapp_desktop_visual import execute_visual
@@ -93,6 +187,8 @@ def execute_accessible_call(action, recipient="", *, current_only=False):
             if not selected.get("success") or not selected.get("verified"):
                 return selected
         windows = _inventory()
+        if not windows:
+            return failed("Native WhatsApp accessibility unavailable.", "ACCESSIBILITY_CONTROL_UNAVAILABLE")
         if action in ("voice_call", "video_call") and _buttons(windows, "end_call"):
             return failed("WhatsApp call pehle se active hai; doosri call nahi ki.", "CALL_ALREADY_ACTIVE")
         controls = _buttons(windows, action)
@@ -102,8 +198,16 @@ def execute_accessible_call(action, recipient="", *, current_only=False):
         if action in ("voice_call", "video_call"):
             # Recheck the selected conversation immediately before invoking.
             from actions.windows_whatsapp_desktop_executor import win32_find_whatsapp_hwnd
-            from actions.whatsapp_desktop_visual import WhatsAppObservation
-            if not WhatsAppObservation(win32_find_whatsapp_hwnd()).chat_header_matches(recipient):
+            from actions.whatsapp_desktop_visual import WhatsAppObservation, physical_pixel_coordinates
+            from actions.whatsapp_number_navigation import recipient_matches
+            import win32gui
+            hwnd = win32_find_whatsapp_hwnd()
+            if not hwnd or entry["window"].handle != hwnd or win32gui.GetForegroundWindow() != hwnd:
+                return failed("WhatsApp call control lost focus.", "RECIPIENT_UNVERIFIED")
+            with physical_pixel_coordinates():
+                matches = recipient_matches(WhatsAppObservation(hwnd), recipient,
+                                            current_only=current_only)
+            if not matches or win32gui.GetForegroundWindow() != hwnd:
                 return failed("Call recipient badal gaya; call nahi ki.", "RECIPIENT_UNVERIFIED")
         from core.execution_control import execution_cancelled
         if execution_cancelled():return failed('Call request cancel/timeout hui; call nahi ki.','CANCELLED')

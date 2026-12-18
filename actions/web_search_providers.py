@@ -210,7 +210,7 @@ def _relevant_results(query: str, results: List[Dict[str, Any]]) -> List[Dict[st
     noise = set('latest current today todays yesterday now recent news price score live official documentation docs release search google for the what who is are was how why aaj abhi ka ki ke kya se par pe bata batao karke karo kar dekh dhund dhoond check online internet web please query'.split())
     noise.update(('total', 'announcement', 'announced', 'update', 'updates', 'information', 'about', 'tell', 'bata', 'batao'))
     noise.update('january february march april may june july august september october november december'.split())
-    topic_query = re.sub(r'\bsite:\S+', '', query.lower())
+    topic_query = re.sub(r'\bofficial\s+(?:website|site)\b|\bsite:\S+', '', query.lower())
     topics = list(dict.fromkeys(word for word in re.findall(r'[^\W\d_]{3,}', topic_query) if word not in noise))
     if not topics:
         return results
@@ -398,9 +398,7 @@ def search_bing_html(query: str, num_results: int = 5) -> List[Dict[str, Any]]:
                     "date": "",
                     "search_provider": "Bing"
                 })
-                if len(results) >= num_results:
-                    break
-            results = _relevant_results(query, results)
+            results = _relevant_results(query, results)[:num_results]
             if results:
                 return results
         elif res.status_code == 429:

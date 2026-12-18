@@ -8,7 +8,11 @@ from datetime import datetime
 import send2trash
 
 def _get_desktop() -> Path:
-    """Returns desktop path — works on Windows, Mac, Linux."""
+    """Returns active desktop path (honoring OneDrive folder redirection on Windows)."""
+    if os.environ.get("OneDrive"):
+        od_desktop = Path(os.environ["OneDrive"]) / "Desktop"
+        if od_desktop.is_dir() and not (Path.home() / "Desktop").exists():
+            return od_desktop
     return Path.home() / "Desktop"
 
 
@@ -26,6 +30,11 @@ def _allowed_roots() -> tuple[Path, ...]:
             home / folder
             for folder in ("Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos")
         ]
+        if os.environ.get("OneDrive"):
+            for folder in ("Desktop", "Documents", "Pictures"):
+                redirected = Path(os.environ["OneDrive"]) / folder
+                if redirected.is_dir():
+                    candidates.append(redirected)
         candidates.append(Path(__file__).resolve().parent.parent)
 
     return tuple(path.resolve(strict=False) for path in candidates)
@@ -50,10 +59,12 @@ def _resolve_path(raw: str) -> Path:
     Resolves a path from user input.
     Supports shortcuts: 'desktop', 'downloads', 'documents', 'home'
     """
+    od = Path(os.environ["OneDrive"]) if os.environ.get("OneDrive") else None
+    docs_dir = (od / "Documents") if (od and (od / "Documents").is_dir() and not (Path.home() / "Documents").exists()) else Path.home() / "Documents"
     shortcuts = {
-        "desktop":   Path.home() / "Desktop",
+        "desktop":   _get_desktop(),
         "downloads": Path.home() / "Downloads",
-        "documents": Path.home() / "Documents",
+        "documents": docs_dir,
         "pictures":  Path.home() / "Pictures",
         "music":     Path.home() / "Music",
         "videos":    Path.home() / "Videos",
@@ -109,7 +120,8 @@ def create_file(path: str, content: str = "") -> str:
     try:
         target = _guard_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        with target.open("x",encoding="utf-8") as stream:
+            stream.write(content)
         return f"File created: {target.name}"
     except Exception as e:
         return f"Could not create file: {e}"
@@ -126,29 +138,15 @@ def create_folder(path: str) -> str:
 
 
 def delete_file(path: str, confirm: bool = True) -> str:
-    """
-    Deletes a file or folder.
-    Moves to Recycle Bin on Windows if possible, otherwise permanent delete.
-    """
+    """Recycle only. Never permanently delete if the shell provider fails."""
     try:
-        target = Path(path).expanduser()
+        target = _guard_path(path)
         if not target.exists():
             return f"Not found: {path}"
-
-        try:
-
-            send2trash.send2trash(str(target))
-            return f"Moved to Recycle Bin: {target.name}"
-        except ImportError:
-            pass
-
-        # Fallback: permanent delete
-        if target.is_dir():
-            shutil.rmtree(target)
-            return f"Folder deleted permanently: {target.name}"
-        else:
-            target.unlink()
-            return f"File deleted permanently: {target.name}"
+        if target in _allowed_roots() or Path(path).is_symlink() or Path(path).is_junction():
+            return "Refused to recycle a managed root or link."
+        send2trash.send2trash(str(target))
+        return f"Moved to Recycle Bin: {target}"
 
     except PermissionError:
         return f"Permission denied: {path}"
@@ -169,6 +167,8 @@ def move_file(source: str, destination: str) -> str:
             dst = _guard_path(dst / src.name)
 
         dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists() or src in _allowed_roots():
+            return "Refused managed root or existing destination."
         shutil.move(str(src), str(dst))
         return f"Moved: {src.name} → {dst.parent.name}/"
 
@@ -190,6 +190,8 @@ def copy_file(source: str, destination: str) -> str:
 
         dst.parent.mkdir(parents=True, exist_ok=True)
 
+        if dst.exists() or src in _allowed_roots():
+            return "Refused managed root or existing destination."
         if src.is_dir():
             shutil.copytree(str(src), str(dst))
         else:
@@ -205,6 +207,8 @@ def rename_file(path: str, new_name: str) -> str:
     """Renames a file or folder."""
     try:
         target   = _guard_path(path)
+        if target in _allowed_roots() or not new_name or Path(new_name).name != new_name or ":" in new_name:
+            return "Invalid name or managed root."
         new_path = target.parent / new_name
         new_path = _guard_path(new_path)
 
@@ -418,6 +422,99 @@ def get_file_info(path: str) -> str:
     except Exception as e:
         return f"Could not get file info: {e}"
 
+def restore_recycled(path):
+    """Restore a single exact original path with the Windows shell."""
+    import pythoncom
+    import time
+    import win32com.client
+    from core.operator_actions import result
+    target = _guard_path(path)
+    if target.exists() or target in _allowed_roots():
+        return result("BLOCKED", "Destination exists or is a managed root.")
+    pythoncom.CoInitialize()
+    try:
+        recycle = win32com.client.Dispatch("Shell.Application").NameSpace(10)
+        matches = []
+        for item in recycle.Items():
+            parent = item.ExtendedProperty("System.Recycle.DeletedFrom")
+            name = item.ExtendedProperty("System.FileName")
+            if parent and name and Path(parent) / name == target and not item.IsFolder:
+                matches.append(item)
+        if len(matches) != 1:
+            return result("AMBIGUOUS_OR_MISSING", "Require one exact file in the Recycle Bin.")
+        matches[0].InvokeVerb("undelete")
+        for _ in range(30):
+            if target.is_file():
+                return result("RESTORED", f"Restored {target}", True)
+            time.sleep(.1)
+        return result("RESTORE_UNVERIFIED", "Restore not observed. Inspect the Recycle Bin.")
+    finally:
+        pythoncom.CoUninitialize()
+
+
+def duplicate_files(folder):
+    import hashlib
+    from core.operator_actions import result
+    seen = {}
+    total = 0
+    for i, p in enumerate(_guard_path(folder).iterdir()):
+        if i >= 2000 or total > 512*1024*1024:
+            return result("SCAN_LIMIT", "Narrow the folder. Scan exceeded 2,000 entries or 512 MiB.")
+        if p.is_file() and not p.is_symlink():
+            total += p.stat().st_size
+            if total > 512*1024*1024:
+                return result("SCAN_LIMIT","Select a smaller folder.")
+            with _guard_path(p).open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").digest()
+            seen.setdefault(digest, []).append(p.name)
+    groups = [", ".join(names) for names in seen.values() if len(names)>1]
+    return result("SCANNED", f"{len(groups)} duplicate groups (top level only).\n" + "\n".join(groups[:20]), True)
+
+
+def archive(path, extract=False):
+    import zipfile
+    import tempfile
+    from core.operator_actions import result
+    target = _guard_path(path)
+    dest = _guard_path(target.with_suffix("") if extract else target.with_name(target.name+".zip"))
+    if dest.exists() or target in _allowed_roots():
+        return result("BLOCKED", "Choose a new destination or a smaller folder.")
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        staging = Path(tmp)/"output"
+        if extract:
+            if target.suffix.lower() != ".zip":
+                return result("BLOCKED","Only ZIP archives are supported.")
+            with zipfile.ZipFile(target) as z:
+                members = z.infolist()
+                if len(members)>5000 or sum(m.file_size for m in members)>1024**3:
+                    return result("BLOCKED","Archive exceeds extraction limits.")
+                staging.mkdir()
+                for m in members:
+                    parts = m.filename.replace("\\","/").rstrip("/").split("/")
+                    is_res = getattr(os.path, "isreserved", None)
+                    if any(part in ("", ".", "..") or part.endswith((" ", ".")) or ":" in part
+                           or (callable(is_res) and is_res(part)) for part in parts):
+                        return result("BLOCKED","Unsafe archive path.")
+                    out = staging.joinpath(*parts)
+                    if m.is_dir():
+                        out.mkdir(parents=True,exist_ok=True)
+                    else:
+                        out.parent.mkdir(parents=True,exist_ok=True)
+                        with z.open(m) as source, out.open("xb") as sink:
+                            shutil.copyfileobj(source,sink)
+        else:
+            with zipfile.ZipFile(staging,"x",zipfile.ZIP_DEFLATED) as z:
+                for p in (target.rglob("*") if target.is_dir() else [target]):
+                    if p.is_symlink() or p.is_junction():
+                        return result("BLOCKED","Archive contains links.")
+                    z.write(_guard_path(p),p.relative_to(target) if target.is_dir() else p.name)
+            with zipfile.ZipFile(staging) as z:
+                if z.testzip():
+                    return result("CRC_FAILED","Archive did not pass validation.")
+        staging.rename(dest)
+    return result("EXTRACTED" if extract else "COMPRESSED",str(dest),True)
+
+
 def file_controller(
     parameters: dict,
     response=None,
@@ -432,7 +529,13 @@ def file_controller(
     def _full_path(p: str, n: str) -> str:
         base = _resolve_path(p)
         if n:
+            if Path(n).name != n or n in (".","..") or ":" in n:
+                raise ValueError("Single filename required")
+            if (base/n).is_symlink() or (base/n).is_junction():
+                raise ValueError("Select original path.")
             return str(_guard_path(base / n))
+        if base.is_symlink() or base.is_junction():
+            raise ValueError("Select original path.")
         return str(_guard_path(base))
 
     result = "Unknown action."
@@ -501,6 +604,22 @@ def file_controller(
             full = _full_path(path, name)
             result = get_file_info(full)
 
+        elif action in ["archive", "zip"]:
+            full = _full_path(path, name)
+            result = archive(full, extract=False)
+
+        elif action in ["extract", "unzip"]:
+            full = _full_path(path, name)
+            result = archive(full, extract=True)
+
+        elif action in ["restore", "restore_recycled"]:
+            full = _full_path(path, name)
+            result = restore_recycled(full)
+
+        elif action in ["duplicate_files", "duplicates"]:
+            full = _full_path(path, name)
+            result = duplicate_files(full)
+
         else:
             result = f"Unknown action: '{action}'"
 
@@ -508,6 +627,7 @@ def file_controller(
         result = f"File controller error: {e}"
 
     if player:
-        player.write_log(f"[file] {result[:60]}")
+        log_msg = result.get("message", "") if isinstance(result, dict) else str(result)
+        player.write_log(f"[file] {log_msg[:60]}")
 
     return result

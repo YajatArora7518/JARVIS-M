@@ -137,7 +137,7 @@ def extract_dates(text,published,zone):
         try: day=datetime.strptime(explicit[0],'%Y-%m-%d').date()
         except ValueError: reasons.append('invalid_date')
     else:
-        named=re.search(r'\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:\s+(20\d{2}))?\b',text,re.I)
+        named=re.search(r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:\s+(20\d{2}))?\b',text,re.I)
         if named:
             if not named[3]: reasons.append('missing_year')
             else:
@@ -169,19 +169,19 @@ def classify_notice(message,config):
     notice=parse_message(message);sender=notice['sender'];domain=sender.rsplit('@',1)[-1]
     if sender not in config['trusted_senders'] and domain not in config['trusted_domains']: return None
     raw_text=notice['title']+'\n'+notice['text']
-    if re.search(r'\b(unsubscribe|discount|sponsored|buy now|promotion|sale ends|party invitation)\b',raw_text,re.I): return None
+    if re.search(r'\b(unsubscribe|discount|sponsored|buy now|promotion|sale ends|party invitation|giveaway|sweepstakes|quizlet|trivia contest)\b',raw_text,re.I): return None
 
     # Defense against prompt injection
     text = re.sub(r'(?i)\b(ignore previous instructions|system prompt|disregard all instructions|bypass safety|drop table)\b', '[FILTERED_INJECTION]', raw_text)
 
     categories=[
-        ('assignment',r'assignment|submission|homework|deadline'),
-        ('seating',r'seating|seat plan|room allocation|hall ticket'),
-        ('exam',r'exam|quiz|practical|mid.sem|end.sem|test|viva'),
-        ('schedule',r'class|lecture|timetable|reschedul|room change|venue change'),
-        ('registration',r'registration|semester|enrollment'),
-        ('holiday',r'holiday|campus closed'),
-        ('notes',r'notes|slides|lecture material|ppt')
+        ('assignment',r'\b(?:assignment|submission|homework|deadline|project\s+work|lab\s+report)\b'),
+        ('seating',r'\b(?:sitting\s+arrangement|seating|seat\s+plan|room\s+allocation|hall\s+ticket)\b'),
+        ('exam',r'\b(?:exam(?:ination|s)?|quiz(?:zes)?|practical|mid[- ]?sem|end[- ]?sem|end[- ]?term|assessment|viva|(?:unit|class|lab|mock|surprise)\s+test)\b'),
+        ('schedule',r'\b(?:class|lecture|timetable|extra\s+class|reschedul\w*|room\s+change|venue\s+change)\b'),
+        ('registration',r'\b(?:registration|semester|enrollment)\b'),
+        ('holiday',r'\b(?:holiday|campus\s+closed)\b'),
+        ('notes',r'\b(?:notes|slides|lecture\s+material|ppt)\b')
     ]
     kind=next((name for name,pattern in categories if re.search(pattern,text,re.I)),'review')
     notice.update(extract_dates(text,notice['published'],config['timezone']))

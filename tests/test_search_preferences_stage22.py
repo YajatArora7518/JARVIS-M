@@ -83,7 +83,7 @@ def test_search_tool_schema_and_public_handler_are_preserved():
     assert callable(web_search_tool) and callable(web_search_structured)
     assert list(inspect.signature(web_search_structured).parameters) == ["query", "num_results", "preferred_provider", "force_refresh"]
     tools = [default_tool_registry.get_tool(name) for name in default_tool_registry.list_tools()]
-    assert len(tools) == 73
+    assert len(tools) == 31
     assert all(tool.execute_func and isinstance(tool.parameters, dict) and tool.parameters.get("type") == "OBJECT" for tool in tools)
 
 

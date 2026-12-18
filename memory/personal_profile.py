@@ -19,7 +19,14 @@ logger = logging.getLogger("JARVIS.PersonalProfile")
 from core.user_storage import profile_root
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PROFILE_FILE = profile_root() / "memory" / "personal_profile.json"
+_DEFAULT_PROFILE_FILE = profile_root() / "memory" / "personal_profile.json"
+PROFILE_FILE = _DEFAULT_PROFILE_FILE
+
+
+def _active_profile_file() -> Path:
+    if PROFILE_FILE != _DEFAULT_PROFILE_FILE:
+        return PROFILE_FILE
+    return profile_root() / "memory" / "personal_profile.json"
 
 DEFAULT_PROFILE_FIELDS = [
     "name", "nickname", "language_preference", "communication_style",
@@ -61,15 +68,16 @@ class ProfileField:
 class PersonalProfile:
     """Manages persistent personal profile data."""
 
-    def __init__(self):
+    def __init__(self, path: Optional[Path] = None):
+        self.path = Path(path) if path else _active_profile_file()
         self._fields: Dict[str, ProfileField] = {}
         self._load()
 
     def _load(self):
         """Load profile from disk."""
         try:
-            if PROFILE_FILE.exists():
-                data = json.loads(PROFILE_FILE.read_text(encoding="utf-8"))
+            if self.path.exists():
+                data = json.loads(self.path.read_text(encoding="utf-8"))
                 for key, field_data in data.get("fields", {}).items():
                     self._fields[key] = ProfileField.from_dict(field_data)
                 logger.info(f"[PersonalProfile] Loaded {len(self._fields)} fields.")
@@ -79,9 +87,9 @@ class PersonalProfile:
     def _save(self):
         """Persist profile to disk."""
         try:
-            PROFILE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
             data = {"fields": {k: v.to_dict() for k, v in self._fields.items()}}
-            PROFILE_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            self.path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception as e:
             logger.error(f"[PersonalProfile] Save failed: {e}")
 
@@ -149,8 +157,9 @@ _PERSONAL_PROFILE: Optional[PersonalProfile] = None
 
 def get_personal_profile() -> PersonalProfile:
     global _PERSONAL_PROFILE
-    if _PERSONAL_PROFILE is None:
-        _PERSONAL_PROFILE = PersonalProfile()
+    target = _active_profile_file()
+    if _PERSONAL_PROFILE is None or _PERSONAL_PROFILE.path != target:
+        _PERSONAL_PROFILE = PersonalProfile(target)
     return _PERSONAL_PROFILE
 
 

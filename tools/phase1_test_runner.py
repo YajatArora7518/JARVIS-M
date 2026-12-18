@@ -11,6 +11,34 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class ProgressLedger:
+    """Publish complete checkpoints without serializing the full suite on every hook."""
+    def __init__(self, base):
+        self.path = base / 'phase1_progress.json'
+        self.next_flush = 0
+
+    def publish(self, evidence, *, force=False, completed=False):
+        now = time.monotonic()
+        if not (force or completed) and now < self.next_flush:
+            return
+        data = dict(collected=evidence.items, reports=evidence.reports,
+                    collection_errors=evidence.errors)
+        if completed:
+            data['completed'] = True
+        temp = self.path.with_suffix('.tmp')
+        temp.write_text(json.dumps(data), encoding='utf-8')
+        # A Windows reader may briefly deny replacement while viewing progress.
+        for delay in (0.01, 0.03, 0.06, None):
+            try:
+                temp.replace(self.path)
+                break
+            except PermissionError:
+                if delay is None:
+                    raise
+                time.sleep(delay)
+        self.next_flush = now + 0.5
+
+
 def child(targets):
     sys.path.insert(0, str(Path.cwd()))
     import ctypes
@@ -118,16 +146,17 @@ def child(targets):
         os.environ['QT_QPA_PLATFORM']='windows'
         runpy.run_path(str(base/'scripts'/'verify_dashboard_bridge.py'),run_name='__main__')
         return 0
+    ledger = ProgressLedger(base)
     class Evidence:
         def __init__(self): self.items=[]; self.reports=[]; self.errors=[]
         def pytest_collection_finish(self, session): self.items=[i.nodeid for i in session.items]
         def pytest_collectreport(self, report):
             if report.failed:
                 self.errors.append(str(report.longrepr))
-                (base/'phase1_progress.json').write_text(json.dumps({'collected':self.items,'reports':self.reports,'collection_errors':self.errors}), encoding='utf-8')
+                ledger.publish(self, force=True)
         def pytest_runtest_logreport(self, report):
             self.reports.append({'nodeid':report.nodeid,'when':report.when,'outcome':report.outcome,'duration':report.duration,'traceback':str(report.longrepr) if report.failed else ''})
-            (base/'phase1_progress.json').write_text(json.dumps({'collected':self.items,'reports':self.reports,'collection_errors':self.errors}), encoding='utf-8')
+            ledger.publish(self, force=report.failed)
         @pytest.fixture(autouse=True)
         def closure_prerequisites(self,request,monkeypatch):
             from tools.phase1_closure_fixtures import contacts,discord,whatsapp,screen,installed_registry,sdk_web,shortcut
@@ -180,8 +209,122 @@ def child(targets):
                 yield
     evidence=Evidence()
     rc=pytest.main(['-q','--capture=sys','-p','no:cacheprovider','--log-file='+str(base/'pytest.log'),*targets], plugins=[evidence])
-    (base/'phase1_progress.json').write_text(json.dumps({'collected':evidence.items,'reports':evidence.reports,'collection_errors':evidence.errors,'completed':True}), encoding='utf-8')
+    ledger.publish(evidence, completed=True)
     return int(rc)
+
+
+def poll_descendants(owner, descendants, psutil, stats=None):
+    """Track owned child workers while distinguishing short-lived exits from real errors."""
+    try:
+        children = owner.children(recursive=True)
+    except psutil.NoSuchProcess:
+        if isinstance(stats, dict):
+            stats["disappeared"] = stats.get("disappeared", 0) + 1
+        return None
+    except psutil.AccessDenied as exc:
+        return ("AccessDenied", getattr(exc, "winerror", None))
+    except (OSError, psutil.Error) as exc:
+        return (type(exc).__name__, getattr(exc, "winerror", None))
+
+    for descendant in children:
+        try:
+            identity = (descendant.pid, descendant.create_time())
+            if identity not in descendants:
+                try:
+                    name = descendant.name()
+                except psutil.AccessDenied:
+                    name = None
+                except psutil.NoSuchProcess:
+                    if isinstance(stats, dict):
+                        stats["disappeared"] = stats.get("disappeared", 0) + 1
+                    continue
+                descendants[identity] = (descendant, name)
+        except psutil.NoSuchProcess:
+            if isinstance(stats, dict):
+                stats["disappeared"] = stats.get("disappeared", 0) + 1
+            continue
+        except psutil.AccessDenied as exc:
+            return ("AccessDenied", getattr(exc, "winerror", None))
+        except (OSError, psutil.Error) as exc:
+            return (type(exc).__name__, getattr(exc, "winerror", None))
+    return None
+
+
+def _verify_descendant_identity(descendant, recorded_create_time, psutil):
+    """Verify (pid, create_time) still refers to the owned worker rather than OS PID reuse."""
+    try:
+        if not descendant.is_running():
+            return "EXITED"
+        if abs(descendant.create_time() - recorded_create_time) > 0.05:
+            return "PID_REUSED"
+        return "ALIVE"
+    except psutil.NoSuchProcess:
+        return "EXITED"
+    except psutil.AccessDenied:
+        return "ACCESS_DENIED"
+
+
+def run_status(result):
+    """Make a failed child, watchdog timeout or genuine cleanup error visible to CI."""
+    if result.get("timeout"):
+        return 124
+    code = int(result.get("pytest_exit_code", result.get("exit_code", 0)) or 0)
+    if code:
+        return code
+    return 1 if result.get("cleanup_errors") else 0
+
+
+def cleanup_descendants(descendants, psutil):
+    """Recheck PID + create_time of every observed child and terminate remaining orphans."""
+    cleaned = []
+    cleanup_errors = []
+    pid_reuse_skipped = 0
+    for (pid, ctime), (descendant, name) in list(descendants.items()):
+        state = _verify_descendant_identity(descendant, ctime, psutil)
+        if state == "EXITED":
+            continue
+        if state == "PID_REUSED":
+            pid_reuse_skipped += 1
+            continue
+        if state == "ACCESS_DENIED":
+            cleanup_errors.append({"pid": pid, "name": name, "error": "AccessDenied during ownership check"})
+            continue
+        try:
+            descendant.terminate()
+            cleaned.append(pid)
+        except psutil.NoSuchProcess:
+            continue
+        except psutil.AccessDenied:
+            if _verify_descendant_identity(descendant, ctime, psutil) == "ALIVE":
+                cleanup_errors.append({"pid": pid, "name": name, "error": "AccessDenied during termination"})
+
+    for (pid, ctime), (descendant, name) in list(descendants.items()):
+        state = _verify_descendant_identity(descendant, ctime, psutil)
+        if state != "ALIVE":
+            continue
+        try:
+            descendant.wait(timeout=3)
+        except psutil.NoSuchProcess:
+            continue
+        except psutil.TimeoutExpired:
+            try:
+                if _verify_descendant_identity(descendant, ctime, psutil) == "ALIVE":
+                    descendant.kill()
+                    if pid not in cleaned:
+                        cleaned.append(pid)
+                    descendant.wait(timeout=2)
+                    if _verify_descendant_identity(descendant, ctime, psutil) == "ALIVE":
+                        cleanup_errors.append({"pid": pid, "name": name, "error": "ProcessSurvivedKill"})
+            except psutil.NoSuchProcess:
+                continue
+            except (psutil.AccessDenied, psutil.TimeoutExpired) as exc:
+                if _verify_descendant_identity(descendant, ctime, psutil) == "ALIVE":
+                    cleanup_errors.append({"pid": pid, "name": name, "error": f"{type(exc).__name__} during wait"})
+        except psutil.AccessDenied as exc:
+            if _verify_descendant_identity(descendant, ctime, psutil) == "ALIVE":
+                cleanup_errors.append({"pid": pid, "name": name, "error": f"{type(exc).__name__} during wait"})
+
+    return cleaned, cleanup_errors, pid_reuse_skipped
 
 
 def main():
@@ -191,39 +334,19 @@ def main():
     if out.exists(): raise RuntimeError('Evidence file already exists')
     with tempfile.TemporaryDirectory(prefix='jarvis_phase1_') as tmp:
         base=Path(tmp)
-        for src in ROOT.rglob('*'):
+        from release_guard import input_files
+        for src in input_files(ROOT):
             rel=src.relative_to(ROOT)
             if any(p in {'.git','BACKUPS','__pycache__','.venv','venv','graphify-out','.agents'} for p in rel.parts): continue
-            if src.is_file() and (src.suffix=='.py' or rel.parts[0]=='assets' and src.suffix in {'.html','.js','.css','.png','.jpg','.glb','.ico'}):
+            if src.is_file() and (src.suffix=='.py' or rel.parts[0]=='assets' and src.suffix in {'.html','.js','.css','.png','.jpg','.glb','.ico','.svg'}):
                 dest=base/rel; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(src,dest)
         for directory in ['config','memory','data','logs','temp','Desktop','Documents','Downloads','Pictures','Music','Videos']: (base/directory).mkdir(exist_ok=True)
         chrome=base/'Google'/'Chrome'/'User Data'
         (chrome/'Default').mkdir(parents=True)
         (chrome/'Local State').write_text(json.dumps({'profile':{'info_cache':{'Default':{'name':'Yajat','user_name':'fixture@example.invalid'}}}}),encoding='utf-8')
         (base/'config'/'important_contacts.json').write_text(json.dumps({'important_contacts':['Mumma','Papa'],'contact_aliases':{'mom':{'display_name':'Mumma','aliases':['mummy','mom','maa','mother']},'dad':{'display_name':'Papa','aliases':['dad','papa']}}}),encoding='utf-8')
-        # Seed public schedule expectations and synthetic attendance only.
-        fixture = {"college_mode_enabled": True, "timetable": {
-            "Monday": [{"course":"CSD 1001","time":"12:45 - 14:10","room":"G201"}],
-            "Tuesday": [{"course":"PHY 1011","time":"14:00 - 16:00","room":"ROOM UNVERIFIED","room_verified":False}]},
-            "assignments":[{"id":"ASG-1","title":"Fixture assignment"}],
-            "attendance":{"CSD 1001":{"attended":9,"total":10}},
-            "user_overrides":{"locked":True,"source":"USER_OVERRIDE"},"courses":[]}
-        # Synthetic five-day workload and six course totals for the schedule/attendance contracts.
-        timetable = fixture["timetable"]
-        timetable["Tuesday"][0]["session"] = "P9"
-        for day, count in (("Monday", 4), ("Tuesday", 3), ("Wednesday", 3), ("Thursday", 3), ("Friday", 3)):
-            rows = timetable.setdefault(day, [])
-            while len(rows) < count:
-                hour = 14 + len(rows)
-                rows.append({"course": "Fixture Seminar", "time": f"{hour}:00 - {hour}:45", "room": "T1"})
-        fixture.update(attendance_official=False, attendance_source="USER_REPORTED",
-                       attendance={course: {"attended": n, "total": total} for course, n, total in [
-                           ("CSD 1001", 18, 20), ("PHY 1011", 16, 20), ("Fixture A", 14, 16),
-                           ("Fixture B", 14, 16), ("Fixture C", 14, 16), ("Fixture D", 14, 15)]})
-        academic = base/"JARVIS"/"profiles"/"default"/"academic"/"config"
-        academic.mkdir(parents=True)
-        (academic/"college_intelligence.user.json").write_text(json.dumps({"email":"student@example.edu"}))
-        (academic/"college_schedule.json").write_text(json.dumps(fixture),encoding="utf-8")
+        from phase1_closure_fixtures import seed_academic_schedule
+        seed_academic_schedule(base/"JARVIS"/"profiles"/"default"/"academic"/"config")
         runtime = json.loads((ROOT/"config"/"runtime.json").read_text(encoding="utf-8"))
         (base/"config"/"runtime.json").write_text(json.dumps({k:runtime[k] for k in ("voice_name","live_model")}),encoding="utf-8")
         env={k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC'}}
@@ -245,12 +368,12 @@ def main():
             last_progress=time.monotonic()
             stamp=None
             timed_out=False
+            snapshot_errors = {}
+            poll_stats = {"disappeared": 0}
             while process.poll() is None:
-                try:
-                    for descendant in owner.children(recursive=True) if owner else []:
-                        descendants[(descendant.pid,descendant.create_time())]=descendant
-                except psutil.NoSuchProcess:
-                    owner=None
+                issue = poll_descendants(owner, descendants, psutil, stats=poll_stats)
+                if issue:
+                    snapshot_errors[issue] = snapshot_errors.get(issue, 0) + 1
                 current=ledger.stat().st_mtime_ns if ledger.exists() else None
                 if current != stamp:
                     stamp=current; last_progress=time.monotonic()
@@ -260,29 +383,27 @@ def main():
                     process.wait(timeout=10)
                     break
                 time.sleep(.2)
-            cleaned=[]
-            cleanup_errors=[]
-            for descendant in descendants.values():
-                try:
-                    if descendant.is_running():
-                        descendant.terminate()
-                        cleaned.append(descendant.pid)
-                except psutil.NoSuchProcess:
-                    continue
-                except psutil.AccessDenied:
-                    cleanup_errors.append({'pid':descendant.pid,'error':'AccessDenied during termination'})
-            for descendant in descendants.values():
-                try:
-                    descendant.wait(timeout=3)
-                except psutil.NoSuchProcess:
-                    pass
-                except (psutil.AccessDenied,psutil.TimeoutExpired) as exc:
-                    cleanup_errors.append({'pid':descendant.pid,'error':type(exc).__name__+' during wait'})
-            result={'exit_code':process.returncode,'timeout':timed_out,
-                    'cleanup_errors':cleanup_errors,
-                    'owned_descendants_cleaned':cleaned,
-                    'stdout':(base/'runner.stdout').read_text(encoding='utf-8',errors='replace'),
-                    'stderr':(base/'runner.stderr').read_text(encoding='utf-8',errors='replace')}
+            cleaned, cleanup_errors, pid_reuse_skipped = cleanup_descendants(descendants, psutil)
+            for (kind, code), count in snapshot_errors.items():
+                cleanup_errors.append(dict(error=kind, winerror=code, snapshots=count))
+            stdout_txt = (base / "runner.stdout").read_text(encoding="utf-8", errors="replace")
+            stderr_txt = (base / "runner.stderr").read_text(encoding="utf-8", errors="replace")
+            qt_ctx_loss = stdout_txt.count("QWindowsGLContext") + stderr_txt.count("QWindowsGLContext") + stdout_txt.lower().count("context lost") + stderr_txt.lower().count("context lost")
+            pytest_exit_code = int(process.returncode if process.returncode is not None else 1)
+            wrapper_exit_code = run_status({"timeout": timed_out, "pytest_exit_code": pytest_exit_code, "cleanup_errors": cleanup_errors})
+            result = {
+                "exit_code": pytest_exit_code,
+                "pytest_exit_code": pytest_exit_code,
+                "wrapper_exit_code": wrapper_exit_code,
+                "timeout": timed_out,
+                "cleanup_errors": cleanup_errors,
+                "snapshot_disappeared_count": poll_stats["disappeared"],
+                "pid_reuse_skipped": pid_reuse_skipped,
+                "qt_context_loss_count": qt_ctx_loss,
+                "owned_descendants_cleaned": cleaned,
+                "stdout": stdout_txt,
+                "stderr": stderr_txt,
+            }
         result.update(seconds=time.monotonic()-started,command=command,python=sys.version,targets=targets)
         ledger=base/'phase1_progress.json'
         if ledger.exists(): result['evidence']=json.loads(ledger.read_text(encoding='utf-8'))
@@ -294,8 +415,13 @@ def main():
         print('Evidence:',out.name,'exit:',result['exit_code'],'seconds:',round(result['seconds'],2))
         print(result['stdout'][-2500:])
         print(result['stderr'][-1200:])
+        return run_status(result)
 
 
 if __name__=='__main__':
     if sys.argv[1]=='--child': raise SystemExit(child(sys.argv[2:]))
-    main()
+    if os.name == "nt":
+        from release_guard import writer
+        with writer():
+            raise SystemExit(main())
+    raise SystemExit(main())

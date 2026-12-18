@@ -12,7 +12,44 @@ def international_number(value):
     return compact if re.fullmatch(r"\+[1-9]\d{6,14}", compact, re.ASCII) else None
 
 
-def native_search(hwnd, shortcut=False):
+def _focused_search(uia, hwnd, observed_point=None):
+    """Check just the focused UIA edit. Never accept a generic WebView pane."""
+    import win32gui
+    from core.execution_control import execution_cancelled
+    if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
+        return False
+    edit = uia.GetFocusedElement()
+    if (not edit or edit.CurrentControlType != 50004 or not edit.CurrentHasKeyboardFocus
+            or edit.CurrentIsOffscreen or not edit.CurrentIsEnabled):
+        return False
+    rect = edit.CurrentBoundingRectangle
+    left, top, right, bottom = win32gui.GetWindowRect(hwnd)
+    x, y = (rect.left + rect.right)//2, (rect.top + rect.bottom)//2
+    if not (left < x < left + (right-left)*.55 and top < y < top + (bottom-top)*.4):
+        return False
+    label = (edit.CurrentName or "").strip().casefold()
+    if label not in {"search", "search or start a new chat", "search input textbox"}:
+        if label or observed_point is None:
+            return False
+        px, py = observed_point
+        if not (rect.left <= px < rect.right and rect.top <= py < rect.bottom):
+            return False
+    hit = win32gui.WindowFromPoint((x, y))
+    if hit != hwnd and not win32gui.IsChild(hwnd, hit):
+        return False
+    root = uia.ElementFromHandle(hwnd)
+    node = edit
+    for _ in range(32):
+        if not node or execution_cancelled():
+            return False
+        if uia.CompareElements(root, node):
+            return (uia.CompareElements(edit, uia.GetFocusedElement())
+                    and win32gui.GetForegroundWindow() == hwnd and not execution_cancelled())
+        node = uia.RawViewWalker.GetParentElement(node)
+    return False
+
+
+def native_search(hwnd, shortcut=False, *, observed_point=None):
     """Only a named, focused Edit owned by the target window may accept text."""
     import win32gui
     import pyautogui
@@ -21,16 +58,70 @@ def native_search(hwnd, shortcut=False):
 
     if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
         return False
+    # WebView2 repeats the same Edit in descendant lists. A named lookup
+    # plus runtime identity avoids enumerating the entire chat history.
+    if not shortcut and observed_point is None:
+        from pywinauto.uia_defines import IUIA
+        from comtypes import COMError
+        try:
+            uia = IUIA().iuia
+            root = uia.ElementFromHandle(hwnd)
+            for label in ("Search or start a new chat", "Search input textbox", "Search"):
+                edit = root.FindFirst(4, uia.CreatePropertyCondition(30005, label))
+                if not edit or edit.CurrentControlType != 50004 or edit.CurrentIsOffscreen or not edit.CurrentIsEnabled:
+                    continue
+                if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
+                    return False
+                rect = edit.CurrentBoundingRectangle
+                x, y = (rect.left + rect.right)//2, (rect.top + rect.bottom)//2
+                left, top, right, bottom = win32gui.GetWindowRect(hwnd)
+                if not (left < x < left + (right-left)*.55 and top < y < top + (bottom-top)*.4):
+                    return False
+                hit = win32gui.WindowFromPoint((x, y))
+                if hit != hwnd and not win32gui.IsChild(hwnd, hit):
+                    return False
+                if not edit.CurrentHasKeyboardFocus:
+                    pyautogui.click(x, y)
+                for _ in range(6):
+                    if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
+                        return False
+                    focused = uia.GetFocusedElement()
+                    if focused and focused.CurrentHasKeyboardFocus and uia.CompareElements(edit, focused):
+                        return True
+                    time.sleep(.035)
+                return False
+        except (COMError, OSError, AttributeError):
+            return False
     window = Desktop(backend="uia").window(handle=hwnd)
     if shortcut:
         pyautogui.hotkey("ctrl", "alt", "/")
+    if (observed_point is not None or shortcut) and win32gui.IsWindow(hwnd):
+        from pywinauto.uia_defines import IUIA
+        from comtypes import COMError
+        try:
+            if _focused_search(IUIA().iuia, hwnd, observed_point):
+                return True
+        except (COMError, OSError, AttributeError) as exc:
+            # Retain the existing scoped Edit search for older clients.
+            import logging
+            logging.getLogger(__name__).debug("Focused search unavailable (%s)", type(exc).__name__)
     deadline = time.monotonic() + 1
     while time.monotonic() < deadline:
-        edits = [edit for edit in window.descendants(control_type="Edit")
-                 if edit.is_visible() and edit.is_enabled() and
-                 edit.window_text().strip().casefold() in {"search", "search or start a new chat", "search input textbox"}]
+        edits = []
+        for edit in window.descendants(control_type="Edit"):
+            if not edit.is_visible() or not edit.is_enabled():
+                continue
+            if observed_point is not None:
+                if not edit.has_keyboard_focus():
+                    continue
+                rect = edit.rectangle()
+                x, y = observed_point
+                if rect.left <= x < rect.right and rect.top <= y < rect.bottom:
+                    edits.append(edit)
+            elif edit.window_text().strip().casefold() in {"search", "search or start a new chat", "search input textbox"}:
+                edits.append(edit)
         if len(edits) == 1 and win32gui.GetForegroundWindow() == hwnd and not execution_cancelled():
-            if not shortcut:
+            if not shortcut and observed_point is None:
                 edits[0].set_focus()
             if edits[0].has_keyboard_focus():
                 return True
@@ -51,40 +142,80 @@ def panel_matches(observation, number):
     return [phone for phone in phones if phone] == [number]
 
 
+def recipient_matches(observation, recipient, *, current_only=False):
+    number = international_number(recipient)
+    if current_only and number:
+        return panel_matches(observation, number)
+    return observation.chat_header_matches(recipient)
+
+
+def _number_verified(state, number, action):
+    result = {"success": True, "verified": True, "status": "NUMBER_VERIFIED",
+              "header": number, "message": "Exact phone number verified in WhatsApp Desktop Contact info."}
+    if action == "open_chat":
+        from actions.whatsapp_desktop_icons import find_voice_icon
+
+        composer_found = bool(state.composer_placeholder())
+        voice_found = find_voice_icon(state) is not None
+        result["diagnostics"] = {"composer_found": composer_found, "voice_control_found": voice_found}
+        result["message"] += (
+            f" Empty composer: {'verified' if composer_found else 'unverified'}."
+            f" Voice call icon: {'verified' if voice_found else 'unverified'}."
+        )
+    return result
+
+
 def verify_number(number, action="open_chat", message="", limit=5):
+    from actions.whatsapp_desktop_visual import physical_pixel_coordinates
+
+    with physical_pixel_coordinates():
+        return _verify_number(number, action, message, limit)
+
+
+def _verify_number(number, action="open_chat", message="", limit=5):
     import pyautogui
     import win32gui
     from actions.whatsapp_desktop_visual import WhatsAppObservation, execute_visual
-    from actions.windows_whatsapp_desktop_executor import win32_find_whatsapp_hwnd
+    from actions.windows_whatsapp_desktop_executor import win32_activate_hwnd, win32_find_whatsapp_hwnd
     from core.execution_control import execution_cancelled
 
     number = international_number(number)
     if not number or execution_cancelled():
         return failed("Invalid number or cancelled request.", "CANCELLED")
     hwnd = win32_find_whatsapp_hwnd()
-    already_open = False
+    if hwnd and win32gui.GetForegroundWindow() != hwnd:
+        win32_activate_hwnd(hwnd)
     if hwnd and win32gui.GetForegroundWindow() == hwnd:
-        already_open = panel_matches(WhatsAppObservation(hwnd), number)
-    if not already_open and hwnd and win32gui.GetForegroundWindow() == hwnd:
-        # Use an observed, saved contact's exact header only to open details.
-        # The independent panel-number comparison below still controls execution.
-        from actions.contact_directory import resolve_saved_contact
-        observation = WhatsAppObservation(hwnd)
-        headers = []
-        for line in observation.lines:
-            word = line["words"][0]
-            if observation.chat_left < word["x"] < observation.width * .65 and 35 < word["y"] < 96:
-                name = line["text"].strip()
-                saved = resolve_saved_contact(name)
-                if saved and saved.get("contact") == name:
-                    headers.append(line)
-        if len(headers) == 1 and not execution_cancelled():
-            observation.click_line(headers[0])
-            time.sleep(.4)
-            already_open = panel_matches(WhatsAppObservation(hwnd), number)
-    navigation = {"success": True, "status": "CONTACT_INFO_VISIBLE"} if already_open else execute_visual("open_chat", number)
+        state = WhatsAppObservation(hwnd)
+        if panel_matches(state, number):
+            if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
+                return failed("Navigation cancelled or focus changed.", "CANCELLED")
+            return _number_verified(state, number, action)
+        if any(line["text"].strip().casefold() == "contact info"
+               and line["words"][0]["x"] > state.width * .5
+               and line["words"][0]["y"] < 145 for line in state.lines):
+            return failed("Open Contact info for the intended number; the visible panel could not verify it.",
+                          "CONTACT_INFO_REQUIRED")
+    navigation = execute_visual("open_chat", number)
     strategy = "desktop_search"
-    if not navigation.get("success"):
+    if not navigation.get("success") and action in ("send", "voice_call", "video_call"):
+        if execution_cancelled():
+            return failed("Navigation cancelled.", "CANCELLED")
+        # The registered Desktop protocol carries no message. Still require
+        # independent Contact info evidence below before any communication.
+        strategy = "native_protocol"
+        try:
+            os.startfile("whatsapp://send?phone=" + number[1:])
+        except OSError:
+            return failed("WhatsApp Desktop protocol unavailable.", "DESKTOP_UNAVAILABLE")
+        for _ in range(12):
+            if execution_cancelled():
+                return failed("Navigation cancelled.", "CANCELLED")
+            time.sleep(.25)
+            hwnd = win32_find_whatsapp_hwnd()
+            if hwnd and win32gui.GetForegroundWindow() == hwnd:
+                break
+    elif not navigation.get("success"):
         if execution_cancelled():
             return failed("Navigation cancelled.", "CANCELLED")
         from actions.browser_automation import browser_automation_engine as engine
@@ -143,28 +274,10 @@ def verify_number(number, action="open_chat", message="", limit=5):
         return result
     if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
         return result
-    if action == "open_chat":
-        return {"success": True, "verified": True, "status": "NUMBER_VERIFIED"}
-    # Capture chat-header candidates beside the verified panel before closing it.
-    panel_heading = next(line for line in state.lines if line["text"].strip().casefold() == "contact info"
-                         and line["words"][0]["x"] > state.width * .5)
-    panel_x = panel_heading["words"][0]["x"]
-    names = {line["text"].strip() for line in state.lines if line["words"][0]["x"] >= panel_x - 40
-             and 100 < line["words"][0]["y"] < state.height * .55}
-    stable_names = {line["text"].strip() for line in state.lines
-                    if state.chat_left < line["words"][0]["x"] < panel_x - 80
-                    and line["words"][0]["y"] < 105 and line["text"].strip() in names
-                    and line["text"].casefold() not in {"contact info", "online", "last seen", "voice call", "video call"}}
-    pyautogui.press("esc")
-    time.sleep(.3)
-    state = WhatsAppObservation(hwnd)
-    # Bind subsequent legacy operations to the exact visible numeric header.
-    headers = [line["text"] for line in state.lines if line["words"][0]["x"] > state.chat_left
-               and line["words"][0]["y"] < 110 and (international_number(line["text"]) == number or line["text"] in stable_names)]
-    if len(headers) != 1:
-        details["failure_stage"] = "number_not_bound_to_active_header"
-        return result
-    return {"success": True, "verified": True, "header": headers[0], "status": "NUMBER_VERIFIED"}
+    # Keep the independently verified panel open. Each later input action
+    # rechecks the number in the same panel rather than guessing a display name.
+    return _number_verified(state, number, action)
+
 
 def authenticated_web(number, action, message="", limit=5, dedicated=False):
     """Use a single existing signed-in page, or an explicitly enabled isolated profile."""
@@ -225,3 +338,5 @@ def authenticated_web(number, action, message="", limit=5, dedicated=False):
     except Exception as exc:
         status = {"send": "SEND_UNVERIFIED", "voice_call": "CALL_UNVERIFIED", "video_call": "CALL_UNVERIFIED"}
         return failed(f"WhatsApp Web action: {type(exc).__name__}", status.get(action, "CONTACT_INFO_REQUIRED"))
+
+

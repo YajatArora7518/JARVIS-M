@@ -40,9 +40,25 @@ class WakeWordDetector:
         clean = " ".join(str(text or "").split()).strip()
         match = _WAKE_PATTERN.search(clean)
         if not match:
-            return WakeMatch(False, 0.0, clean)
+            try:
+                from core.multilingual_normalizer import normalize_for_routing
+                norm = normalize_for_routing(clean)
+            except Exception:
+                norm = clean
+            match_norm = _WAKE_PATTERN.search(norm) if norm != clean else None
+            if not match_norm:
+                return WakeMatch(False, 0.0, clean)
+            phrase = norm[match_norm.start():match_norm.end()].strip(" ,.:!?")
+            command = (norm[:match_norm.start()] + " " + norm[match_norm.end():]).strip(" ,.:!?")
+            confidence = 0.95 if phrase.casefold() == "jarvis" else 0.9
+            return WakeMatch(confidence >= self.sensitivity, confidence, command or norm, phrase)
         phrase = clean[match.start():match.end()].strip(" ,.:!?")
         command = (clean[:match.start()] + " " + clean[match.end():]).strip(" ,.:!?")
+        try:
+            from core.multilingual_normalizer import normalize_for_routing
+            command = normalize_for_routing(command)
+        except Exception:
+            pass
         confidence = 0.95 if phrase.casefold() == "jarvis" else 0.9
         return WakeMatch(confidence >= self.sensitivity, confidence, command, phrase)
 
@@ -261,23 +277,36 @@ class BargeInCoordinator:
         """Evaluates whether transcript or phrase constitutes an interruption directive."""
         if not text:
             return False
-        clean = " ".join(re.findall(r"[\w\u0900-\u097F]+", str(text).casefold())).strip()
+        try:
+            from core.multilingual_normalizer import normalize_for_routing
+            norm_text = normalize_for_routing(str(text))
+        except Exception:
+            norm_text = str(text)
+        clean = " ".join(re.findall(r"[\w\u0900-\u097F]+", norm_text.casefold())).strip()
         if not clean:
             return False
 
-        # Direct word match
+        # Direct full-phrase match
         if clean in self.barge_in_words:
             return True
 
-        # Check sub-phrase or leading token
-        tokens = clean.split()
-        if any(t in self.barge_in_words for t in tokens[:2]):
-            return True
-
-        # Multi-word phrase check
-        for phrase in ("ruk ja", "chup ho", "ab ruk", "wait kar", "ruk jao"):
+        # Explicit multi-word speech-stop phrases
+        for phrase in ("ruk ja", "chup ho", "ab ruk", "wait kar", "ruk jao", "stop speaking", "stop talking", "bas karo"):
             if phrase in clean:
                 return True
+
+        # Only treat leading stop/cancel tokens as barge-in when there is no substantive command payload.
+        tokens = clean.split()
+        lead_fillers = {"jarvis", "jervis", "hey", "hi", "ok", "okay", "arrey", "ab", "please", "zara", "boss", "sir"}
+        idx = 0
+        while idx < len(tokens) and tokens[idx] in lead_fillers:
+            idx += 1
+        rem = tokens[idx:]
+        if not rem:
+            return False
+        trailing_fillers = {"it", "now", "please", "karo", "do", "kar", "yaar", "bhai", "sir"}
+        if len(rem) <= 2 and rem[0] in self.barge_in_words and all(t in (self.barge_in_words | trailing_fillers) for t in rem):
+            return True
 
         return False
 

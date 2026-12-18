@@ -27,6 +27,41 @@ class EmailAwarenessProvider:
             status_registry.update_status("email", ProviderState.DISABLED, enabled=False)
             return {"status": "EMAIL_UNAVAILABLE", "unread_count": 0, "important_emails": []}
 
+        # 0. Try authorized College Gmail OAuth read-only connector
+        try:
+            from actions.college_intelligence import get_college_intelligence
+            college = get_college_intelligence()
+            cfg = college.config()
+            email_addr = cfg.get("email", "")
+            if email_addr and college.gmail.authorization_status(email_addr) == "AUTHORIZATION_SAVED":
+                summary = college.check_mail_summary(limit=10)
+                items = [
+                    {
+                        "id": n.get("id"),
+                        "source": "college_gmail_oauth",
+                        "sender": n.get("sender", ""),
+                        "subject": n.get("title", ""),
+                        "category": n.get("category", "review"),
+                        "timestamp": n.get("published_local") or n.get("published", ""),
+                        "url": n.get("url", ""),
+                        "unread": not n.get("acknowledged", False),
+                    }
+                    for n in summary.get("notices", [])[:10]
+                ]
+                status_registry.update_status("email", ProviderState.LIVE_VERIFIED, authenticated=True, enabled=True)
+                return {
+                    "status": "OK",
+                    "unread_count": len(items),
+                    "important_emails": items,
+                    "recent_messages": summary.get("recent_messages", []),
+                    "account": email_addr,
+                    "last_sync": summary.get("last_sync"),
+                    "source": "college_gmail_oauth",
+                    "verified": True,
+                }
+        except Exception:
+            pass
+
         # 1. Try Chrome browser session reuse
         try:
             from actions.browser_automation import is_cdp_active, browser_automation_engine
@@ -57,12 +92,12 @@ class EmailAwarenessProvider:
         server = os.environ.get("IMAP_SERVER", "imap.gmail.com")
 
         if not user or not passw:
-            status_registry.update_status("email", ProviderState.AUTHENTICATION_REQUIRED, enabled=True, error_msg="EMAIL_USER / EMAIL_PASS missing")
+            status_registry.update_status("email", ProviderState.AUTHENTICATION_REQUIRED, enabled=True, error_msg="College Gmail OAuth or EMAIL_USER / EMAIL_PASS required")
             return {
                 "status": "EMAIL_UNAVAILABLE",
                 "unread_count": 0,
                 "important_emails": [],
-                "message": "Email provider requires EMAIL_USER and EMAIL_PASS environment variables."
+                "message": "College Gmail authorization required (Connections -> College Gmail), or set EMAIL_USER and EMAIL_PASS."
             }
 
         try:

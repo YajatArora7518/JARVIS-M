@@ -67,7 +67,7 @@ def get_gpu_info() -> Dict[str, Any]:
     gpus = []
     if _OS == "Windows":
         try:
-            ps_cmd = "Get-CimInstance Win32_VideoController | Select-Name, AdapterRAM, DriverVersion | ConvertTo-Json"
+            ps_cmd = "Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM, DriverVersion | ConvertTo-Json"
             res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=5)
             if res.returncode == 0 and res.stdout.strip():
                 data = json.loads(res.stdout)
@@ -194,6 +194,48 @@ def get_process_info(query: Optional[str] = None, top_n: int = 5) -> Dict[str, A
     }
 
 
+def get_ram_breakdown(target: str = "self") -> Dict[str, Any]:
+    """Summarize host RAM ownership using private/RSS without double-counting shared memory."""
+    mem = get_memory_info()
+    jarvis_mb = 0.0
+    ollama_mb = 0.0
+    target_mb = 0.0
+    other_groups: Dict[str, float] = {}
+    t_low = (target or "self").strip().lower()
+
+    for p in psutil.process_iter(["pid", "name", "memory_info"]):
+        try:
+            name = str(p.info.get("name") or "")
+            nlow = name.lower()
+            mi = p.info.get("memory_info")
+            if not mi:
+                continue
+            # Prefer private bytes when available on Windows to avoid double counting shared DLLs
+            bytes_used = getattr(mi, "private", None) or mi.rss
+            mb = round(bytes_used / (1024 ** 2), 1)
+            if any(k in nlow for k in ("jarvisprivate", "python")):
+                jarvis_mb += mb
+            elif "ollama" in nlow:
+                ollama_mb += mb
+            else:
+                base = name.rsplit(".", 1)[0]
+                other_groups[base] = round(other_groups.get(base, 0.0) + mb, 1)
+            if t_low not in ("self", "", "jarvis") and t_low in nlow:
+                target_mb += mb
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            pass
+
+    top_others = sorted(other_groups.items(), key=lambda x: x[1], reverse=True)[:5]
+    return {
+        "system": mem,
+        "jarvis_private_mb": round(jarvis_mb, 1),
+        "ollama_private_mb": round(ollama_mb, 1),
+        "target_name": target,
+        "target_private_mb": round(target_mb, 1),
+        "top_other_consumers": [{"name": k, "private_mb": v} for k, v in top_others],
+    }
+
+
 def get_installed_apps_info(search_name: Optional[str] = None) -> Dict[str, Any]:
     """Scans Windows Registry uninstall keys and Start Menu to detect installed applications."""
     installed = {}
@@ -265,7 +307,8 @@ def get_active_windows_info() -> Dict[str, Any]:
                         windows.append({"hwnd": hwnd, "title": title})
             return True
 
-        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_int, ctypes.c_int)
+        from ctypes import wintypes
+        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
         user32.EnumWindows(WNDENUMPROC(enum_win_cb), 0)
 
     return {
@@ -277,9 +320,24 @@ def get_active_windows_info() -> Dict[str, Any]:
 def get_audio_devices_info() -> Dict[str, Any]:
     """Queries active microphone and speaker endpoints."""
     mics, speakers = [], []
-    if _OS == "Windows":
+    try:
+        import sounddevice as sd
+        seen_in, seen_out = set(), set()
+        for dev in sd.query_devices():
+            name = str(dev.get("name") or "").strip()
+            if not name:
+                continue
+            if dev.get("max_input_channels", 0) > 0 and name not in seen_in:
+                seen_in.add(name)
+                mics.append({"name": name, "channels": int(dev["max_input_channels"]), "status": "OK"})
+            if dev.get("max_output_channels", 0) > 0 and name not in seen_out:
+                seen_out.add(name)
+                speakers.append({"name": name, "channels": int(dev["max_output_channels"]), "status": "OK"})
+    except Exception:
+        pass
+    if _OS == "Windows" and not speakers:
         try:
-            ps_cmd = "Get-CimInstance Win32_SoundDevice | Select-Name, Status, DeviceID | ConvertTo-Json"
+            ps_cmd = "Get-CimInstance Win32_SoundDevice | Select-Object Name, Status, DeviceID | ConvertTo-Json"
             res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=5)
             if res.returncode == 0 and res.stdout.strip():
                 data = json.loads(res.stdout)
@@ -300,10 +358,13 @@ def get_audio_devices_info() -> Dict[str, Any]:
 def inspect_filesystem(target_folder: str = "Downloads", query: Optional[str] = None) -> Dict[str, Any]:
     """Safely inspects user files in Downloads, Documents, Desktop, or project folder."""
     user_home = Path.home()
+    od = Path(os.environ["OneDrive"]) if os.environ.get("OneDrive") else None
+    desktop_dir = (od / "Desktop") if (od and (od / "Desktop").is_dir() and not (user_home / "Desktop").exists()) else (od / "Desktop" if (od and (od / "Desktop").is_dir()) else user_home / "Desktop")
+    docs_dir = (od / "Documents") if (od and (od / "Documents").is_dir() and not (user_home / "Documents").exists()) else (od / "Documents" if (od and (od / "Documents").is_dir()) else user_home / "Documents")
     folder_map = {
         "downloads": user_home / "Downloads",
-        "documents": user_home / "Documents",
-        "desktop": user_home / "Desktop",
+        "documents": docs_dir,
+        "desktop": desktop_dir,
         "jarvis": Path(__file__).resolve().parent.parent
     }
 
@@ -357,6 +418,26 @@ def execute_system_telemetry(action: str, **kwargs) -> Dict[str, Any]:
         msg = f"RAM: {data['used_gb']} GB used / {data['total_gb']} GB total ({data['free_gb']} GB free, {data['percent_used']}% used)."
         return {"success": True, "message": msg, "data": data, "verified": True}
 
+    if act in ["ram_breakdown"]:
+        raw_q = str(kwargs.get("query") or "")
+        q_low = raw_q.lower()
+        target_proc = "chrome" if "chrome" in q_low else ("ollama" if "ollama" in q_low else "self")
+        data = get_ram_breakdown(target=target_proc)
+        sys_m = data["system"]
+        top_str = ", ".join(f"{x['name']} ({x['private_mb']} MB)" for x in data["top_other_consumers"][:4])
+        if target_proc != "self":
+            msg = (
+                f"{target_proc.title()} is using {data['target_private_mb']} MB private memory; "
+                f"JARVIS+Python processes are using {data['jarvis_private_mb']} MB and Ollama {data['ollama_private_mb']} MB. "
+                f"Overall system RAM: {sys_m['used_gb']}/{sys_m['total_gb']} GB ({sys_m['percent_used']}%). Top other consumers: {top_str}."
+            )
+        else:
+            msg = (
+                f"JARVIS+Python private RAM is {data['jarvis_private_mb']} MB and Ollama is {data['ollama_private_mb']} MB; "
+                f"most of the {sys_m['used_gb']}/{sys_m['total_gb']} GB ({sys_m['percent_used']}%) host RAM is used by other active apps ({top_str})."
+            )
+        return {"success": True, "message": msg, "data": data, "verified": True}
+
     if act in ["gpu_info", "gpu"]:
         data = get_gpu_info()
         gpu_strs = [f"{g['name']} (VRAM: {g['vram_mb']} MB)" for g in data['gpus']]
@@ -385,18 +466,24 @@ def execute_system_telemetry(action: str, **kwargs) -> Dict[str, Any]:
         return {"success": True, "message": msg, "data": data, "verified": True}
 
     if act in ["process_info", "processes", "top_cpu", "top_ram"]:
-        query = kwargs.get("query")
-        data = get_process_info(query=query)
-        if query:
+        proc_query = kwargs.get("process_query") or None
+        data = get_process_info(query=proc_query)
+        if proc_query:
             if data['running']:
                 p_names = [f"{p['name']} (PID {p['pid']}, CPU {p['cpu_percent']}%, RAM {p['memory_mb']} MB)" for p in data['matched_processes']]
-                msg = f"Process '{query}' is running: {'; '.join(p_names)}"
+                msg = f"Process '{proc_query}' is running: {'; '.join(p_names)}"
             else:
-                msg = f"Process '{query}' is not currently running."
+                msg = f"Process '{proc_query}' is not currently running."
         else:
+            try:
+                wins = get_active_windows_info()
+                win_titles = [w['title'] for w in wins.get('windows', [])[:5]]
+            except Exception:
+                win_titles = []
             top_c = ", ".join([f"{p['name']} ({p['cpu_percent']}%)" for p in data['top_by_cpu'][:3]])
-            top_r = ", ".join([f"{p['name']} ({p['memory_mb']} MB)" for p in data['top_by_ram'][:3]])
-            msg = f"Top CPU Processes: {top_c}. Top RAM Processes: {top_r}."
+            top_r = ", ".join([f"{p['name']} ({p['memory_mb']} MB)" for p in data['top_by_ram'][:4]])
+            win_part = f" Visible Windows: {'; '.join(win_titles)}." if win_titles else ""
+            msg = f"Top RAM Processes: {top_r}. Top CPU Processes: {top_c}.{win_part}"
         return {"success": True, "message": msg, "data": data, "verified": True}
 
     if act in ["installed_apps_info", "installed_apps"]:
@@ -424,6 +511,12 @@ def execute_system_telemetry(action: str, **kwargs) -> Dict[str, Any]:
         msg = f"Active Speakers: {', '.join(spk_names)}"
         return {"success": True, "message": msg, "data": data, "verified": True}
 
+    if act in ["capabilities", "capability_info"]:
+        from core.capability_discovery import capability_registry
+        data = capability_registry.discover()
+        msg = f"System capabilities discovered on {data.get('hostname', 'PC')} (Admin: {data.get('is_admin')}, Python {data.get('python', {}).get('version', '')})."
+        return {"success": True, "message": msg, "data": data, "verified": True}
+
     if act in ["filesystem_info", "filesystem"]:
         folder = kwargs.get("folder", "Downloads")
         query = kwargs.get("query")
@@ -444,5 +537,58 @@ def execute_system_telemetry(action: str, **kwargs) -> Dict[str, Any]:
     mem = get_memory_info()
     batt = get_battery_info()
     disk = get_disk_info()
+    data = {"cpu": cpu, "ram": mem, "battery": batt, "disk": disk}
+    if kwargs.get("include_capabilities"):
+        from core.capability_discovery import capability_registry
+        data["capabilities"] = capability_registry.discover()
     msg = f"System Telemetry — CPU: {cpu['processor']} ({cpu['cpu_usage_percent']}% usage) | RAM: {mem['free_gb']} GB free of {mem['total_gb']} GB | Battery: {batt['percent']}% | Disks: {len(disk['drives'])} active partition(s)."
-    return {"success": True, "message": msg, "data": {"cpu": cpu, "ram": mem, "battery": batt, "disk": disk}, "verified": True}
+    return {"success": True, "message": msg, "data": data, "verified": True}
+
+
+def system_info_tool(parameters: Optional[Dict[str, Any]] = None, **kwargs: Any) -> Dict[str, Any]:
+    """Unified tool entrypoint for hardware telemetry, filesystem inspection, and system capabilities."""
+    p = dict(parameters) if isinstance(parameters, dict) else {}
+    for k, v in kwargs.items():
+        if k not in ("speak", "player", "response", "session_memory") and k not in p:
+            p[k] = v
+    metric = str(p.get("metric") or p.get("action") or "all").strip().lower()
+    if metric in {"", "all", "full", "quick", "system_info"} and p.get("query"):
+        q = str(p["query"]).lower()
+        if any(k in q for k in ("cpu", "processor")):
+            metric = "cpu"
+        elif any(k in q for k in ("itni ram", "ram kyun", "so much ram", "why is ram")):
+            metric = "ram_breakdown"
+        elif any(k in q for k in ("ram", "memory")):
+            metric = "memory"
+        elif any(k in q for k in ("gpu", "graphics")):
+            metric = "gpu"
+        elif any(k in q for k in ("battery", "charger", "charging")):
+            metric = "battery"
+        elif any(k in q for k in ("disk", "storage", "drive", "space")):
+            metric = "disk"
+        elif any(k in q for k in ("network", "ip", "wifi")):
+            metric = "network"
+        elif any(k in q for k in ("process", "top cpu", "top ram")):
+            metric = "processes"
+        elif any(k in q for k in ("installed", "app installed")):
+            metric = "installed_apps"
+        elif any(k in q for k in ("open window", "active window")):
+            metric = "active_windows"
+        elif any(k in q for k in ("audio device", "microphone", "speaker", "sound device")):
+            metric = "audio_devices"
+        elif any(k in q for k in ("capabilit", "python version", "powershell")):
+            metric = "capabilities"
+        elif any(k in q for k in ("downloads", "documents", "filesystem", "modified today")):
+            metric = "filesystem"
+    if p.get("action") == "cybersecurity" or p.get("security_data"):
+        from actions.cybersecurity_monitor import handle_security_query
+        sec_res = p.get("security_data") or handle_security_query(str(p.get("query") or ""))
+        return {"success": bool(sec_res.get("success", True)), "verified": True, "message": sec_res.get("message", "Security check completed."), "data": sec_res}
+    return execute_system_telemetry(
+        metric,
+        query=p.get("query"),
+        process_query=p.get("process_name") or p.get("target_process"),
+        app_name=p.get("app_name"),
+        folder=p.get("folder") or p.get("target_folder") or "Downloads",
+        include_capabilities=bool(p.get("include_capabilities", False)),
+    )

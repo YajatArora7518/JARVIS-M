@@ -764,8 +764,14 @@ class AdaptiveIntelligenceEngine:
     """Adaptive Intelligence Engine 3.0 — Predictive Personal Agent Subsystem."""
 
     def __init__(self, insights_path: Optional[Path] = None):
-        base_dir = insights_path.parent if insights_path else MEMORY_DIR
-        self.insights_path = insights_path or (base_dir / "adaptive_insights.json")
+        if insights_path is not None:
+            base_dir = insights_path.parent
+            self.insights_path = insights_path
+        else:
+            from core.user_storage import profile_root, DEFAULT_PROFILE
+            prof = profile_root()
+            base_dir = MEMORY_DIR if prof.name == DEFAULT_PROFILE else (prof / "memory")
+            self.insights_path = base_dir / "adaptive_insights.json"
         self.patterns_path = base_dir / "workflow_patterns.json"
         self.preferences_path = base_dir / "contextual_preferences.json"
         self.predictive_path = base_dir / "predictive_patterns.json"

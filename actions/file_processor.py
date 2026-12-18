@@ -56,55 +56,49 @@ def _call_gemini(prompt: str, image_obj=None, audio_bytes=None, mime_type=None) 
         ai_policy.assert_cloud_ai_allowed("Gemini File Processor")
 
     api_key = _get_api_key()
-    try:
-        from google import genai
-        from google.genai import types
-        _has_genai = True
-    except ImportError:
-        _has_genai = False
+    from google import genai
+    from google.genai import types
+
+    if _CACHED_GENAI_CLIENT is None:
+        _CACHED_GENAI_CLIENT = genai.Client(api_key=api_key)
+    client = _CACHED_GENAI_CLIENT
+    contents = []
+    if image_obj is not None:
+        import io
+        buf = io.BytesIO()
+        fmt = getattr(image_obj, "format", "PNG") or "PNG"
+        if fmt.upper() not in ["PNG", "JPEG", "JPG", "WEBP", "GIF"]:
+            fmt = "PNG"
+        image_obj.save(buf, format=fmt)
+        m_type = "image/jpeg" if fmt.upper() in ["JPEG", "JPG"] else "image/png"
+        contents.append(types.Part.from_bytes(data=buf.getvalue(), mime_type=m_type))
+    elif audio_bytes is not None:
+        contents.append(types.Part.from_bytes(data=audio_bytes, mime_type=mime_type or "audio/mp3"))
+    contents.append(prompt)
+
+    from config import get_model_name
+    models_to_try = []
+    for _m in [get_model_name(), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-flash-latest"]:
+        if _m and _m not in models_to_try:
+            models_to_try.append(_m)
+    last_err = None
+    for m in models_to_try:
         try:
-            import google.generativeai as genai
-        except ImportError:
-            genai = None
-
-    if _has_genai:
-        if _CACHED_GENAI_CLIENT is None:
-            _CACHED_GENAI_CLIENT = genai.Client(api_key=api_key)
-        client = _CACHED_GENAI_CLIENT
-        contents = []
-        if image_obj is not None:
-            import io
-            buf = io.BytesIO()
-            fmt = getattr(image_obj, "format", "PNG") or "PNG"
-            if fmt.upper() not in ["PNG", "JPEG", "JPG", "WEBP", "GIF"]:
-                fmt = "PNG"
-            image_obj.save(buf, format=fmt)
-            m_type = "image/jpeg" if fmt.upper() in ["JPEG", "JPG"] else "image/png"
-            contents.append(types.Part.from_bytes(data=buf.getvalue(), mime_type=m_type))
-        elif audio_bytes is not None:
-            contents.append(types.Part.from_bytes(data=audio_bytes, mime_type=mime_type or "audio/mp3"))
-        contents.append(prompt)
-
-        for m in ["gemini-2.5-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-latest"]:
-            try:
-                resp = client.models.generate_content(model=m, contents=contents)
-                if resp and resp.text:
-                    return resp.text.strip()
-            except Exception:
-                continue
-        raise RuntimeError("All Gemini models failed in file processor.")
-    elif genai is not None:
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel("gemini-2.5-flash")
-        if image_obj is not None:
-            resp = model.generate_content([prompt, image_obj])
-        elif audio_bytes is not None:
-            resp = model.generate_content([prompt, {"mime_type": mime_type or "audio/mp3", "data": audio_bytes}])
-        else:
-            resp = model.generate_content(prompt)
-        return resp.text.strip()
-    else:
-        raise RuntimeError("No Gemini SDK available.")
+            resp = client.models.generate_content(model=m, contents=contents)
+            if resp and resp.text:
+                return resp.text.strip()
+        except Exception as exc:
+            last_err = exc
+            continue
+    if len(contents) == 1 and isinstance(prompt, str):
+        try:
+            from core.local_ai_provider import get_local_ai_provider
+            local_res = get_local_ai_provider().chat(prompt, system="You are JARVIS. Summarize clearly and concisely.")
+            if local_res:
+                return local_res.strip()
+        except Exception:
+            pass
+    raise RuntimeError(f"All Gemini models failed in file processor: {last_err}")
 
 
 def _detect_type(path: Path) -> str:
@@ -246,14 +240,28 @@ def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
                 for page in pdf.pages:
                     text += (page.extract_text() or "") + "\n"
         except ImportError:
-            try:
-                import PyPDF2
-                with open(path, "rb") as f:
-                    reader = PyPDF2.PdfReader(f)
-                    for page in reader.pages:
-                        text += page.extract_text() + "\n"
-            except ImportError:
-                return ""
+            for mod_name in ("pypdf", "PyPDF2"):
+                try:
+                    mod = __import__(mod_name)
+                    with open(path, "rb") as f:
+                        reader = mod.PdfReader(f)
+                        for page in reader.pages:
+                            text += (page.extract_text() or "") + "\n"
+                    break
+                except ImportError:
+                    continue
+        if not text.strip():
+            for mod_name in ("pypdf", "PyPDF2"):
+                try:
+                    mod = __import__(mod_name)
+                    with open(path, "rb") as f:
+                        reader = mod.PdfReader(f)
+                        for page in reader.pages:
+                            text += (page.extract_text() or "") + "\n"
+                    if text.strip():
+                        break
+                except Exception:
+                    continue
         return text[:max_chars]
 
     if action in ("summarize", "extract_text", "translate_hint", "analyze", "reformat"):
@@ -321,7 +329,23 @@ def _process_text_doc(path: Path, file_type: str, action: str,
                 doc  = Document(path)
                 return "\n".join(p.text for p in doc.paragraphs)
             except ImportError:
-                return "python-docx not installed."
+                try:
+                    import zipfile
+                    import xml.etree.ElementTree as ET
+                    with zipfile.ZipFile(path, "r") as zf:
+                        if "word/document.xml" not in zf.namelist():
+                            return ""
+                        xml_bytes = zf.read("word/document.xml")
+                    root = ET.fromstring(xml_bytes)
+                    paras = []
+                    w_ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+                    for p in root.iter(f"{w_ns}p"):
+                        runs = [t.text for t in p.iter(f"{w_ns}t") if t.text]
+                        if runs:
+                            paras.append("".join(runs))
+                    return "\n".join(paras)
+                except Exception as e:
+                    return f"Read failed: {e}"
             except Exception as e:
                 return f"Read failed: {e}"
         else:
@@ -725,8 +749,10 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
     if action == "transcribe":
         if not _ffmpeg_available():
             return "ffmpeg not found. Needed for video transcription."
-        tmp_audio = Path(tempfile.mktemp(suffix=".mp3"))
+        tmp_audio = None
         try:
+            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tf:
+                tmp_audio = Path(tf.name)
             subprocess.run(
                 ["ffmpeg", "-i", str(path), "-q:a", "0", "-map", "a",
                  str(tmp_audio), "-y"],
@@ -737,7 +763,7 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
         except Exception as e:
             return f"Video transcription failed: {e}"
         finally:
-            if tmp_audio.exists():
+            if tmp_audio and tmp_audio.exists():
                 tmp_audio.unlink()
 
     if action == "convert":

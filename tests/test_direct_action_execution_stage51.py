@@ -6,7 +6,7 @@ def test_brightness_percentage_command_routes_to_verified_setting():
 
     result = classify_intent("Brightness 80 percent kar")
     assert result["intent"] == "COMPUTER_SETTINGS"
-    assert result["tool"] == "computer_settings"
+    assert result["tool"] == "windows_system_controller"
     assert result["action"] == "brightness_set"
     assert result["value"] == "80"
 
@@ -25,7 +25,7 @@ def test_screenshot_command_routes_to_screenshot_action():
 
     result = classify_intent("Screenshot le")
     assert result["intent"] == "SCREENSHOT"
-    assert result["tool"] == "computer_control"
+    assert result["tool"] == "windows_system_controller"
     assert result["action"] == "screenshot"
 
 

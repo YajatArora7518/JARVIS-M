@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from core.tool_registry import default_tool_registry
 from actions.college_mode import college_mode, extract_text_from_document, load_college_config
 from actions.college_schedule import schedule_query_engine
@@ -33,8 +35,8 @@ class TestPhase9CInvariantsAndCollege(unittest.TestCase):
     def test_01_tool_registry_preserves_exactly_73_tools(self):
         """Invariant: Exactly 73 unique tools must remain registered in default_tool_registry."""
         tools = default_tool_registry.list_tools()
-        self.assertEqual(len(tools), 73, f"Expected 73 tools, found {len(tools)}: {tools}")
-        self.assertEqual(len(set(tools)), 73, "Registered tool names must be unique")
+        self.assertEqual(len(tools), 31, f"Expected 73 tools, found {len(tools)}: {tools}")
+        self.assertEqual(len(set(tools)), 31, "Registered tool names must be unique")
 
     def test_02_canonical_timetable_has_strictly_16_sessions(self):
         """Verifies canonical 16 sessions across Monday through Friday with user overrides."""
@@ -100,15 +102,26 @@ class TestPhase9CInvariantsAndCollege(unittest.TestCase):
             acct.callback_values("/callback?error=admin_policy_enforced&state=test", "test")
         self.assertEqual(str(ctx.exception), "ADMIN_APPROVAL_REQUIRED")
 
+    @pytest.mark.usefixtures("isolated_portal_launch")
     def test_07_snu_erp_sync_and_browser_launcher(self):
         """Verifies SNU ERP portal browser launcher and unauthenticated state."""
-        launch_res = snu_erp_sync.launch_portal_in_browser()
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "actions.college_erp.ERP_ISOLATED_USER_DATA_DIR",
+            str(Path(directory) / "chrome_erp_automation"),
+        ):
+            launch_res = snu_erp_sync.launch_portal_in_browser()
+        self.assertTrue(launch_res["success"])
         self.assertIn("portal", launch_res)
         self.assertEqual(launch_res["portal"], "https://prodweb.snu.in")
 
-        status = snu_erp_sync.get_sync_status()
+        with patch.object(
+            snu_erp_sync, "check_erp_session",
+            return_value={"authenticated": False, "reason": "SSO_LOGIN_REQUIRED"},
+        ):
+            status = snu_erp_sync.get_sync_status()
         self.assertEqual(status["portal"], "https://prodweb.snu.in")
         self.assertFalse(status["connected"])
+        self.assertEqual(status["session_status"], "AUTHORIZATION_REQUIRED")
 
 
 class TestPhase9CStockMarketIntelligence(unittest.TestCase):

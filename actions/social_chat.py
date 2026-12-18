@@ -163,9 +163,25 @@ async def execute_social_chat(page, platform: str, action: str, recipient: str =
 
 def social_chat(parameters=None, player=None, **kwargs) -> dict:
     p = {**(parameters or {}), **kwargs}
-    platform = p.get("platform", "").lower()
+    platform = str(p.get("platform", "") or "").lower().strip()
+    action = str(p.get("action", "read") or "read").lower().strip()
+    recipient = str(p.get("recipient") or p.get("receiver") or p.get("contact") or "")
+    target = str(p.get("target") or recipient or "")
+    message_text = str(p.get("message_text") or p.get("message") or "")
+    if platform in ("whatsapp", "wa") and action in ("send", "send_message", "reply", "read", "open_chat"):
+        from actions.whatsapp import whatsapp
+        mapped = "send_message" if action == "send" else action
+        return whatsapp(
+            action=mapped,
+            contact=recipient,
+            message=message_text,
+            force_send=bool(p.get("force_send", False)),
+        )
+    if action in ("like", "comment", "share", "follow", "unfollow", "play_media", "pause_media"):
+        from actions.social_actions import execute_social_action
+        return execute_social_action(platform, action, target=target, content=str(p.get("content") or message_text))
     if platform not in ("discord", "instagram"):
-        return _failed("Platform Discord ya Instagram hona chahiye.", "UNSUPPORTED")
+        return _failed("Platform Discord, Instagram, YouTube ya WhatsApp hona chahiye.", "UNSUPPORTED")
     from actions.browser_automation import browser_automation_engine, ensure_cdp_chrome
     url = "https://discord.com/channels/@me" if platform == "discord" else "https://www.instagram.com/direct/inbox/"
     ready = ensure_cdp_chrome(url)
@@ -173,7 +189,7 @@ def social_chat(parameters=None, player=None, **kwargs) -> dict:
         return _failed("Controlled browser connect nahi hua. " + ready.get("message", ""), "BROWSER_UNAVAILABLE")
     async def run():
         page = await browser_automation_engine.get_or_open_page(f"{platform}.com", url)
-        return await execute_social_chat(page, platform, p.get("action", "read"), p.get("recipient", ""), p.get("message_text", ""), p.get("call_type", "voice"))
+        return await execute_social_chat(page, platform, action, recipient, message_text, p.get("call_type", "voice"))
     try:
         return browser_automation_engine.run(run(), timeout=45)
     except Exception as exc:

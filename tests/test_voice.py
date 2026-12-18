@@ -23,7 +23,8 @@ class MockUI:
         self.logs.append(txt)
 
 
-def test_voice_pipeline_state_machine() -> tuple[bool, str]:
+def check_voice_pipeline_state_machine() -> tuple[bool, str]:
+    jarvis = None
     try:
         from main import JarvisLive
         ui = MockUI()
@@ -39,24 +40,37 @@ def test_voice_pipeline_state_machine() -> tuple[bool, str]:
         if jarvis._is_speaking is not False or ui.state != "LISTENING":
             return False, f"Failed to reset to LISTENING state. Got is_speaking={jarvis._is_speaking}, ui.state={ui.state}"
 
-        # 3. Test Watchdog forced recovery from stuck SPEAKING
+        # 3. Test Watchdog forced recovery from stuck SPEAKING with deterministic synchronization
         jarvis.set_speaking(True)
-        # Simulate last audio chunk time far in past
         jarvis._last_audio_chunk_time = time.time() - 10.0
-        time.sleep(1.5)  # Wait for watchdog loop iteration
+        if not jarvis.wait_for_watchdog_tick(ticks=2, timeout=5.0):
+            return False, "Watchdog thread did not complete a recovery tick within timeout"
 
         if jarvis._is_speaking is not False or ui.state != "LISTENING":
             return False, "Watchdog failed to recover stuck SPEAKING state"
 
-        # Stop watchdog thread
-        jarvis._watchdog_running = False
-
         return True, "Voice state machine transitions, watchdog recovery, and queue flushing verified"
     except Exception as e:
         return False, f"Voice test exception: {e}"
+    finally:
+        if jarvis is not None:
+            try:
+                jarvis.stop_watchdog()
+            except Exception:
+                jarvis._watchdog_running = False
+            try:
+                if getattr(jarvis, "tts_engine", None):
+                    jarvis.tts_engine.shutdown()
+            except Exception:
+                pass
+        try:
+            from core.reminder_scheduler import get_reminder_scheduler
+            get_reminder_scheduler().stop()
+        except Exception:
+            pass
 
 
-def test_desktop_shortcut() -> tuple[bool, str]:
+def check_desktop_shortcut() -> tuple[bool, str]:
     try:
         from actions.desktop_shortcut import setup_desktop_shortcut
         res = setup_desktop_shortcut("update")
@@ -67,8 +81,18 @@ def test_desktop_shortcut() -> tuple[bool, str]:
         return False, f"Shortcut test exception: {e}"
 
 
+def test_voice_pipeline_state_machine() -> None:
+    ok, msg = check_voice_pipeline_state_machine()
+    assert ok, msg
+
+
+def test_desktop_shortcut() -> None:
+    ok, msg = check_desktop_shortcut()
+    assert ok, msg
+
+
 if __name__ == "__main__":
-    p1, m1 = test_voice_pipeline_state_machine()
-    p2, m2 = test_desktop_shortcut()
+    p1, m1 = check_voice_pipeline_state_machine()
+    p2, m2 = check_desktop_shortcut()
     print(f"Voice Pipeline Test: {'PASS' if p1 else 'FAIL'} - {m1}")
     print(f"Desktop Shortcut Test: {'PASS' if p2 else 'FAIL'} - {m2}")

@@ -1,6 +1,7 @@
 # core/context_engine.py
 # Unified Multi-source Context Engine for JARVIS
 
+import re
 import time
 import platform
 from dataclasses import dataclass, field
@@ -114,12 +115,11 @@ class ConversationState:
         lower = text.lower().strip()
         result = {"resolved": False, "substituted_text": text, "target_type": None, "target_value": None}
 
-        # Contact references
-        if any(p in lower for p in ["usko", "usse", "same person", "same contact", "him", "her"]):
+        # Contact references (word-boundary safe so substrings like 'weather'/'there' never corrupt)
+        contact_pat = re.compile(r"\b(?:usko|usse|same person|same contact|him|her)\b", re.IGNORECASE)
+        if contact_pat.search(text):
             if self.last_contact:
-                sub = lower
-                for p in ["usko", "usse", "same person", "same contact", "him", "her"]:
-                    sub = sub.replace(p, self.last_contact)
+                sub = contact_pat.sub(lambda _m: self.last_contact, text)
                 result.update({
                     "resolved": True,
                     "substituted_text": sub,

@@ -38,7 +38,7 @@ def _build_sandbox() -> dict:
         "len": len, "str": str, "int": int, "float": float,
         "bool": bool, "list": list, "dict": dict, "tuple": tuple,
         "range": range, "enumerate": enumerate, "sorted": sorted,
-        "isinstance": isinstance, "hasattr": hasattr, "getattr": getattr,
+        "isinstance": isinstance, "hasattr": hasattr,
         "max": max, "min": min, "sum": sum, "abs": abs,
         "zip": zip, "map": map, "filter": filter,
     }
@@ -52,7 +52,7 @@ def _build_sandbox() -> dict:
             "copytree":   shutil.copytree,
             "disk_usage": shutil.disk_usage,
         })(),
-        "os_path": os.path,  
+        "os_path": os.path,
     }
 
     if _PYAUTOGUI:
@@ -60,11 +60,9 @@ def _build_sandbox() -> dict:
 
     if _OS == "Windows":
         try:
-            import ctypes
             import winreg
-            sandbox["ctypes"] = ctypes
             sandbox["winreg"] = type("winreg", (), {
-                # Sadece okuma
+                # Read-only registry inspection only (never expose raw ctypes)
                 "OpenKey":      winreg.OpenKey,
                 "QueryValueEx": winreg.QueryValueEx,
                 "HKEY_CURRENT_USER": winreg.HKEY_CURRENT_USER,
@@ -138,16 +136,26 @@ def set_wallpaper(image_path: str) -> str:
     try:
         if _OS == "Windows":
             import ctypes
+            temp_bmp = None
+            target_path = path
             if path.suffix.lower() in {".webp", ".png"}:
                 try:
                     from PIL import Image
-                    bmp_path = Path(tempfile.mktemp(suffix=".bmp"))
-                    Image.open(path).convert("RGB").save(bmp_path, "BMP")
-                    path = bmp_path
+                    with tempfile.NamedTemporaryFile(suffix=".bmp", delete=False) as tf:
+                        temp_bmp = Path(tf.name)
+                    Image.open(path).convert("RGB").save(temp_bmp, "BMP")
+                    target_path = temp_bmp
                 except ImportError:
-                    pass 
-            ctypes.windll.user32.SystemParametersInfoW(20, 0, str(path), 3)
-            return f"Wallpaper set: {path.name}"
+                    pass
+            try:
+                ctypes.windll.user32.SystemParametersInfoW(20, 0, str(target_path), 3)
+                return f"Wallpaper set: {path.name}"
+            finally:
+                if temp_bmp and temp_bmp.exists():
+                    try:
+                        temp_bmp.unlink()
+                    except OSError:
+                        pass
 
         elif _OS == "Darwin":
             script = (
@@ -213,19 +221,22 @@ for (var i = 0; i < allDesktops.length; i++) {{
 
 
 def set_wallpaper_from_url(url: str) -> str:
+    tmp = None
     try:
         import urllib.request
         suffix = Path(url.split("?")[0]).suffix or ".jpg"
-        tmp    = Path(tempfile.mktemp(suffix=suffix))
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tf:
+            tmp = Path(tf.name)
         urllib.request.urlretrieve(url, str(tmp))
-        result = set_wallpaper(str(tmp))
-        try:
-            tmp.unlink()
-        except Exception:
-            pass
-        return result
+        return set_wallpaper(str(tmp))
     except Exception as e:
         return f"Could not download wallpaper: {e}"
+    finally:
+        if tmp and tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def get_current_wallpaper() -> str:
@@ -439,7 +450,14 @@ def desktop_control(
             if not actual_task:
                 return "Please describe what you want to do on the desktop."
 
-            print(f"[Desktop] Asking Gemini: {actual_task}")
+            from core.security import default_security_manager
+            allowed, reason = default_security_manager.validate_and_authorize(
+                "create_script", {"description": actual_task}
+            )
+            if not allowed:
+                return f"Desktop AI task blocked by security policy: {reason}"
+
+            print(f"[Desktop] Generating safe desktop action: {actual_task}")
             if player:
                 player.write_log("[Desktop] Generating action...")
 
@@ -448,6 +466,12 @@ def desktop_control(
 
         else:
             if action:
+                from core.security import default_security_manager
+                allowed, reason = default_security_manager.validate_and_authorize(
+                    "create_script", {"description": action}
+                )
+                if not allowed:
+                    return f"Desktop AI action blocked by security policy: {reason}"
                 code = _ask_gemini_for_desktop_action(action)
                 return _execute_generated_code(code, player=player)
             return "No action or task specified."

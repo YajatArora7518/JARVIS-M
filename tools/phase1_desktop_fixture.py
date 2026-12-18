@@ -35,6 +35,7 @@ def install(monkeypatch):
         elif 'calculator' in value: name='calc'
         elif value.startswith('whatsapp:'): name='whatsapp'
         elif 'shell:appsfolder' in value and 'explorer' in value: name='explorer'
+        elif os.path.isdir(str(target)): name='explorer'
         if name not in names:
             raise OSError('Synthetic executable is unavailable: '+name)
         state['next_pid']+=1
@@ -73,10 +74,22 @@ def install(monkeypatch):
     monkeypatch.setattr(win32process,'GetWindowThreadProcessId',lambda hwnd:(1,hwnd))
     monkeypatch.setattr(win32com.client,'Dispatch',lambda name:SimpleNamespace(AppActivate=lambda pid:state.update(foreground=pid) or True))
     user32=ctypes.windll.user32
+    # A foreground switch queries the caller thread as well as the window
+    # thread. Keep this local to the controller, never patch Python's DLL.
+    from actions import windows_window_controller
+    monkeypatch.setattr(windows_window_controller, '_k32',
+                        lambda: SimpleNamespace(GetCurrentThreadId=lambda: 2))
     monkeypatch.setattr(user32,'GetForegroundWindow',lambda:state['foreground'])
     monkeypatch.setattr(user32,'IsWindow',lambda hwnd:hwnd in processes)
     monkeypatch.setattr(user32,'SetForegroundWindow',lambda hwnd:state.update(foreground=hwnd) or True)
     monkeypatch.setattr(user32,'ShowWindow',lambda *a:True)
+    monkeypatch.setattr(user32,'IsIconic',lambda hwnd:False)
+    monkeypatch.setattr(user32,'GetWindow',lambda hwnd,cmd:0)
+    monkeypatch.setattr(user32,'GetWindowLongW',lambda hwnd,idx:0)
+    monkeypatch.setattr(user32,'BringWindowToTop',lambda hwnd:True)
+    monkeypatch.setattr(user32,'AttachThreadInput',lambda *a:True)
+    if hasattr(user32,'SwitchToThisWindow'):
+        monkeypatch.setattr(user32,'SwitchToThisWindow',lambda *a:None)
     monkeypatch.setattr(user32,'EnumWindows',lambda cb,arg:[cb(pid,arg) for pid in list(processes)])
     monkeypatch.setattr(user32,'IsWindowVisible',lambda hwnd:hwnd in processes)
     monkeypatch.setattr(user32,'GetWindowTextLengthW',lambda hwnd:len(processes[hwnd].title) if hwnd in processes else 0)
@@ -84,6 +97,25 @@ def install(monkeypatch):
         buffer.value=processes[hwnd].title[:length-1] if hwnd in processes else ''
         return len(buffer.value)
     monkeypatch.setattr(user32,'GetWindowTextW',window_text)
+    def window_thread_pid(hwnd, lp_pid=None):
+        val = int(hwnd) if hwnd in processes else 0
+        if lp_pid is not None:
+            ctypes.cast(lp_pid, ctypes.POINTER(ctypes.c_ulong))[0] = val
+        return 1
+    monkeypatch.setattr(user32,'GetWindowThreadProcessId',window_thread_pid)
+    def window_class(hwnd, buffer, length):
+        cls_name = 'CabinetWClass' if (hwnd in processes and processes[hwnd].info['name'] == 'explorer.exe') else 'SyntheticWindow'
+        buffer.value = cls_name[:length - 1]
+        return len(buffer.value)
+    monkeypatch.setattr(user32,'GetClassNameW',window_class)
+    def window_rect(hwnd, lp_rect):
+        if hwnd in processes and lp_rect is not None:
+            import ctypes.wintypes as _wt
+            r = ctypes.cast(lp_rect, ctypes.POINTER(_wt.RECT))[0]
+            r.left, r.top, r.right, r.bottom = 0, 0, 1280, 720
+            return 1
+        return 0
+    monkeypatch.setattr(user32,'GetWindowRect',window_rect)
     # The synthetic desktop starts with its own Explorer shell process/window.
     launch('explorer.exe')
     state['launch']=launch

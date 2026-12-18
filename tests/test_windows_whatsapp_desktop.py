@@ -30,8 +30,8 @@ class TestWindowsWhatsAppDesktop(unittest.TestCase):
 
     def test_01_hard_target_assertion(self):
         """Verify all WhatsApp Desktop operations return execution_target == 'WINDOWS_INSTALLED_WHATSAPP_DESKTOP'."""
-        with patch("actions.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop", return_value=(True, "Focused")), \
-             patch("pyautogui.hotkey"), patch("pyautogui.write"), patch("pyautogui.press"):
+        from actions.whatsapp_desktop_dom import failed
+        with patch("actions.whatsapp_desktop_dom.desktop_action", return_value=failed("fixture")):
             res = send_windows_whatsapp_desktop_message("Aman", "Test Message")
             self.assertEqual(res.get("execution_target"), EXECUTION_TARGET_NAME)
             self.assertNotEqual(res.get("execution_target"), "AndroidWhatsAppExecutor")
@@ -62,8 +62,9 @@ class TestWindowsWhatsAppDesktop(unittest.TestCase):
 
     def test_04_message_send_and_deduplication(self):
         """Verify message send and deduplication cache."""
-        with patch("actions.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop", return_value=(True, "Focused")), \
-             patch("pyautogui.hotkey"), patch("pyautogui.write"), patch("pyautogui.press"):
+        observed = {"success": True, "verified": True, "status": "SUBMITTED_UI_VERIFIED",
+                    "execution_target": EXECUTION_TARGET_NAME}
+        with patch("actions.whatsapp_desktop_dom.desktop_action", return_value=observed) as desktop:
             res1 = windows_whatsapp_desktop_executor.execute_send_message("Aman", "Unique Msg 999")
             self.assertTrue(res1.get("success"))
             self.assertTrue(res1.get("verified"))
@@ -71,50 +72,94 @@ class TestWindowsWhatsAppDesktop(unittest.TestCase):
             # Immediate duplicate send
             res2 = windows_whatsapp_desktop_executor.execute_send_message("Aman", "Unique Msg 999")
             self.assertTrue(res2.get("duplicate_prevented"))
+            desktop.assert_called_once_with("send", "Aman", "Unique Msg 999")
+            self.assertEqual(windows_whatsapp_desktop_executor.message_status()["delivery_status"], "SUBMITTED")
+
+    def test_unverified_target_never_falls_back_to_blind_typing(self):
+        from actions.whatsapp_desktop_dom import failed
+        with patch("actions.whatsapp_desktop_dom.desktop_action",
+                   return_value=failed("Wrong target", "CONTACT_INFO_REQUIRED")), \
+             patch("actions.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop") as focus, \
+             patch("pyautogui.write") as type_keys, patch("pyautogui.press") as press:
+            res = windows_whatsapp_desktop_executor.execute_send_message("+12025550100", "Safety fixture")
+            self.assertFalse(res["verified"])
+            self.assertEqual(res["status"], "CONTACT_INFO_REQUIRED")
+        focus.assert_not_called()
+        type_keys.assert_not_called()
+        press.assert_not_called()
+
 
     def test_05_call_state_machine_and_outgoing_calls(self):
         """Verify call state machine transitions and outgoing voice/video calls."""
-        with patch("actions.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop", return_value=(True, "Focused")), \
-             patch("pyautogui.hotkey"), patch("pyautogui.write"), patch("pyautogui.press"):
-            res_v = windows_whatsapp_desktop_executor.execute_voice_call("Priya")
-            self.assertTrue(res_v.get("success"))
-            self.assertEqual(res_v["status"], "CALL_UI_ACTIVE")
-            self.assertEqual(call_state_machine.call_type, "voice")
-            self.assertEqual(res_v.get("execution_target"), EXECUTION_TARGET_NAME)
-
-            res_vid = windows_whatsapp_desktop_executor.execute_video_call("Priya")
-            self.assertTrue(res_vid.get("success"))
-            self.assertEqual(res_vid["status"], "CALL_UI_ACTIVE")
-            self.assertEqual(call_state_machine.call_type, "video")
-            self.assertEqual(res_vid.get("execution_target"), EXECUTION_TARGET_NAME)
+        for category in ("voice", "video"):
+            executor = type(windows_whatsapp_desktop_executor)()
+            expected = {"success": True, "verified": True, "status": "CALL_UI_ACTIVE",
+                        "execution_target": EXECUTION_TARGET_NAME, "call_phase": "INITIATING_CALL"}
+            with patch("actions.whatsapp_desktop_dom.desktop_action", return_value=expected) as native:
+                attempt = getattr(executor, f"execute_{category}_call")
+                result = attempt("Priya")
+                self.assertTrue(result["verified"])
+                self.assertEqual(call_state_machine.call_type, category)
+                self.assertFalse(result["call_state"]["peer_connected"])
+                self.assertEqual(result["call_state"]["phase"], "INITIATING_CALL")
+                self.assertEqual(attempt("Priya")["status"], "CALL_OUTCOME_PENDING")
+                native.assert_called_once_with(f"{category}_call", "Priya")
 
     def test_06_answer_decline_end_call_safety(self):
-        """Verify answer, decline, and end call report no-op when no call exists."""
-        res_ans = windows_whatsapp_desktop_executor.execute_answer_call()
-        self.assertFalse(res_ans.get("success"))
-        self.assertEqual(res_ans["status"], "CALL_CONTROL_UNAVAILABLE")
-        self.assertFalse(res_ans["verified"])
+        """Verify unavailable controls without consulting the user's live desktop."""
+        from actions.whatsapp_desktop_dom import failed
+        with patch("actions.whatsapp_desktop_dom.desktop_action",
+                   return_value=failed("No supported adapter", "CALL_CONTROL_UNAVAILABLE")) as adapter:
+            for method in ("execute_answer_call", "execute_decline_call", "execute_end_call"):
+                result = getattr(windows_whatsapp_desktop_executor, method)()
+                self.assertFalse(result["success"])
+                self.assertEqual(result["status"], "CALL_CONTROL_UNAVAILABLE")
+                self.assertFalse(result["verified"])
+        self.assertEqual([args.args for args in adapter.call_args_list], [("answer",), ("decline",), ("end_call",)])
+        self.assertEqual(call_state_machine.state, STATE_NO_CALL)
 
-        res_dec = windows_whatsapp_desktop_executor.execute_decline_call()
-        self.assertFalse(res_dec.get("success"))
-        self.assertEqual(res_dec["status"], "CALL_CONTROL_UNAVAILABLE")
-        self.assertFalse(res_dec["verified"])
+    def test_existing_call_without_incoming_call_does_not_click(self):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        with patch("win32gui.EnumWindows", side_effect=lambda callback, data: callback(123, data)), \
+             patch("win32gui.IsWindowVisible", return_value=True), patch("win32gui.IsIconic", return_value=False), \
+             patch("actions.whatsapp_desktop_icons._owned_window", return_value=True), \
+             patch("actions.windows_whatsapp_desktop_executor.win32_activate_hwnd", return_value=True), \
+             patch("actions.whatsapp_desktop_icons._capture_call", return_value={"active": True, "incoming": False}), \
+             patch("pyautogui.click") as click:
+            self.assertEqual(execute_call_control("decline")["status"], "NO_INCOMING_CALL")
+            click.assert_not_called()
 
-        res_end = windows_whatsapp_desktop_executor.execute_end_call()
-        self.assertFalse(res_end.get("success"))
-        self.assertEqual(res_end["status"], "CALL_CONTROL_UNAVAILABLE")
-        self.assertFalse(res_end["verified"])
+    def test_inspect_exposes_observed_controls_and_rejects_changed_target(self):
+        from actions.whatsapp_desktop_icons import execute_call_control
+        snapshot = {"hwnd": 123, "rect": (0, 0, 600, 400), "active": False, "incoming": True,
+                    "red": (40, 40), "green": None, "identity": "initial"}
+        with patch("win32gui.EnumWindows", side_effect=lambda callback, data: callback(123, data)), \
+             patch("win32gui.IsWindowVisible", return_value=True), patch("win32gui.IsIconic", return_value=False), \
+             patch("actions.whatsapp_desktop_icons._owned_window", return_value=True), \
+             patch("actions.windows_whatsapp_desktop_executor.win32_activate_hwnd", return_value=True), \
+             patch("actions.whatsapp_desktop_icons._capture_call", side_effect=[snapshot, dict(snapshot, identity="changed")]), \
+             patch("pyautogui.click") as click:
+            state = execute_call_control("inspect")
+            self.assertEqual(state["status"], "INCOMING_CALL_DETECTED")
+            self.assertEqual(state["controls"], ["decline"])
+            self.assertEqual(execute_call_control("decline", expected=state["target"])["status"], "CALL_TARGET_CHANGED")
+            click.assert_not_called()
 
     def test_07_incoming_call_answer_flow(self):
         """Verify answering an active incoming call."""
         call_state_machine.transition_to(STATE_INCOMING, contact="Stark")
-        res_ans = windows_whatsapp_desktop_executor.execute_answer_call()
-        self.assertTrue(res_ans.get("success"))
-        self.assertEqual(call_state_machine.state, STATE_ACTIVE)
-
-        res_end = windows_whatsapp_desktop_executor.execute_end_call()
-        self.assertTrue(res_end.get("success"))
-        self.assertEqual(call_state_machine.state, STATE_ENDED)
+        executor = type(windows_whatsapp_desktop_executor)()
+        with patch("actions.whatsapp_desktop_dom.desktop_action", side_effect=[
+            {"success": False, "verified": False, "status": "CALL_CONTROL_UNAVAILABLE"},
+            {"success": True, "verified": True, "peer_connected": True},
+            {"success": True, "verified": True},
+        ]):
+            self.assertFalse(executor.execute_answer_call()["verified"])
+            self.assertEqual(call_state_machine.state, STATE_INCOMING)
+            self.assertTrue(executor.execute_answer_call()["verified"])
+            self.assertEqual(call_state_machine.state, STATE_ACTIVE)
+            self.assertTrue(executor.execute_end_call()["verified"])
+            self.assertEqual(call_state_machine.state, STATE_ENDED)
 
     def test_08_incoming_call_deduplication(self):
         """Verify incoming call event detection and notification deduplication."""

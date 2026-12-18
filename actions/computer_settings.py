@@ -1,5 +1,6 @@
 #computer_settings.py
 import json
+import os
 import re
 import sys
 import time
@@ -715,48 +716,46 @@ def computer_settings(
         if not app_target:
             return "Please specify which application to close, sir."
         
-        clean_target = app_target.lower().replace(".exe", "").strip()
-        killed = False
-        
-        target_candidates = [clean_target, f"{clean_target}.exe"]
-        if "calc" in clean_target:
-            target_candidates.extend(["calculatorapp.exe", "calculatorapp", "calculator.exe", "calc.exe"])
-        elif "chrome" in clean_target:
-            target_candidates.extend(["chrome.exe", "chrome"])
-        elif "notepad" in clean_target:
-            target_candidates.extend(["notepad.exe", "notepad"])
-        elif "explorer" in clean_target:
-            target_candidates.extend(["explorer.exe", "explorer"])
-
-        # 1. Windows taskkill tree kill
-        if _OS == "Windows":
-            for cand in target_candidates:
-                try:
-                    subprocess.run(["taskkill", "/F", "/T", "/IM", cand if cand.endswith(".exe") else f"{cand}.exe"], capture_output=True)
-                    killed = True
-                except Exception:
-                    pass
-
-        # 2. psutil termination fallback
+        import psutil
+        from core.operator_actions import allowed
+        if not allowed("open_app"):
+            return {"success":False,"verified":False,"message":"Application control disabled."}
+        name = app_target.casefold().removesuffix(".exe")
+        aliases = {"calc":"calculatorapp", "calculator":"calculatorapp", "vs code":"code", "google chrome":"chrome"}
+        name = aliases.get(name,name)
+        if name in {"explorer","winlogon","services","svchost","csrss","lsass","smss","wininit","dwm","jarvisprivate","system","taskmgr","securityhealthservice"}:
+            return {"success":False,"verified":False,"message":"Protected process. No action taken."}
+        matches = [p.info["pid"] for p in psutil.process_iter(["name","pid"])
+                   if (p.info["name"] or "").casefold() == name+".exe" and p.info["pid"] != os.getpid()]
+        if not matches:
+            return {"success":False,"verified":False,"message":"Exact application not found. Nothing closed."}
+        if len(matches)>1:
+            import win32gui, win32process
+            windows = []
+            def collect(hwnd, _):
+                pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+                if pid in matches and win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd):
+                    windows.append(pid)
+            win32gui.EnumWindows(collect,None)
+            if len(windows)!=1:
+                return {"success":False,"verified":False,"message":"Multiple processes or windows match. Choose the exact application window."}
+            matches = windows
+        pid=matches[0]
+        # Request normal closure only. Never force or terminate a process tree.
+        if not any(p.info["pid"]==pid and (p.info["name"] or "").casefold()==name+".exe"
+                   for p in psutil.process_iter(["name","pid"])):
+            return {"success":False,"verified":False,"message":"Process changed. Nothing closed."}
         try:
-            import psutil
-            for proc in psutil.process_iter(["name", "pid"]):
-                try:
-                    name = (proc.info.get("name") or "").lower()
-                    if any(c in name for c in target_candidates) or any(name.replace(".exe", "") == c for c in target_candidates):
-                        proc.kill()
-                        killed = True
-                except Exception:
-                    continue
-        except Exception:
-            pass
-
-        time.sleep(0.4)
-        from core.verification import verify_process_closed
-        verif = verify_process_closed(clean_target, timeout=4.0)
-        if verif["verified"]:
-            return f"Closed {app_target} successfully, sir."
-        return f"Attempted to close {app_target}, but process remains active."
+            done = subprocess.run(["taskkill","/PID",str(pid)],capture_output=True,timeout=6,
+                                  creationflags=subprocess.CREATE_NO_WINDOW)
+        except (OSError,subprocess.TimeoutExpired):
+            return {"success":False,"verified":False,"message":"Close request unverified. Check the application."}
+        if done.returncode == 0:
+            for _ in range(15):
+                if not any(p.info["pid"]==pid for p in psutil.process_iter(["pid"])):
+                    return {"success":True,"verified":True,"message":f"Closed {app_target} successfully, sir."}
+                time.sleep(.1)
+        return {"success":False, "verified":False, "message":f"Could not verify closure of {app_target}. Check for unsaved work."}
 
     if action == "volume_set":
         try:

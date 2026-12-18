@@ -25,12 +25,14 @@ classifiers = [
 ]
 dependencies = [
     "sounddevice",
+    "faster-whisper",
+    "pywin32; sys_platform == 'win32'",
+    "pyttsx3",
     "google-genai",
-    "google-generativeai",
     "pillow",
     "requests",
     "beautifulsoup4",
-    "duckduckgo-search",
+    "ddgs==9.16.0",
     "playwright",
     "pyautogui",
     "pyperclip",
@@ -48,6 +50,9 @@ dependencies = [
     "PyQt6",
     "PyQt6-WebEngine",
     "keyring",
+    "python-pptx>=1.0.2",
+    "pdfplumber>=0.11.10",
+    "websocket-client>=1.8",
     "fastapi",
     "uvicorn",
     "pydantic",
@@ -63,12 +68,20 @@ dev = [
 jarvis = "core.cli:cli_main"
 jarvis-api = "jarvis_api.server:main"
 jarvis-status = "core.cli:cli_status"
-jarvis-test = "tests.run_tests:main"
+jarvis-test = "core.cli:cli_test"
 
 [tool.setuptools]
-packages = ["jarvis_api", "core", "actions", "agent", "memory"]
-py-modules = ["main", "ui", "or_client"]
+packages = ["jarvis_api", "core", "core.connectors", "actions", "agent", "agent.awareness", "memory", "config", "assets"]
+py-modules = ["main", "ui", "workspace_ui", "or_client", "connections_ui", "college_ui"]
+
+[tool.setuptools.package-data]
+core = ["prompt.txt"]
+config = ["runtime.json", "search_preferences.json"]
+assets = ["*.html", "jarvis_globe*.png", "icons/*.ico", "model_samples/*.glb", "three/node_modules/three/LICENSE", "three/node_modules/three/build/*.js", "three/node_modules/three/examples/jsm/**/*.js", "three/node_modules/three/src/**/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = ["BACKUPS", "dist", "build", ".git"]
+markers = [
+    "machine_state: Tests relying on live local Windows Chrome profiles, desktop window focus, or local contacts.",
+]

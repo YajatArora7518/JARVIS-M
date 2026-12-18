@@ -7,6 +7,7 @@ import pytest
 
 def test_vault_has_precedence(monkeypatch):
     from config import get_api_key
+    monkeypatch.delenv("JARVIS_PROFILE_ID", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY","env-fixture")
     monkeypatch.setenv("GOOGLE_API_KEY","google-fixture")
     with patch("keyring.get_password",return_value="vault-fixture") as read:

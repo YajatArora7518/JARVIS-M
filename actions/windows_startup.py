@@ -19,7 +19,7 @@ def windows_startup(action: str = "status", **kwargs) -> Dict[str, Any]:
     action = (action or "status").lower().strip()
 
     try:
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_ALL_ACCESS)
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_QUERY_VALUE if action == "status" else winreg.KEY_SET_VALUE)
     except Exception as e:
         return {"success": False, "tool": "windows_startup", "result": None, "error": f"Failed to access registry: {e}"}
 
@@ -27,7 +27,7 @@ def windows_startup(action: str = "status", **kwargs) -> Dict[str, Any]:
         if action == "enable":
             executable = sys.executable
             main_script = Path(__file__).resolve().parent.parent / "main.py"
-            cmd = f'"{executable}" "{main_script}"'
+            cmd = f'"{executable}"' if getattr(sys, "frozen", False) else f'"{executable}" "{main_script}"'
 
             winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, cmd)
             winreg.CloseKey(key)

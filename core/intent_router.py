@@ -82,14 +82,6 @@ EXPLICIT_WHATSAPP_WEB_PATTERNS = [
     r"whatsapp web kholo", r"open whatsapp in chrome"
 ]
 
-EXPLICIT_TELEGRAM_WEB_PATTERNS = [
-    r"\btelegram web\b", r"open telegram web", r"telegram web khol", r"telegram web kholo"
-]
-
-TELEGRAM_PATTERNS = [
-    r"\btelegram\b", r"open telegram", r"telegram khol", r"telegram kholo", r"telegram open karo"
-]
-
 INSTAGRAM_POST_PATTERNS = [
     r"\binstagram\b.*\b(post|photo|caption|upload|story|reel)\b",
     r"\bphoto instagram (pe|par) post\b",
@@ -97,10 +89,23 @@ INSTAGRAM_POST_PATTERNS = [
 ]
 
 COLLEGE_PATTERNS = [
-    r"\bclass\b", r"\bschedule\b", r"\btimetable\b", r"\blecture\b",
-    r"today meri class", r"aaj meri class", r"kal kiski class", r"next class",
+    r"\bclass(?:es)?\b", r"\bschedule\b", r"\btimetable\b", r"\blecture\b",
+    r"\battendance\b", r"\bhaziri\b", r"\bbunk\s+margin\b", r"\battendance\s+risk\b",
+    r"\bcollege\s+(?:mails?|emails?|gmail|inbox|notices?|updates?|briefing|erp|mode)\b",
+    r"\buniversity\s+(?:mails?|emails?|gmail|inbox|notices?|updates?|briefing|erp|portal)\b",
+    r"\bcollege\b.*\b(?:mails?|emails?|gmail|notices?|updates?|briefing|attendance|exams?|quiz(?:zes)?|assignments?|erp)\b",
+    r"\b(?:smart|morning|college|academic)\s+briefing\b",
+    r"\bsnu\s+erp\b", r"today meri class", r"aaj meri class", r"kal kiski class", r"next class",
     r"meri next class", r"aaj 10 baje", r"monday ka schedule", r"professor kaun hai",
-    r"abhi meri class", r"college schedule"
+    r"abhi meri class", r"college schedule",
+    r"\bspring\s+20\d{2}\b", r"\bmonsoon\s+20\d{2}\b", r"\bnext\s+semester\b",
+    r"\bsemester\s+(?:kab|when|start|starts|commence|history|status|update|updates|autosync|auto-sync)\b",
+    r"\baaj\s+college\b", r"\b(?:current|mera|my|apna)\s+(?:college\s+)?group\b", r"\bgroup\s+(?:kya|what|konsa|kaunsa)\b",
+    r"\bkis\s+room\b", r"\b(?:tutorial|practical|lab|lecture)\b.*\broom\b",
+    r"\b(?:maths?|mat\s*100?4|ced\s*100?[12]|mfd\s*1001|med\s*1001|ece\s*1002|soe\s*4802)\b.*\b(?:room|kab|where|class)\b",
+    r"\btimetable\s+update\b",
+    r"अगली\s+क्लास", r"आज\s+(?:की\s+)?क्लास", r"कल\s+(?:की\s+)?क्लास",
+    r"कक्षा", r"शेड्यूल", r"टाइमटेबल", r"हाज़िरी", r"उपस्थिति",
 ]
 
 WEB_SEARCH_TRIGGERS = [
@@ -139,17 +144,44 @@ WHATSAPP_AUTOREPLY_COMPILED = _compile(WHATSAPP_AUTOREPLY_PATTERNS)
 WHATSAPP_READ_COMPILED = _compile(WHATSAPP_READ_PATTERNS)
 WHATSAPP_SEND_COMPILED = _compile(WHATSAPP_SEND_PATTERNS)
 EXPLICIT_WHATSAPP_WEB_COMPILED = _compile(EXPLICIT_WHATSAPP_WEB_PATTERNS)
-EXPLICIT_TELEGRAM_WEB_COMPILED = _compile(EXPLICIT_TELEGRAM_WEB_PATTERNS)
-TELEGRAM_COMPILED = _compile(TELEGRAM_PATTERNS)
 INSTAGRAM_POST_COMPILED = _compile(INSTAGRAM_POST_PATTERNS)
 COLLEGE_COMPILED = _compile(COLLEGE_PATTERNS)
 WEB_SEARCH_TRIGGERS_COMPILED = _compile(WEB_SEARCH_TRIGGERS)
 
 
+def desktop_whatsapp_request(text):
+    """Parse a whole coordinated request, without interpreting message bodies."""
+    value = text.strip().rstrip(" .!?।")
+    chat = re.fullmatch(r"open\s+(.+?)[’']s\s+(?:whatsapp\s+)?chat", value, re.I)
+    if not chat:
+        chat = re.fullmatch(r"(.+?)\s+ki\s+(?:whatsapp\s+)?chat\s+(?:kholo|khol|open\s+karo)", value, re.I)
+    if chat and not re.search(r"\b(?:discord|telegram|instagram|chatgpt|gemini|claude)\b", chat[1], re.I):
+        return "open_chat", chat[1].strip()
+    call = re.fullmatch(
+        r"(?:(?:open|launch)\s+whatsapp(?:\s+desktop)?\s+(?:and(?: then)?|then|aur)\s+"
+        r"|make\s+a\s+whatsapp\s+)(?:(voice|video)\s+)?call\s+(?:to\s+)?(.+)", value, re.I)
+    if call:
+        kind, contact = call.groups()
+    else:
+        call = re.fullmatch(r"(.+?)\s+ko\s+phone\s+(?:lagao|laga|karo)\s+whatsapp\s+(?:pe|par)", value, re.I)
+        if call:
+            kind, contact = None, call[1]
+        else:
+            call = re.fullmatch(r"(?:whatsapp|व्हाट्सऐप|व्हाट्सएप)\s+(?:खोलो|kholo)\s+(?:और|aur|and)\s+"
+                                r"(.+?)\s+(?:को|ko)\s+(?:(वीडियो|video|voice|वॉइस)\s+)?(?:कॉल|call)\s+"
+                                r"(?:करो|लगाओ|कर|लगा|kar|karo|lagao|laga)", value, re.I)
+            if not call:
+                return None
+            contact, kind = call.groups()
+    if re.search(r"[;\n]|\b(?:and|then|aur|failed|status|retry|cancel|nahi|nhi|instead|don't|stop|message|whatsapp|discord|telegram)\b", contact, re.I):
+        return None
+    return ("video_call" if (kind or "").casefold() in ("video","वीडियो") else "voice_call"), contact.strip()
+
+
 def normalize_command_prefix(text: str) -> str:
-    """Remove leading conversational words while preserving the message body."""
+    """Remove leading conversational words while preserving the message body, newlines, and entity scripts."""
     command = (text or "").strip()
-    pattern = r"^(?:(?:hey|hi|hello|ok|okay|ओके|हे|हेलो)[,\s]+)?(?:jarvis|jervis|जार्विस|जारविस|जर्विस|boss|sir|bhaiya|bhai|yaar|dost)\b(?:[,\s:!?।]+|$)|^(?:please|pls|can you|could you|would you|kindly|zara|ek baar|ab|phir|fir|now|then|aur|and|next)\s+"
+    pattern = r"^(?:(?:hey|hi|hello|ok|okay|ओके|हे|हेलो)[,\s]+)?(?:jarvis|jervis|जार्विस|जारविस|जर्विस|جارویس|جاروس|جرویس|جروس|boss|sir|bhaiya|bhai|yaar|dost)\b(?:[,\s:!?।]+|$)|^(?:please|pls|can you|could you|would you|kindly|zara|ek baar|ab|phir|fir|now|then|aur|and|next)\s+"
     for _ in range(5):
         clean = re.sub(pattern, "", command, count=1, flags=re.I).strip()
         if clean == command:
@@ -158,12 +190,271 @@ def normalize_command_prefix(text: str) -> str:
     return command
 
 
+def _parse_windows_lifecycle_or_app(raw_text: str, clean_raw: str, lower_text: str) -> Optional[Dict[str, Any]]:
+    """Deterministic Windows app/window lifecycle parser shared by voice and text inputs."""
+    # Guard: never treat general informational or telemetry questions as app launches
+    is_question = (
+        lower_text.startswith(("what is ", "what are ", "who is ", "how does ", "how to ", "why ", "explain ", "tell me about "))
+        or any(lower_text.endswith(q) for q in (" kya hai", " kya hota hai", " kaise kaam karta hai", " ke baare mein batao"))
+        or (
+            any(w in lower_text for w in ("ram", "cpu", "memory", "battery", "gpu", "disk", "slow", "installed"))
+            and any(q in lower_text for q in ("kyun", "why", "how much", "kitna", "kitni", "using", "le raha"))
+        )
+    )
+    if is_question and not re.search(r"\b(?:kholo|khol|open|launch|start|minimize|maximize|restore|foreground|focus|samne|wapas)\b", lower_text):
+        return None
+
+    # 1. Explicit Downloads / File Explorer folder & app open
+    if re.search(r"\bdownloads?\s*(?:wala\s+)?(?:folder)?\s*(?:kholo|khol|khol\s+do|khol\s+de|open\s+karo|open\s+kar\s+do)\b|\b(?:open|launch)\s+(?:my\s+)?downloads?\s*(?:folder)?\b", lower_text):
+        return {
+            "intent": "WINDOW_CONTROL",
+            "query": raw_text,
+            "target": "downloads",
+            "capability": "open_explorer",
+            "path": "~/Downloads",
+            "tool": "windows_system_controller",
+        }
+    if re.search(r"\bfile\s+explorer\b", lower_text) and re.search(r"\b(?:kholo|khol|open|launch|start)\b", lower_text):
+        return {
+            "intent": "WINDOW_CONTROL",
+            "query": raw_text,
+            "target": "explorer",
+            "capability": "open_explorer",
+            "tool": "windows_system_controller",
+        }
+
+    # 2. Show Desktop / Minimize All
+    if re.fullmatch(r"(?:please\s+)?(?:desktop\s+dikhao|show\s+desktop|minimize\s+all(?:\s+windows)?)", lower_text):
+        return {
+            "intent": "WINDOW_CONTROL",
+            "query": raw_text,
+            "target": "Desktop",
+            "capability": "show_desktop",
+            "tool": "windows_system_controller",
+        }
+
+    # 3. Notepad + Letter / Application Writing Workflow
+    has_notepad = bool(re.search(r"\bnotepad\b", lower_text))
+    has_write_doc = bool(re.search(r"\b(?:letter|application|cover\s+letter|leave|note|essay|report|email|msg|document)\b", lower_text)) and bool(
+        re.search(r"\b(?:write|likh|likho|likhna|likhni|likhe|draft|compose|bana|banao|banado|type)\b", lower_text)
+    )
+    if has_notepad and has_write_doc:
+        return {
+            "intent": "NOTEPAD_WRITE",
+            "query": raw_text,
+            "target": "notepad",
+            "tool": "windows_system_controller",
+        }
+
+    # 4. New Browser/App Window ("Chrome ka naya window kholo", "open a new chrome window", "Open new window in Chrome")
+    _uncertain_stt_frags = {"gro", "grom", "rom", "turom"}
+    m_ka_new = re.match(
+        r"^(?P<subj>[a-z0-9_.\- ]+?)\s+(?:ka|ki|ke)\s+(?:naya|new)\s+window(?:\s+(?:kholo|kholna|khol|open|launch|start|chahiye))?$",
+        lower_text,
+    )
+    if m_ka_new:
+        subj = m_ka_new.group("subj").strip()
+        if subj in {"google chrome", "chrome", "notepad", "file explorer", "explorer", "edge", "vs code", "vscode", "spotify", "whatsapp", "calculator"}:
+            t_app = "chrome" if subj == "google chrome" else subj
+            return {
+                "intent": "WINDOWS_APPLICATION",
+                "action": "OPEN_NEW_WINDOW",
+                "new_window": True,
+                "query": raw_text,
+                "target": t_app,
+                "tool": "open_app",
+            }
+        if subj in _uncertain_stt_frags:
+            return {
+                "intent": "WINDOWS_APPLICATION",
+                "action": "OPEN_NEW_WINDOW",
+                "new_window": True,
+                "uncertain_stt_target": True,
+                "query": raw_text,
+                "target": subj,
+                "tool": "open_app",
+            }
+        return {
+            "intent": "WINDOWS_APPLICATION",
+            "action": "OPEN_NEW_WINDOW",
+            "new_window": True,
+            "query": raw_text,
+            "target": subj,
+            "tool": "open_app",
+        }
+
+    if re.search(r"\b(?:naya|new)\s+(?:[\w-]+\s+)?window\b", lower_text) and re.search(r"\b(?:khol|kholo|kholna|open|launch|start|chahiye)\b", lower_text):
+        app_match = re.search(r"\b(google\s+chrome|chrome|notepad|file\s+explorer|explorer|edge|vs\s*code|spotify|whatsapp|calculator)\b", lower_text)
+        target_app = app_match.group(1) if app_match else "chrome"
+        if target_app == "google chrome":
+            target_app = "chrome"
+        return {
+            "intent": "WINDOWS_APPLICATION",
+            "action": "OPEN_NEW_WINDOW",
+            "new_window": True,
+            "query": raw_text,
+            "target": target_app,
+            "tool": "open_app",
+        }
+
+    # 5. Window switch / foreground background window
+    if re.search(r"\b(?:jo\s+app\s+background|background\s+mein\s+hai|next\s+window|switch\s+window)\b", lower_text):
+        return {
+            "intent": "WINDOW_CONTROL",
+            "query": raw_text,
+            "target": "",
+            "capability": "switch_window",
+            "tool": "windows_system_controller",
+        }
+
+    # Contextual or explicit restore ("Jo window abhi minimize ki thi, use wapas kholo", "NonExistentWindow7777 wapas kholo")
+    if re.search(r"\b(?:wapas\s+kholo|wapas\s+khol|wapas\s+lao|wapas\s+la|restore)\b", lower_text) and not re.search(
+        r"\b(?:settings|timetable|backup|gmail|mail)\b", lower_text
+    ):
+        implicit_restore = bool(
+            re.fullmatch(
+                r"(?:(?:jo|jis)\s+window\b.*|(?:ab|phir\s+se|use|usko|isko|wahi(?:\s+wala)?(?:\s+window)?)\s+)?(?:wapas\s+(?:kholo|khol|lao|la)(?:\s+do|\s+de)?|restore)"
+                r"|restore\s+(?:(?:the|last|previous|minimized|that|this)\s+)*window(?:s)?",
+                lower_text,
+            )
+        )
+        if implicit_restore:
+            ctx_ent = ""
+        else:
+            app_entity_re_ctx = r"(google\s+chrome|chrome|notepad|calculator|calc|settings|file\s+explorer|explorer|spotify|whatsapp|discord|edge|vs\s*code)"
+            m_ctx = re.search(app_entity_re_ctx, lower_text)
+            if m_ctx:
+                ctx_ent = "chrome" if m_ctx.group(1) == "google chrome" else m_ctx.group(1)
+            else:
+                explicit = re.sub(r"^(?:restore|reopen|bring\s+back)\s+", "", clean_raw, flags=re.IGNORECASE).strip()
+                explicit = re.sub(
+                    r"\s+(?:ko\s+)?(?:wapas\s+(?:kholo|khol|lao|la)(?:\s+do|\s+de)?|restore(?:\s+karo|\s+kar|\s+do)?)$",
+                    "",
+                    explicit,
+                    flags=re.IGNORECASE,
+                ).strip(" '\"`.,")
+                explicit = re.sub(r"\s+(?:window|app)$", "", explicit, flags=re.IGNORECASE).strip()
+                ctx_ent = explicit if explicit.lower() not in {"", "this", "that", "it", "minimized", "last", "previous"} else ""
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "target": ctx_ent, "capability": "restore_window", "tool": "windows_system_controller"}
+
+    # 6. Restore / Focus / Foreground / Minimize / Maximize / Close window commands
+    if re.search(r"\b(?:usko|isko|ise|is\s+window|window)\b", lower_text) and re.search(r"\b(?:minimize|minimise)\b", lower_text) and not re.search(r"\b(?:ki\s+thi|tha|minimized|wapas|restore)\b", lower_text):
+        m_t = re.search(r"\b(google\s+chrome|chrome|notepad|calculator|calc|settings|file\s+explorer|explorer|spotify|whatsapp|discord|edge|vs\s*code)\b", lower_text)
+        t_min = ("chrome" if m_t.group(1) == "google chrome" else m_t.group(1)) if m_t else ""
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "target": t_min, "capability": "minimize_window", "tool": "windows_system_controller"}
+
+    app_entity_re = r"(google\s+chrome|chrome|notepad|calculator|calc|settings|file\s+explorer|explorer|spotify|whatsapp|discord|edge|visual\s+studio\s+code|vs\s*code|windows\s+terminal|terminal|this\s+window|is\s+window|active\s+window|current\s+window|usko|isko)"
+    ent = re.search(app_entity_re, lower_text)
+    target_ent = ent.group(1) if ent else ""
+    canon_ent = "chrome" if target_ent == "google chrome" else target_ent
+
+    if canon_ent and re.search(r"\b(?:minimize|minimise)\b", lower_text) and not re.search(r"\b(?:ki\s+thi|tha|minimized|wapas|restore)\b", lower_text):
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "target": canon_ent, "capability": "minimize_window", "tool": "windows_system_controller"}
+
+    if not canon_ent and re.search(r"\b(?:minimize|minimise|maximize|maximise)\b", lower_text) and not re.search(r"\b(?:ki\s+thi|tha|minimized|wapas|restore)\b", lower_text):
+        m_frag = re.match(
+            r"^(?P<tgt>[a-z0-9_.\- ]+?)\s+(?:ko\s+)?(?P<verb>minimize|minimise|maximize|maximise)(?:\s+(?:karo|kar|kar\s+do|kar\s+de))?$",
+            lower_text,
+        )
+        if not m_frag:
+            m_frag = re.match(r"^(?P<verb>minimize|minimise|maximize|maximise)\s+(?P<tgt>[a-z0-9_.\- ]+)$", lower_text)
+        if m_frag:
+            tgt_frag = m_frag.group("tgt").strip()
+            cap_frag = "minimize_window" if "min" in m_frag.group("verb") else "maximize_window"
+            if tgt_frag in _uncertain_stt_frags:
+                return {
+                    "intent": "WINDOW_CONTROL",
+                    "query": raw_text,
+                    "target": tgt_frag,
+                    "uncertain_stt_target": True,
+                    "capability": cap_frag,
+                    "tool": "windows_system_controller",
+                }
+            if tgt_frag not in {"file", "folder", "document", "window", "gmail", "mail", "calendar", "panel", "this panel"}:
+                return {
+                    "intent": "WINDOW_CONTROL",
+                    "query": raw_text,
+                    "target": tgt_frag,
+                    "capability": cap_frag,
+                    "tool": "windows_system_controller",
+                }
+
+    if canon_ent and re.search(r"\b(?:maximize|maximise)\b", lower_text):
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "target": canon_ent, "capability": "maximize_window", "tool": "windows_system_controller"}
+
+    if canon_ent and re.search(r"\b(?:wapas\s+kholo|wapas\s+khol|wapas\s+lao|wapas\s+la|restore)\b", lower_text):
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "target": canon_ent, "capability": "restore_window", "tool": "windows_system_controller"}
+
+    if canon_ent in {"this window", "is window", "active window", "current window"} and re.search(r"\b(?:close|band)\b", lower_text):
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "target": "active", "capability": "close_window", "tool": "windows_system_controller"}
+
+    if canon_ent and re.search(r"\b(?:foreground|samne|saamne|upar|focus|activate)\b", lower_text):
+        wants_open_if_needed = bool(re.search(r"\b(?:kholo|khol|open|launch|start)\b", lower_text))
+        if canon_ent == "whatsapp" and "whatsapp web" not in lower_text:
+            return {"intent": "WINDOWS_APPLICATION", "action": "OPEN" if wants_open_if_needed else "FOCUS", "query": raw_text, "target": "whatsapp", "tool": "open_app"}
+        if wants_open_if_needed:
+            return {"intent": "WINDOWS_APPLICATION", "action": "OPEN", "query": raw_text, "target": target_ent, "tool": "open_app"}
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "target": canon_ent, "capability": "focus_window", "tool": "windows_system_controller"}
+
+    # Fallback: Hinglish speech where target chrome + foreground/khol appears in non-standard order (excluding explicit Chrome Settings / URLs)
+    if canon_ent == "chrome" and re.search(r"\b(?:kholo|khol|kholna|open|launch|start|samne|saamne|foreground|lao|window)\b", lower_text) and not re.search(
+        r"\b(?:search|dhundho|dhoondho|setting|settings|preferences|web|tab|tabs|youtube|gmail|whatsapp|instagram|github)\b|\.(?:com|org|net|io)\b",
+        lower_text,
+    ) and "band karo" not in lower_text and "close " not in lower_text:
+        return {"intent": "WINDOWS_APPLICATION", "action": "OPEN", "query": raw_text, "target": target_ent, "tool": "open_app"}
+
+    return None
+
+
+def _match_capability_question(raw_text: str, norm_lower: str) -> Optional[Dict[str, Any]]:
+    """Detect capability/limitation questions accurately before casual-chat or verb stripping hijacks them."""
+    raw_low = (raw_text or "").strip().casefold().rstrip(".?!। ")
+    no_wake = re.sub(
+        r"^(?:(?:hey|hi|hello|ok|okay)[,\s]+)?(?:jarvis|jervis|जार्विस|जारविस|جرویس|جارویس)[,\s:!?।-]*",
+        "",
+        raw_low,
+        flags=re.IGNORECASE,
+    ).strip()
+    checks = (norm_lower, no_wake, raw_low)
+    joined = " | ".join(c for c in checks if c)
+    if not joined or "hermes" in no_wake:
+        return None
+    if no_wake in ("access status", "permissions status", "laptop access status", "meri permissions dikhao", "kya access hai", "what can you access"):
+        return None
+
+    broad_re = re.compile(
+        r"\b(?:what\s+can\s+you\s+do|what\s+can(?:'|’)?t\s+you\s+do|what\s+cannot\s+you\s+do|what\s+can\s+you\s+not\s+do|"
+        r"what\s+are\s+your\s+(?:features|capabilities|skills|limitations|limits)|"
+        r"your\s+(?:features|capabilities)|tell\s+me\s+(?:what\s+you\s+can\s+do|your\s+(?:features|capabilities))|"
+        r"how\s+can\s+you\s+help(?:\s+me)?|kya\s+kya\s+kar\s+sakt[ae]\s+h[oa]i?|kya\s+kar\s+sakt[ae]\s+h[oa]i?|"
+        r"tum\s+kya\s+(?:kya\s+)?kar\s+sakte|aap\s+kya\s+(?:kya\s+)?kar\s+sakte|"
+        r"kya\s+(?:nahi|nhi)\s+kar\s+sakt[ae]|meri\s+kya\s+madad\s+kar\s+sakte)\b",
+        re.IGNORECASE,
+    )
+    if any(broad_re.search(c) for c in checks if c):
+        return {"intent": "CAPABILITY_QUERY", "query": raw_text, "target": "", "tool": None}
+
+    modal_prefix_re = re.compile(
+        r"^(?:can\s+you|are\s+you\s+able\s+to|do\s+you\s+(?:support|have\s+access\s+to)|kya\s+(?:tum|aap)\s+)\s*(?P<body>.+)$",
+        re.IGNORECASE,
+    )
+    m_mod = modal_prefix_re.match(no_wake)
+    if m_mod:
+        body = m_mod.group("body").strip()
+        if (
+            re.search(r"\b(?:control\s+(?:my\s+)?(?:laptop|pc|computer|windows|system)|open\s+apps|use\s+whatsapp|manage\s+files)\b", body, re.IGNORECASE)
+            or re.search(r"\b(?:laptop|windows|whatsapp|apps)\b.*\b(?:kar\s+sakte|control|access|use)\b", body, re.IGNORECASE)
+        ):
+            return {"intent": "CAPABILITY_QUERY", "query": raw_text, "target": "", "tool": None}
+    return None
+
+
 def classify_intent(text: str) -> Dict[str, Any]:
     """
     Classifies user instruction according to App-First Priority Hierarchy:
     1. EXPLICIT_WEB_SEARCH (Explicit search commands)
     2. DIRECT_COMMUNICATION (WhatsApp Send / Call / Read / Reply)
-    3. EXPLICIT_WEB_APP (Explicit WhatsApp Web / Telegram Web requests)
+    3. EXPLICIT_WEB_APP (Explicit WhatsApp Web requests)
     4. WINDOWS_APPLICATION (App-First: Open WhatsApp / Chrome / Spotify / VS Code / Calculator / Notepad)
     5. KNOWN_WEBSITE (Domain URLs ending in .com / .org / .net)
     6. OTHER
@@ -172,11 +463,57 @@ def classify_intent(text: str) -> Dict[str, Any]:
     if not raw_text:
         return {"intent": "OTHER", "query": "", "target": ""}
 
+    from core.multilingual_normalizer import normalize_multilingual_command
     clean_raw = normalize_command_prefix(raw_text).rstrip(".?!,;: ")
-    clean_raw = re.sub(r"[,\s]+(boss|sir|jarvis|bhai|yaar)$", "", clean_raw, flags=re.IGNORECASE).strip()
+    clean_raw = re.sub(r"(?:[,\s]+(?:boss|sir|jarvis|bhai|yaar|dost|zara|jaldi|please|pls|abhi\s+ke\s+liye|abhi|ab))+$", "", clean_raw, flags=re.IGNORECASE).strip()
     if not clean_raw:
         clean_raw = raw_text.rstrip(".?!,;: ")
     lower_text = clean_raw.casefold()
+
+    norm_info = normalize_multilingual_command(clean_raw)
+    norm_clean = normalize_command_prefix(norm_info.normalized).rstrip(".?!,;: ") if norm_info.changed else clean_raw
+    norm_clean = re.sub(r"(?:[,\s]+(?:boss|sir|jarvis|bhai|yaar|dost|zara|jaldi|please|pls|abhi\s+ke\s+liye|abhi|ab))+$", "", norm_clean, flags=re.IGNORECASE).strip() or norm_clean
+    norm_lower = norm_clean.casefold()
+    # Unify downstream routing on normalized Roman form while preserving raw_text for display/targets
+    if norm_lower:
+        lower_text = norm_lower
+
+    cap_match = _match_capability_question(raw_text, norm_lower)
+    if cap_match:
+        return cap_match
+
+    lifecycle_match = _parse_windows_lifecycle_or_app(raw_text, norm_clean, norm_lower)
+    if lifecycle_match:
+        return lifecycle_match
+    if norm_info.changed:
+        if "battery" in norm_lower and any(w in norm_lower for w in ("status", "kitni", "percentage", "batao", "bata", "check")):
+            return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "battery", "tool": "system_info"}
+        if any(k in norm_lower for k in ("calendar kholo", "calendar khol", "open calendar", "show my calendar")):
+            return {"intent": "CALENDAR_ENGINE", "query": raw_text, "tool": None}
+
+    visible_object = re.fullmatch(
+        r"(?:ye|yeh|is)\s+(?:[\w-]+\s+)?(?:graph|chart|diagram|table)"
+        r"(?:\s+(?:ko|ka|ki|ke|trend|shape|layout))*\s+(?:samjha|samjhao|bata|batao|explain)",
+        lower_text,
+    )
+    if visible_object or lower_text == "current application mein kya problem hai":
+        return {"intent": "SCREEN_ANALYSIS", "tool": "screen_process", "query": clean_raw}
+
+    search = re.fullmatch(r"(?:google|chrome)\s+(?:pe|par|mein|me)\s+(.+?)\s+search\s+(?:karo|kar)", clean_raw, re.I)
+    search = search or re.fullmatch(r"google\s+search\s+(.+)", clean_raw, re.I)
+    if search:
+        from urllib.parse import urlencode
+        query = search[1].strip()
+        return {"intent": "GOOGLE_SEARCH", "tool": "chrome_profile", "action": "navigate",
+                "query": query, "url": "https://www.google.com/search?" + urlencode({"q": query})}
+    if re.fullmatch(r"github website kholo", lower_text):
+        return {"intent": "OPEN_WEBSITE", "tool": "chrome_profile", "action": "navigate", "url": "https://github.com/"}
+    if lower_text in {"internet pe search karo", "ye website kholo", "is website par jao", "web pe research karo"}:
+        return {"intent": "AMBIGUOUS", "query": clean_raw, "clarification":
+                "Kaunsi website kholun?" if "website" in lower_text else "Kya search karun?"}
+    information = re.fullmatch(r"search the web for\s+(.+)", clean_raw, re.I)
+    if information:
+        return {"intent": "WEB_SEARCH", "tool": "web_search", "action": "list_results", "query": information[1]}
 
     if re.fullmatch(r"(?:mera|mere) code (?:ko )?dekh(?:o)? aur (?:bata|batao) (?:ki )?error kya hai", lower_text):
         return {"intent": "AMBIGUOUS", "target": "code", "query": raw_text,
@@ -189,7 +526,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
     # Drafting is a conversation task, never text injection into the active app.
     drafting = (re.search(r'\b(?:email|e-mail|mail|letter|application|cover letter|reply|message)\b', lower_text)
                 and re.search(r'\b(?:draft|compose|write|likh|likho|likhna|likhni|bana|banao|banado)\b', lower_text))
-    if drafting and not re.match(r'^(?:type|isme|yahan|paste)\b', lower_text):
+    if drafting and not re.match(r'^(?:type|isme|yahan|paste)\b', lower_text) and "notepad" not in lower_text:
         return {'intent': 'DRAFT_TEXT', 'query': raw_text, 'target': '', 'tool': 'ai_brain'}
 
     # Explicit social platforms take priority over generic WhatsApp patterns.
@@ -200,10 +537,6 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     from actions.youtube_browser import parse_youtube_request
     communication = parse_social_command(clean_raw, include_whatsapp=True)
-    from actions.model_3d import parse_model_request
-    model_request = parse_model_request(clean_raw) if not communication else None
-    if model_request:
-        return {'intent': 'MODEL_3D', 'tool': 'model_3d', **model_request}
     from core.study_documents import attachment_request
     study = attachment_request(clean_raw) if not communication else None
     if study:
@@ -212,7 +545,16 @@ def classify_intent(text: str) -> Dict[str, Any]:
     if youtube:
         return {'intent': 'YOUTUBE_VIDEO', 'tool': 'youtube_video', **youtube}
     from actions.sports_intelligence import classify_sports_query
-    sports = classify_sports_query(clean_raw) if not communication else {"is_sports": False}
+    _workspace_panel_hint = any(
+        k in lower_text
+        for k in (
+            "start coding", "open coding", "coding kholo", "coding workspace",
+            "start research", "open research", "research kholo", "open settings",
+            "meri attendance", "meri mail", "open gmail", "open my mail",
+            "morning briefing", "good morning", "calendar kholo", "reminders dikhao",
+        )
+    )
+    sports = classify_sports_query(clean_raw) if (not communication and not _workspace_panel_hint) else {"is_sports": False}
     if sports.get("is_sports"):
         return {
             "intent": "WEB_SEARCH",
@@ -269,13 +611,72 @@ def classify_intent(text: str) -> Dict[str, Any]:
             "message": sec_res.get("message", "")
         }
 
-    # 0. CURRENT TIME & DATE FAST-PATH INTENT CHECK
+    # 0. CONVERSATIONAL STATUS, HISTORY, HERMES & TIME-OF-DAY CHECKS
+    if re.search(r"\bhermes\b", lower_text) and (
+        lower_text.startswith("hermes")
+        or re.search(r"\b(?:capabilities|tools|skills|kya\s+kar\s+sakta|batao|dikhao|list|what|run|chalao|execute)\b", lower_text)
+    ):
+        act_h = "run_workflow" if re.search(r"\b(?:run|chalao|execute)\b", lower_text) else "capabilities"
+        return {"intent": "HERMES", "action": act_h, "query": raw_text, "target": "", "tool": "workflow_engine"}
+
     time_patterns = [
-        "what time is it", "what's the time", "what is the time", "current time", "tell me the time",
-        "time kya hua", "time kya hai", "kitne baje", "kitna time hua", "time batao", "time bata",
-        "what day is it", "what is the date", "what's the date", "today's date", "aaj ki date", "aaj konsa din"
+        "what time is it", "what's the time", "what is the time", "current time", "clock time", "tell me the time",
+        "time kya hua", "time kya hai", "time kya ho raha", "abhi time kya", "kitna time hua",
+        "kitne baje", "kitne baj rahe", "kitna baja", "samay kya", "time batao", "time bata",
+        "what day is it", "day of the week", "what is the date", "what's the date", "today's date",
+        "calendar date", "aaj ki date", "aaj ki tarikh", "aaj konsa din",
     ]
-    if any(k in lower_text for k in time_patterns) or (lower_text.startswith("time") and len(lower_text.split()) <= 3):
+    has_time_clause = any(k in lower_text for k in time_patterns) or (lower_text.startswith("time") and len(lower_text.split()) <= 3)
+
+    assistant_status_re = re.compile(
+        r"\b(?:what\s+are\s+you\s+(?:currently\s+)?(?:doing|working\s+on)|what'?re\s+you\s+(?:currently\s+)?(?:doing|working\s+on)|what\s+r\s+u\s+doing|wyd|"
+        r"are\s+you\s+(?:busy|idle\s+or\s+busy)|are\s+you\s+occupied|occupied\s+with\s+anything|are\s+you\s+free|"
+        r"free\s+hai\s+ya\s+busy|busy\s+hai(?:n)?(?:\s+kya)?|kisi\s+(?:task|kaam)\s+mein\s+busy|kaam\s+mein\s+busy|kaam\s+mein\s+vyast|"
+        r"are\s+you\s+working(?:\s+on\s+something|\s+on\s+anything)?|"
+        r"are\s+you\s+doing\s+any\s+work|doing\s+any\s+work|is\s+anything\s+running|"
+        r"active\s+background\s+jobs|background\s+kaam\s+chal|currently\s+listening\s+or\s+idle|"
+        r"is\s+everything\s+working|are\s+you\s+ready|are\s+you\s+listening|"
+        r"tu\s+(?:abhi\s+)?kya\s+(?:kaam\s+)?kar\s+rah[ae]\s+h\w*|bhai\s+kya\s+(?:kaam\s+)?kar\s+rah[ae]\s+h\w*|tum(?:\s+abhi)?\s+kya\s+(?:kaam\s+)?kar\s+rah[ae]\s+h\w*|aap\s+kya\s+(?:kaam\s+)?kar\s+rah[ae]\w*|kya\s+(?:kaam\s+)?kar\s+rah[ae]\s+h\w*|"
+        r"koi\s+(?:background\s+)?kaam\s+(?:kar|chal)\s+rah\w*|kuch\s+kaam\s+chal\s+raha|kuch\s+kar\s+rah[ae]\s+h\w*|"
+        r"kya\s+chal\s+raha\s+hai|sab\s+theek\s+chal\s+raha)\b|"
+        r"(?:क्या\s+कर\s+रहे?\s+ह[ोै]|व्यस्त\s+हो|कोई\s+काम\s+चल\s+रहा)",
+        re.IGNORECASE,
+    )
+    history_status_re = re.compile(
+        r"\b(?:what\s+(?:did\s+i|i)\s+(?:just\s+)?(?:ask|asked|say|said|tell\s+you\s+to\s+do)|"
+        r"what\s+was\s+(?:my|the)\s+(?:last|previous)\s+(?:command|request|question)|"
+        r"did\s+(?:my|that)\s+previous\s+(?:command|action)\s+(?:succeed|fail|finish|complete)|"
+        r"summarize\s+what\s+we\s+just\s+discussed|kya\s+bola\s+tune|"
+        r"pehle\s+jo\s+(?:pucha|bola)|short\s+summary\s+(?:of|do)\s*(?:what|jo|previous)?|"
+        r"maine\s+(?:tujhe\s+|tumse\s+)?(?:abhi\s+)?(?:thodi\s+der\s+pehle\s+)?(?:tumse\s+)?kya\s+(?:bola|pucha|puchha|kaha|command\s+diya)|"
+        r"jo\s+maine\s+pehle\s+(?:bola|pucha|kaha)|pehle\s+wala\s+kaam\s+complete\s+hua|"
+        r"pichla\s+(?:wala\s+)?kaam\s+(?:poora|complete)\s+hua|pichl[ae]\s+command)\b",
+        re.IGNORECASE,
+    )
+    if history_status_re.search(lower_text):
+        return {
+            "intent": "PERSONAL_ASSISTANT_STATUS",
+            "status_kind": "history",
+            "include_time": has_time_clause,
+            "query": raw_text,
+            "target": "",
+            "tool": None,
+        }
+    if assistant_status_re.search(lower_text) and not re.search(
+        r"\b(?:open|launch|close|search|google|browser|chrome|whatsapp|email|mail|class|ram|cpu|battery|laptop|pc|computer|system)\b",
+        lower_text,
+    ):
+        return {
+            "intent": "PERSONAL_ASSISTANT_STATUS",
+            "status_kind": "activity",
+            "include_time": has_time_clause,
+            "query": raw_text,
+            "target": "",
+            "tool": None,
+        }
+
+    # 0B. CURRENT TIME & DATE FAST-PATH INTENT CHECK
+    if has_time_clause:
         return {
             "intent": "CURRENT_TIME",
             "query": raw_text,
@@ -287,7 +688,8 @@ def classify_intent(text: str) -> Dict[str, Any]:
         "mic off", "mic on", "microphone off", "microphone on", "stop listening", "start listening",
         "jarvis mute", "jarvis unmute", "mic band", "mic bandh", "mic chalu", "turn my mic off", "turn mic off",
         "turn my mic on", "turn mic on", "turn off mic", "turn on mic", "mute my mic", "unmute my mic",
-        "mute mic", "unmute mic", "jarvis mic", "jarvis microphone", "system mic", "windows mic", "laptop mic"
+        "mute mic", "unmute mic", "mic mute", "mic unmute", "turn off microphone", "turn on microphone",
+        "jarvis mic", "jarvis microphone", "system mic", "windows mic", "laptop mic"
     ]
     if any(k in lower_text for k in mic_patterns):
         return {
@@ -308,12 +710,24 @@ def classify_intent(text: str) -> Dict[str, Any]:
     # 0.1 SCREEN OBSERVATION & VISION ANALYSIS INTENTS ("Screen dekh", "Screen analyze karo", "What's on my screen?")
     screen_vision_patterns = [
         "screen dekh", "screen dekho", "screen dekhna", "screen analyze", "screen pe kya", "screen par kya",
+        "screen me kya", "screen mein kya", "screen me jo", "screen mein jo",
         "screen check", "look at my screen", "look at the screen", "what's on my screen", "what is on my screen",
         "analyze my screen", "analyze screen", "can you see my screen", "see my screen", "ye screen pe kya", "screen par dekho",
         "dekh screen pe", "screen pe dekh", "screen dikhao", "read my screen", "screen reading", "screen observe",
+        "laptop screen analyze", "abhi screen", "screen par jo", "screen pe jo",
+        "is error ko explain", "ye code mein kya error", "jo pdf khuli hai", "pdf khuli hai uska summary",
+        "jo file khuli hai", "jo window khuli hai", "active window analyze",
         "webcam dekh", "camera dekh", "cam dekh", "camera check", "look at camera", "what do you see in camera"
     ]
-    if any(k in lower_text for k in screen_vision_patterns) or re.search(r'(?:स्क्रीन|स्क्रिन|कैमरा).*(?:देख|दिख|एनालाइज|अनालाइज|पढ़|चेक)', lower_text) or re.search(r"\b(screen|camera|webcam|cam)\b.*\b(dekh|dekho|dekhiyo|analyze|look|see|inspect|read|check)\b", lower_text) or re.search(r"\b(dekh|dekho|analyze|look at|inspect)\b.*\b(screen|camera|webcam|cam)\b", lower_text):
+    if (
+        any(k in lower_text for k in screen_vision_patterns)
+        or re.search(r'(?:स्क्रीन|स्क्रिन|कैमरा).*(?:देख|दिख|एनालाइज|अनालाइज|पढ़|चेक)', lower_text)
+        or re.search(r"\b(screen|camera|webcam|cam)\b.*\b(dekh|dekhkar|dekho|dekhiyo|analyze|look|see|inspect|read|check)\b", lower_text)
+        or re.search(r"\b(screen|camera|webcam|cam)\b.*\b(?:me|mein|par|pe)\s+(?:kya|jo)\b", lower_text)
+        or re.search(r"\b(dekh|dekho|analyze|look at|inspect)\b.*\b(screen|camera|webcam|cam)\b", lower_text)
+        or re.search(r"\b(?:pdf|document|file|window|code)\b.*\bkhul[ai]\b.*(?:summary|explain|bata|padh|read)", lower_text)
+        or re.search(r"\b(?:is|ye|screen)\b.*\b(?:error|traceback|exception)\b.*\b(?:explain|bata|samjha|fix|dekh)", lower_text)
+    ):
         angle = "camera" if re.search(r'\b(?:camera|webcam|cam)\b|कैमरा', lower_text) else "screen"
         return {
             "intent": "SCREEN_ANALYSIS",
@@ -347,48 +761,66 @@ def classify_intent(text: str) -> Dict[str, Any]:
             "tool": "safe_calculator"
         }
 
-    # 0.5 SYSTEM AWARENESS & HARDWARE TELEMETRY INTENT CHECKS (English + Hinglish)
-    if any(k in lower_text for k in ["what cpu", "cpu kya", "cpu do i have", "processor kya", "cpu model", "cpu usage", "cpu info", "what is my cpu", "what's my cpu", "my cpu"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "cpu_info"}
+    # 0.5 SYSTEM AWARENESS & HARDWARE TELEMETRY INTENT CHECKS (English + Hinglish + Normalized Hindi)
+    telemetry_q = norm_lower if norm_info.changed else lower_text
+    if any(k in telemetry_q for k in [
+        "what cpu", "cpu kya", "cpu do i have", "processor kya", "cpu model", "cpu usage", "cpu info",
+        "what is my cpu", "what's my cpu", "my cpu", "how much cpu", "cpu kitna", "mera cpu",
+        "cpu aur ram", "ram aur cpu", "cpu status",
+    ]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "cpu", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["how much ram", "ram kitna", "ram free", "ram usage", "ram is free", "memory free", "ram do i have", "mera ram", "what is my ram", "what's my ram", "my ram"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "memory_info"}
+    if any(k in telemetry_q for k in [
+        "itni ram kyun", "ram kyun use", "using so much ram", "why is ram", "ram kyun", "itna ram", "ram kyu",
+        "so much memory", "zyada memory", "itni memory kyun", "memory kyun",
+    ]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "ram_breakdown", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["what gpu", "gpu kya", "gpu do i have", "graphics card"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "gpu_info"}
+    if any(k in telemetry_q for k in ["how much ram", "ram kitna", "ram kitni", "ram free", "ram usage", "ram is free", "memory free", "ram do i have", "mera ram", "what is my ram", "what's my ram", "my ram"]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "memory", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["battery percentage", "battery kitni", "charger connected", "charging", "battery percent", "battery info", "what is my battery", "what's my battery", "battery status", "how much battery", "my battery"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "battery_info"}
+    if any(k in telemetry_q for k in ["what gpu", "gpu kya", "gpu kaun", "kaunsa gpu", "which gpu", "gpu do i have", "graphics card", "vram usage", "gpu temperature", "gpu usage", "gpu memory"]) or ("gpu" in telemetry_q and any(w in telemetry_q for w in ("temperature", "temp", "usage", "memory", "kitna"))):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "gpu", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["disk space", "storage left", "drives do i have", "hard drive", "disk free", "storage space"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "disk_info"}
+    if any(k in telemetry_q for k in ["battery percentage", "battery kitni", "charger connected", "charging", "battery percent", "battery info", "what is my battery", "what's my battery", "battery status", "how much battery", "my battery", "battery level"]) or ("battery" in telemetry_q and any(w in telemetry_q for w in ("check", "status", "kitni", "percent", "level", "bata", "batao"))):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "battery", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["network am i connected", "ip address", "ip status", "network status", "wifi status"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "network_info"}
+    if any(k in telemetry_q for k in ["disk space", "disk storage", "storage is free", "storage left", "drives do i have", "hard drive", "disk free", "storage space", "disk mein kitni", "jagah khali", "free space"]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "disk", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["using my cpu", "using the most cpu", "using the most ram", "processes are using", "process cpu", "kaunsa process", "what's using my cpu", "what process"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "process_info"}
+    if any(k in telemetry_q for k in ["network am i connected", "ip address", "ip status", "network status", "wifi status", "wifi connection", "internet connectivity"]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "network", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["apps are installed", "is discord installed", "is whatsapp installed", "where is vs code installed", "installed apps", "app installed"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "installed_apps_info"}
+    if any(k in telemetry_q for k in [
+        "using my cpu", "using the most cpu", "using the most ram", "processes are using", "process cpu",
+        "kaunsa process", "what's using my cpu", "what process", "mere laptop mein kya chal raha",
+        "laptop mein kya chal", "laptop pe kya chal", "running on my laptop", "highest ram", "process memory",
+        "kaun kaun se apps chal", "apps chal rahe", "programs are running", "program chal rahe",
+    ]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "processes", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["windows are open", "open windows", "active windows", "what windows"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "active_windows_info"}
+    if any(k in telemetry_q for k in ["apps are installed", "is discord installed", "is whatsapp installed", "where is vs code installed", "installed apps", "app installed"]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "installed_apps", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["microphone is active", "speakers are active", "active microphone", "active speaker", "sound devices"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "audio_devices_info"}
+    if any(k in telemetry_q for k in ["windows are open", "show open windows", "list open windows", "active windows", "what windows", "running windows"]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "active_windows", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["files in downloads", "find my jarvis project", "find my python project", "open my documents", "find python files", "files modified today", "downloads folder", "downloads mein"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "filesystem_info"}
+    if any(k in telemetry_q for k in ["microphone is active", "speakers are active", "active microphone", "active speaker", "sound devices", "audio input device"]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "audio_devices", "tool": "system_info"}
 
-    if any(k in lower_text for k in ["what's happening on my laptop", "why is my laptop slow", "laptop slow", "system info", "system status", "computer info", "windows version", "pc ki ram", "disk mein kitni space"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "system_info"}
+    if any(k in telemetry_q for k in ["files in downloads", "find my jarvis project", "find my python project", "open my documents", "find python files", "files modified today", "downloads mein"]) or (
+        "downloads folder" in telemetry_q and not any(v in telemetry_q for v in ("kholo", "khol", "open", "launch"))
+    ):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "filesystem", "tool": "system_info"}
+
+    if any(k in telemetry_q for k in ["what's happening on my laptop", "why is my laptop slow", "laptop slow", "laptop performing", "pc performing", "system info", "system status", "computer info", "windows version", "pc ki ram", "disk mein kitni space", "system kaisa chal raha", "laptop kaisa chal raha", "system uptime"]):
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "all", "tool": "system_info"}
 
     # FILESYSTEM CREATION, READ, WRITE, RENAME, CLEAN INTENTS
     if any(k in lower_text for k in ["folder bana", "folder create", "directory create", "folder clean", "clean kar do", "file bana", "test.txt bana"]):
         return {"intent": "FILESYSTEM_CONTROL", "query": raw_text, "tool": "file_controller"}
 
-    if any(k in lower_text for k in ["mein ... likho", "mein hello", "likho", "write to file", "append file", "padh ke batao", "file padho", "read file", "rename karo", "rename file"]):
+    if any(k in lower_text for k in ["mein ... likho", "mein hello", "file mein likho", "txt mein likho", "write to file", "append file", "padh ke batao", "file padho", "read file", "rename karo", "rename file"]):
         return {"intent": "FILESYSTEM_CONTROL", "query": raw_text, "tool": "file_controller"}
 
     # WINDOWS SERVICES INTENTS
@@ -401,11 +833,11 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     # STARTUP & PERSISTENCE INTENTS
     if any(k in lower_text for k in ["startup status", "startup mein enable", "startup se disable", "windows startup"]):
-        return {"intent": "WINDOWS_STARTUP", "query": raw_text, "tool": "windows_startup"}
+        return {"intent": "WINDOWS_STARTUP", "query": raw_text, "action": "startup_enable" if "enable" in lower_text else ("startup_disable" if "disable" in lower_text else "startup_status"), "tool": "windows_system_controller"}
 
     # SCREENSHOT INTENTS
     if any(k in lower_text for k in ["screenshot le", "screenshot lo", "take screenshot", "capture screen", "screen shot"]):
-        return {"intent": "SCREENSHOT", "query": raw_text, "tool": "computer_control", "action": "screenshot"}
+        return {"intent": "SCREENSHOT", "query": raw_text, "tool": "windows_system_controller", "action": "screenshot"}
 
     # VISUAL AGENT INTENTS (screen interaction, click, UI inspection, error debugging)
     visual_agent_patterns = [
@@ -438,7 +870,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
         "macros dikhao", "same kaam firse", "wahi kaam dobara",
     ]
     if any(k in lower_text for k in macro_patterns):
-        return {"intent": "MACRO", "query": raw_text, "tool": "macro_executor"}
+        return {"intent": "MACRO", "query": raw_text, "action": "run_macro", "tool": "workflow_engine"}
 
     # NOTES INTENTS
     notes_patterns = [
@@ -467,11 +899,26 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     # NETWORK & INTERNET STATUS INTENTS
     if any(k in lower_text for k in ["wifi status", "internet status", "internet chal raha hai", "wifi active", "ip address"]):
-        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "tool": "network_info"}
+        return {"intent": "SYSTEM_TELEMETRY", "query": raw_text, "metric": "network", "tool": "system_info"}
 
     # WINDOW CONTROL INTENTS
-    if any(k in lower_text for k in ["current window", "active window", "window minimize", "window maximize", "minimize karo", "maximize karo"]):
-        return {"intent": "WINDOW_CONTROL", "query": raw_text, "tool": "windows_system_controller"}
+    if any(k in lower_text for k in [
+        "current window", "active window", "window minimize", "window maximize",
+        "minimize karo", "maximize karo", "window restore", "restore karo",
+        "switch window", "open file explorer",
+    ]):
+        cap = "get_active_window"
+        if "minimize" in lower_text or "minimise" in lower_text:
+            cap = "minimize_window"
+        elif "maximize" in lower_text or "maximise" in lower_text:
+            cap = "maximize_window"
+        elif "restore" in lower_text:
+            cap = "restore_window"
+        elif "switch window" in lower_text:
+            cap = "switch_window"
+        elif "file explorer" in lower_text:
+            cap = "open_explorer"
+        return {"intent": "WINDOW_CONTROL", "query": raw_text, "capability": cap, "tool": "windows_system_controller"}
 
     # 0.8 SAFE COMPUTER CONTROL / SETTINGS CHECKS
     brightness_percent = re.search(
@@ -482,11 +929,16 @@ def classify_intent(text: str) -> Dict[str, Any]:
         return {
             "intent": "COMPUTER_SETTINGS", "query": raw_text,
             "action": "brightness_set", "value": brightness_percent.group(1),
-            "tool": "computer_settings",
+            "tool": "windows_system_controller",
         }
-    if any(k in lower_text for k in ["brightness up", "brightness down", "brightness badhao", "brightness badha", "brightness kam", "brightness kam karo", "brightness increase", "brightness decrease", "display brightness maximum"]):
-        act = "brightness_up" if any(x in lower_text for x in ["up", "badha", "increase", "maximum"]) else "brightness_down"
-        return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "computer_settings"}
+    if any(k in lower_text for k in [
+        "brightness up", "brightness down", "brightness badhao", "brightness badha",
+        "brightness kam", "brightness kam karo", "brightness increase", "brightness decrease",
+        "increase brightness", "decrease brightness", "raise brightness", "lower brightness",
+        "display brightness maximum",
+    ]):
+        act = "brightness_up" if any(x in lower_text for x in ["up", "badha", "increase", "raise", "maximum"]) else "brightness_down"
+        return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "windows_system_controller"}
 
     volume_percent = re.search(
         r"\b(?:volume|awaz|sound)\s*(?:to|at|=)?\s*(\d{1,3})\s*(?:%|percent|प्रतिशत)?\b",
@@ -496,35 +948,58 @@ def classify_intent(text: str) -> Dict[str, Any]:
         return {
             "intent": "COMPUTER_SETTINGS", "query": raw_text,
             "action": "volume_set", "value": volume_percent.group(1),
-            "tool": "computer_settings",
+            "tool": "windows_system_controller",
         }
-    if any(k in lower_text for k in ["volume up", "volume down", "volume badhao", "volume badha", "volume kam", "volume kam karo", "awaz badhao", "awaz badha", "awaz kam", "awaz kam karo", "volume increase", "volume decrease", "increase volume", "decrease volume", "turn volume up", "turn volume down", "mute system", "unmute system", "open wifi settings", "open bluetooth settings", "open windows settings"]):
+    if (
+        (("volume" in lower_text or "awaz" in lower_text) and any(x in lower_text for x in ("up", "down", "badha", "kam", "increase", "decrease", "raise", "lower", "mute", "unmute")))
+        or any(k in lower_text for k in [
+            "vol up", "vol down", "speaker volume", "mute system", "unmute system", "mute audio", "unmute audio",
+            "open wifi settings", "open bluetooth settings", "open windows settings",
+        ])
+    ):
         act = "volume_up" if any(x in lower_text for x in ["up", "badha", "increase"]) else ("volume_down" if any(x in lower_text for x in ["down", "kam", "decrease"]) else ("unmute" if "unmute" in lower_text else ("mute" if "mute" in lower_text else "open_settings")))
-        return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "computer_settings"}
+        return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "windows_system_controller"}
+
+    if any(k in lower_text for k in ["lock windows", "lock my screen", "lock screen", "lock computer", "screen lock"]):
+        return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": "lock_screen", "tool": "windows_system_controller"}
 
     if any(k in lower_text for k in ["wifi on", "wifi off", "turn on wifi", "turn off wifi", "wifi chalu", "wifi band", "bluetooth on", "bluetooth off", "turn on bluetooth", "turn off bluetooth"]):
         act = "toggle_wifi" if "wifi" in lower_text else "open_settings"
-        return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "computer_settings"}
+        return {"intent": "COMPUTER_SETTINGS", "query": raw_text, "action": act, "tool": "windows_system_controller"}
 
     # TIMER, ALARM & REMINDER FAST-PATH INTENT CHECKS
-    if re.search(r"\b(?:set|create)(?:\s+(?:a|an))?\s+(?:reminder|timer|alarm)\b", lower_text) or any(k in lower_text for k in [
+    if any(k in lower_text for k in (
+        "list reminders", "list my reminders", "pending reminders", "show pending reminders",
+        "check reminders", "check my reminders", "mere reminders", "meri pending reminders",
+        "reminders list", "reminders batao",
+    )):
+        return {"intent": "REMINDER", "action": "list", "query": raw_text, "tool": "reminder"}
+
+    if any(k in lower_text for k in (
+        "list scheduled whatsapp", "scheduled whatsapp messages", "scheduled whatsapp jobs",
+        "show scheduled whatsapp", "pending whatsapp schedules", "whatsapp schedules",
+    )):
+        return {"intent": "WHATSAPP", "action": "list_scheduled", "query": raw_text, "tool": "whatsapp"}
+
+    if re.search(r"\b(?:set|create|make|add)(?:\s+(?:a|an))?\s+(?:reminder|timer|alarm)\b", lower_text) or any(k in lower_text for k in [
         "remind me", "set reminder", "reminder set", "reminder laga", "create reminder",
+        "reminder bana", "ek reminder", "reminder rakh", "reminder daal", "reminder create",
         "mujhe yaad dilana", "yaad dilana", "yaad dila", "remind kar", "timer laga", "set timer", "timer set",
         "alarm laga", "set alarm", "alarm set"
     ]):
         return {"intent": "REMINDER", "query": raw_text, "tool": "reminder"}
 
-    # APPLICATION CLOSE FAST-PATH INTENT CHECK ("Chrome band karo", "close Chrome", "isko band karo")
-    if lower_text.endswith((" band karo", " bandh karo", " close karo", " band kar")) or lower_text.startswith(("close ", "stop app ")):
-        target_app = re.sub(r"\s+(band karo|bandh karo|close karo|band kar)$", "", clean_raw, flags=re.IGNORECASE).strip()
+    # APPLICATION CLOSE FAST-PATH INTENT CHECK ("Chrome band karo", "close Chrome", "isko band karo", "Notepad ko band kar do")
+    if (lower_text.endswith((" band karo", " bandh karo", " close karo", " band kar", " band kar do", " band kar de", " close kar do", " close kar de")) or lower_text.startswith(("close ", "stop app "))) and not any(k in lower_text for k in ("close this panel", "close panel")):
+        target_app = re.sub(r"\s+(band kar do|band kar de|close kar do|close kar de|band karo|bandh karo|close karo|band kar)$", "", norm_clean, flags=re.IGNORECASE).strip()
         target_app = re.sub(r"^(close|stop app)\s+", "", target_app, flags=re.IGNORECASE).strip()
-        target_app = target_app.rstrip(" .")
+        target_app = re.sub(r"\s+ko$", "", target_app, flags=re.IGNORECASE).strip(" .")
         return {
             "intent": "CLOSE_APPLICATION",
             "query": raw_text,
             "target": target_app or clean_raw,
             "action": "close_app",
-            "tool": "computer_settings"
+            "tool": "windows_system_controller"
         }
 
     # 0.9 MICROSOFT STORE SEARCH INTENT CHECK
@@ -550,6 +1025,12 @@ def classify_intent(text: str) -> Dict[str, Any]:
     # 1. SPECIAL CASE: GOOGLE WEBSITE OPEN
     if not lower_text.startswith("open google chrome") and any(lower_text == k or lower_text.startswith(k + " ") for k in ["google kholo", "google khol", "google chala", "google chalao", "open google", "google open karo", "google open kar", "open google in chrome"]):
         return {"intent": "KNOWN_WEBSITE", "query": raw_text, "target": "https://www.google.com/", "service_name": "google", "tool": "web_registry"}
+
+    # 2.8 AWARENESS & PROACTIVE CONTROL INTENTS (check before generic "google " web search)
+    if re.search(r'\b(?:check|read)\s+(?:my\s+)?(?:gmail|email|inbox)\b|\b(?:mera\s+)?gmail\s+(?:check|padho)\b', lower_text):
+        return {'intent':'EMAIL_READ','query':raw_text,'target':'email'}
+    if re.search(r'\b(?:next meeting|upcoming meetings|upcoming events?|google\s+calendar|calendar\s+events?|calendar check|check my calendar)\b', lower_text):
+        return {'intent':'CALENDAR_READ','query':raw_text,'target':'calendar'}
 
     # 2. EXPLICIT WEB SEARCH CHECK (e.g. "Search for Chrome", "Search Google for VS Code", "Find information about Spotify")
     if (lower_text.startswith(("search ", "google ")) and not lower_text.startswith("google khol")) or any(re.search(pat, lower_text) for pat in ["search youtube", "search instagram", "search whatsapp", "google search", "search web", "search internet", "online check", "find information about"]):
@@ -581,31 +1062,15 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     # 2.7 UNIVERSAL COMMUNICATION & SERVICE DISCOVERY INTENTS
     if any(k in lower_text for k in ["which communication apps", "communication apps", "available services", "communication services", "social apps do i have", "apps do i have available"]):
-        return {"intent": "SERVICE_DISCOVERY", "query": raw_text, "target": "", "tool": "service_discovery"}
+        return {"intent": "SERVICE_DISCOVERY", "query": raw_text, "target": "", "tool": "unified_connection_status"}
 
     if any(k in lower_text for k in ["read notifications", "read my notifications", "important messages", "anything important", "check notifications", "unread messages", "unread notifications", "any new messages"]):
         return {"intent": "READ_NOTIFICATIONS", "query": raw_text, "target": "", "tool": "read_notifications"}
 
-    if any(k in lower_text for k in ["who called me", "missed calls", "check call log", "call log"]):
-        return {"intent": "READ_CALL_LOG", "query": raw_text, "target": "", "tool": "read_call_log"}
-
-    if any(k in lower_text for k in ["send sms", "send an sms", "text message to"]):
-        return {"intent": "SEND_SMS", "query": raw_text, "target": "", "tool": "send_sms"}
-
-    if any(k in lower_text for k in ["read sms", "read my sms", "unread sms"]):
-        return {"intent": "READ_SMS", "query": raw_text, "target": "", "tool": "read_sms"}
-
     if any(k in lower_text for k in ["all connections ka status", "connection status", "connection report", "all connections status", "connections status", "phone connected hai"]):
         return {"intent": "UNIFIED_CONNECTION_STATUS", "query": raw_text, "target": "", "tool": "unified_connection_status"}
 
-    if any(k in lower_text for k in ["from my pc", "from my phone", "on my pc", "on my phone", "from phone to pc"]):
-        return {"intent": "MOBILE_GATEWAY", "query": raw_text, "target": "", "tool": "mobile_gateway"}
-
     # 2.8 AWARENESS & PROACTIVE CONTROL INTENTS
-    if re.search(r'\b(?:check|read)\s+(?:my\s+)?(?:gmail|email|inbox)\b|\b(?:mera\s+)?gmail\s+(?:check|padho)\b', lower_text):
-        return {'intent':'EMAIL_READ','query':raw_text,'target':'email'}
-    if re.search(r'\b(?:next meeting|upcoming meetings|calendar check|check my calendar)\b', lower_text):
-        return {'intent':'CALENDAR_READ','query':raw_text,'target':'calendar'}
     if any(k in lower_text for k in ["camera awareness", "screen awareness", "proactive mode", "companion mode", "pause all awareness", "resume awareness", "stop proactive"]):
         return {
             "intent": "AWARENESS_CONTROL",
@@ -624,64 +1089,76 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     # 2.8 DISCORD ACTION INTENTS
     if any(k in lower_text for k in ["discord connect", "connect karo", "discord voice join", "voice channel join", "discord join"]):
-        return {"intent": "DISCORD_CONNECT", "query": raw_text, "target": "discord", "tool": "discord_connect_voice"}
+        return {"intent": "DISCORD_CONNECT", "query": raw_text, "target": "discord", "action": "connect_voice", "tool": "discord"}
 
     if any(k in lower_text for k in ["discord disconnect", "disconnect karo", "leave voice", "vc leave"]):
-        return {"intent": "DISCORD_DISCONNECT", "query": raw_text, "target": "discord", "tool": "discord_disconnect_voice"}
+        return {"intent": "DISCORD_DISCONNECT", "query": raw_text, "target": "discord", "action": "disconnect_voice", "tool": "discord"}
 
     if any(k in lower_text for k in ["discord mute", "discord unmute", "discord ka mic"]):
-        return {"intent": "DISCORD_MUTE", "query": raw_text, "target": "discord", "tool": "discord_mute"}
+        return {"intent": "DISCORD_MUTE", "query": raw_text, "target": "discord", "action": "unmute" if "unmute" in lower_text else "mute", "tool": "discord"}
+
+    desktop_request = desktop_whatsapp_request(normalize_command_prefix(raw_text))
+    if desktop_request:
+        action, contact = desktop_request
+        return {"intent": {"open_chat":"WHATSAPP_OPEN_CHAT","voice_call":"WHATSAPP_CALL",
+                           "video_call":"WHATSAPP_VIDEO_CALL"}[action],
+                "action":action, "contact":contact, "query":raw_text, "tool":"whatsapp",
+                "target":"WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "activate":True,
+                "verify_recipient":True, "verify_call":action != "open_chat"}
 
     # 3. WHATSAPP COMMUNICATION ACTIONS (MESSAGE / VOICE CALL / VIDEO CALL / OPEN CHAT / READ / REPLY / AUTOREPLY)
     for pat in WHATSAPP_END_CALL_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_END_CALL", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
+            return {"intent": "WHATSAPP_END_CALL", "query": raw_text, "action": "end_call", "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
     if 'whatsapp' in lower_text and re.search(r'\b(?:recent\s+chats|chat\s+list)\b',lower_text):
         return {'intent':'WHATSAPP_READ','query':raw_text,'action':'recent_chats','tool':'whatsapp','target':'WINDOWS_INSTALLED_WHATSAPP_DESKTOP'}
 
+    if re.fullmatch(r"(?:please\s+|zara\s+)?(?:incoming\s+)?(?:whatsapp\s+)?(?:call(?:s)?\s+check\s+karo|check\s+(?:incoming\s+)?(?:whatsapp\s+)?calls?|incoming\s+call\s+aa\s+rahi\s+hai\s+kya)", lower_text):
+        return {"intent": "WHATSAPP_CALL_CHECK", "query": raw_text, "action": "check_calls", "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
+
     for pat in WHATSAPP_VIDEO_CALL_COMPILED:
         if pat.search(lower_text):
             from actions.whatsapp_automation import parse_whatsapp_command
-            return {"intent": "WHATSAPP_VIDEO_CALL", "query": raw_text, "contact":parse_whatsapp_command(raw_text)['contact'],"target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_video_call"}
+            return {"intent": "WHATSAPP_VIDEO_CALL", "query": raw_text, "action": "video_call", "contact":parse_whatsapp_command(raw_text)['contact'],"target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
-    for pat in WHATSAPP_CALL_COMPILED:
-        if pat.search(lower_text):
-            if re.search(r'\b(can you|could you|sakta|sakti|possible|able to)\b',lower_text):
-                return {'intent':'OTHER','query':raw_text,'target':'','capability_question':True}
-            from actions.whatsapp_automation import parse_whatsapp_command
-            return {"intent": "WHATSAPP_CALL", "query": raw_text,"contact":parse_whatsapp_command(raw_text)['contact'], "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_voice_call"}
+    if not re.search(r"\b(?:call\s+logs?|call\s+history|missed\s+calls?|call\s+back\s+later|call\s+function)\b", lower_text):
+        for pat in WHATSAPP_CALL_COMPILED:
+            if pat.search(lower_text):
+                if re.search(r'\b(can you|could you|sakta|sakti|possible|able to)\b',lower_text):
+                    return {'intent':'OTHER','query':raw_text,'target':'','capability_question':True}
+                from actions.whatsapp_automation import parse_whatsapp_command
+                parsed_call = parse_whatsapp_command(raw_text)
+                if str(parsed_call.get("contact") or "").strip().lower() in {"log", "logs", "history"} and "whatsapp" not in lower_text:
+                    break
+                return {"intent": "WHATSAPP_CALL", "query": raw_text, "action": "voice_call", "contact":parsed_call['contact'], "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
     for pat in WHATSAPP_OPEN_CHAT_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_OPEN_CHAT", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_open_chat"}
+            return {"intent": "WHATSAPP_OPEN_CHAT", "query": raw_text, "action": "open_chat", "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
     for pat in WHATSAPP_REPLY_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_REPLY", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_reply"}
+            return {"intent": "WHATSAPP_REPLY", "query": raw_text, "action": "reply", "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
     for pat in WHATSAPP_AUTOREPLY_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_AUTOREPLY", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
+            return {"intent": "WHATSAPP_AUTOREPLY", "query": raw_text, "action": "auto_reply", "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
     for pat in WHATSAPP_SEND_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_MESSAGE", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_send_message"}
+            return {"intent": "WHATSAPP_MESSAGE", "query": raw_text, "action": "send_message", "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
     for pat in WHATSAPP_READ_COMPILED:
         if pat.search(lower_text):
-            return {"intent": "WHATSAPP_READ", "query": raw_text, "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp_read_messages"}
+            return {"intent": "WHATSAPP_READ", "query": raw_text, "action": "read", "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 
     # 4. EXPLICIT WEB APPLICATION REQUESTS (e.g. "open WhatsApp Web", "WhatsApp Web kholo")
     for pat in EXPLICIT_WHATSAPP_WEB_COMPILED:
         if pat.search(lower_text):
             return {"intent": "WHATSAPP_WEB", "query": raw_text, "target": "https://web.whatsapp.com/", "tool": "whatsapp", "mode": "web", "action": "open"}
 
-    for pat in EXPLICIT_TELEGRAM_WEB_COMPILED:
-        if pat.search(lower_text):
-            return {"intent": "TELEGRAM_WEB", "query": raw_text, "target": "https://web.telegram.org/", "tool": "telegram"}
-
-    # 5. TELEGRAM & INSTAGRAM INTENTS
+    # 5. INSTAGRAM INTENTS
     for pat in INSTAGRAM_POST_COMPILED:
         if pat.search(lower_text):
             return {"intent": "INSTAGRAM_POST", "query": raw_text, "target": "https://www.instagram.com/", "tool": "instagram"}
@@ -756,18 +1233,81 @@ def classify_intent(text: str) -> Dict[str, Any]:
     ]):
         return {"intent": "SCREEN_ANALYSIS", "query": raw_text, "target": "", "tool": "screen_process"}
 
-    # 6.8 SELF DIAGNOSTICS & SYSTEM TELEMETRY INTENTS
+    # 6.7B PRODUCTIVITY WORKSPACE, FRAMES, OUTBOX, STANDING AGENTS, RULES & SNU PORTALS
+    if lower_text.startswith(("/mail", "/inbox")):
+        return {"intent": "MAIL_INTELLIGENCE", "query": raw_text, "tool": None}
+    if lower_text.startswith("/calendar"):
+        return {"intent": "CALENDAR_ENGINE", "query": raw_text, "tool": None}
+    if lower_text.startswith("/todo") or lower_text.startswith("/tasks"):
+        return {"intent": "TASK_MANAGER", "query": raw_text, "tool": "task_manager"}
+    if lower_text.startswith("/outbox"):
+        return {"intent": "OUTBOX_APPROVAL", "action": "list", "query": raw_text, "tool": None}
+    if lower_text.startswith(("/attendance", "/timetable")):
+        return {"intent": "COLLEGE_QUERY", "query": raw_text.lstrip("/"), "target": "", "tool": "college_mode"}
+    if lower_text.startswith("/stock"):
+        return {"intent": "STOCK_MARKET", "query": raw_text.lstrip("/"), "tool": None}
+    if any(k in lower_text for k in ("open productivity workspace", "productivity workspace", "open workspace", "show workspace", "open jarvis workspace", "jarvis workspace")):
+        return {"intent": "PRODUCTIVITY_WORKSPACE", "action": "open", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("close this panel", "close panel", "minimize gmail", "minimize mail", "minimize calendar", "minimize this panel")):
+        act = "minimize" if "minimize" in lower_text else "close"
+        pnl = "mail" if ("gmail" in lower_text or "mail" in lower_text) else ("calendar" if "calendar" in lower_text else "")
+        return {"intent": "PANEL_CONTROL", "action": act, "panel": pnl, "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("good morning", "morning briefing", "give me my morning briefing", "what needs my attention today", "aaj mera kya schedule hai")):
+        return {"intent": "MORNING_BRIEFING", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in (
+        "start coding", "open coding", "coding kholo", "coding workspace kholo",
+        "coding workspace open karo", "open coding workspace", "coding studio kholo",
+        "open coding studio", "coding panel kholo", "open terminal", "project ka test",
+        "test chalao", "tests chalao", "run project test", "run tests",
+    )):
+        act = "run_tests" if any(k in lower_text for k in ("test", "pytest")) else "open"
+        return {"intent": "CODING_WORKSPACE", "action": act, "query": raw_text, "tool": None}
+    m_fsearch = re.search(r"\b(?:meri\s+files|my\s+files|documents|downloads|desktop)\s+(?:mein|in)\s+(.+?)\s+(?:dhoondo|dhundo|search|find)\b", lower_text)
+    if m_fsearch or (any(k in lower_text for k in ("files mein", "find file", "search files")) and any(k in lower_text for k in ("dhoondo", "dhundo", "find", "search"))):
+        q_term = (m_fsearch.group(1) if m_fsearch else re.sub(r".*\b(?:find|search)\s+", "", lower_text)).strip(" .?।")
+        q_term = re.sub(r"\b(?:file|files|mein|dhoondo|dhundo)\b", "", q_term).strip() or raw_text
+        return {"intent": "FILE_SEARCH", "action": "search_files", "query": q_term, "path": "documents", "tool": "file_controller"}
+    if any(k in lower_text for k in ("start research", "open research", "research kholo", "research open karo", "open research workspace", "research workspace kholo", "research this topic", "analyse my physics lecture slides", "analyze my physics lecture slides", "compare these documents", "research this repository", "create a detailed research report")):
+        return {"intent": "DEEP_RESEARCH", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("open jarvis settings", "settings kholo", "switch to settings")):
+        return {"intent": "SETTINGS_PANEL", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("open stock market", "stock market kholo", "switch to stock")):
+        return {"intent": "STOCK_MARKET", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("show my reminders", "open reminders", "reminders dikhao", "open tasks")):
+        return {"intent": "TASK_MANAGER", "query": raw_text, "tool": "task_manager"}
+    if any(k in lower_text for k in ("meri attendance dikhao", "aaj meri classes kya hain", "show my assignments", "aaj college mein kya important hai")):
+        return {"intent": "COLLEGE_QUERY", "query": raw_text, "target": "", "tool": "college_mode"}
+    if any(k in lower_text for k in ("open outbox", "show outbox", "check outbox", "approval queue", "approval centre", "pending outbox")):
+        return {"intent": "OUTBOX_APPROVAL", "action": "list", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("standing agents", "agent status")):
+        return {"intent": "STANDING_AGENTS", "query": raw_text, "tool": None}
+    if lower_text.startswith(("create rule:", "add rule:")) or any(k in lower_text for k in ("list rules", "automation rules", "show rules")):
+        return {"intent": "AUTOMATION_RULE", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("open my mail", "open gmail", "meri mail kholo", "gmail frame", "show unread emails", "check my gmail", "switch to mail", "unanswered emails", "unanswered mail", "open mail frame", "check mail intelligence", "personal mail", "unread emails", "mail check")):
+        return {"intent": "MAIL_INTELLIGENCE", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("open snu links", "snu links portal", "attendance portal", "open attendance view", "snu peoplesoft")):
+        return {"intent": "SNU_PORTAL", "query": raw_text, "tool": None}
+    if any(k in lower_text for k in ("show my calendar", "open calendar", "switch to calendar", "calendar kholo", "show my schedule", "calendar conflicts", "check conflicts", "weekly agenda")):
+        return {"intent": "CALENDAR_ENGINE", "query": raw_text, "tool": None}
+
+    # 6.8 SELF DIAGNOSTICS & HERMES INTENTS
+    if re.search(r"\bhermes\b", lower_text) and re.search(r"\b(?:capabilities|tools|skills|kya kar sakta|batao|dikhao|list|what)\b", lower_text):
+        return {"intent": "HERMES", "action": "capabilities", "query": raw_text, "target": "", "tool": "workflow_engine"}
+
     raw_lower = raw_text.lower()
     if any(k in lower_text or k in raw_lower for k in [
-        "jarvis status", "system check", "kya chal raha hai", "which ai", "konsa ai", "why are you slow",
-        "system status", "diagnostics", "status"
-    ]) or lower_text == "status":
+        "jarvis status", "system check", "which ai", "konsa ai", "why are you slow",
+        "diagnostics"
+    ]) or lower_text in {"status", "check status"}:
         return {"intent": "DIAGNOSTICS", "query": raw_text, "target": "", "tool": "diagnostics"}
 
-    # 6.9 UNIFIED TASK MANAGER INTENTS
+    # 6.9 UNIFIED TASK MANAGER & REMINDER QUERIES
     if any(k in lower_text for k in [
-        "pending tasks", "pending kaam", "लंबित काम", "tasks batao", "sabse important", "most important task",
-        "kal assignment submit", "friday tak project", "complete mark karo", "mark complete"
+        "pending tasks", "pending kaam", "kya kaam pending", "kaam pending", "what work is pending",
+        "kaam lambit", "pending kaam bache", "tasks batao", "sabse important", "most important task",
+        "kal assignment submit", "friday tak project", "complete mark karo", "mark complete",
+        "any reminders", "aaj ke reminders", "reminders check", "check reminders", "any reminder today",
+        "scheduled reminders", "pending reminders", "reminders dikhao",
     ]):
         return {"intent": "TASK_MANAGER", "query": raw_text, "target": "", "tool": "task_manager"}
 
@@ -780,26 +1320,89 @@ def classify_intent(text: str) -> Dict[str, Any]:
     if any(pat.search(lower_text) for pat in WEB_SEARCH_TRIGGERS_COMPILED):
         return {"intent": "WEB_SEARCH", "query": raw_text, "target": "", "tool": "web_search"}
 
-    # 6.11 INFORMATION & KNOWLEDGE QUESTIONS
-    if (lower_text.startswith(("what is ", "who is ", "who was ", "explain ", "what are ", "why does ", "how does "))
-            and not any(k in lower_text for k in ["screen", "class", "schedule", "timetable", "assignment", "status", "ai", "today's", "weather"])):
-        return {"intent": "INFORMATION", "query": raw_text, "target": "", "tool": "ai_brain"}
+    # 6.10B CONTEXTUAL REFERENCE & CONCEPTUAL FOLLOW-UPS (before casual greetings)
+    if re.fullmatch(r"(?:wahi\s+wala|wahi|same\s+one|usi\s+ko|pehle\s+wala|usi\s+ko\s+dubara\s+chalao|usi\s+file\s+ko\s+open\s+karo)", lower_text):
+        return {"intent": "CONTEXTUAL_FOLLOWUP", "query": raw_text, "target": "", "tool": None}
+
+    conceptual_followup_re = re.compile(
+        r"\b(?:explain\s+(?:that|more|again|in\s+english|in\s+hindi|simply)|"
+        r"tell\s+me\s+more\s+about\s+that|detail\s+mein\s+explain|code\s+optimize|"
+        r"(?:iske|is\s+ke|uske)\s+baare\s+mein\b.*\b(?:bata|batao|samjha|samjhao|explain)|"
+        r"aur\s+(?:detail\s+mein|simply)\s+(?:bata|batao|samjha|samjhao)|"
+        r"(?:(?:ab|in)\s+)?(?:english|hindi|hinglish)\s+(?:mein\s+)?(?:samjha|samjhao|explain|bata|batao))\b",
+        re.IGNORECASE,
+    )
+    if conceptual_followup_re.search(lower_text):
+        return {"intent": "INFORMATIONAL_QUESTION", "query": raw_text, "target": "", "tool": None}
+
+    if any(w in lower_text for w in ("weather", "mausam")) and not any(hw in lower_text for hw in ("gpu", "cpu", "laptop")):
+        return {"intent": "WEB_SEARCH", "query": raw_text, "target": "", "tool": "web_search"}
+
+    # 6.10C CASUAL CONVERSATION (greetings, well-being check-ins, polite acknowledgements, identity/help)
+    casual_conv_re = re.compile(
+        r"^(?:hey+|hi+|hello+|yo+|namaste|namaskar|haan\s+bhai|oye|buddy|goodbye|bye)\b"
+        r"|\b(?:how\s+are\s+you(?:\s+doing)?|how\s+r\s+u|how'?s\s+it\s+going|what'?s\s+up|whats\s+up|wassup|"
+        r"kaisa\s+h(?:ai|o)|kaise\s+h(?:o|ain)|kya\s+haal(?:\s+chaal)?|sab\s+badhiya|aur\s+bata(?:o)?|"
+        r"who\s+(?:are|r)\s+you|who\s+you\s+are|tum\s+kaun\s+h\w*|aap\s+kaun\s+h\w*|what\s+can\s+you\s+do|meri\s+kya\s+madad|"
+        r"tell\s+me\s+(?:a\s+)?(?:quick\s+)?joke|joke\s+sunao|goodbye|good\s+(?:morning|afternoon|evening|night)|"
+        r"thank\s+you|thanks|shukriya|dhanyawad|badhiya\s+kaam)\b",
+        re.IGNORECASE,
+    )
+    if casual_conv_re.search(lower_text) and not re.search(
+        r"\b(?:open|kholo|khol|launch|start|close|band|minimize|maximize|restore|focus|"
+        r"search|google|chrome|notepad|calculator|explorer|whatsapp|email|mail|class|timetable|"
+        r"attendance|ram|cpu|battery|disk|gpu|weather|news|score|price|reminder|alarm|write|likho|code|"
+        r"laptop|performing|temperature|wifi|network|memory)\b",
+        lower_text,
+    ):
+        return {"intent": "CASUAL_CONVERSATION", "query": raw_text, "target": "", "tool": None}
+
+    # 6.11 EXPLICIT LIVE FACTUAL WEB SEARCH vs CONCEPTUAL INFORMATIONAL QUESTIONS (incl. follow-ups)
+    from core.ollama_provider import is_coding_request
+    if not is_coding_request(clean_raw):
+        is_device_or_personal = any(k in lower_text for k in [
+            "screen", "class", "classes", "schedule", "timetable", "assignment", "attendance", "erp",
+            "time", "din", "date", "tarikh", "call", "whatsapp", "message", "mic", "volume",
+            "battery", "cpu", "ram", "hermes", "reminder", "alarm", "diagnostics"
+        ])
+        if not is_device_or_personal:
+            live_web_fact_re = re.compile(
+                r"\b(?:lookup|look\s+up|search\s+for|search\s+about|price\s+of|net\s+worth\s+of|net\s+worth\s+kya\s+hai|"
+                r"ceo\s+of|founder\s+of|prime\s+minister\s+of|president\s+of|capital\s+of|weather\s+(?:in|of)|"
+                r"population\s+of|exchange\s+rate|facts\s+about|information\s+about|info\s+about|"
+                r"who\s+(?:won|is\s+the\s+current|was\s+the\s+(?:first|last)|invented|discovered)|"
+                r"kaun\s+hai|kahan\s+hai|kab\s+hua|ki\s+jankari|ke\s+baare\s+mein|ke\s+bare\s+mein)\b",
+                re.IGNORECASE,
+            )
+            if live_web_fact_re.search(lower_text):
+                return {"intent": "WEB_SEARCH", "query": raw_text, "target": "", "tool": "web_search"}
+
+            conceptual_re = re.compile(
+                r"^(?:what\s+(?:is|are)|why\s+(?:is|are|does|do)|how\s+(?:does|do|can|to)|explain|define|describe\s+(?:how|what)|can\s+you\s+(?:explain|describe)|could\s+you\s+(?:explain|describe|tell\s+me\s+who)|difference\s+between)\b"
+                r"|\b(?:kya\s+hot[ae]\s+h(?:ai|ain)|kya\s+hai|samjhao|samjha\s+(?:do|de|dein|dijiye)|kaise\s+kaam\s+karta)\b|\bsamjha$",
+                re.IGNORECASE,
+            )
+            if conceptual_re.search(lower_text):
+                return {"intent": "INFORMATIONAL_QUESTION", "query": raw_text, "target": "", "tool": None}
 
     # 7.5 TYPING & KEYBOARD INPUT INTENT ("Isme hello type karo", "type hello", "hello type karo", "isme likho hello")
     typing_extracted = None
+    typing_input = normalize_command_prefix(raw_text)
     # Pattern A: 'isme type karo hello' or 'isme likho hello' or 'type hello'
-    mA = re.search(r"^(?:isme|yahan|in it|here)?\s*(?:type|write|likho|likh do|likh)\s+(?:karo\s+|kar do\s+)?(.+?)(?:\s*(?:karo|kar do|kardo))?$", lower_text, re.IGNORECASE)
+    mA = re.search(r"^(?:type|(?:isme|yahan|in it|here)\s+(?:type|write|likho|likh do|likh))\s+(?:karo\s+|kar do\s+)?(.+?)(?:\s+(?:karo|kar do|kardo))?$", typing_input, re.IGNORECASE | re.DOTALL)
     if mA:
         val = mA.group(1).strip()
-        if val and not any(val.startswith(x) for x in ["open ", "khol ", "close ", "band ", "http"]):
+        if val and not any(val.casefold().startswith(x) for x in ["open ", "khol ", "close ", "band ", "http"]):
             typing_extracted = val
 
-    # Pattern B: 'isme hello type karo' or 'hello type karo'
+    # Pattern B: 'isme hello type karo' / 'hello type karo' (require UI target when Hindi 'likh/likho' is used so code-writing asks go to AI)
     if not typing_extracted:
-        mB = re.search(r"^(?:isme|yahan|in it|here)?\s*(.+?)\s+(?:type|likho|likh)\s*(?:karo|kar do|kardo|de|do)$", lower_text, re.IGNORECASE)
+        mB = re.search(r"^(?:isme|yahan|in\s+it|here|notepad\s+mein)\s+(.+?)\s+(?:type|likho|likh)\s*(?:karo|kar\s+do|kardo|de|do)$", typing_input, re.IGNORECASE | re.DOTALL)
+        if not mB:
+            mB = re.search(r"^(.+?)\s+type\s*(?:karo|kar\s+do|kardo|de|do)$", typing_input, re.IGNORECASE | re.DOTALL)
         if mB:
             val = mB.group(1).strip()
-            if val and not any(val.startswith(x) for x in ["open ", "khol ", "close ", "band ", "http"]):
+            if val and not any(val.casefold().startswith(x) for x in ["open ", "khol ", "close ", "band ", "http"]):
                 typing_extracted = val
 
     if typing_extracted:
@@ -808,53 +1411,61 @@ def classify_intent(text: str) -> Dict[str, Any]:
             "query": raw_text,
             "target": typing_extracted,
             "text": typing_extracted,
-            "tool": "computer_control",
+            "tool": "windows_system_controller",
             "action": "type",
         }
 
-    # 8. WINDOWS APPLICATION INTENTS (APP-FIRST: "open chrome", "launch vs code", "start spotify", "run notepad", "open antigravity", etc.)
-    app_open_prefixes = ("open ", "launch ", "start ", "run ", "chalao ", "chala ")
+    # 8. WINDOWS APPLICATION INTENTS (APP-FIRST: supports Roman, Devanagari, and Urdu command scripts)
+    app_src = norm_clean if norm_info.changed else clean_raw
+    app_low = norm_lower if norm_info.changed else lower_text
+    app_open_prefixes = ("open ", "launch ", "start ", "run ", "chalao ", "chala ", "bring up ")
     app_open_suffixes = (
         " kholo", " khol", " khol de", " khol do", " khol dena",
-        " open karo", " open kar", " open kardo", " open karde", " kholna", " kholo na",
+        " open karo", " open kar", " open kar do", " open kar de", " open kardo", " open karde", " kholna", " kholo na",
         " chala", " chalao", " chala do", " chala de", " chalana",
+        " chalu karo", " chalu kar", " chalu kar do",
+        " on karo", " on kar", " on kar do",
+        " launch karo", " launch kar", " launch kar do",
         " start karo", " start kar", " run karo", " run kar"
     )
-    if lower_text.startswith(app_open_prefixes) or any(lower_text.endswith(s) for s in app_open_suffixes):
-        app_name = clean_raw
-        for p in ("open", "launch", "start", "run", "chalao", "chala"):
+    if app_low.startswith(app_open_prefixes) or any(app_low.endswith(s) for s in app_open_suffixes):
+        app_name = app_src
+        for p in ("bring up", "open", "launch", "start", "run", "chalao", "chala"):
             app_name = re.sub(rf"^{p}\s+", "", app_name, flags=re.IGNORECASE).strip()
         for s in (
             "kholo na", "kholo", "khol de", "khol do", "khol dena", "kholna", "khol",
-            "open kardo", "open karde", "open karo", "open kar",
+            "open kar do", "open kar de", "open kardo", "open karde", "open karo", "open kar",
+            "chalu kar do", "chalu karo", "chalu kar",
+            "on kar do", "on karo", "on kar",
             "chala do", "chala de", "chalao", "chala", "chalana",
+            "launch kar do", "launch karo", "launch kar",
             "start karo", "start kar", "run karo", "run kar"
         ):
             app_name = re.sub(rf"\s+{s}$", "", app_name, flags=re.IGNORECASE).strip()
         app_name = app_name.strip(" '\"`.,")
-        
-        # Remove trailing "application" or "app"
-        app_name = re.sub(r"\s+(application|app)$", "", app_name, flags=re.IGNORECASE).strip()
-        app_name = app_name.strip(" '\"`.,")
+        if not re.match(r"^(?:usi|usko|isko|ye|yeh|wahi|same|this|that)\b", app_name, re.IGNORECASE):
+            # Remove trailing "application" or "app"
+            app_name = re.sub(r"\s+(application|app)$", "", app_name, flags=re.IGNORECASE).strip()
+            app_name = app_name.strip(" '\"`.,")
 
-        # Explicit web URL check (.com, .org, .net)
-        if any(app_name.lower().endswith(ext) for ext in [".com", ".org", ".net", ".io"]):
-            web_record = resolve_website_url(app_name)
-            if web_record:
-                return {
-                    "intent": "SOCIAL_WEB" if web_record.get("category") == "social_web" else "KNOWN_WEBSITE",
-                    "query": raw_text,
-                    "target": web_record["url"],
-                    "service_name": web_record["name"],
-                    "tool": "web_registry"
-                }
+            # Explicit web URL check (.com, .org, .net)
+            if any(app_name.lower().endswith(ext) for ext in [".com", ".org", ".net", ".io"]):
+                web_record = resolve_website_url(app_name)
+                if web_record:
+                    return {
+                        "intent": "SOCIAL_WEB" if web_record.get("category") == "social_web" else "KNOWN_WEBSITE",
+                        "query": raw_text,
+                        "target": web_record["url"],
+                        "service_name": web_record["name"],
+                        "tool": "web_registry"
+                    }
 
-        return {
-            "intent": "WINDOWS_APPLICATION",
-            "query": raw_text,
-            "target": app_name or raw_text,
-            "tool": "open_app"
-        }
+            return {
+                "intent": "WINDOWS_APPLICATION",
+                "query": raw_text,
+                "target": app_name or raw_text,
+                "tool": "open_app"
+            }
 
     # 9. KNOWN WEBSITES / SOCIAL WEB FALLBACK
     web_record = resolve_website_url(raw_text)
@@ -866,6 +1477,19 @@ def classify_intent(text: str) -> Dict[str, Any]:
             "service_name": web_record["name"],
             "tool": "web_registry"
         }
+
+    # 10. HYBRID SEMANTIC CONCEPT CLASSIFIER (Stage 2 fallback before Ollama / OTHER)
+    try:
+        from core.semantic_intent import classify_semantic_intent
+        sem = classify_semantic_intent(lower_text)
+        if sem:
+            return {
+                **sem,
+                "query": raw_text,
+                "target": "",
+            }
+    except Exception:
+        pass
 
     return {
         "intent": "OTHER",

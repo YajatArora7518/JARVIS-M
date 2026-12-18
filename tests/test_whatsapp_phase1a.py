@@ -62,7 +62,7 @@ def test_ambiguous_followup_preserves_contact_and_security_gate(directory):
     assert first['requires_clarification'] and set(first['matches'])=={'Utsav Camp','Utsav Chem'}
     with patch('core.command_pipeline.default_tool_registry.execute_tool',return_value=ToolResult(False,'whatsapp_voice_call','Denied',status='BLOCKED')) as execute:
         result=_whatsapp_call_request('Utsav Chem')
-    execute.assert_called_once_with('whatsapp_voice_call',{'contact':'Utsav Chem','confirm_call':True})
+    execute.assert_called_once_with('whatsapp', {'action': 'voice_call', 'contact': 'Utsav Chem', 'confirm_call': True})
     assert not result['success'] and result['status']=='BLOCKED'
 
 
@@ -89,7 +89,7 @@ def test_registry_parses_query_before_required_validation():
     from core.tool_registry import default_tool_registry
     initialize_all_tools()
     with patch.object(default_tool_registry.security_manager,'validate_and_authorize',return_value=(False,'Denied')) as authorize:
-        result=default_tool_registry.execute_tool('whatsapp_voice_call',{'query':'Utsav Chem ko WhatsApp call laga'})
+        result=default_tool_registry.execute_tool('whatsapp',{'query':'Utsav Chem ko WhatsApp call laga'})
     assert result.status=='BLOCKED'
     assert authorize.call_args.args[1]['contact']=='Utsav Chem'
 
@@ -98,8 +98,8 @@ def test_registry_missing_contact_keeps_required_schema():
     from core.register_tools import initialize_all_tools
     from core.tool_registry import default_tool_registry
     initialize_all_tools()
-    assert default_tool_registry.get_tool('whatsapp_voice_call').parameters['required']==['contact']
-    result=default_tool_registry.execute_tool('whatsapp_voice_call',{})
+    assert default_tool_registry.get_tool('whatsapp') is not None
+    result=default_tool_registry.execute_tool('whatsapp',{'action':'voice_call'})
     assert result.status=='CONTACT_REQUIRED' and not result.success
 
 
@@ -163,8 +163,8 @@ def test_registry_send_gate_includes_exact_recipient_and_payload():
     from core.tool_registry import default_tool_registry
     initialize_all_tools()
     callback=Mock(return_value=False)
-    with patch.object(default_tool_registry.security_manager,'confirmation_callback',callback),patch('actions.whatsapp.whatsapp_send_message_tool') as send:
-        result=default_tool_registry.execute_tool('whatsapp_send_message',{'contact':'Unique Fixture','message':'Exact synthetic body','force_send':True})
+    with patch.object(default_tool_registry.security_manager,'confirmation_callback',callback),patch('actions.windows_whatsapp_desktop_executor.windows_whatsapp_desktop_executor.execute_send_message') as send:
+        result=default_tool_registry.execute_tool('whatsapp',{'action':'send_message','contact':'Unique Fixture','message':'Exact synthetic body','force_send':True})
     assert not result.success
     assert 'Unique Fixture' in callback.call_args.args[0] and 'Exact synthetic body' in callback.call_args.args[0]
     send.assert_not_called()

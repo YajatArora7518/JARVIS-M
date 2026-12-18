@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Any, List, Optional
-from actions.college_mode import COLLEGE_CONFIG_PATH, load_college_config
+from actions.college_mode import COLLEGE_CONFIG_PATH, load_college_config, teaching_day, break_message
 
 
 class ScheduleParser:
@@ -20,6 +20,8 @@ class ScheduleParser:
         for day, classes in timetable.items():
             parsed_classes = []
             for cls in classes:
+                if cls.get("cancelled"):
+                    continue
                 full_course = cls.get("course_code") or cls.get("course", "")
                 parts = full_course.split()
                 base_code = f"{parts[0]} {parts[1]}" if len(parts) >= 2 else full_course
@@ -38,7 +40,8 @@ class ScheduleParser:
                     "course_code": base_code,
                     "session": session,
                     "display_code": display_code,
-                    "course_name": c_info.get("name", base_code),
+                    "course_name": cls.get("name") or c_info.get("name", base_code),
+                    "kind": cls.get("kind", "Class"),
                     "faculty": faculty,
                     "room": room,
                     "room_verified": room_verified,
@@ -47,6 +50,8 @@ class ScheduleParser:
 
         return {
             "university": raw_data.get("university_name", "Shiv Nadar University"),
+            "teaching_windows": raw_data.get("teaching_windows", {}),
+            "active_semester": raw_data.get("active_semester"),
             "semester": raw_data.get("semester", "Monsoon Semester 2026"),
             "timetable": parsed_tt,
             "assignments": raw_data.get("assignments", []),
@@ -155,7 +160,7 @@ class ScheduleQueryEngine:
     def get_today_schedule(self, dt: Optional[datetime] = None) -> Dict[str, Any]:
         now = dt or datetime.now()
         day_name = now.strftime("%A")
-        classes = self.store.get_day_classes(day_name)
+        classes = self.store.get_day_classes(day_name) if teaching_day(self.store._data,now) else []
         override=self.store._data.get('date_overrides',{}).get(now.date().isoformat())
         if override is not None:
             classes=ScheduleParser.parse_config({'timetable':{day_name:override}})['timetable'][day_name]
@@ -170,7 +175,7 @@ class ScheduleQueryEngine:
         now = dt or datetime.now()
         tomorrow = now + timedelta(days=1)
         day_name = tomorrow.strftime("%A")
-        classes = self.store.get_day_classes(day_name)
+        classes = self.store.get_day_classes(day_name) if teaching_day(self.store._data,tomorrow) else []
         override=self.store._data.get('date_overrides',{}).get(tomorrow.date().isoformat())
         if override is not None:
             classes=ScheduleParser.parse_config({'timetable':{day_name:override}})['timetable'][day_name]
@@ -198,18 +203,25 @@ class ScheduleQueryEngine:
                 elif current_time_str < start_str:
                     return {"status": "next", "class": cls, "day": day_name}
 
-        # Fallback to tomorrow's first class
-        tomorrow = now + timedelta(days=1)
-        tomorrow_name = tomorrow.strftime("%A")
-        tomorrow_classes = self.get_tomorrow_schedule(now)['classes']
-        if tomorrow_classes:
-            return {"status": "next", "class": tomorrow_classes[0], "day": tomorrow_name}
+        # Fallback to next upcoming class within the week (checks tomorrow first)
+        for offset in range(1, 8):
+            future = now + timedelta(days=offset)
+            future_name = future.strftime("%A")
+            future_classes = self.get_today_schedule(future)["classes"]
+            if future_classes:
+                return {"status": "next", "class": future_classes[0], "day": future_name, "date": future.date().isoformat()}
 
-        return {"status": "none", "message": "No upcoming classes found."}
+        return {"status": "none", "message": "No upcoming classes found.",
+                "academic_break": not teaching_day(self.store._data, now)}
 
     def query_schedule_natural(self, prompt: str, dt: Optional[datetime] = None) -> Dict[str, Any]:
         now = dt or datetime.now()
         p_lower = (prompt or "").lower()
+        try:
+            from core.language_policy import detect_turn_language
+            lang = detect_turn_language(prompt or "").language
+        except Exception:
+            lang = "english"
 
         def _format_room(c):
             r = c.get("room", "TBD")
@@ -224,27 +236,100 @@ class ScheduleQueryEngine:
             code_str = c.get("display_code") or c.get("course_code")
             return f"• {c['time']}: {c['course_name']} ({code_str}) in {r_str}{fac_str}"
 
-        if any(k in p_lower for k in ["today", "aaj", "aaj meri class"]):
+        if any(k in p_lower for k in ["spring 2027", "monsoon 2027", "next semester", "semester status", "semester history", "auto-sync", "autosync"]):
+            try:
+                from actions.semester_autosync import get_semester_autosync
+                eng = get_semester_autosync()
+                summary = eng.status_summary()
+                return {
+                    "success": True,
+                    "type": "semester_status",
+                    "message": eng.next_semester_status_message(),
+                    "data": summary,
+                }
+            except Exception:
+                pass
+
+        if any(k in p_lower for k in ["next class", "abhi meri class", "current class", "अगली क्लास", "अभी क्लास", "अभी मेरी क्लास"]):
+            status_res = self.get_current_or_next_class(now)
+            if status_res["status"] == "current":
+                cls = status_res["class"]
+                fac = f" with {cls['faculty']}" if cls.get("faculty") else ""
+                room_s = _format_room(cls)
+                if lang == "hindi":
+                    msg = f"अभी आपकी {cls['course_name']} ({cls['course_code']}) क्लास {room_s} में चल रही है ({cls['time']})।"
+                elif lang == "hinglish":
+                    msg = f"Abhi aapki {cls['course_name']} ({cls['course_code']}) class {room_s}{fac} mein chal rahi hai ({cls['time']})."
+                else:
+                    msg = f"Right now, you have {cls['course_name']} ({cls['course_code']}) in {room_s}{fac} ({cls['time']})."
+            elif status_res["status"] == "next":
+                cls = status_res["class"]
+                fac = f" with {cls['faculty']}" if cls.get("faculty") else ""
+                room_s = _format_room(cls)
+                if lang == "hindi":
+                    msg = f"आपकी अगली क्लास {cls['course_name']} ({cls['course_code']}) {room_s} में {cls['time']} ({status_res['day']}) को है।"
+                elif lang == "hinglish":
+                    msg = f"Aapki agli class {cls['course_name']} ({cls['course_code']}) {room_s}{fac} mein {cls['time']} ({status_res['day']}) ko hai."
+                else:
+                    msg = f"Your next class is {cls['course_name']} ({cls['course_code']}) in {room_s}{fac} at {cls['time']} ({status_res['day']})."
+            else:
+                if lang == "hindi":
+                    msg = "आज आपकी कोई और क्लास बाकी नहीं है।"
+                elif lang == "hinglish":
+                    msg = "Aaj aapki aur koi class baki nahi hai."
+                else:
+                    msg = "You have no more classes remaining today, sir."
+            if status_res.get("academic_break"):
+                msg = break_message(lang)
+            return {"success": True, "type": "current_next_class", "message": msg, "data": status_res}
+
+        elif any(k in p_lower for k in ["today", "aaj", "aaj meri class", "aaj college", "आज"]):
             today_res = self.get_today_schedule(now)
             classes = today_res["classes"]
-            if not classes:
-                msg = f"No classes scheduled for today ({today_res['day']}), sir."
+            is_break = not teaching_day(self.store._data, now) and not classes
+            if is_break:
+                msg = break_message(lang)
+            elif not classes:
+                if lang == "hindi":
+                    msg = f"आज ({today_res['day']}) कोई क्लास निर्धारित नहीं है।"
+                elif lang == "hinglish":
+                    msg = f"Aaj ({today_res['day']}) koi class scheduled nahi hai."
+                else:
+                    msg = f"No classes scheduled for today ({today_res['day']}), sir."
             else:
                 items = [_format_class(c) for c in classes]
-                msg = f"Today's ({today_res['day']}) Schedule ({len(classes)} classes):\n" + "\n".join(items)
-            return {"success": True, "type": "today_schedule", "message": msg, "data": today_res}
+                if lang == "hindi":
+                    msg = f"आज ({today_res['day']}) का शेड्यूल ({len(classes)} क्लास):\n" + "\n".join(items)
+                elif lang == "hinglish":
+                    msg = f"Aaj ({today_res['day']}) ka schedule ({len(classes)} classes):\n" + "\n".join(items)
+                else:
+                    msg = f"Today's ({today_res['day']}) Schedule ({len(classes)} classes):\n" + "\n".join(items)
+            return {"success": True, "type": "today_schedule", "message": msg, "data": {**today_res, "academic_break": is_break}}
 
-        elif any(k in p_lower for k in ["tomorrow", "kal", "kal kiski class"]):
+        elif any(k in p_lower for k in ["tomorrow", "kal", "kal kiski class", "कल"]):
             tom_res = self.get_tomorrow_schedule(now)
             classes = tom_res["classes"]
-            if not classes:
-                msg = f"No classes scheduled for tomorrow ({tom_res['day']}), sir."
+            is_break = not teaching_day(self.store._data, now + timedelta(days=1)) and not classes
+            if is_break:
+                msg = break_message(lang)
+            elif not classes:
+                if lang == "hindi":
+                    msg = f"कल ({tom_res['day']}) कोई क्लास निर्धारित नहीं है।"
+                elif lang == "hinglish":
+                    msg = f"Kal ({tom_res['day']}) koi class scheduled nahi hai."
+                else:
+                    msg = f"No classes scheduled for tomorrow ({tom_res['day']}), sir."
             else:
                 items = [_format_class(c) for c in classes]
-                msg = f"Tomorrow's ({tom_res['day']}) Schedule:\n" + "\n".join(items)
+                if lang == "hindi":
+                    msg = f"कल ({tom_res['day']}) का शेड्यूल:\n" + "\n".join(items)
+                elif lang == "hinglish":
+                    msg = f"Kal ({tom_res['day']}) ka schedule:\n" + "\n".join(items)
+                else:
+                    msg = f"Tomorrow's ({tom_res['day']}) Schedule:\n" + "\n".join(items)
             return {"success": True, "type": "tomorrow_schedule", "message": msg, "data": tom_res}
 
-        elif any(k in p_lower for k in ["next class", "abhi meri class", "current class", "room"]):
+        elif "room" in p_lower:
             status_res = self.get_current_or_next_class(now)
             if status_res["status"] == "current":
                 cls = status_res["class"]
@@ -256,6 +341,8 @@ class ScheduleQueryEngine:
                 msg = f"Your next class is {cls['course_name']} ({cls['course_code']}) in {_format_room(cls)}{fac} at {cls['time']} ({status_res['day']})."
             else:
                 msg = "You have no more classes remaining today, sir."
+            if status_res.get("academic_break"):
+                msg = break_message(lang)
             return {"success": True, "type": "current_next_class", "message": msg, "data": status_res}
 
         # Day mapping for English and Hindi/Hinglish

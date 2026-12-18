@@ -155,6 +155,78 @@ def _type(text: str, interval: float = 0.03) -> str:
     return f"Typed: {text[:60]}{'…' if len(text) > 60 else ''}"
 
 
+def _verified_windows_type(text, expected_app):
+    """Target a Windows editor and confirm its content changed as requested."""
+    from ctypes import windll
+    from pywinauto import Desktop
+    from pywinauto.controls.uiawrapper import UIAWrapper
+    from pywinauto.keyboard import KeyAction
+    from pywinauto.uia_defines import IUIA
+    from pywinauto.uia_element_info import UIAElementInfo
+
+    def result(status, message, verified=False):
+        return {"success": verified, "verified": verified, "status": status, "message": message}
+
+    if not text or len(text) > 1000 or any(ord(char) < 32 and char not in "\t\r\n" for char in text):
+        return result("INVALID_TEXT", "Provide up to 1,000 characters of text.")
+    foreground = windll.user32.GetForegroundWindow
+    try:
+        if expected_app:
+            windows = [window for window in Desktop(backend="uia").windows()
+                       if expected_app.casefold() in window.window_text().casefold()]
+            active = [window for window in windows if window.handle == foreground()]
+            if not active:
+                if len(windows) != 1:
+                    return result("TARGET_NOT_VERIFIED", "Select the intended editor window and try again.")
+                windows[0].set_focus()
+                for _ in range(10):
+                    if foreground() == windows[0].handle:
+                        break
+                    time.sleep(0.05)
+                if foreground() != windows[0].handle:
+                    return result("TARGET_NOT_VERIFIED", "Could not focus the intended editor.")
+        hwnd = foreground()
+        focus = IUIA().iuia.GetFocusedElement()
+        editor = UIAWrapper(UIAElementInfo(focus))
+        if (not hwnd or focus.CurrentIsPassword or editor.element_info.control_type not in ("Edit", "Document")
+                or not focus.CurrentIsKeyboardFocusable):
+            return result("EDITOR_NOT_VERIFIED", "Select a supported text editor before typing.")
+
+        if editor.element_info.control_type == "Document":
+            read = lambda: editor.iface_text.DocumentRange.GetText(-1)
+        else:
+            if editor.iface_value.CurrentIsReadOnly:
+                return result("EDITOR_NOT_VERIFIED", "The selected field is read-only.")
+            read = lambda: editor.iface_value.CurrentValue
+        before = read()
+        if "\n" in text and editor.element_info.control_type != "Document":
+            return result("EDITOR_NOT_VERIFIED", "Select a multiline document editor.")
+    except Exception:
+        return result("EDITOR_NOT_VERIFIED", "Could not verify a writable editor.")
+
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    original_count = before.replace("\r\n", "\n").replace("\r", "\n").count(text)
+    units = text.replace("\n", "\r").encode("utf-16-le")
+    try:
+        deadline = time.monotonic() + 22
+        for index in range(0, len(units), 2):
+            if time.monotonic() >= deadline:
+                return result("TYPING_UNVERIFIED", "Typing window expired. Check the editor before retrying.")
+            if foreground() != hwnd or not IUIA().iuia.CompareElements(focus, IUIA().iuia.GetFocusedElement()):
+                return result("TYPING_UNVERIFIED", "The active field changed during typing. Check the editor before retrying.")
+            KeyAction(chr(int.from_bytes(units[index:index + 2], "little"))).run()
+            time.sleep(0.015)
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            after = read().replace("\r\n", "\n").replace("\r", "\n")
+            if after.count(text) > original_count:
+                return result("TYPING_VERIFIED", "Text typed and verified in the editor.", True)
+            time.sleep(0.05)
+    except Exception:
+        pass
+    return result("TYPING_UNVERIFIED", "Text submission could not be verified. Check the editor before retrying.")
+
+
 def _smart_type(text: str, clear_first: bool = True) -> str:
     _require_pyautogui()
     if clear_first:
@@ -231,16 +303,6 @@ def _clipboard_paste(text: str) -> str:
     return "pyperclip not available"
 
 
-def _safe_screenshot_path(save_path: str | None = None) -> Path:
-    if save_path:
-        p = Path(save_path)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        return p
-    scratch_dir = BASE_DIR / "tests" / "test_scratch"
-    scratch_dir.mkdir(parents=True, exist_ok=True)
-    return scratch_dir / f"screenshot_{int(time.time())}.png"
-
-
 def _screenshot(save_path: str | None = None) -> str:
     path = _safe_screenshot_path(save_path)
     path_str = str(path)
@@ -275,17 +337,8 @@ def _screenshot(save_path: str | None = None) -> str:
         except Exception:
             pass
 
-    # 4. Fallback synthetic display frame if running in headless background context
     if not captured:
-        try:
-            from PIL import Image, ImageDraw
-            img = Image.new("RGB", (1920, 1080), color=(15, 23, 42))
-            draw = ImageDraw.Draw(img)
-            draw.text((50, 50), "JARVIS System Screen Capture", fill=(255, 255, 255))
-            img.save(path_str)
-            captured = True
-        except Exception:
-            pass
+        return "Screen capture failed: no native display capture backend succeeded."
 
     from core.verification import verify_screenshot_created
     verif = verify_screenshot_created(path_str)
@@ -306,12 +359,15 @@ def _focus_window(title: str) -> str:
 
     if os_name == "windows":
         try:
-            script = f'(New-Object -ComObject WScript.Shell).AppActivate("{title}")'
-            subprocess.run(
-                ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                capture_output=True, timeout=5,
-            )
-            time.sleep(0.3)
+            from ctypes import windll
+            from pywinauto import Desktop
+            windows = [window for window in Desktop(backend="uia").windows()
+                       if title and title.casefold() in window.window_text().casefold()]
+            if len(windows) != 1:
+                return "Could not uniquely identify the requested window."
+            windows[0].set_focus()
+            if windll.user32.GetForegroundWindow() != windows[0].handle:
+                return "Could not focus the requested window."
             return f"Focused window: {title}"
         except Exception as e:
             return f"focus_window (Windows) failed: {e}"
@@ -448,11 +504,13 @@ def computer_control(
     if player and hasattr(player, "write_log"):
         player.write_log(f"[Computer] {action}")
 
-    print(f"[ComputerControl] Action: {action}  {params}")
+    print(f"[ComputerControl] Action: {action}")
 
     try:
 
         if action == "type":
+            if params.get("verify_text") is True and sys.platform == "win32":
+                return _verified_windows_type(params.get("text", ""), params.get("expected_app"))
             return _type(params.get("text", ""))
 
         if action == "smart_type":
@@ -545,5 +603,8 @@ def computer_control(
         return f"Unknown action: '{action}'"
 
     except Exception as e:
+        if action == "type" and params.get("verify_text") is True:
+            return {"success": False, "verified": False, "status": "TYPING_UNVERIFIED",
+                    "message": "Windows text submission could not be verified. Check the editor before retrying."}
         print(f"[ComputerControl] [ERROR] {action}: {e}")
         return f"computer_control '{action}' failed: {e}"

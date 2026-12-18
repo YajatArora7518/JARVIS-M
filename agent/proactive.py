@@ -23,18 +23,26 @@ class ProactiveMonitor:
         self._thread: Optional[threading.Thread] = None
         self._battery_alerted = False
 
-    def start(self) -> None:
+    def start(self) -> bool:
         if self._running:
-            return
+            return True
         self._running = True
         self._thread = threading.Thread(target=self._monitor_loop, daemon=True, name="ProactiveMonitorThread")
         self._thread.start()
+        self._ambient_error = None
         try:
             from agent.ambient_orchestrator import ambient_orchestrator
             ambient_orchestrator.speak_callback = self.alert_callback
             ambient_orchestrator.start()
-        except Exception:
-            pass
+            return True
+        except Exception as exc:
+            import logging as _lg
+            self._ambient_error = type(exc).__name__
+            _lg.getLogger("JARVIS.Proactive").warning(
+                "operation=proactive_start phase=ambient_orchestrator outcome=error exception_class=%s",
+                type(exc).__name__,
+            )
+            return False
 
     def stop(self) -> None:
         self._running = False

@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$ImagePath)
 $ErrorActionPreference = 'Stop'
-$ImagePath = [System.IO.Path]::GetFullPath($ImagePath)
+if ($ImagePath -ne '::memory::') { $ImagePath = [System.IO.Path]::GetFullPath($ImagePath) }
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
@@ -20,8 +20,14 @@ function Wait-Operation($operation, $resultType) {
     }
     return $task.GetAwaiter().GetResult()
 }
+if ($ImagePath -eq '::memory::') {
+    $buffer = [System.IO.MemoryStream]::new([Convert]::FromBase64String([Console]::ReadLine()))
+    $buffer.Position = 0
+    $imageStream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($buffer)
+} else {
 $imageFile = Wait-Operation ([Windows.Storage.StorageFile]::GetFileFromPathAsync($ImagePath)) ([Windows.Storage.StorageFile])
 $imageStream = Wait-Operation ($imageFile.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+}
 try {
     $decoder = Wait-Operation ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($imageStream)) ([Windows.Graphics.Imaging.BitmapDecoder])
     $bitmap = Wait-Operation ($decoder.GetSoftwareBitmapAsync([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8, [Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied)) ([Windows.Graphics.Imaging.SoftwareBitmap])

@@ -12,11 +12,22 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 from core.execution_control import result_status, execution_cancelled
+from core.user_storage import profile_root, DEFAULT_PROFILE
 
 logger = logging.getLogger("JARVIS.Macros")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MACROS_FILE = BASE_DIR / "config" / "macros.json"
+_DEFAULT_MACROS_FILE = BASE_DIR / "config" / "macros.json"
+MACROS_FILE = _DEFAULT_MACROS_FILE
+
+
+def _active_macros_file() -> Path:
+    if MACROS_FILE != _DEFAULT_MACROS_FILE:
+        return Path(MACROS_FILE)
+    prof = profile_root()
+    if prof.name == DEFAULT_PROFILE:
+        return _DEFAULT_MACROS_FILE
+    return prof / "planning" / "macros.json"
 
 # Built-in macros that are always available
 BUILTIN_MACROS = {
@@ -53,19 +64,20 @@ BUILTIN_MACROS = {
 class MacroManager:
     """Manages reusable macro sequences."""
 
-    def __init__(self):
+    def __init__(self, path: Optional[Path] = None):
+        self.path = Path(path) if path else _active_macros_file()
         self._macros: Dict[str, Dict[str, Any]] = {}
         self._load_macros()
 
     def _load_macros(self):
-        """Load user macros from config/macros.json, then overlay builtins."""
+        """Load user macros from active profile macros.json, then overlay builtins."""
         # Start with builtins
         self._macros = dict(BUILTIN_MACROS)
 
         # Load user-defined macros
         try:
-            if MACROS_FILE.exists():
-                data = json.loads(MACROS_FILE.read_text(encoding="utf-8"))
+            if self.path.exists():
+                data = json.loads(self.path.read_text(encoding="utf-8"))
                 for key, macro_data in data.get("macros", {}).items():
                     self._macros[key.lower()] = macro_data
                 logger.info(f"[Macros] Loaded {len(data.get('macros', {}))} user macros.")
@@ -73,12 +85,12 @@ class MacroManager:
             logger.warning(f"[Macros] Could not load macros file: {e}")
 
     def _save_macros(self):
-        """Save user-defined macros (excluding builtins) to config/macros.json."""
+        """Save user-defined macros (excluding builtins) to active profile macros.json."""
         try:
-            MACROS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
             user_macros = {k: v for k, v in self._macros.items() if k not in BUILTIN_MACROS}
             data = {"macros": user_macros}
-            MACROS_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            self.path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception as e:
             logger.error(f"[Macros] Save failed: {e}")
 
@@ -168,8 +180,9 @@ _MACRO_MANAGER: Optional[MacroManager] = None
 
 def get_macro_manager() -> MacroManager:
     global _MACRO_MANAGER
-    if _MACRO_MANAGER is None:
-        _MACRO_MANAGER = MacroManager()
+    target = _active_macros_file()
+    if _MACRO_MANAGER is None or _MACRO_MANAGER.path != target:
+        _MACRO_MANAGER = MacroManager(target)
     return _MACRO_MANAGER
 
 

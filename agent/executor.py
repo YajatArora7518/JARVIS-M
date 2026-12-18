@@ -27,8 +27,39 @@ def _get_api_key() -> str:
     return get_api_key("gemini_api_key")
 
 
+def _ai_generate(prompt: str, system_instruction: str, service_label: str) -> str:
+    """Use local Ollama when cloud AI is disabled, otherwise official google.genai."""
+    import core.ai_policy as ai_policy
+
+    if not ai_policy.is_cloud_ai_allowed():
+        from core.local_ai_provider import get_local_ai_provider
+        return get_local_ai_provider().chat(prompt, system=system_instruction, temperature=0.2)
+
+    ai_policy.assert_cloud_ai_allowed(service_label)
+    from google import genai
+    from google.genai import types
+    from config import get_model_name
+
+    client = genai.Client(api_key=_get_api_key())
+    response = client.models.generate_content(
+        model=get_model_name(),
+        contents=prompt,
+        config=types.GenerateContentConfig(system_instruction=system_instruction),
+    )
+    return (response.text or "").strip()
+
+
 def _run_generated_code(description: str, speak: Callable | None = None) -> str:
-    import google.generativeai as genai
+    from core.security import default_security_manager
+
+    allowed, reason = default_security_manager.validate_and_authorize(
+        "create_script", {"description": description}
+    )
+    if not allowed:
+        raise RuntimeError(f"Generated code blocked by security policy: {reason}")
+
+    if getattr(sys, "frozen", False):
+        raise RuntimeError("Dynamic Python execution is disabled in packaged desktop builds.")
 
     if speak:
         speak("Writing custom code for this task, sir.")
@@ -41,51 +72,40 @@ def _run_generated_code(description: str, speak: Callable | None = None) -> str:
     if not desktop.exists():
         try:
             import winreg
-            key     = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders")
-            desktop = Path(winreg.QueryValueEx(key, "Desktop")[0])
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders",
+            ) as key:
+                desktop = Path(winreg.QueryValueEx(key, "Desktop")[0])
         except Exception:
             pass
 
-    # 1. 100% Local AI Code Generation via Ollama
-    import core.ai_policy as ai_policy
-    if not ai_policy.is_cloud_ai_allowed():
-        try:
-            from core.local_ai_provider import get_local_ai_provider
-            provider = get_local_ai_provider()
-            code_prompt = f"Write Python code to accomplish this task:\n\n{description}\nReturn ONLY executable Python code, no markdown, no backticks."
-            code = provider.chat(code_prompt, system="You are an expert Python developer.")
-        except Exception:
-            ai_policy.assert_cloud_ai_allowed("Gemini Code Runner")
-            code = ""
-    else:
-        genai.configure(api_key=_get_api_key())
-        model = genai.GenerativeModel(
-            model_name="gemini-2.5-flash",
-            system_instruction=(
-                "You are an expert Python developer. "
-                "Write clean, complete, working Python code. "
-                "Use standard library + common packages. "
-                "Install missing packages with subprocess + pip if needed. "
-                "Return ONLY the Python code. No explanation, no markdown, no backticks.\n\n"
-                f"SYSTEM PATHS:\n"
-                f"  Desktop   = r'{desktop}'\n"
-                f"  Downloads = r'{downloads}'\n"
-                f"  Documents = r'{documents}'\n"
-                f"  Home      = r'{home}'\n"
-            )
+    system_prompt = (
+        "You are an expert Python developer. "
+        "Write clean, complete, working Python code using Python standard library only. "
+        "Never install packages or run package managers. "
+        "Return ONLY the Python code. No explanation, no markdown, no backticks.\n\n"
+        f"SYSTEM PATHS:\n"
+        f"  Desktop   = r'{desktop}'\n"
+        f"  Downloads = r'{downloads}'\n"
+        f"  Documents = r'{documents}'\n"
+        f"  Home      = r'{home}'\n"
+    )
+    try:
+        code = _ai_generate(
+            f"Write Python code to accomplish this task:\n\n{description}",
+            system_prompt,
+            "Gemini Code Runner",
         )
-        try:
-            response = model.generate_content(
-                f"Write Python code to accomplish this task:\n\n{description}"
-            )
-            code = response.text.strip()
-        except Exception as ge:
-            print(f"[Executor] Gemini code generation failed: {ge}")
-            code = ""
+    except Exception as ge:
+        print(f"[Executor] Code generation failed: {ge}")
+        code = ""
 
     code = re.sub(r"```(?:python)?", "", code).strip().rstrip("`").strip()
+    if not code:
+        raise RuntimeError("No code was generated for this task.")
 
+    tmp_path = None
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".py", delete=False, encoding="utf-8"
     ) as f:
@@ -100,11 +120,6 @@ def _run_generated_code(description: str, speak: Callable | None = None) -> str:
             capture_output=True, text=True,
             timeout=120, cwd=str(Path.home())
         )
-
-        try:
-            os.unlink(tmp_path)
-        except Exception:
-            pass
 
         output = result.stdout.strip()
         error  = result.stderr.strip()
@@ -123,6 +138,12 @@ def _run_generated_code(description: str, speak: Callable | None = None) -> str:
         raise
     except Exception as e:
         raise RuntimeError(f"Generated code failed: {e}")
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
 
 def _inject_context(params: dict, tool: str, step_results: dict, goal: str = "") -> dict:
     if not step_results:
@@ -145,16 +166,23 @@ def _inject_context(params: dict, tool: str, step_results: dict, goal: str = "")
 
     return params
 def _detect_language(text: str) -> str:
-    import google.generativeai as genai
-    genai.configure(api_key=_get_api_key())
-    model = genai.GenerativeModel("gemini-2.5-flash")
     try:
-        response = model.generate_content(
+        from core.language_policy import detect_turn_language
+        lang_code = detect_turn_language(text or "")
+        if lang_code == "en":
+            return "English"
+        if lang_code == "hi":
+            return "Hindi"
+    except Exception:
+        pass
+    try:
+        return _ai_generate(
             f"What language is this text written in? "
-            f"Reply with ONLY the language name in English (e.g. Turkish, English, French).\n\n"
-            f"Text: {text[:200]}"
-        )
-        return response.text.strip()
+            f"Reply with ONLY the language name in English (e.g. Hindi, English, French).\n\n"
+            f"Text: {text[:200]}",
+            "Identify the primary language name in one word.",
+            "Gemini Language Detection",
+        ) or "English"
     except Exception:
         return "English"
 
@@ -163,11 +191,11 @@ def _translate_to_goal_language(content: str, goal: str) -> str:
     if not goal:
         return content
     try:
-        import google.generativeai as genai
-        genai.configure(api_key=_get_api_key())
-        model = genai.GenerativeModel("gemini-2.5-flash")
-
         target_lang = _detect_language(goal)
+        if target_lang.strip().lower() == "english":
+            # Avoid extra translation LLM round-trips when goal & tool output are already English.
+            if all(ord(ch) < 128 or ch in "\u2013\u2014\u2022" for ch in content[:300]):
+                return content
         print(f"[Executor] 🌐 Translating to: {target_lang}")
 
         prompt = (
@@ -180,10 +208,11 @@ def _translate_to_goal_language(content: str, goal: str) -> str:
             f"- Output ONLY the translated text, nothing else\n\n"
             f"Text to translate:\n{content[:4000]}"
         )
-        response = model.generate_content(prompt)
-        translated = response.text.strip()
-        print(f"[Executor] ✅ Translation done ({target_lang})")
-        return translated
+        translated = _ai_generate(prompt, "You are a precise translator.", "Gemini Translation")
+        if translated:
+            print(f"[Executor] ✅ Translation done ({target_lang})")
+            return translated
+        return content
     except Exception as e:
         print(f"[Executor] ⚠️ Translation failed: {e}")
         return content
@@ -208,9 +237,6 @@ def _call_tool(tool: str, parameters: dict, speak: Callable | None) -> str:
     elif tool == "web_search":
         from actions.web_search import web_search
         return web_search(parameters=parameters, player=None) or "Done."
-    elif tool == "game_updater":
-        from actions.game_updater import game_updater
-        return game_updater(parameters=parameters, player=None, speak=speak) or "Done."
     elif tool == "browser_control":
         from actions.browser_control import browser_control
         return browser_control(parameters=parameters, player=None) or "Done."
@@ -220,8 +246,11 @@ def _call_tool(tool: str, parameters: dict, speak: Callable | None) -> str:
         return file_controller(parameters=parameters, player=None) or "Done."
 
     elif tool == "cmd_control":
-        from actions.cmd_control import cmd_control
-        return cmd_control(parameters=parameters, player=None) or "Done."
+        task_desc = str(parameters.get("task", "")).strip()
+        res = default_tool_registry.execute_tool("windows_system_controller", {"description": task_desc})
+        if not res.success:
+            raise RuntimeError(res.error or res.message)
+        return res.message
 
     elif tool == "code_helper":
         from actions.code_helper import code_helper
@@ -233,12 +262,20 @@ def _call_tool(tool: str, parameters: dict, speak: Callable | None) -> str:
 
     elif tool == "screen_process":
         from actions.screen_processor import screen_process
-        screen_process(parameters=parameters, player=None)
-        return "Screen captured and analyzed."
+        sp_res = screen_process(parameters=parameters, player=None)
+        if isinstance(sp_res, dict) and not sp_res.get("success", True):
+            raise RuntimeError(sp_res.get("message") or sp_res.get("error") or "Screen analysis failed.")
+        if isinstance(sp_res, str) and sp_res.strip():
+            return sp_res.strip()
+        return sp_res.get("message", "Screen captured and analyzed.") if isinstance(sp_res, dict) else "Screen captured and analyzed."
 
-    elif tool == "send_message":
-        from actions.send_message import send_message
-        return send_message(parameters=parameters, player=None) or "Done."
+    elif tool == "whatsapp":
+        from actions.whatsapp import whatsapp
+        return whatsapp(**(parameters or {})) or "Done."
+
+    elif tool in ("send_message", "social_chat"):
+        from actions.social_chat import social_chat
+        return social_chat(parameters=parameters) or "Done."
 
     elif tool == "reminder":
         from actions.reminder import reminder
@@ -248,9 +285,9 @@ def _call_tool(tool: str, parameters: dict, speak: Callable | None) -> str:
         from actions.youtube_video import youtube_video
         return youtube_video(parameters=parameters, player=None) or "Done."
 
-    elif tool == "weather_report":
-        from actions.weather_report import weather_action
-        return weather_action(parameters=parameters, player=None) or "Done."
+    elif tool == "windows_system_controller":
+        from actions.windows_system_controller import windows_system_controller
+        return windows_system_controller(parameters=parameters, player=None) or "Done."
 
     elif tool == "computer_settings":
         from actions.computer_settings import computer_settings
@@ -269,10 +306,6 @@ def _call_tool(tool: str, parameters: dict, speak: Callable | None) -> str:
         if not description:
             raise ValueError("generated_code requires a 'description' parameter.")
         return _run_generated_code(description, speak=speak)
-
-    elif tool == "flight_finder":
-        from actions.flight_finder import flight_finder
-        return flight_finder(parameters=parameters, player=None, speak=speak) or "Done."
 
     else:
         raise ValueError(f"Unknown tool '{tool}'. Generated code requires an explicit generated_code step.")
@@ -408,9 +441,6 @@ class AgentExecutor:
     def _summarize(self, goal: str, completed_steps: list, speak: Callable | None) -> str:
         fallback = f"All done, sir. Completed {len(completed_steps)} steps for: {goal[:60]}."
         try:
-            import google.generativeai as genai
-            genai.configure(api_key=_get_api_key())
-            model     = genai.GenerativeModel(model_name="gemini-2.5-flash")
             steps_str = "\n".join(f"- {s.get('description', '')}" for s in completed_steps)
             prompt    = (
                 f'User goal: "{goal}"\n'
@@ -418,8 +448,7 @@ class AgentExecutor:
                 "Write a single natural sentence summarizing what was accomplished. "
                 "Address the user as 'sir'. Be direct and positive."
             )
-            response = model.generate_content(prompt)
-            summary  = response.text.strip()
+            summary = _ai_generate(prompt, "Summarize completed steps accurately.", "Gemini Task Summary") or fallback
             if speak: speak(summary)
             return summary
         except Exception:

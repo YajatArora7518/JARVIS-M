@@ -7,7 +7,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
-def test_package_exports() -> tuple[bool, str]:
+def check_package_exports() -> tuple[bool, str]:
     try:
         import jarvis_api
         from jarvis_api import JarvisAPI, JarvisServer, start_api_server, __version__
@@ -17,6 +17,12 @@ def test_package_exports() -> tuple[bool, str]:
     except Exception as e:
         return False, f"Package import exception: {e}"
 
+
+def test_package_exports() -> None:
+    ok, msg = check_package_exports()
+    assert ok, msg
+
+
 if __name__ == "__main__":
-    passed, msg = test_package_exports()
+    passed, msg = check_package_exports()
     print(f"Package Test: {'PASS' if passed else 'FAIL'} - {msg}")

@@ -81,7 +81,12 @@ class TestWhatsAppUpgrade(unittest.TestCase):
     @patch("actions.whatsapp_automation.open_url_in_yajat_chrome", return_value={"success": True})
     def test_whatsapp_send_cdp_unavailable_fallback(self, mock_open, mock_cdp, mock_ensure, mock_health):
         """Verify honest fallback report when CDP is unavailable (success=False, verified=False)."""
-        res = whatsapp_send_message("Rahul Sharma", "Test Msg", force_send=True)
+        unavailable = {'success': False, 'verified': False, 'status': 'DESKTOP_UNAVAILABLE',
+                       'action': 'whatsapp_send', 'execution_target': 'WINDOWS_INSTALLED_WHATSAPP_DESKTOP'}
+        with patch('actions.windows_whatsapp_desktop_executor.send_windows_whatsapp_desktop_message', return_value=unavailable) as send:
+            res = whatsapp_send_message("Rahul Sharma", "Test Msg", force_send=True)
+        send.assert_called_once()
+        mock_open.assert_not_called()
         self.assertFalse(res["success"])
         self.assertFalse(res["verified"])
         self.assertEqual(res["status"], "DESKTOP_UNAVAILABLE")
@@ -90,6 +95,7 @@ class TestWhatsAppUpgrade(unittest.TestCase):
     @patch("actions.whatsapp_automation.ensure_cdp_chrome")
     @patch("actions.whatsapp_automation.is_cdp_active", return_value=False)
     @patch("actions.whatsapp_automation.open_url_in_yajat_chrome", return_value={"success": True})
+
     def test_whatsapp_read_cdp_unavailable_fallback(self, mock_open, mock_cdp, mock_ensure):
         """Verify honest fallback report when reading messages without CDP."""
         res = whatsapp_read_messages("Rahul Sharma")

@@ -1,5 +1,6 @@
 import asyncio
 import concurrent.futures
+import inspect
 import logging
 import os
 import platform
@@ -7,6 +8,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -15,6 +17,34 @@ from urllib.parse import urlsplit
 from playwright.async_api import TimeoutError as PlaywrightTimeout, async_playwright
 
 logger = logging.getLogger("JARVIS.BrowserControl")
+
+
+async def _is_actionable_locator(loc: Any) -> bool:
+    try:
+        el = getattr(loc, "first", loc)
+        if hasattr(el, "is_visible"):
+            vis = await el.is_visible()
+            if isinstance(vis, bool) and not vis:
+                return False
+        if hasattr(el, "is_enabled"):
+            en = await el.is_enabled()
+            if isinstance(en, bool) and not en:
+                return False
+    except Exception as exc:
+        logger.debug("operation=browser_lookup phase=actionable_check outcome=error exception_class=%s", type(exc).__name__)
+        return False
+    return True
+
+
+async def _safe_locator_count(loc: Any) -> Optional[int]:
+    for _ in range(2):
+        try:
+            cnt = await loc.count()
+            if isinstance(cnt, int):
+                return cnt
+        except Exception as exc:
+            logger.debug("operation=browser_lookup phase=count outcome=retry exception_class=%s", type(exc).__name__)
+    return None
 
 
 def _get_default_browser_id() -> str:
@@ -193,10 +223,19 @@ class _BrowserThread:
         self._playwright = await async_playwright().start()
 
     def run(self, coro, timeout: int = 30):
-        if not self._loop or not self._ready.is_set():
-            raise RuntimeError("BrowserThread not started.")
-        future = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return future.result(timeout=timeout)
+        try:
+            if not self._loop or not self._ready.is_set() or self._loop.is_closed():
+                raise RuntimeError("BrowserThread not started.")
+            future = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        except Exception:
+            if inspect.iscoroutine(coro):
+                coro.close()
+            raise
+        try:
+            return future.result(timeout=timeout)
+        except concurrent.futures.TimeoutError:
+            future.cancel()
+            raise
 
     # ── Tarayıcı ve sayfa yönetimi ───────────────────────────────────────────
 
@@ -472,16 +511,28 @@ class _BrowserThread:
         page = await self._get_page()
         try:
             if text:
-                await page.get_by_text(text, exact=False).first.click(timeout=8000)
+                loc = page.get_by_text(text, exact=False)
+                cnt = await _safe_locator_count(loc)
+                if not cnt:
+                    return f"Could not find: '{text}'"
+                if cnt > 1:
+                    return f"Ambiguous target (AMBIGUOUS_TARGET): {cnt} elements matched '{text}'."
+                await loc.first.click(timeout=8000)
                 return f"Clicked: '{text}'"
             elif selector:
-                await page.click(selector, timeout=8000)
+                loc = page.locator(selector)
+                cnt = await _safe_locator_count(loc)
+                if not cnt:
+                    return f"Could not find: '{selector}'"
+                if cnt > 1:
+                    return f"Ambiguous target (AMBIGUOUS_TARGET): {cnt} elements matched '{selector}'."
+                await loc.first.click(timeout=8000)
                 return f"Clicked: {selector}"
             return "No selector or text provided."
         except PlaywrightTimeout:
-            return "Element not found or not clickable."
+            return "Click uncertain (CLICK_UNCERTAIN): timed out; inspect page state before retry."
         except Exception as e:
-            return f"Click error: {e}"
+            return f"Click uncertain (CLICK_UNCERTAIN): {type(e).__name__}"
 
     async def _type(self, selector=None, text: str = "", clear_first: bool = True) -> str:
         page = await self._get_page()
@@ -534,44 +585,78 @@ class _BrowserThread:
 
     async def _smart_click(self, description: str, role: str = "") -> str:
         page = await self._get_page()
-        desc_lower = description.lower()
+        desc = str(description or "").strip()
+        if not desc:
+            return "Could not find: ''"
 
+        uncertain_key = f"{getattr(page, 'url', '')}::{role}::{desc}"
+        uncertain_map = getattr(self, "_uncertain_clicks", None)
+        if isinstance(uncertain_map, dict) and uncertain_key in uncertain_map:
+            return (
+                f"Click uncertain (CLICK_UNCERTAIN): previous click on '{desc}' timed out; "
+                "inspect page state before attempting another click."
+            )
+
+        desc_lower = desc.lower()
+        candidates = []
         if role:
+            candidates.append((role, lambda: page.get_by_role(role, name=desc)))
+        else:
+            role_hints = {
+                "button": ["button", "buton", "btn", "submit"],
+                "link": ["link", "bağlantı"],
+                "searchbox": ["search", "arama"],
+                "textbox": ["input", "field", "alan"],
+            }
+            for r, keywords in role_hints.items():
+                if any(k in desc_lower for k in keywords):
+                    candidates.append((r, lambda r=r: page.get_by_role(r, name=desc)))
+
+        candidates.extend([
+            ("text", lambda: page.get_by_text(desc, exact=False)),
+            ("label", lambda: page.get_by_label(desc, exact=False)),
+            ("placeholder", lambda: page.get_by_placeholder(desc, exact=False)),
+        ])
+
+        chosen_label: Optional[str] = None
+        chosen_loc: Any = None
+        for label, getter in candidates:
             try:
-                loc = page.get_by_role(role, name=description)
-                if await loc.count() > 0:
-                    await loc.first.click(timeout=5000)
-                    return f"Clicked ({role}): '{description}'"
+                loc = getter()
+            except Exception:
+                continue
+            cnt = await _safe_locator_count(loc)
+            if cnt is None or cnt == 0:
+                continue
+            if cnt > 1:
+                return f"Ambiguous target (AMBIGUOUS_TARGET): {cnt} elements matched '{desc}' ({label})."
+            if await _is_actionable_locator(loc):
+                chosen_label = label
+                chosen_loc = getattr(loc, "first", loc)
+                break
+
+        if chosen_loc is None:
+            return f"Could not find: '{desc}'"
+
+        try:
+            await chosen_loc.click(timeout=5000)
+            return f"Clicked ({chosen_label}): '{desc}'"
+        except Exception as exc:
+            logger.warning(
+                "operation=browser_smart_click phase=dispatch outcome=uncertain exception_class=%s",
+                type(exc).__name__,
+            )
+            try:
+                if not hasattr(self, "_uncertain_clicks") or not isinstance(self._uncertain_clicks, dict):
+                    self._uncertain_clicks = {}
+                self._uncertain_clicks[uncertain_key] = time.time()
             except Exception:
                 pass
-
-        role_hints = {
-            "button": ["button", "buton", "btn", "submit"],
-            "link": ["link", "bağlantı"],
-            "searchbox": ["search", "arama"],
-            "textbox": ["input", "field", "alan"],
-        }
-        for r, keywords in role_hints.items():
-            if any(k in desc_lower for k in keywords):
-                try:
-                    await page.get_by_role(r).first.click(timeout=5000)
-                    return f"Clicked ({r}): '{description}'"
-                except Exception:
-                    pass
-
-        try:
-            await page.get_by_text(description, exact=False).first.click(timeout=5000)
-            return f"Clicked (text): '{description}'"
-        except Exception:
-            pass
-
-        try:
-            await page.get_by_placeholder(description, exact=False).first.click(timeout=5000)
-            return f"Clicked (placeholder): '{description}'"
-        except Exception:
-            pass
-
-        return f"Could not find: '{description}'"
+            post_url = str(getattr(page, "url", "") or "")
+            return (
+                f"Click uncertain (CLICK_UNCERTAIN): timed out clicking '{desc}' ({chosen_label}) on {post_url}. "
+                "Stopped fallback clicks; inspect page before retry."
+            )
 
     async def _smart_type(self, description: str, text: str, clear_first: bool = True) -> str:
         page = await self._get_page()
@@ -604,6 +689,31 @@ class _BrowserThread:
             self._playwright = None
 
         return "Browser closed."
+
+    def stop(self, timeout: float = 2.0) -> None:
+        loop = getattr(self, "_loop", None)
+        thread = getattr(self, "_thread", None)
+        if loop is not None and not loop.is_closed():
+            try:
+                if loop.is_running():
+                    async def _shutdown():
+                        try:
+                            await self._close_browser()
+                        except Exception:
+                            pass
+                        loop.stop()
+                    fut = asyncio.run_coroutine_threadsafe(_shutdown(), loop)
+                    try:
+                        fut.result(timeout=min(timeout, 1.5))
+                    except Exception:
+                        try:
+                            loop.call_soon_threadsafe(loop.stop)
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=timeout)
 
 
 # ── Singleton browser thread ─────────────────────────────────────────────────
@@ -708,7 +818,21 @@ def browser_control(
     if is_cdp_active() and action in cdp_actions and parameters.get("adapter") != "playwright":
         emit_telemetry(f"Tier A CDP: Executing {action}")
         res = browser_intelligence(parameters)
-        if res.get("success") or res.get("status") in ("CONFIRMATION_REQUIRED", "SECURITY_DENIED", "ACCESS_DENIED"):
+        if (
+            res.get("success")
+            or res.get("uncertain")
+            or res.get("click_attempted")
+            or res.get("status") in (
+                "CONFIRMATION_REQUIRED",
+                "SECURITY_DENIED",
+                "ACCESS_DENIED",
+                "CLICK_UNCERTAIN",
+                "AMBIGUOUS_TARGET",
+                "TIMEOUT",
+                "BROWSER_ACTION_FAILED",
+                "RECONCILIATION_REQUIRED",
+            )
+        ):
             return res
 
     # Tier B: Official Playwright Browser Thread
@@ -834,8 +958,13 @@ def browser_control(
             desc = parameters.get("description") or parameters.get("text") or parameters.get("target") or ""
             role = parameters.get("role", "")
             msg = _bt.run(_bt._smart_click(description=str(desc), role=str(role)))
-            success = "could not find" not in msg.lower() and "error" not in msg.lower()
-            return {"success": success, "message": msg, "action": action}
+            low = msg.lower()
+            if "click_uncertain" in low or "uncertain" in low:
+                return {"success": False, "status": "CLICK_UNCERTAIN", "uncertain": True, "click_attempted": True, "message": msg, "action": action}
+            if "ambiguous_target" in low or "ambiguous" in low:
+                return {"success": False, "status": "AMBIGUOUS_TARGET", "uncertain": False, "click_attempted": False, "message": msg, "action": action}
+            success = "could not find" not in low and "error" not in low and "timeout" not in low
+            return {"success": success, "status": "CLICKED" if success else "ELEMENT_NOT_FOUND", "message": msg, "action": action}
 
         elif action in {"semantic_type", "smart_type"}:
             desc = parameters.get("description") or parameters.get("target") or ""

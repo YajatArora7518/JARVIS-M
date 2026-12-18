@@ -130,14 +130,6 @@ def send_universal_message(
         from actions.discord_automation import discord_provider
         return discord_provider.send_message(resolved_contact, message_text, force_send=force_send)
 
-    elif p_norm in ["telegram", "tg"]:
-        from actions.telegram_automation import telegram_provider
-        return telegram_provider.send_message(resolved_contact, message_text, force_send=force_send)
-
-    elif p_norm in ["sms"]:
-        from actions.universal_calls_sms import send_sms_message
-        return send_sms_message(resolved_contact, message_text)
-
     else:
         from actions.send_message import _send_generic
         return _send_generic(p_norm, resolved_contact, message_text)
@@ -157,10 +149,6 @@ def read_universal_messages(platform: str = "", target: str = "") -> Dict[str, A
     elif p_norm in ["discord", "disc"]:
         from actions.discord_automation import discord_provider
         return discord_provider.read_messages(target)
-
-    elif p_norm in ["telegram", "tg"]:
-        from actions.telegram_automation import telegram_provider
-        return telegram_provider.read_messages(target)
 
     elif p_norm in ["instagram", "ig"]:
         from actions.social_chat import social_chat

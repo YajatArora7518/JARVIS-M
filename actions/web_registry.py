@@ -11,8 +11,6 @@ from actions.chrome_profile import open_url_in_chrome_profile, resolve_chrome_pr
 KNOWN_WEBSITES: Dict[str, str] = {
     # Special Communication / Chat Web Apps
     "whatsapp web": "https://web.whatsapp.com/",
-    "telegram": "https://web.telegram.org/",
-    "telegram web": "https://web.telegram.org/",
     
     # Social Media Platforms
     "instagram": "https://www.instagram.com/",

@@ -41,8 +41,10 @@ def _iter_frames():
 def is_cdp_active(port: int = CDP_PORT) -> bool:
     """Checks if Chrome Remote Debugging port 9222 is active."""
     try:
-        req = urllib.request.urlopen(f"http://localhost:{port}/json/version", timeout=1.5)
-        return req.status == 200
+        # Use 127.0.0.1 directly: Chrome binds IPv4 loopback only, whereas localhost
+        # stalls ~1.5s waiting on IPv6 [::1] fallback on Windows.
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=1.5) as req:
+            return req.status == 200
     except Exception:
         return False
 
@@ -116,8 +118,8 @@ def check_cdp_health() -> Dict[str, Any]:
             }
 
     try:
-        req = urllib.request.urlopen(f"{CDP_URL}/json/list", timeout=2.0)
-        pages_info = json.loads(req.read().decode("utf-8"))
+        with urllib.request.urlopen(f"{CDP_URL}/json/list", timeout=2.0) as req:
+            pages_info = json.loads(req.read().decode("utf-8"))
         
         wa_tabs = [p for p in pages_info if "web.whatsapp.com" in p.get("url", "").lower()]
         if wa_tabs:
@@ -150,6 +152,23 @@ def check_cdp_health() -> Dict[str, Any]:
             "status": "CDP_UNAVAILABLE",
             "message": f"CDP health check failed: {e}"
         }
+
+
+def _wake_cdp_page_targets():
+    """Wake up sleeping background page targets so Playwright connect_over_cdp does not stall on discarded tabs."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/list", timeout=0.8) as resp:
+            targets = json.loads(resp.read().decode())
+        for t in targets:
+            tid = t.get("id")
+            if t.get("type") == "page" and tid:
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/activate/{tid}", timeout=0.5):
+                        pass
+                except Exception:
+                    pass
+    except Exception:
+        pass
 
 
 class BrowserAutomationEngine:
@@ -199,11 +218,11 @@ class BrowserAutomationEngine:
             thread = getattr(self, '_thread', None)
             if not self._loop or getattr(self, '_startup_error', None) or (thread and (not thread.is_alive() or not self._ready.is_set())):
                 self.start()
+            future = asyncio.run_coroutine_threadsafe(coro, self._loop)
         except Exception:
             if inspect.iscoroutine(coro):
                 coro.close()  # Nothing was submitted; don't leak an unawaited task.
             raise
-        future = asyncio.run_coroutine_threadsafe(coro, self._loop)
         try:
             return future.result(timeout=timeout)
         except TimeoutError:
@@ -221,6 +240,7 @@ class BrowserAutomationEngine:
         
         for attempt in range(1, 3):
             try:
+                _wake_cdp_page_targets()
                 browser = await self._playwright.chromium.connect_over_cdp(CDP_URL, timeout=7000)
                 self._browser = browser
                 _log_cdp("Browser attached")
@@ -455,6 +475,34 @@ class BrowserAutomationEngine:
             return self.run(self._check_service_auth_async(service), timeout=10)
         except Exception as ex:
             return {"status": "SERVICE_UNAVAILABLE", "authenticated": False, "error": str(ex)}
+
+    def stop(self, timeout: float = 2.0) -> None:
+        loop = getattr(self, "_loop", None)
+        thread = getattr(self, "_thread", None)
+        if loop is not None and not loop.is_closed():
+            try:
+                if loop.is_running():
+                    async def _shutdown():
+                        try:
+                            pw = getattr(self, "_playwright", None)
+                            if pw is not None:
+                                await pw.stop()
+                                self._playwright = None
+                        except Exception:
+                            pass
+                        loop.stop()
+                    fut = asyncio.run_coroutine_threadsafe(_shutdown(), loop)
+                    try:
+                        fut.result(timeout=min(timeout, 1.5))
+                    except Exception:
+                        try:
+                            loop.call_soon_threadsafe(loop.stop)
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=timeout)
 
 
 # Global singleton instance

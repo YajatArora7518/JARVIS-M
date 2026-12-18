@@ -43,13 +43,14 @@ def preferred_query(query):
 def parse_youtube_request(text):
     raw = text.strip()
     low = raw.casefold()
+    low_clean = low.rstrip(" .!?।")
     if not re.search(r'\b(?:youtube|yt|video|videos|lecture|lectures|livestream|live\s*stream|stream|twitch)\b|वीडियो|यूट्यूब|स्ट्रीम|लाइव', low):
         return None
     if not re.search(r'\b(?:search|find|play|chala|chalao|dhund|dhoond|khol|kholo|open|recommend|best|bata|dikha|chahiye|samjha|explain|notes|timestamp|timestamps|summary|summarize|live|livestream|stream|monitor|monitoring|check|status|stop|band|start|shuru|chat|analyze)\w*\b|चला|खोल|ढूंढ|ढूँढ|चाहिए|सर्च|सबसे अच्छा|समझा|नोट्स|समरी|स्ट्रीम|लाइव|मॉनिटर|चेक', low):
         return None
-    if re.fullmatch(r'(?:open|khol|kholo)\s+(?:youtube|yt)|(?:youtube|yt)\s+(?:khol|kholo)(?:\s+do)?', low):
+    if re.fullmatch(r'(?:open|launch|khol|kholo)\s+(?:youtube|yt)|(?:youtube|yt)\s+(?:open(?:\s+kar(?:o|do|de)?)?|khol(?:o|na)?(?:\s+do)?)', low_clean):
         return None  # Preserve opening the homepage.
-    if re.fullmatch(r'(?:open|khol|kholo)\s+(?:https?://)?(?:www\.)?youtube\.com/?|(?:https?://)?(?:www\.)?youtube\.com/?\s+(?:khol|kholo)(?:\s+do)?', low):
+    if re.fullmatch(r'(?:open|launch|khol|kholo)\s+(?:https?://)?(?:www\.)?youtube\.com/?|(?:https?://)?(?:www\.)?youtube\.com/?\s+(?:open(?:\s+kar(?:o|do|de)?)?|khol(?:o|na)?(?:\s+do)?)', low_clean):
         return None
     url = re.search(r'https?://(?:www\.)?(?:youtube\.com|youtu\.be)/\S+', raw)
     url_str = url[0].rstrip('.,') if url else ''

@@ -224,7 +224,7 @@ class RuntimeSupervisor:
             "CAMERA": SubsystemTelemetry("CAMERA", "DirectShow OpenCV Presence"),
             "SCREEN ANALYSIS": SubsystemTelemetry("SCREEN ANALYSIS", "Windows Desktop Active Frame"),
             "MEMORY": SubsystemTelemetry("MEMORY", "Long-Term Persistent JSON"),
-            "AUTOMATION": SubsystemTelemetry("AUTOMATION", "ToolRegistry (73 tools)"),
+            "AUTOMATION": SubsystemTelemetry("AUTOMATION", "ToolRegistry (31 tools)"),
             "REMINDERS": SubsystemTelemetry("REMINDERS", "Persistent Background Reminder Scheduler")
         }
         self._subsystems: Dict[str, SubsystemTelemetry] = {self._norm(k): v for k, v in raw_subsystems.items()}
@@ -251,8 +251,16 @@ class RuntimeSupervisor:
         def _probe_cloud() -> bool:
             try:
                 from core.ai_multitier_engine import get_ai_engine
+                import core.ai_policy as ai_policy
+                if not ai_policy.is_cloud_ai_allowed():
+                    return False
                 eng = get_ai_engine()
-                return bool(eng and eng.gemini_api_key and not eng.gemini_api_key.startswith("YOUR_"))
+                if not (eng and eng.gemini_api_key and not eng.gemini_api_key.startswith("YOUR_")):
+                    return False
+                # Do not falsely flip back to HEALTHY while a recent cloud failure/cooldown or offline DNS persists
+                import socket
+                socket.getaddrinfo("generativelanguage.googleapis.com", 443)
+                return True
             except Exception:
                 return False
 
@@ -288,10 +296,10 @@ class RuntimeSupervisor:
         def _probe_screen() -> bool:
             try:
                 from PIL import ImageGrab
-                _ = ImageGrab.grab()
-                return True
+                img = ImageGrab.grab()
+                return img is not None
             except Exception:
-                return True
+                return False
 
         def _probe_memory() -> bool:
             try:
@@ -303,7 +311,7 @@ class RuntimeSupervisor:
         def _probe_automation() -> bool:
             try:
                 from core.register_tools import default_tool_registry
-                return len(default_tool_registry.list_tools()) >= 60
+                return len(default_tool_registry.list_tools()) >= 31
             except Exception:
                 return False
 
@@ -313,7 +321,7 @@ class RuntimeSupervisor:
                 scheduler = get_reminder_scheduler()
                 return scheduler is not None
             except Exception:
-                return True
+                return False
 
         raw_hooks = {
             "OLLAMA": _probe_ollama,
@@ -434,24 +442,26 @@ class RuntimeSupervisor:
                 t0 = time.time()
                 recovered = hook()
                 lat_ms = int((time.time() - t0) * 1000)
-                if recovered:
-                    sub.mark_success(latency_ms=lat_ms)
-                    logger.info(f"[Supervisor] [OK] Subsystem '{name}' recovered successfully in {lat_ms}ms! State -> HEALTHY.")
-                    results[name] = "RECOVERED"
-                else:
+                with self._lock:
+                    if recovered:
+                        sub.mark_success(latency_ms=lat_ms)
+                        logger.info(f"[Supervisor] [OK] Subsystem '{name}' recovered successfully in {lat_ms}ms! State -> HEALTHY.")
+                        results[name] = "RECOVERED"
+                    else:
+                        sub.mark_degraded_or_offline(
+                            offline=was_offline,
+                            error_msg="Recovery probe returned False",
+                            category="PROBE_FAILED"
+                        )
+                        results[name] = "STILL_DEGRADED"
+            except Exception as ex:
+                with self._lock:
                     sub.mark_degraded_or_offline(
                         offline=was_offline,
-                        error_msg="Recovery probe returned False",
-                        category="PROBE_FAILED"
+                        error_msg=str(ex),
+                        category="PROBE_EXCEPTION"
                     )
-                    results[name] = "STILL_DEGRADED"
-            except Exception as ex:
-                sub.mark_degraded_or_offline(
-                    offline=was_offline,
-                    error_msg=str(ex),
-                    category="PROBE_EXCEPTION"
-                )
-                results[name] = f"EXCEPTION: {ex}"
+                    results[name] = f"EXCEPTION: {ex}"
 
         return results
 

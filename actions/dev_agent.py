@@ -16,8 +16,8 @@ BASE_DIR         = get_base_dir()
 API_CONFIG_PATH  = BASE_DIR / "config" / "api_keys.json"
 PROJECTS_DIR     = Path.home() / "Desktop" / "JarvisProjects"
 MAX_FIX_ATTEMPTS = 5
-MODEL_PLANNER    = "gemini-2.5-flash"
-MODEL_WRITER     = "gemini-2.5-flash"
+MODEL_PLANNER    = "gemini-3.5-flash-lite"
+MODEL_WRITER     = "gemini-3.5-flash-lite"
 
 def _get_api_key() -> str:
     from config import get_api_key
@@ -28,15 +28,8 @@ class _GenAIModelWrapper:
     def __init__(self, model_name: str, api_key: str):
         self.model_name = model_name
         self.api_key = api_key
-        try:
-            from google import genai
-            self.client = genai.Client(api_key=api_key)
-            self._use_new = True
-        except ImportError:
-            import google.generativeai as genai_legacy
-            genai_legacy.configure(api_key=api_key)
-            self.model = genai_legacy.GenerativeModel(model_name)
-            self._use_new = False
+        from google import genai
+        self.client = genai.Client(api_key=api_key)
 
     def generate_content(self, prompt, **kwargs):
         class _Resp:
@@ -54,20 +47,29 @@ class _GenAIModelWrapper:
                     return _Resp(res)
             except Exception:
                 pass
-            ai_policy.assert_cloud_ai_allowed("Gemini Code Helper")
+            ai_policy.assert_cloud_ai_allowed("Gemini Dev Agent")
 
-        if self._use_new:
-            models_to_try = [self.model_name, "gemini-2.5-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-latest"]
-            for m in models_to_try:
-                try:
-                    resp = self.client.models.generate_content(model=m, contents=prompt)
-                    if resp and resp.text:
-                        return _Resp(resp.text)
-                except Exception:
-                    continue
-            raise RuntimeError("All Gemini models failed in dev_agent.")
-        else:
-            return self.model.generate_content(prompt, **kwargs)
+        from config import get_model_name
+        models_to_try = []
+        for _m in [self.model_name, get_model_name(), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-flash-latest"]:
+            if _m and _m not in models_to_try:
+                models_to_try.append(_m)
+        for m in models_to_try:
+            try:
+                resp = self.client.models.generate_content(model=m, contents=prompt)
+                if resp and resp.text:
+                    return _Resp(resp.text)
+            except Exception:
+                continue
+        if isinstance(prompt, str):
+            try:
+                from core.local_ai_provider import get_local_ai_provider
+                res = get_local_ai_provider().chat(prompt, system="You are an expert software developer.")
+                if res:
+                    return _Resp(res)
+            except Exception:
+                pass
+        raise RuntimeError("All Gemini models failed in dev_agent.")
 
 
 def _get_model(model_name: str):

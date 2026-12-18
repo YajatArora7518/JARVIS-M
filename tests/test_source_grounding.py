@@ -183,7 +183,7 @@ def test_screen_observation_uses_fresh_pixels_and_independent_ocr_for_each_quest
     quote='India and India A squads for New Zealand tour announced'
     client=MagicMock()
     client.models.generate_content.return_value=vision_fixture()
-    with patch('actions.screen_processor._capture_target',side_effect=[(b'frame-one','BCCI Chrome'),(b'frame-two','BCCI Chrome')]) as capture,patch('actions.screen_processor._capture_text',return_value=quote),patch('actions.screen_processor._get_cached_genai_client',return_value=client),patch('core.ai_policy.is_cloud_ai_allowed',return_value=True),patch('core.ai_policy.assert_cloud_ai_allowed'):
+    with patch('agent.awareness.permissions.privacy_mode_manager.is_privacy_mode_active',return_value=False),patch('agent.awareness.permissions.permission_manager.is_granted',return_value=True),patch('actions.screen_processor._capture_target',side_effect=[(b'frame-one','BCCI Chrome'),(b'frame-two','BCCI Chrome')]) as capture,patch('actions.screen_processor._capture_text',return_value=quote),patch('actions.screen_processor._get_cached_genai_client',return_value=client),patch('core.ai_policy.is_cloud_ai_allowed',return_value=True),patch('core.ai_policy.assert_cloud_ai_allowed'):
         first=analyze_screen_vision('screen dekh squad announce hui?')
         second=analyze_screen_vision('screen dekh kya likha hai?')
     assert first['verified'] and second['verified'] and first['capture_id']!=second['capture_id']
@@ -199,7 +199,7 @@ def test_screen_accepts_independent_ocr_glyph_confusions_and_format_labels():
     client=MagicMock()
     client.models.generate_content.return_value=response
     ocr="India's T201 Squad: Shreyas lyer Abhishek Sharma Bhuvneshwar Kumar, Varun Chakaravarthy, Kuldeep Yadav"
-    with patch('actions.screen_processor._capture_target',return_value=(b'fixture','BCCI Chrome')),patch('actions.screen_processor._capture_text',return_value=ocr),patch('actions.screen_processor._get_cached_genai_client',return_value=client),patch('core.ai_policy.is_cloud_ai_allowed',return_value=True),patch('core.ai_policy.assert_cloud_ai_allowed'):
+    with patch('agent.awareness.permissions.privacy_mode_manager.is_privacy_mode_active',return_value=False),patch('agent.awareness.permissions.permission_manager.is_granted',return_value=True),patch('actions.screen_processor._capture_target',return_value=(b'fixture','BCCI Chrome')),patch('actions.screen_processor._capture_text',return_value=ocr),patch('actions.screen_processor._get_cached_genai_client',return_value=client),patch('core.ai_policy.is_cloud_ai_allowed',return_value=True),patch('core.ai_policy.assert_cloud_ai_allowed'):
         result=analyze_screen_vision('captain kaun aur Bhuvi shamil hai?')
     assert result['verified'] and 'Bhuvneshwar' in result['message']
 
@@ -216,7 +216,7 @@ def test_screen_cannot_claim_facts_from_its_own_chat_or_unreadable_pixels(failur
     if failure=='plain_response':response=SimpleNamespace(text='BCCI has not announced anything.')
     client=MagicMock()
     client.models.generate_content.return_value=response
-    with patch('actions.screen_processor._capture_target',return_value=(b'fixture',title)),patch('actions.screen_processor._capture_text',return_value='' if failure=='no_ocr' else quote),patch('actions.screen_processor._get_cached_genai_client',return_value=client),patch('core.ai_policy.is_cloud_ai_allowed',return_value=True),patch('core.ai_policy.assert_cloud_ai_allowed'):
+    with patch('agent.awareness.permissions.privacy_mode_manager.is_privacy_mode_active',return_value=False),patch('agent.awareness.permissions.permission_manager.is_granted',return_value=True),patch('actions.screen_processor._capture_target',return_value=(b'fixture',title)),patch('actions.screen_processor._capture_text',return_value='' if failure=='no_ocr' else quote),patch('actions.screen_processor._get_cached_genai_client',return_value=client),patch('core.ai_policy.is_cloud_ai_allowed',return_value=True),patch('core.ai_policy.assert_cloud_ai_allowed'):
         result=analyze_screen_vision('screen dekh squad bata')
     assert not result['success'] and not result['verified']
     if failure=='assistant_target':client.models.generate_content.assert_not_called()

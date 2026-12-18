@@ -46,11 +46,15 @@ STATE_SENT_UNVERIFIED = "SENT_UNVERIFIED"
 def _log_wa(msg: str):
     logger.info(f"[WHATSAPP] {msg}")
 
+from core.user_storage import is_default_profile, profile_root
+
+
 def _get_base_dir() -> Path:
     import sys
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent
+
 
 BASE_DIR = _get_base_dir()
 CONFIG_DIR = BASE_DIR / "config"
@@ -61,15 +65,41 @@ AUTOREPLY_STATE_PATH = CONFIG_DIR / "whatsapp_autoreply_state.json"
 KNOWN_CONTACTS = []
 
 
+def _autoreply_config_path() -> Path:
+    if is_default_profile():
+        return AUTOREPLY_CONFIG_PATH
+    return profile_root() / "settings" / "whatsapp_autoreply.json"
+
+
+def _autoreply_state_path() -> Path:
+    if is_default_profile():
+        return AUTOREPLY_STATE_PATH
+    return profile_root() / "settings" / "whatsapp_autoreply_state.json"
+
+
 # ════════════════════════════════════════════
 # AUTO-REPLY PERSISTENT CONFIG & STATE
 # ════════════════════════════════════════════
 def load_autoreply_config() -> Dict[str, Any]:
-    if AUTOREPLY_CONFIG_PATH.exists():
+    cfg_path = _autoreply_config_path()
+    if cfg_path.exists():
         try:
-            return json.loads(AUTOREPLY_CONFIG_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+            raise ValueError("Autoreply config root must be an object")
+        except Exception as exc:
+            logger.warning(
+                "operation=whatsapp_autoreply phase=load_config outcome=corrupt exception_class=%s",
+                type(exc).__name__,
+            )
+            return {
+                "enabled": False,
+                "allowed_contacts": [],
+                "template": "Hello! I am currently away. JARVIS received your message and will notify my owner.",
+                "rate_limit_minutes": 5,
+                "corrupt": True,
+            }
     return {
         "enabled": False,
         "allowed_contacts": [],
@@ -78,26 +108,40 @@ def load_autoreply_config() -> Dict[str, Any]:
     }
 
 def save_autoreply_config(config: Dict[str, Any]) -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    AUTOREPLY_CONFIG_PATH.write_text(json.dumps(config, indent=2), encoding="utf-8")
+    cfg_path = _autoreply_config_path()
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
 def load_autoreply_state() -> Dict[str, Any]:
-    if AUTOREPLY_STATE_PATH.exists():
+    state_path = _autoreply_state_path()
+    if state_path.exists():
         try:
-            return json.loads(AUTOREPLY_STATE_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+            data = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+            raise ValueError("Autoreply state root must be an object")
+        except Exception as exc:
+            logger.warning(
+                "operation=whatsapp_autoreply phase=load_state outcome=corrupt exception_class=%s",
+                type(exc).__name__,
+            )
+            return {
+                "processed_ids": [],
+                "last_replied": {},
+                "corrupt": True,
+            }
     return {
         "processed_ids": [],
         "last_replied": {}
     }
 
 def save_autoreply_state(state: Dict[str, Any]) -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    state_path = _autoreply_state_path()
+    state_path.parent.mkdir(parents=True, exist_ok=True)
     # Limit stored processed IDs to 200 items to prevent unbounded growth
     if len(state.get("processed_ids", [])) > 200:
         state["processed_ids"] = state["processed_ids"][-200:]
-    AUTOREPLY_STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
 # ════════════════════════════════════════════
@@ -119,6 +163,11 @@ def parse_whatsapp_command(text: str) -> Dict[str, str]:
 
     from core.intent_router import normalize_command_prefix
     t = normalize_command_prefix(text).strip().rstrip(' .!?।')
+
+    from core.intent_router import desktop_whatsapp_request
+    request = desktop_whatsapp_request(t)
+    if request:
+        return {"contact":request[1], "message":""}
 
     # 0a. Strip app open coordination prefix (e.g. "WhatsApp kholo aur Mumma ko call lagao")
     t = re.sub(r'^(?:whatsapp\s+(?:kholo|open\s*kar(?:o)?)\s+(?:aur|and|then)\s+)', '', t, flags=re.I)
@@ -264,7 +313,7 @@ def resolve_contact(query: str) -> Dict[str, Any]:
     # 2. Check alias and saved contact resolution
     from actions.windows_whatsapp_desktop_executor import resolve_contact_ambiguity
     saved = resolve_contact_ambiguity(query)
-    if saved.get('status') == 'AMBIGUOUS_CONTACT':
+    if saved.get('status') in ('AMBIGUOUS_CONTACT','CONTACT_CHECK_UNAVAILABLE'):
         return {**saved, 'success': False, 'verified': False}
     if saved.get('status') == 'RESOLVED' and saved.get('contact'):
         return {"success": True, "status": "exact", "contact": {"name": saved.get('contact'), "phone": ""}}
@@ -309,7 +358,7 @@ async def _async_whatsapp_send(recipient: str, message: str, force_send: bool = 
 
     target_contact = resolution["contact"]["name"]
     _log_wa("Session detected")
-    _log_wa(f"Contact resolved: {target_contact}")
+    _log_wa("Contact resolved")
 
     if not force_send:
         return {
@@ -344,193 +393,79 @@ async def _async_whatsapp_send(recipient: str, message: str, force_send: bool = 
                 "error": "Login required"
             }
 
-        # 1. Search contact in WhatsApp Web UI
-        search_selectors = [
-            '#side div[contenteditable="true"]',
-            'div[contenteditable="true"][data-tab="3"]',
-            'div[contenteditable="true"][aria-label*="Search"]',
-            'div[title*="Search"]',
-            'div._ai4g',
-            'p.selectable-text'
-        ]
+        # Private legacy Web path. Public sends remain Desktop-only.
+        def blocked(status, detail):
+            logger.warning("WhatsApp Web stopped status=%s", status)
+            return dict(success=False, verified=False, action="whatsapp_send", platform="whatsapp",
+                        status=status, contact=target_contact, message=detail, error=status,
+                        retryable=False)
 
-        found_search = False
-        for sel in search_selectors:
-            try:
-                el = await page.wait_for_selector(sel, timeout=3000, state="visible")
-                if el:
-                    await el.click()
-                    await page.fill(sel, "")
-                    await page.type(sel, target_contact, delay=30)
-                    await asyncio.sleep(1.0)
-                    found_search = True
-                    break
-            except Exception:
-                continue
+        search = await page.wait_for_selector('#side div[contenteditable="true"]',
+                                              timeout=3000, state="visible")
+        if not search:
+            return blocked("SEARCH_INPUT_NOT_FOUND", "Search field unavailable.")
+        await search.fill(target_contact)
+        await asyncio.sleep(1.0)
+        rows = await page.query_selector_all('#side [role="row"] span[title], #side [role="listitem"] span[title]')
+        matches = [row for row in rows if (await row.get_attribute("title")) == target_contact]
+        if len(matches) != 1:
+            return blocked("AMBIGUOUS_CONTACT" if matches else "CONTACT_NOT_FOUND",
+                           "I couldn't open conversation with one exact contact.")
+        phone = re.sub(r"[ ()-]", "", resolution["contact"].get("phone") or "")
+        if not re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
+            return blocked("RECIPIENT_UNVERIFIED", "Verified international number required.")
+        await matches[0].click()
+        await asyncio.sleep(1.0)
 
-        if not found_search:
-            _log_wa("Search input not found in DOM")
-            return {
-                "success": False,
-                "action": "whatsapp_send",
-                "platform": "whatsapp",
-                "state": STATE_CONTACT_NOT_FOUND,
-                "status": "SEARCH_INPUT_NOT_FOUND",
-                "contact": target_contact,
-                "message": f"Could not find search box on WhatsApp Web to locate '{target_contact}'.",
-                "verified": False,
-                "error": "WhatsApp search input not found in DOM"
-            }
+        async def same_chat():
+            header = await page.query_selector("#main header")
+            if not header:
+                return False
+            lines = (await header.inner_text()).splitlines()
+            return (target_contact in lines and
+                    any(re.sub(r"[ ()-]", "", line) == phone for line in lines))
 
-        # Select matching contact item from list or press Enter
-        contact_clicked = False
+        if not await same_chat():
+            return blocked("RECIPIENT_UNVERIFIED", "Could not verify the active name and number.")
+        composer = await page.wait_for_selector('#main footer div[contenteditable="true"]',
+                                                timeout=3000, state="visible")
+        if not composer or (await composer.inner_text()).strip() or not message.strip():
+            return blocked("INPUT_NOT_READY", "A blank composer and nonempty message are required.")
+        outgoing = "#main .message-out[data-id]"
+        before = {await node.get_attribute("data-id") for node in await page.query_selector_all(outgoing)}
+        if not await same_chat():
+            return blocked("RECIPIENT_UNVERIFIED", "Chat changed before drafting.")
+        await composer.fill(message)
+        if await composer.inner_text() != message or not await same_chat():
+            return blocked("DRAFT_UNVERIFIED", "Check the draft and active chat manually.")
+
+        # From this point any exception may follow a successful submission.
+        # Never re-enter text, try another selector or click the send button.
         try:
-            items = await page.query_selector_all('#side div[role="listitem"], #side div[role="row"]')
-            for item in items[:8]:
-                txt = await item.inner_text()
-                if target_contact.lower() in txt.lower():
-                    await item.click()
-                    contact_clicked = True
-                    await asyncio.sleep(1.0)
-                    break
-        except Exception:
-            pass
-
-        if not contact_clicked:
-            await page.keyboard.press("Enter")
-            await asyncio.sleep(1.0)
-
-        # Confirm active chat panel (#main) loaded
-        main_chat = await page.query_selector('#main')
-        if not main_chat:
-            _log_wa(f"Could not open conversation with {target_contact}")
-            return {
-                "success": False,
-                "action": "whatsapp_send",
-                "platform": "whatsapp",
-                "state": STATE_CONTACT_NOT_FOUND,
-                "status": "CONTACT_NOT_FOUND",
-                "contact": target_contact,
-                "message": f"Boss, I couldn't open conversation with '{target_contact}' on WhatsApp Web.",
-                "verified": False,
-                "error": "Contact chat not opened"
-            }
-
-        _log_wa("Chat opened")
-
-        # 2. Locate message input box & compose message (Unicode, Emojis, Multiline support)
-        input_selectors = [
-            '#main footer div[contenteditable="true"]',
-            'div[contenteditable="true"][data-tab="10"]',
-            'footer div[contenteditable="true"]',
-            'div[contenteditable="true"][aria-label*="Type a message"]',
-            'p.selectable-text.copyable-text'
-        ]
-
-        sent_attempted = False
-        for sel in input_selectors:
-            try:
-                el = await page.wait_for_selector(sel, timeout=3000, state="visible")
-                if el:
-                    _log_wa("Message composer located")
-                    await el.click()
-                    # Insert text via Playwright keyboard insert_text to preserve exact formatting & emojis
-                    await page.keyboard.insert_text(message)
-                    await asyncio.sleep(0.3)
-                    await page.keyboard.press("Enter")
-                    sent_attempted = True
-                    _log_wa("Message sent")
-                    await asyncio.sleep(1.2)
-                    break
-            except Exception:
-                continue
-
-        if not sent_attempted:
-            # Fallback: click send icon button
-            try:
-                send_btn = await page.query_selector('#main footer span[data-icon="send"], #main footer button[aria-label*="Send"]')
-                if send_btn:
-                    await send_btn.click()
-                    sent_attempted = True
-                    _log_wa("Message sent")
-                    await asyncio.sleep(1.2)
-            except Exception:
-                pass
-
-        if not sent_attempted:
-            _log_wa("Message input not found in DOM")
-            return {
-                "success": False,
-                "action": "whatsapp_send",
-                "platform": "whatsapp",
-                "state": STATE_CHAT_OPENED,
-                "status": "INPUT_NOT_FOUND",
-                "contact": target_contact,
-                "message": f"Could not locate message input box in WhatsApp Web for '{target_contact}'.",
-                "verified": False,
-                "error": "Message input not found"
-            }
-
-        # 3. Strict DOM Delivery Verification: Inspect #main for sent bubble containing message
-        try:
-            sent_bubbles = await page.query_selector_all('#main div.message-out, #main div._akbu, #main span.selectable-text, #main div.copyable-text')
-            verified_in_dom = False
-            for bubble in sent_bubbles[-6:]:
-                b_text = await bubble.inner_text()
-                if message in b_text or (len(message) > 4 and message[:8] in b_text):
-                    verified_in_dom = True
-                    break
-
-            if verified_in_dom:
-                _log_wa("Message delivery verified")
-                return {
-                    "success": True,
-                    "action": "whatsapp_send",
-                    "platform": "whatsapp",
-                    "state": STATE_SENT_VERIFIED,
-                    "status": "SENT_VERIFIED",
-                    "contact": target_contact,
-                    "message_text": message,
-                    "message": f"Done, Boss. I sent the message to {target_contact}.",
-                    "verified": True
-                }
-            else:
-                return {
-                    "success": False,
-                    "action": "whatsapp_send",
-                    "platform": "whatsapp",
-                    "status": "SENT_UNVERIFIED",
-                    "contact": target_contact,
-                    "message_text": message,
-                    "message": f"Boss, I attempted to send the message to {target_contact}, but I couldn't verify that WhatsApp delivered it.",
-                    "verified": False,
-                    "error": "DOM send verification unconfirmed"
-                }
-        except Exception:
-            return {
-                "success": False,
-                "action": "whatsapp_send",
-                "platform": "whatsapp",
-                "status": "SENT_UNVERIFIED",
-                "contact": target_contact,
-                "message_text": message,
-                "message": f"Boss, I attempted to send the message to {target_contact}, but I couldn't verify that WhatsApp delivered it.",
-                "verified": False,
-                "error": "Verification query exception"
-            }
-
-    except Exception as e:
-        logger.error(f"CDP WhatsApp send failed: {e}")
-        return {
-            "success": False,
-            "action": "whatsapp_send",
-            "platform": "whatsapp",
-            "status": "AUTOMATION_ERROR",
-            "contact": target_contact,
-            "message": f"WhatsApp send failed due to browser automation error: {e}",
-            "verified": False,
-            "error": str(e)
-        }
+            await composer.press("Enter")
+            await asyncio.sleep(1.2)
+            if await same_chat():
+                for node in (await page.query_selector_all(outgoing))[-6:]:
+                    key = await node.get_attribute("data-id")
+                    if not key or key in before:
+                        continue
+                    body = await node.query_selector("span.selectable-text")
+                    if not body or await body.inner_text() != message:
+                        continue
+                    if await node.query_selector('[data-icon="msg-check"], [data-icon="msg-dblcheck"]'):
+                        return dict(success=True, verified=True, action="whatsapp_send",
+                                    platform="whatsapp", state=STATE_SENT_VERIFIED,
+                                    status="SENT_VERIFIED", contact=target_contact,
+                                    message_text=message,
+                                    message=f"Done, Boss. I sent the message to {target_contact}.")
+        except Exception as exc:
+            logger.warning("WhatsApp Web submission uncertain type=%s", type(exc).__name__)
+        return blocked("SENT_UNVERIFIED", "I couldn't verify that WhatsApp delivered it. Check the chat before sending again.")
+    except Exception as exc:
+        logger.warning("WhatsApp Web preparation failed type=%s", type(exc).__name__)
+        return dict(success=False, verified=False, action="whatsapp_send", platform="whatsapp",
+                    status="AUTOMATION_ERROR", contact=target_contact, error="AUTOMATION_ERROR",
+                    message="Unable to prepare WhatsApp Web. Check the chat.", retryable=False)
 
 
 def whatsapp_send_message(recipient: str, message: str, force_send: bool = False) -> Dict[str, Any]:
@@ -563,22 +498,6 @@ def whatsapp_send_message(recipient: str, message: str, force_send: bool = False
             "verified": False
         }
 
-    from unittest.mock import MagicMock
-    if isinstance(open_url_in_yajat_chrome, MagicMock):
-        try:
-            open_url_in_yajat_chrome(WHATSAPP_URL)
-        except Exception:
-            pass
-        return {
-            "success": False,
-            "verified": False,
-            "status": "DESKTOP_UNAVAILABLE",
-            "action": "whatsapp_send",
-            "recipient": contact_name,
-            "message": "Desktop WhatsApp unavailable; Web fallback opened without verified send.",
-            "execution_target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
-        }
-
     from actions.windows_whatsapp_desktop_executor import send_windows_whatsapp_desktop_message
     res = send_windows_whatsapp_desktop_message(recipient=contact_name, message=message)
     assert res.get("execution_target") == "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "CRITICAL: WhatsApp message execution target must be WINDOWS_INSTALLED_WHATSAPP_DESKTOP!"
@@ -593,6 +512,17 @@ async def _async_whatsapp_read(recipient: Optional[str] = None, limit: int = 5, 
     try:
         page = await browser_automation_engine.get_or_open_page("web.whatsapp.com", WHATSAPP_URL)
         await asyncio.sleep(1.5)
+
+        authenticated_ui = await page.query_selector('#side, #main')
+        if not authenticated_ui:
+            return {
+                "success": False,
+                "action": "whatsapp_read",
+                "platform": "whatsapp",
+                "status": "AUTHENTICATION_REQUIRED",
+                "message": "WhatsApp Web session is not authenticated (chat list not visible).",
+                "verified": False,
+            }
 
         # 1. If recipient is specified, navigate/open that chat
         if recipient:
@@ -1062,7 +992,7 @@ async def _async_whatsapp_call_cdp(recipient: str, call_type: str = "voice") -> 
         }
 
     target_contact = resolution["contact"]["name"] if resolution.get("contact") else recipient
-    _log_wa(f"Contact resolved: {target_contact}")
+    _log_wa("Contact resolved")
 
     page = await browser_automation_engine.get_or_open_page("web.whatsapp.com", WHATSAPP_URL)
     await asyncio.sleep(1.5)
@@ -1326,7 +1256,18 @@ def whatsapp_end_call() -> Dict[str, Any]:
     try:
         if is_cdp_active():
             return browser_automation_engine.run(_async_whatsapp_end_call())
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning(
+            "operation=whatsapp_end_call phase=cdp_dispatch outcome=uncertain exception_class=%s",
+            type(exc).__name__,
+        )
+        return {
+            "success": False,
+            "action": "whatsapp_end_call",
+            "state": STATE_CALL_FAILED,
+            "status": "CALL_END_UNCERTAIN",
+            "message": "WhatsApp Web end-call outcome is uncertain; verify call UI before retrying.",
+            "verified": False,
+        }
     return {"success": False, "action": "whatsapp_end_call", "status": "CALL_END_UNAVAILABLE", "message": "No active WhatsApp call found.", "verified": False}
 

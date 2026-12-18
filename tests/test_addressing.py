@@ -12,7 +12,6 @@ sys.path.insert(0, str(BASE_DIR))
 from core.intent_router import classify_intent
 from actions.open_app import open_app
 from actions.whatsapp import whatsapp
-from actions.telegram import telegram
 from actions.college_mode import college_mode
 
 
@@ -81,10 +80,6 @@ class TestUserAddressingSafetyAndInvariance(unittest.TestCase):
 
     def test_whatsapp_response_addressing(self):
         res = whatsapp(action="open")
-        self._assert_no_forbidden_addressing(res.get("message", ""))
-
-    def test_telegram_response_addressing(self):
-        res = telegram(action="open")
         self._assert_no_forbidden_addressing(res.get("message", ""))
 
     def test_college_mode_response_addressing(self):

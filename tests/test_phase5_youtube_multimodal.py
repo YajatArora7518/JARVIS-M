@@ -400,7 +400,7 @@ def test_prompt_injection_sanitization_in_video_intelligence():
 def test_youtube_video_tool_dispatch_and_registry_invariance():
     # Tool count strictly 73
     tools = default_tool_registry.list_tools()
-    assert len(tools) == 73
+    assert len(tools) == 31
     assert "youtube_video" in tools
 
     # youtube_video dispatch for parse_url

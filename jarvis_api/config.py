@@ -65,6 +65,9 @@ class JarvisConfig:
         self.os_system = disk_cfg.get("os_system", "windows")
 
     def _load_disk_config(self) -> Dict[str, Any]:
+        from core.user_storage import is_default_profile
+        if not is_default_profile():
+            return {}
         cfg_path = self.base_dir / "config" / "api_keys.json"
         if cfg_path.exists():
             try:

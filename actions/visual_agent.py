@@ -175,10 +175,11 @@ class VisualAgent:
             query=f"Verify if the following outcome occurred: {expected_outcome or 'Action executed successfully'}. Describe the new state."
         )
         summary = post_obs.get("visual_summary", "")
+        ok = bool(post_obs.get("success", False))
         return {
-            "verified": True,
+            "verified": ok,
             "post_observation": summary,
-            "message": f"Action executed and screen verified: {summary[:100]}"
+            "message": f"Action {'verified' if ok else 'unverified'}: {summary[:100]}"
         }
 
     def orchestrate_visual_instruction(self, instruction: str) -> Dict[str, Any]:

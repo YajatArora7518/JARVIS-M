@@ -11,7 +11,11 @@ import pytest
 @pytest.fixture
 def directory(tmp_path, monkeypatch):
     import actions.contact_directory as module
+    monkeypatch.delenv("JARVIS_PROFILE_ID", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setattr(module, 'DIRECTORY', tmp_path / 'contacts.json')
+    monkeypatch.setattr(module, "CLIENT", tmp_path / "oauth-client.json")
+    monkeypatch.setattr(module, "TOKEN", tmp_path / "oauth-grant.json")
     return module
 
 

@@ -16,7 +16,6 @@ SUPPORTED_SERVICES_LIST = [
     "instagram",
     "facebook_messenger",
     "discord",
-    "telegram",
     "signal",
     "x_twitter",
     "snapchat",
@@ -24,8 +23,6 @@ SUPPORTED_SERVICES_LIST = [
     "linkedin",
     "gmail",
     "google_messages",
-    "sms",
-    "phone",
     "youtube"
 ]
 
@@ -38,10 +35,6 @@ ALL_CAPABILITIES = [
     "READ_UNREAD_MESSAGES",
     "SEND_MESSAGE",
     "REPLY_MESSAGE",
-    "MAKE_CALL",
-    "READ_CALL_LOG",
-    "READ_SMS",
-    "SEND_SMS",
     "LIKE",
     "COMMENT",
     "SHARE",
@@ -152,7 +145,6 @@ class UniversalServiceRegistry:
             ("whatsapp", "WhatsApp Web", "https://web.whatsapp.com", ["OPEN_WEBSITE", "READ_UNREAD_MESSAGES", "SEND_MESSAGE"]),
             ("instagram", "Instagram Web", "https://www.instagram.com", ["OPEN_WEBSITE", "READ_NOTIFICATIONS", "SEND_MESSAGE", "LIKE", "COMMENT", "POST"]),
             ("discord", "Discord Web", "https://discord.com/app", ["OPEN_WEBSITE", "READ_NOTIFICATIONS", "SEND_MESSAGE"]),
-            ("telegram", "Telegram Web", "https://web.telegram.org", ["OPEN_WEBSITE", "SEND_MESSAGE"]),
             ("x_twitter", "X / Twitter Web", "https://x.com", ["OPEN_WEBSITE", "LIKE", "COMMENT"]),
             ("reddit", "Reddit Web", "https://www.reddit.com", ["OPEN_WEBSITE", "LIKE", "COMMENT"]),
             ("linkedin", "LinkedIn Web", "https://www.linkedin.com", ["OPEN_WEBSITE", "SEARCH"]),
@@ -188,33 +180,6 @@ class UniversalServiceRegistry:
                     media_supported="PLAY_MEDIA" in supported_caps,
                     capabilities=supported_caps,
                 )
-
-        # 3. Discover Android Devices via ADB / Gateway
-        adb_path = shutil.which("adb")
-        from actions.mobile_pc_gateway import mobile_pc_gateway
-        if adb_path and mobile_pc_gateway.is_android_online():
-            android_caps = ["OPEN_APP", "READ_NOTIFICATIONS", "SEND_SMS", "READ_SMS", "MAKE_CALL", "READ_CALL_LOG"]
-            discovered["sms"] = ServiceDescriptor(
-                service_id="sms",
-                name="Android SMS",
-                platform="android",
-                installed=True,
-                logged_in=True,
-                automation_supported=True,
-                read_supported=True,
-                send_supported=True,
-                capabilities=["SEND_SMS", "READ_SMS", "READ_UNREAD_SMS"],
-            )
-            discovered["phone"] = ServiceDescriptor(
-                service_id="phone",
-                name="Android Phone Calls",
-                platform="android",
-                installed=True,
-                logged_in=True,
-                automation_supported=True,
-                call_supported=True,
-                capabilities=["MAKE_CALL", "READ_CALL_LOG", "READ_MISSED_CALLS"],
-            )
 
         self._services = discovered
         logger.info(f"[ServiceDiscovery] Dynamic Service Discovery Complete. Discovered {len(discovered)} communication services.")

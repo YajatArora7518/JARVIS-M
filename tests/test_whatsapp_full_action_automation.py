@@ -47,19 +47,7 @@ class TestWhatsAppFullActionAutomation(unittest.TestCase):
     # 1. TOOL REGISTRY DISCOVERY
     def test_whatsapp_tool_registry_registration(self):
         registered_tools = default_tool_registry.list_tools()
-        required_tools = [
-            "whatsapp",
-            "whatsapp_open",
-            "whatsapp_search_contact",
-            "whatsapp_open_chat",
-            "whatsapp_send_message",
-            "whatsapp_reply",
-            "whatsapp_voice_call",
-            "whatsapp_video_call",
-            "whatsapp_read_messages"
-        ]
-        for t in required_tools:
-            self.assertIn(t, registered_tools, f"Tool '{t}' must be registered in ToolRegistry.")
+        self.assertIn("whatsapp", registered_tools, "Tool 'whatsapp' must be registered in ToolRegistry.")
 
     # 2. INTENT CLASSIFICATION DISAMBIGUATION
     def test_intent_classification_whatsapp_actions(self):
@@ -227,7 +215,7 @@ class TestWhatsAppFullActionAutomation(unittest.TestCase):
 
     # 9. DISCRETE TOOL REGISTRY DISPATCH
     def test_tool_registry_whatsapp_execution(self):
-        res = default_tool_registry.execute_tool("whatsapp_search_contact", {"query": "Priya"})
+        res = default_tool_registry.execute_tool("whatsapp", {"action": "search_contact", "query": "Priya"})
         self.assertTrue(res.success)
         self.assertTrue(res.verification["verified"])
         self.assertIn("Priya", res.message)

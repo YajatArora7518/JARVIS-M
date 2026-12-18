@@ -23,6 +23,7 @@ from actions.web_search_providers import (
     _PROVIDER_STATUS,
 )
 from actions.fetch_webpage import fetch_webpage
+from core.user_storage import profile_root
 
 logger = logging.getLogger(__name__)
 
@@ -99,35 +100,37 @@ def detect_web_search_intent(user_text: str) -> Tuple[bool, str, Optional[str]]:
 class _QueryCache:
     def __init__(self, ttl_seconds: int = 60):
         self.ttl = ttl_seconds
-        self._cache: Dict[str, Dict[str, Any]] = {}
+        self._cache: Dict[tuple, Dict[str, Any]] = {}
         self._lock = threading.Lock()
 
-    def get(self, query: str) -> Optional[Dict[str, Any]]:
+    def get(self, query: str, *, scope=()) -> Optional[Dict[str, Any]]:
         clean_q = query.strip().lower()
         if self._is_live_query(clean_q):
-            print(f"[WEB DEBUG] Bypassing cache for live query: {query!r}")
+            logger.debug("Bypassing cache for live query")
             return None  # Bypass cache for live/time-sensitive queries
         with self._lock:
-            entry = self._cache.get(clean_q)
+            key = (scope, clean_q)
+            entry = self._cache.get(key)
             if entry:
                 if time.monotonic() - entry["timestamp"] < self.ttl:
-                    print(f"[WEB DEBUG] Cache hit for query: {query!r}")
+                    logger.debug("Web search cache hit")
                     return copy.deepcopy(entry["data"])
-                self._cache.pop(clean_q, None)
+                self._cache.pop(key, None)
         return None
 
-    def set(self, query: str, data: Dict[str, Any]):
+    def set(self, query: str, data: Dict[str, Any], *, scope=()):
         clean_q = query.strip().lower()
         if not self._is_live_query(clean_q):
             with self._lock:
+                key = (scope, clean_q)
                 now = time.monotonic()
                 stale = [key for key, entry in self._cache.items() if now - entry['timestamp'] >= self.ttl]
                 for key in stale:
                     self._cache.pop(key, None)
-                self._cache.pop(clean_q, None)
+                self._cache.pop(key, None)
                 while len(self._cache) >= 128:
                     self._cache.pop(next(iter(self._cache)))
-                self._cache[clean_q] = {"timestamp": now, "data": copy.deepcopy(data)}
+                self._cache[key] = {"timestamp": now, "data": copy.deepcopy(data)}
 
     def _is_live_query(self, query: str) -> bool:
         live_triggers = [
@@ -345,7 +348,6 @@ def _web_search_structured_impl(
     }
     """
     clean_query = (query or "").strip()
-    print(f"[WEB DEBUG] User query: {clean_query!r}")
 
     if not clean_query:
         return {
@@ -381,8 +383,8 @@ def _web_search_structured_impl(
         num_results = max(1, min(10, int(num_results)))
     except (ValueError, TypeError):
         num_results = 5
-    cache_key = f'{requested_prov}:{num_results}:{browser or ""}:{browser_engine or ""}:{clean_query}'
-    cached = None if force_refresh or browser else _search_cache.get(cache_key)
+    cache_scope = (profile_root(), requested_prov, fallback_enabled, num_results)
+    cached = None if force_refresh or browser else _search_cache.get(clean_query, scope=cache_scope)
     if cached:
         return {**cached, 'cached': True, 'live_search': False}
 
@@ -390,11 +392,21 @@ def _web_search_structured_impl(
     results = None
     used_provider = "Browser Chrome" if chrome_only else "DuckDuckGo"
     fallback_used = False
+    blocked_by_google = False
     if browser:
         try:
-            from actions.browser_search import search_in_browser
+            from actions.browser_search import GoogleVerificationRequired, search_in_browser
+
+            def run_browser_search(q, n):
+                nonlocal blocked_by_google
+                try:
+                    return search_in_browser(q, n, browser=browser, engine=browser_engine, report_verification=True)
+                except GoogleVerificationRequired:
+                    blocked_by_google = True
+                    return []
+
             results = _provider_search("Browser " + str(browser),
-                lambda q, n: search_in_browser(q, n, browser=browser, engine=browser_engine), clean_query, num_results)
+                run_browser_search, clean_query, num_results)
             if results:
                 used_provider = "Browser " + str(browser).title()
         except Exception as exc:
@@ -455,8 +467,6 @@ def _web_search_structured_impl(
 
     results_count = len(results) if results else 0
     print(f"[WEB DEBUG] Results received: {results_count}")
-    if results and results_count > 0:
-        print(f"[WEB DEBUG] First result URL: {results[0].get('url')}")
 
     success = bool(results and results_count > 0)
     print(f"[WEB DEBUG] Search completed: success={success}, live_search={success}")
@@ -476,9 +486,13 @@ def _web_search_structured_impl(
         "results": results or [],
         "error": None if success else "No live search results found across providers"
     }
+    if chrome_only and not success:
+        response_data["status"] = "GOOGLE_VERIFICATION_REQUIRED" if blocked_by_google else "CHROME_GOOGLE_NO_RESULTS"
+        reason = "Google requires verification or consent in Chrome." if blocked_by_google else "Google in Chrome returned no verifiable results."
+        response_data["error"] = reason + " Complete any check in Chrome, or turn off Google-in-Chrome only in Connections to authorize other providers."
 
     if success and not browser:
-        _search_cache.set(cache_key, response_data)
+        _search_cache.set(clean_query, response_data, scope=cache_scope)
 
     return response_data
 
@@ -508,6 +522,8 @@ def format_search_results_with_sources(
     req_prov  = structured_data.get("requested_provider", "any")
 
     if not success or not results:
+        if structured_data.get("status") in {"GOOGLE_VERIFICATION_REQUIRED", "CHROME_GOOGLE_NO_RESULTS"}:
+            return structured_data["error"]
         return f"Live web search is currently unavailable for '{query}', sir."
 
     lines = []
@@ -577,7 +593,7 @@ def web_search(
 
     # UI Activity Log & State Transition
     if player and hasattr(player, "write_log"):
-        player.write_log(f"[WEB] Searching: \"{query}\"")
+        player.write_log("[WEB] Searching")
     if player and hasattr(player, "set_state"):
         try:
             player.set_state("THINKING")
@@ -711,7 +727,7 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
         if not question:
             return {"success": False, "message": "Search ke liye query batao.", "data": {"browser": browser}}
     if player and hasattr(player, 'write_log'):
-        player.write_log(f'[WEB] Internet par dekh raha hoon: {question}')
+        player.write_log('[WEB] Internet par dekh raha hoon')
     query = _prepare_search_query(question)
     if browser:
         data = _web_search_structured_impl(query, num_results=params.get('num_results', get_search_preferences()["global"]["result_limit"]), force_refresh=True,
@@ -723,7 +739,8 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
     # this is a query refinement, never a stored answer or invented source link.
     current = _requires_fresh_sources(query)
     cricket = re.search(r'\b(?:cricket|odi|t20|centuries|squad)\b', query, re.IGNORECASE)
-    if current and cricket:
+    chrome_only = get_search_preferences()['global'].get('chrome_google_only') is True
+    if current and cricket and not chrome_only:
         domain = 'bcci.tv' if re.search(r'\b(?:india|ind)\b.*\b(?:squad|team)\b',query,re.IGNORECASE) else 'icc-cricket.com'
         # Newly published official links can precede search-engine indexing.
         index = fetch_webpage('https://www.' + domain + '/news', max_chars=12000)
@@ -758,12 +775,19 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
     explicit = [{'url':url,'title':'User supplied source','source':urllib.parse.urlsplit(url).hostname.removeprefix('www.'),'snippet':''} for url in supplied_urls if url]
     data = {**data,'query':question,'evidence_query':query,'results':explicit + data.get('results',[])}
     data['success'] = bool(data['results'])
+    if action == "list_results":
+        return {"success": data["success"], "verified": data["success"], "data": data,
+                "status": "WEB_RESULTS_READY" if data["success"] else "WEB_SEARCH_UNAVAILABLE",
+                "message": format_search_results_with_sources(query, data),
+                "verification": {"verified": data["success"]}}
     from actions.web_research import answer_from_pages
     answer = None
-    if data['success']:
+    asks_for_answer = bool(re.search(r'\?|\b(?:what|which|who|where|when|why|how|explain|tell me|batao|kya|kaun|kab|kitna)\b', question, re.I))
+    # A plain Chrome lookup already has verified result links and can finish within the tool deadline.
+    if data['success'] and (not chrome_only or current or explicit or asks_for_answer):
         answer = answer_from_pages(question, data, current=current)
         if answer and answer.get('success'): return answer
-    if question and not explicit:
+    if question and not explicit and not chrome_only:
         # One bounded retry searches for better evidence, never for a guessed answer.
         domain = ('bcci.tv' if re.search(r'\bindia\b.*\b(?:squad|team)\b',query,re.I) else 'icc-cricket.com') if cricket else None
         refinement = query + (' ' + str(datetime.now().year) if current and not re.search(r'\b20\d{2}\b',query) else '') + (' site:'+domain if domain else ' official source')
@@ -774,7 +798,7 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
             return answer_from_pages(question,retry,current=current)
     if data['success'] and answer is not None: return answer
     message = (format_search_results_with_sources(query, data, fetch_top_content=bool(params.get('fetch_page')))
-               if data['success'] else 'Abhi live web results nahi mile, bhai. Latest jawab verify nahi kar paaya; thodi der mein dobara try karte hain.')
+               if data['success'] else 'Chrome mein Google ke verified search results nahi mile.' if chrome_only else 'Abhi live web results nahi mile, bhai. Latest jawab verify nahi kar paaya; thodi der mein dobara try karte hain.')
     return {'success': data['success'], 'verified': data['success'],
             'status': 'WEB_RESULTS_READY' if data['success'] else 'WEB_SEARCH_UNAVAILABLE',
             'message': message, 'data': data, 'verification': {'verified': data['success']},

@@ -43,6 +43,7 @@ def get_config() -> dict:
     return data
 
 def get_api_key(key_name: str = "gemini_api_key") -> str:
+    import logging as _logging
     env_name = key_name.upper()
     try:
         import keyring
@@ -50,9 +51,22 @@ def get_api_key(key_name: str = "gemini_api_key") -> str:
         vault_val = keyring.get_password(vault_service(), vault_name)
         if vault_val:
             return str(vault_val).strip()
-    except Exception:
-        pass
-    if profile_root().name != DEFAULT_PROFILE:
+    except Exception as exc:
+        # Vault failure must never fall through to default/env or cross-profile secrets.
+        _logging.getLogger("JARVIS.Config").warning(
+            "operation=vault_lookup phase=keyring outcome=error exception_class=%s",
+            type(exc).__name__,
+        )
+        return ""
+    try:
+        active_profile = profile_root().name
+    except Exception as exc:
+        _logging.getLogger("JARVIS.Config").warning(
+            "operation=vault_lookup phase=profile_root outcome=error exception_class=%s",
+            type(exc).__name__,
+        )
+        return ""
+    if active_profile != DEFAULT_PROFILE:
         return ""
     if os.environ.get(env_name):
         return os.environ[env_name].strip()
@@ -67,7 +81,7 @@ def get_api_key(key_name: str = "gemini_api_key") -> str:
         return str(val).strip()
     return ""
 
-DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 def get_model_name() -> str:
     return os.environ.get("GEMINI_MODEL") or get_runtime_config().get("text_model", DEFAULT_GEMINI_MODEL)

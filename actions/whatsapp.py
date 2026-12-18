@@ -2,6 +2,7 @@
 # Unified WhatsApp Controller for JARVIS (Desktop-First, Web only on explicit request)
 
 import logging
+import time
 from typing import Dict, Any, Optional
 
 from actions.chrome_profile import open_url_in_chrome_profile, resolve_chrome_profile
@@ -109,7 +110,11 @@ def whatsapp(
 
         # Desktop ONLY: focus or launch installed Windows WhatsApp Desktop
         logger.info("[WHATSAPP_TELEMETRY] TargetMode=WHATSAPP_DESKTOP")
-        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        from actions.windows_whatsapp_desktop_executor import (
+            windows_whatsapp_desktop_executor,
+            set_whatsapp_user_action_requested,
+        )
+        set_whatsapp_user_action_requested(True)
         ok, msg = windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop()
         if not ok:
             # STRICT: Desktop failed → truthful failure, NO Web fallback
@@ -147,6 +152,8 @@ def whatsapp(
             }
         from actions.windows_whatsapp_desktop_executor import resolve_contact_ambiguity
         amb_check = resolve_contact_ambiguity(contact)
+        if amb_check.get("status") == "CONTACT_CHECK_UNAVAILABLE":
+            return {**amb_check, "action":action_str}
         if amb_check.get("status") == "AMBIGUOUS_CONTACT":
             return {
                 "success": False,
@@ -163,7 +170,7 @@ def whatsapp(
 
     if action_str == "search_contact":
         from actions.whatsapp_automation import resolve_contact
-        res = resolve_contact(contact)
+        res = resolve_contact(contact or raw_prompt)
         if res.get("success"):
             contact_name = res.get("contact", {}).get("name", contact)
             return {
@@ -178,8 +185,10 @@ def whatsapp(
 
     if action_str in ("read", "read_messages", "open_chat"):
         from actions.whatsapp_desktop_dom import desktop_action
+        from actions.windows_whatsapp_desktop_executor import set_whatsapp_user_action_requested
         if unread_only:
             return {"success": False, "verified": False, "message": "Unread-only desktop reading abhi available nahi hai. Visible chat messages padh sakta hoon."}
+        set_whatsapp_user_action_requested(True)
         return desktop_action("read" if action_str in ("read", "read_messages") else "open_chat", contact, limit=kwargs.get("limit", 5))
 
     if action_str in ["send_message", "send", "reply"]:
@@ -233,13 +242,166 @@ def whatsapp(
         from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
         return windows_whatsapp_desktop_executor.execute_end_call()
 
+    elif action_str in ["mute_call", "mute"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_mute_call()
+
+    elif action_str in ["unmute_call", "unmute"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_unmute_call()
+
+    elif action_str in ["camera_on", "video_on"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_camera_on()
+
+    elif action_str in ["camera_off", "video_off"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_camera_off()
+
+    elif action_str in ["focus_call"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_focus_call()
+
+    elif action_str in ["inspect_calls", "check_calls"]:
+        from actions.whatsapp_desktop_icons import workspace_call_control
+        return workspace_call_control("inspect")
+
+    elif action_str in ["select_audio_device", "audio_device"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_select_audio_device(str(kwargs.get("device") or kwargs.get("value") or ""))
+
+    elif action_str in ["select_camera_device", "camera_device"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_select_camera_device(str(kwargs.get("device") or kwargs.get("value") or ""))
+
+    elif action_str in ["compose_draft", "draft"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        return windows_whatsapp_desktop_executor.execute_compose_draft(contact, message)
+
+    elif action_str in ["send_file", "attach", "send_attachment"]:
+        from actions.windows_whatsapp_desktop_executor import windows_whatsapp_desktop_executor
+        file_path = str(kwargs.get("file_path") or kwargs.get("path") or "")
+        return windows_whatsapp_desktop_executor.execute_send_file(contact, file_path, caption=message, force_send=force_send)
+
+    elif action_str in ["schedule", "list_scheduled", "edit_scheduled", "cancel_scheduled"]:
+        from core.scheduled_whatsapp import ScheduledActions, exact_number, schedule_command
+        sa = ScheduledActions()
+        if action_str == "list_scheduled":
+            rows = sa.rows()
+            return {
+                "success": True,
+                "verified": True,
+                "action": "list_scheduled",
+                "jobs": rows,
+                "count": len(rows),
+                "message": f"{len(rows)} scheduled WhatsApp job(s).",
+            }
+        if action_str == "schedule":
+            target_number = str(kwargs.get("number") or "").strip()
+            target_contact = str(contact or kwargs.get("recipient") or "").strip()
+            msg_text = str(message or kwargs.get("text") or "").strip()
+            due_val = kwargs.get("due")
+            if due_val is None and kwargs.get("delay_seconds") is not None:
+                due_val = int(time.time() + float(kwargs["delay_seconds"]))
+            if due_val is not None and msg_text and (target_number or target_contact):
+                resolved_number = target_number or str(exact_number(target_contact) or "").strip()
+                if not resolved_number:
+                    return {
+                        "success": False,
+                        "verified": False,
+                        "action": "schedule",
+                        "message": f"Exact phone number could not be resolved for '{target_contact}'.",
+                    }
+                weekly = bool(kwargs.get("weekly", False))
+                approved = bool(kwargs.get("approved", False))
+                try:
+                    job_id = sa.save(resolved_number, msg_text, int(due_val), weekly, approved)
+                    return {
+                        "success": True,
+                        "verified": True,
+                        "action": "schedule",
+                        "job_id": job_id,
+                        "id": job_id,
+                        "state": "SCHEDULED" if approved else "DRAFT",
+                        "weekly": weekly,
+                        "due": int(due_val),
+                        "message": f"Scheduled WhatsApp job {job_id}.",
+                    }
+                except Exception as exc:
+                    return {"success": False, "verified": False, "action": "schedule", "message": str(exc)}
+            cmd_text = str(kwargs.get("query") or "").strip()
+            if not cmd_text:
+                return {"success": False, "verified": False, "action": "schedule", "message": "Schedule command text or structured (contact/number, message, due) required."}
+            res = schedule_command(cmd_text, kwargs.get("source", "tool"))
+            return res or {"success": False, "verified": False, "action": "schedule", "message": "Could not parse schedule command."}
+        if action_str == "edit_scheduled":
+            job_id = str(kwargs.get("job_id") or kwargs.get("id") or "").strip()
+            if not job_id:
+                return {"success": False, "verified": False, "action": "edit_scheduled", "message": "job_id required to edit a scheduled WhatsApp job."}
+            existing = next((row for row in sa.rows() if row.get("id") == job_id), None)
+            if existing is None:
+                return {"success": False, "verified": False, "action": "edit_scheduled", "message": f"Scheduled job '{job_id}' not found."}
+            target_number = str(kwargs.get("number") or "").strip()
+            target_contact = str(contact or kwargs.get("recipient") or "").strip()
+            if not target_number and target_contact:
+                target_number = str(exact_number(target_contact) or "").strip()
+            if not target_number:
+                target_number = str(existing.get("number") or "").strip()
+            msg_text = str(message if message else (kwargs.get("text") if kwargs.get("text") is not None else existing.get("text") or ""))
+            due_val = kwargs.get("due")
+            if due_val is None and kwargs.get("delay_seconds") is not None:
+                due_val = int(time.time() + float(kwargs["delay_seconds"]))
+            due_ts = int(due_val) if due_val is not None else int(existing.get("due"))
+            weekly_val = bool(kwargs["weekly"]) if "weekly" in kwargs else bool(existing.get("weekly"))
+            approved_val = bool(kwargs["approved"]) if "approved" in kwargs else (existing.get("state") == "SCHEDULED")
+            try:
+                new_id = sa.save(target_number, msg_text, due_ts, weekly_val, approved_val, replace=job_id)
+                return {
+                    "success": True,
+                    "verified": True,
+                    "action": "edit_scheduled",
+                    "job_id": new_id,
+                    "id": new_id,
+                    "previous_job_id": job_id,
+                    "state": "SCHEDULED" if approved_val else "DRAFT",
+                    "weekly": weekly_val,
+                    "due": due_ts,
+                    "message": f"Updated scheduled WhatsApp job {new_id}.",
+                }
+            except Exception as exc:
+                return {"success": False, "verified": False, "action": "edit_scheduled", "message": str(exc)}
+        job_id = str(kwargs.get("job_id") or kwargs.get("id") or "")
+        try:
+            sa.cancel(job_id)
+            return {"success": True, "verified": True, "action": "cancel_scheduled", "job_id": job_id, "message": f"Cancelled scheduled WhatsApp job {job_id}."}
+        except Exception as exc:
+            return {"success": False, "verified": False, "action": "cancel_scheduled", "message": str(exc)}
+
     elif action_str == "check_status":
+        from actions.windows_whatsapp_desktop_executor import is_whatsapp_installed_or_running
+        from actions.whatsapp_desktop_dom import desktop_connection_ready
+        desktop_installed, desktop_running, desktop_proc = is_whatsapp_installed_or_running()
+        desktop_ok = bool(desktop_installed or desktop_running)
+        desktop_detail = (
+            f"installed={bool(desktop_installed)}, running={bool(desktop_running)}"
+            + (f", process={desktop_proc}" if desktop_proc else "")
+        )
+        cdp_ready = bool(desktop_connection_ready())
         yajat_res = resolve_chrome_profile("Yajat")
         return {
-            "success": yajat_res.get("verified", False),
+            "success": desktop_ok,
+            "verified": desktop_ok,
             "action": "check_status",
-            "message": f"WhatsApp Controller active (Yajat Chrome profile: {'Verified' if yajat_res.get('verified') else 'Not Found'}).",
-            "verified": yajat_res.get("verified", False)
+            "desktop_installed": bool(desktop_installed),
+            "desktop_running": bool(desktop_running),
+            "desktop_installed_or_running": desktop_ok,
+            "desktop_detail": desktop_detail,
+            "desktop_cdp_ready": cdp_ready,
+            "chrome_yajat_verified": bool(yajat_res.get("verified", False)),
+            "message": (
+                f"WhatsApp Desktop {'ready' if desktop_ok else 'not detected'} "
+                f"({desktop_detail}; WebView CDP={'ON' if cdp_ready else 'UIA/Native'})."
+            ),
         }
 
     return {
@@ -255,23 +417,37 @@ def whatsapp_open_tool(**kwargs) -> Dict[str, Any]:
     return whatsapp(action="open", **kwargs)
 
 def whatsapp_search_contact_tool(query: str = "", contact: str = "", **kwargs) -> Dict[str, Any]:
+    if isinstance(query, dict):
+        return whatsapp(action="search_contact", **query)
     return whatsapp(action="search_contact", contact=contact or query, **kwargs)
 
 def whatsapp_open_chat_tool(contact: str = "", recipient: str = "", **kwargs) -> Dict[str, Any]:
+    if isinstance(contact, dict):
+        return whatsapp(action="open_chat", **contact)
     return whatsapp(action="open_chat", contact=contact or recipient, **kwargs)
 
 def whatsapp_send_message_tool(contact: str = "", message: str = "", force_send: bool = False, **kwargs) -> Dict[str, Any]:
+    if isinstance(contact, dict):
+        return whatsapp(action="send_message", **contact)
     return whatsapp(action="send_message", contact=contact, message=message, force_send=force_send, **kwargs)
 
 def whatsapp_reply_tool(contact: str = "", message: str = "", force_send: bool = False, **kwargs) -> Dict[str, Any]:
+    if isinstance(contact, dict):
+        return whatsapp(action="reply", **contact)
     return whatsapp(action="reply", contact=contact, message=message, force_send=force_send, **kwargs)
 
 def whatsapp_voice_call_tool(contact: str = "", confirm_call: bool = False, **kwargs) -> Dict[str, Any]:
+    if isinstance(contact, dict):
+        return whatsapp(action="call", call_type="voice", **contact)
     return whatsapp(action="call", contact=contact, call_type="voice", confirm_call=confirm_call, **kwargs)
 
 def whatsapp_video_call_tool(contact: str = "", confirm_call: bool = False, **kwargs) -> Dict[str, Any]:
+    if isinstance(contact, dict):
+        return whatsapp(action="video_call", call_type="video", **contact)
     return whatsapp(action="video_call", contact=contact, call_type="video", confirm_call=confirm_call, **kwargs)
 
 def whatsapp_read_messages_tool(contact: str = "", unread_only: bool = False, limit: int = 5, **kwargs) -> Dict[str, Any]:
+    if isinstance(contact, dict):
+        return whatsapp(action="read", **contact)
     return whatsapp(action="read", contact=contact, unread_only=unread_only, limit=limit, **kwargs)
 

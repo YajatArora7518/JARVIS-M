@@ -8,7 +8,6 @@ from unittest.mock import patch, MagicMock
 from actions.chrome_profile import resolve_chrome_profile, sanitize_web_url, open_url_in_yajat_chrome
 from actions.whatsapp_automation import resolve_contact, whatsapp_send_message, whatsapp_read_messages, whatsapp_make_call
 from actions.instagram_automation import instagram_create_post, instagram_open
-from actions.telegram_automation import resolve_telegram_contact, telegram_send_message, telegram_read_messages
 from actions.college_schedule import ScheduleParser, ScheduleStore, ScheduleQueryEngine
 from core.intent_router import classify_intent
 from actions.web_search import detect_web_search_intent
@@ -61,15 +60,21 @@ class TestWebAutomationEngine(unittest.TestCase):
     def test_whatsapp_force_send_without_cdp(self, mock_open):
         """When CDP is unavailable, force_send opens WhatsApp Web but reports verified=False honestly."""
         mock_open.return_value = {"success": True}
-        res = whatsapp_send_message("Krish", "Hello bhai", force_send=True)
+        unavailable = {'success': False, 'verified': False, 'status': 'DESKTOP_UNAVAILABLE',
+                       'action': 'whatsapp_send', 'execution_target': 'WINDOWS_INSTALLED_WHATSAPP_DESKTOP'}
+        with patch('actions.windows_whatsapp_desktop_executor.send_windows_whatsapp_desktop_message', return_value=unavailable) as send:
+            res = whatsapp_send_message("Krish", "Hello bhai", force_send=True)
+        send.assert_called_once()
+        mock_open.assert_not_called()
         # Without CDP, the fallback opens WhatsApp Web but does NOT claim verified success
         self.assertEqual(res["action"], "whatsapp_send")
         self.assertFalse(res["verified"])
         self.assertFalse(res["success"])
         self.assertEqual(res["status"], "DESKTOP_UNAVAILABLE")
 
+    @patch("actions.whatsapp_automation.is_cdp_active", return_value=False)
     @patch("actions.whatsapp_automation.open_url_in_yajat_chrome")
-    def test_whatsapp_read_messages_without_cdp(self, mock_open):
+    def test_whatsapp_read_messages_without_cdp(self, mock_open, mock_cdp):
         """Without CDP, WhatsApp read honestly reports it cannot read messages."""
         mock_open.return_value = {"success": True}
         res = whatsapp_read_messages(recipient="Rahul Sharma")
@@ -87,10 +92,6 @@ class TestWebAutomationEngine(unittest.TestCase):
         res = instagram_create_post(media_path="invalid_path.jpg", caption="Test")
         self.assertFalse(res["success"])
         self.assertTrue(res.get("requires_media_input"))
-
-    def test_telegram_contact_resolution(self):
-        res = resolve_telegram_contact("Rahul")
-        self.assertEqual(res["status"], "ambiguous")
 
     def test_college_schedule_query_engine(self):
         engine = ScheduleQueryEngine()
@@ -111,7 +112,8 @@ class TestWebAutomationEngine(unittest.TestCase):
     def test_communication_intent_priority_routing(self):
         res1 = classify_intent("Krish ko WhatsApp par Hello bhej")
         self.assertEqual(res1["intent"], "WHATSAPP_MESSAGE")
-        self.assertEqual(res1["tool"], "whatsapp_send_message")
+        self.assertEqual(res1["tool"], "whatsapp")
+        self.assertEqual(res1["action"], "send_message")
 
         res2 = classify_intent("Rahul ko WhatsApp call karo")
         self.assertEqual(res2["intent"], "WHATSAPP_CALL")

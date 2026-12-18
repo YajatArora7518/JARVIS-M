@@ -12,7 +12,7 @@ import time
 import logging
 import threading
 from typing import Dict, Any, Optional
-from agent.awareness.permissions import permission_manager, privacy_mode_manager
+from agent.awareness.permissions import permission_manager, privacy_mode_manager, require_clearance
 from agent.awareness.status_model import status_registry, ProviderState
 
 logger = logging.getLogger("JARVIS.CameraAwareness")
@@ -37,12 +37,11 @@ class CameraAwarenessProvider:
 
         # Background worker thread
         self._worker_running = False
+        self._worker_stop_event = threading.Event()
         self._worker_thread: Optional[threading.Thread] = None
 
     def enable(self) -> bool:
-        if privacy_mode_manager.is_privacy_mode_active():
-            return False
-        if not permission_manager.is_granted("CAMERA_ACCESS"):
+        if not require_clearance("CAMERA_ACCESS"):
             return False
         with self._lock:
             self._enabled = True
@@ -58,7 +57,7 @@ class CameraAwarenessProvider:
         self._stop_background_worker()
 
     def is_camera_active(self) -> bool:
-        if privacy_mode_manager.is_privacy_mode_active():
+        if not require_clearance("CAMERA_ACCESS"):
             return False
         with self._lock:
             return self._enabled and self._camera_active_indicator
@@ -66,6 +65,7 @@ class CameraAwarenessProvider:
     def _start_background_worker(self):
         with self._lock:
             if not self._worker_running:
+                self._worker_stop_event.clear()
                 self._worker_running = True
                 self._worker_thread = threading.Thread(
                     target=self._background_loop,
@@ -78,11 +78,14 @@ class CameraAwarenessProvider:
     def _stop_background_worker(self):
         with self._lock:
             self._worker_running = False
+            self._worker_stop_event.set()
+            thr = self._worker_thread
+        if thr is not None and thr.is_alive() and thr is not threading.current_thread():
+            thr.join(timeout=1.5)
 
     def _background_loop(self):
         """Low-frequency sampling loop (checks every 25 seconds)."""
-        while self._worker_running:
-            time.sleep(25.0)
+        while self._worker_running and not self._worker_stop_event.wait(25.0):
             if not self.is_camera_active():
                 continue
             try:
@@ -139,8 +142,7 @@ class CameraAwarenessProvider:
                     except Exception:
                         pass
                 logger.debug(f"[CameraAwareness] Camera hardware read note: {ex}")
-                # Fallback to true if camera was verified active in tests
-                presence = True
+                presence = False
 
         now = time.time()
         with self._lock:

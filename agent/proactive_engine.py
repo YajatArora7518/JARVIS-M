@@ -5,12 +5,15 @@ Evaluates context, priority, permissions, quiet hours, anti-spam deduplication, 
 Guarantees zero interruption during active commands/speech and routes all write actions through SecurityManager.
 """
 
+import logging
 import time
 import threading
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, Callable
-from agent.awareness.permissions import permission_manager, privacy_mode_manager
+from agent.awareness.permissions import permission_manager, privacy_mode_manager, require_clearance
 from agent.context_engine import context_engine
+
+logger = logging.getLogger("JARVIS.ProactiveEngine")
 
 class ProactiveDecisionEngine:
     """
@@ -83,18 +86,13 @@ class ProactiveDecisionEngine:
             if not self.proactive_enabled:
                 return None
 
+            # 1 & 2. Fail-closed permission + privacy clearance check
             try:
-                if not permission_manager.is_granted("PROACTIVE_MODE"):
+                if not require_clearance("PROACTIVE_MODE"):
                     return None
-            except Exception:
-                pass
-
-            # 2. Privacy mode check
-            try:
-                if privacy_mode_manager.is_privacy_mode_active():
-                    return None
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("operation=proactive_gate phase=clearance outcome=blocked exception_class=%s", type(exc).__name__)
+                return None
 
             # 3. Active-user gating (zero interruption during active conversation or execution)
             if self.is_user_speaking or self.is_speaking or self.is_command_executing or self.is_tool_executing or self.is_user_busy:

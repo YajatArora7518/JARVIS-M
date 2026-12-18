@@ -9,9 +9,21 @@ from typing import Dict, Any, List, Optional, Set
 
 logger = logging.getLogger("JARVIS.ImportantContactWatcher")
 
-CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "important_contacts.json"
+_DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "important_contacts.json"
+CONFIG_PATH = _DEFAULT_CONFIG_PATH
 
 DEFAULT_IMPORTANT_CONTACTS = ["Papa", "Mumma", "Family", "Dad"]
+
+
+def _active_contacts_path() -> Path:
+    if CONFIG_PATH != _DEFAULT_CONFIG_PATH:
+        return Path(CONFIG_PATH)
+    from core.user_storage import profile_root, DEFAULT_PROFILE
+    prof = profile_root()
+    profile_cfg = prof / "config" / "important_contacts.json"
+    if prof.name != DEFAULT_PROFILE or profile_cfg.exists():
+        return profile_cfg
+    return _DEFAULT_CONFIG_PATH
 
 
 class ImportantContactWatcher:
@@ -23,9 +35,10 @@ class ImportantContactWatcher:
         self.seen_messages: Set[str] = set()
 
     def _load_contacts(self) -> List[str]:
-        if CONFIG_PATH.exists():
+        path = _active_contacts_path()
+        if path.exists():
             try:
-                with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     self.contact_aliases = data.get("contact_aliases", {})
                     return data.get("important_contacts", DEFAULT_IMPORTANT_CONTACTS)
@@ -36,12 +49,13 @@ class ImportantContactWatcher:
 
     def _save_contacts(self) -> bool:
         try:
-            CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-            data = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
+            path = _active_contacts_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
             data['important_contacts'] = self.important_contacts
-            temp = CONFIG_PATH.with_suffix('.json.tmp')
+            temp = path.with_suffix('.json.tmp')
             temp.write_text(json.dumps(data, ensure_ascii=False, indent=4), encoding='utf-8')
-            temp.replace(CONFIG_PATH)
+            temp.replace(path)
             return True
         except Exception as e:
             logger.warning(f"Failed to save important contacts: {e}")

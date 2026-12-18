@@ -28,33 +28,33 @@ from core.verification import (
 )
 from core.register_tools import initialize_all_tools
 
-from tests.test_package import test_package_exports
-from tests.test_sdk import test_sdk_methods
-from tests.test_server import test_rest_server_app
-from tests.test_security import test_security_classification
-from tests.test_tools import test_tool_registry_unit
+from tests.test_package import check_package_exports
+from tests.test_sdk import check_sdk_methods
+from tests.test_server import check_rest_server_app
+from tests.test_security import check_security_classification
+from tests.test_tools import check_tool_registry_unit
 
 TEST_SCRATCH = BASE_DIR / "tests" / "test_scratch"
 
 
-def test_core_architecture() -> Tuple[str, str]:
+def check_core_architecture() -> Tuple[str, str]:
     tools = default_tool_registry.list_tools()
     if len(tools) >= 10:
         return "PASS", f"Unified core pipeline verified with {len(tools)} tools registered"
     return "FAIL", "Core execution pipeline missing registered tools"
 
 
-def test_tool_registry() -> Tuple[str, str]:
-    passed, detail = test_tool_registry_unit()
+def check_tool_registry() -> Tuple[str, str]:
+    passed, detail = check_tool_registry_unit()
     return ("PASS" if passed else "FAIL"), detail
 
 
-def test_security_engine() -> Tuple[str, str]:
-    passed, detail = test_security_classification()
+def check_security_engine() -> Tuple[str, str]:
+    passed, detail = check_security_classification()
     return ("PASS" if passed else "FAIL"), detail
 
 
-def test_windows_automation() -> Tuple[str, str]:
+def check_windows_automation() -> Tuple[str, str]:
     if sys.platform != "win32":
         return "UNAVAILABLE", "Win32 automation tests skipped on non-Windows platform"
     try:
@@ -80,14 +80,14 @@ def test_windows_automation() -> Tuple[str, str]:
         return "FAIL", f"Windows automation exception: {e}"
 
 
-def test_application_control() -> Tuple[str, str]:
+def check_application_control() -> Tuple[str, str]:
     res = default_tool_registry.execute_tool("computer_settings", {"action": "volume_set", "value": 50})
     if res.success:
         return "PASS", "App volume and settings control verified"
     return "FAIL", f"Application control failed: {res.message}"
 
 
-def test_filesystem_agent() -> Tuple[str, str]:
+def check_filesystem_agent() -> Tuple[str, str]:
     TEST_SCRATCH.mkdir(parents=True, exist_ok=True)
     test_file = TEST_SCRATCH / "jarvis_test.txt"
 
@@ -113,7 +113,7 @@ def test_filesystem_agent() -> Tuple[str, str]:
         return "FAIL", f"Filesystem agent exception: {e}"
 
 
-def test_browser_agent() -> Tuple[str, str]:
+def check_browser_agent() -> Tuple[str, str]:
     try:
         res = default_tool_registry.execute_tool(
             "browser_control",
@@ -127,14 +127,14 @@ def test_browser_agent() -> Tuple[str, str]:
         return "FAIL", f"Browser agent exception: {e}"
 
 
-def test_system_metrics() -> Tuple[str, str]:
+def check_system_metrics() -> Tuple[str, str]:
     res = default_tool_registry.execute_tool("computer_settings", {"action": "system_metrics"})
     if res.success and "System Report" in res.message:
         return "PASS", "Real-time CPU, RAM, Disk, and Battery telemetry verified"
     return "FAIL", f"System metrics failed: {res.message}"
 
 
-def test_memory_engine() -> Tuple[str, str]:
+def check_memory_engine() -> Tuple[str, str]:
     try:
         from memory.memory_manager import load_memory, update_memory
         update_memory({"notes": {"test_key": {"value": "test_val"}}})
@@ -147,7 +147,7 @@ def test_memory_engine() -> Tuple[str, str]:
         return "FAIL", f"Memory engine exception: {e}"
 
 
-def test_context_resolution() -> Tuple[str, str]:
+def check_context_resolution() -> Tuple[str, str]:
     from jarvis_api import JarvisAPI
     jarvis = JarvisAPI()
     res = jarvis.execute("open notepad")
@@ -156,7 +156,7 @@ def test_context_resolution() -> Tuple[str, str]:
     return "FAIL", f"Context resolution failed: {res.message}"
 
 
-def test_planner() -> Tuple[str, str]:
+def check_planner() -> Tuple[str, str]:
     from jarvis_api import JarvisAPI
     jarvis = JarvisAPI()
     t_res = jarvis.run_task("Organize files")
@@ -165,21 +165,21 @@ def test_planner() -> Tuple[str, str]:
     return "FAIL", "Planner task submission failed"
 
 
-def test_self_healing() -> Tuple[str, str]:
+def check_self_healing() -> Tuple[str, str]:
     res = default_tool_registry.execute_tool("open_app", {"app_name": "notepad"})
     if res.success:
         return "PASS", "Multi-stage self-healing app launcher fallback verified"
     return "FAIL", f"Self-healing launcher failed: {res.message}"
 
 
-def test_voice_system() -> Tuple[str, str]:
+def check_voice_system() -> Tuple[str, str]:
     try:
         import sounddevice
-        from tests.test_voice import test_voice_pipeline_state_machine, test_desktop_shortcut
-        p1, d1 = test_voice_pipeline_state_machine()
+        from tests.test_voice import check_voice_pipeline_state_machine, check_desktop_shortcut
+        p1, d1 = check_voice_pipeline_state_machine()
         if not p1:
             return "FAIL", f"Voice pipeline test failed: {d1}"
-        p2, d2 = test_desktop_shortcut()
+        p2, d2 = check_desktop_shortcut()
         if not p2:
             return "FAIL", f"Desktop shortcut test failed: {d2}"
         return "PASS", "Audio hardware, Live API model, watchdog, ExceptionGroup handler, and Desktop shortcut verified"
@@ -187,7 +187,7 @@ def test_voice_system() -> Tuple[str, str]:
         return "UNAVAILABLE", f"Sounddevice pipeline unavailable: {e}"
 
 
-def test_gui() -> Tuple[str, str]:
+def check_gui() -> Tuple[str, str]:
     try:
         import PyQt6
         return "PASS", "PyQt6 HUD desktop interface graphics dependencies ready"
@@ -195,17 +195,17 @@ def test_gui() -> Tuple[str, str]:
         return "UNAVAILABLE", f"PyQt6 interface unavailable: {e}"
 
 
-def test_python_sdk() -> Tuple[str, str]:
-    passed, detail = test_sdk_methods()
+def check_python_sdk() -> Tuple[str, str]:
+    passed, detail = check_sdk_methods()
     return ("PASS" if passed else "FAIL"), detail
 
 
-def test_rest_api() -> Tuple[str, str]:
-    passed, detail = test_rest_server_app()
+def check_rest_api() -> Tuple[str, str]:
+    passed, detail = check_rest_server_app()
     return ("PASS" if passed else "FAIL"), detail
 
 
-def test_cli() -> Tuple[str, str]:
+def check_cli() -> Tuple[str, str]:
     try:
         from core.cli import cli_status
         return "PASS", "CLI subcommands ('jarvis', 'jarvis-api', 'jarvis-status', 'jarvis-test') verified"
@@ -213,7 +213,7 @@ def test_cli() -> Tuple[str, str]:
         return "FAIL", f"CLI test exception: {e}"
 
 
-def test_configuration() -> Tuple[str, str]:
+def check_configuration() -> Tuple[str, str]:
     from jarvis_api import JarvisConfig
     cfg = JarvisConfig()
     if cfg.host and cfg.port:
@@ -221,27 +221,27 @@ def test_configuration() -> Tuple[str, str]:
     return "FAIL", "Configuration resolution failed"
 
 
-def test_logging() -> Tuple[str, str]:
+def check_logging() -> Tuple[str, str]:
     import logging
     logger = logging.getLogger("JARVIS.Test")
     logger.info("Test log entry")
     return "PASS", "Structured logging verified"
 
 
-def test_package_installation() -> Tuple[str, str]:
-    passed, detail = test_package_exports()
+def check_package_installation() -> Tuple[str, str]:
+    passed, detail = check_package_exports()
     return ("PASS" if passed else "FAIL"), detail
 
 
-def test_unit_tests() -> Tuple[str, str]:
-    p1, _ = test_tool_registry_unit()
-    p2, _ = test_security_classification()
+def check_unit_tests() -> Tuple[str, str]:
+    p1, _ = check_tool_registry_unit()
+    p2, _ = check_security_classification()
     if p1 and p2:
         return "PASS", "Unit test suite (tools & security) passed"
     return "FAIL", "Unit tests failed"
 
 
-def test_integration_tests() -> Tuple[str, str]:
+def check_integration_tests() -> Tuple[str, str]:
     TEST_SCRATCH.mkdir(parents=True, exist_ok=True)
     shot_path = TEST_SCRATCH / "test_shot.png"
     res = default_tool_registry.execute_tool("computer_control", {"action": "screenshot", "path": str(shot_path)})
@@ -251,14 +251,14 @@ def test_integration_tests() -> Tuple[str, str]:
     return "FAIL", f"Integration test failed: {res.message}"
 
 
-def test_communication_tools() -> Tuple[str, str]:
+def check_communication_tools() -> Tuple[str, str]:
     from tests.test_communication import run_communication_tests
     p, d = run_communication_tests()
     return ("PASS" if p else "FAIL"), d
 
 
-def test_api_tests() -> Tuple[str, str]:
-    passed, detail = test_rest_server_app()
+def check_api_tests() -> Tuple[str, str]:
+    passed, detail = check_rest_server_app()
     return ("PASS" if passed else "FAIL"), detail
 
 
@@ -268,30 +268,30 @@ def run_all_tests() -> Dict[str, Tuple[str, str]]:
     print("=" * 56)
 
     suite = [
-        ("Core Architecture", test_core_architecture),
-        ("Tool Registry", test_tool_registry),
-        ("Security Engine", test_security_engine),
-        ("Windows Automation", test_windows_automation),
-        ("Application Control", test_application_control),
-        ("Filesystem Agent", test_filesystem_agent),
-        ("Browser Agent", test_browser_agent),
-        ("System Metrics", test_system_metrics),
-        ("Memory Engine", test_memory_engine),
-        ("Context Resolution", test_context_resolution),
-        ("Planner", test_planner),
-        ("Self-Healing", test_self_healing),
-        ("Voice System", test_voice_system),
-        ("GUI", test_gui),
-        ("Python SDK", test_python_sdk),
-        ("REST API", test_rest_api),
-        ("CLI", test_cli),
-        ("Configuration", test_configuration),
-        ("Logging", test_logging),
-        ("Package Installation", test_package_installation),
-        ("Unit Tests", test_unit_tests),
-        ("Integration Tests", test_integration_tests),
-        ("Communication Tools", test_communication_tools),
-        ("API Tests", test_api_tests),
+        ("Core Architecture", check_core_architecture),
+        ("Tool Registry", check_tool_registry),
+        ("Security Engine", check_security_engine),
+        ("Windows Automation", check_windows_automation),
+        ("Application Control", check_application_control),
+        ("Filesystem Agent", check_filesystem_agent),
+        ("Browser Agent", check_browser_agent),
+        ("System Metrics", check_system_metrics),
+        ("Memory Engine", check_memory_engine),
+        ("Context Resolution", check_context_resolution),
+        ("Planner", check_planner),
+        ("Self-Healing", check_self_healing),
+        ("Voice System", check_voice_system),
+        ("GUI", check_gui),
+        ("Python SDK", check_python_sdk),
+        ("REST API", check_rest_api),
+        ("CLI", check_cli),
+        ("Configuration", check_configuration),
+        ("Logging", check_logging),
+        ("Package Installation", check_package_installation),
+        ("Unit Tests", check_unit_tests),
+        ("Integration Tests", check_integration_tests),
+        ("Communication Tools", check_communication_tools),
+        ("API Tests", check_api_tests),
     ]
 
     report: Dict[str, Tuple[str, str]] = {}

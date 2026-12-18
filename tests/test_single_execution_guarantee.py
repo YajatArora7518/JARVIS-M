@@ -28,7 +28,7 @@ class TestSingleExecutionGuarantee(unittest.TestCase):
             patch('subprocess.run', side_effect=terminate),
             patch('psutil.process_iter', side_effect=lambda *a,**k:iter([process] if self.running else [])),
             patch('pyautogui.press'),
-            patch('core.security.default_security_manager.confirmation_callback', side_effect=lambda prompt:'computer_settings' in prompt and 'close_app' in prompt),
+            patch('core.security.default_security_manager.confirmation_callback', side_effect=lambda prompt:'windows_system_controller' in prompt and 'close_app' in prompt),
             patch('actions.windows_whatsapp_desktop_executor.resolve_contact_ambiguity', return_value={'status':'RESOLVED','contact':'Aman'}),
             patch('actions.windows_whatsapp_desktop_executor.windows_whatsapp_desktop_executor.execute_voice_call', return_value={'success':False,'verified':False,'message':'Synthetic call transport unavailable'}),
         ]

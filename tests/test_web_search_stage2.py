@@ -219,5 +219,5 @@ def test_search_tool_registration_remains_present():
 
     tool = default_tool_registry.get_tool("web_search")
     assert tool is not None and tool.execute_func is not None
-    assert len(default_tool_registry.list_tools()) == 73
+    assert len(default_tool_registry.list_tools()) == 31
 

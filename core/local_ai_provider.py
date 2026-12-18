@@ -170,10 +170,9 @@ class LocalAIProvider:
         from core.user_storage import get_user_display_name
         u_name = get_user_display_name()
         sys_prompt = system or (
-            f"You are JARVIS, {u_name}'s practical laptop assistant. "
-            "Use short, natural Hinglish unless another language is requested. "
-            "No movie roleplay, invented protocols or unrelated coffee jokes. "
-            "Never claim an action happened without its verified tool result.\n" + CONVERSATION_STYLE
+            f"You are JARVIS, {u_name}'s practical Windows laptop assistant with 31 registered local tools for apps, windows, files, Chrome, reminders, WhatsApp Desktop, and system settings. "
+            "Never claim you cannot access laptop tools or apps when those integrations exist; however, on a conversation-only turn never claim an action already executed without its verified tool result. "
+            "Use short, natural Hinglish unless another language is requested. No movie roleplay, invented protocols or unrelated coffee jokes.\n" + CONVERSATION_STYLE
         )
         if context:
             sys_prompt += f"\nContext:\n{context}"
@@ -193,7 +192,10 @@ class LocalAIProvider:
             return res.get("text", "").strip()
 
         logger.warning(f"[LocalAIProvider] Chat generation warning: {res.get('error')}")
-        return res.get("text", "") or f"I encountered a local inference issue: {res.get('error', 'unknown')}"
+        error = res.get("error") or "Local inference issue."
+        if res.get("text"):
+            return f"{error}\n\n{res['text']}"
+        return f"I encountered a local inference issue: {error}"
 
     def stream_chat(
         self,
@@ -324,8 +326,8 @@ class LocalAIProvider:
 
     def plan(self, user_goal: str, available_tools: Optional[List[str]] = None) -> List[PlanStep]:
         """Generates an atomic multi-step plan using local Ollama model."""
-        tools_str = ", ".join(available_tools) if available_tools else "system_control, app_launcher, whatsapp_desktop, web_search, file_operations, code_agent"
-        example_json = '{\"steps\": [{\"step_number\": 1, \"description\": \"Open application\", \"tool\": \"app_launcher\", \"action\": \"open\", \"arguments\": {\"target\": \"app\"}, \"expected_outcome\": \"App is open\"}]}'
+        tools_str = ", ".join(available_tools) if available_tools else "open_app, web_search, file_controller, windows_system_controller, whatsapp, code_helper"
+        example_json = '{"steps": [{"step_number": 1, "description": "Open application", "tool": "open_app", "action": "open", "arguments": {"app_name": "notepad"}, "expected_outcome": "App is open"}]}'
         prompt = (
             f"Generate an atomic execution plan for user goal: \"{user_goal}\"\n"
             f"Available tools: [{tools_str}]\n"
@@ -342,9 +344,9 @@ class LocalAIProvider:
             return [
                 PlanStep(
                     step_number=1,
-                    description=f"Execute goal: {user_goal}",
-                    tool="app_launcher",
-                    action="execute",
+                    description=f"Search or resolve goal: {user_goal}",
+                    tool="web_search",
+                    action="search",
                     arguments={"query": user_goal}
                 )
             ]
@@ -353,9 +355,9 @@ class LocalAIProvider:
             return [
                 PlanStep(
                     step_number=1,
-                    description=f"Execute goal directly: {user_goal}",
-                    tool="app_launcher",
-                    action="execute",
+                    description=f"Search or resolve goal directly: {user_goal}",
+                    tool="web_search",
+                    action="search",
                     arguments={"query": user_goal}
                 )
             ]
@@ -372,7 +374,7 @@ class LocalAIProvider:
         allowed_tools: Optional[List[str]] = None
     ) -> ToolCall:
         """Extracts a structured tool call from user input."""
-        tools_str = ", ".join(allowed_tools) if allowed_tools else "app_launcher, whatsapp_desktop, system_volume, web_search, screen_capture"
+        tools_str = ", ".join(allowed_tools) if allowed_tools else "open_app, whatsapp, windows_system_controller, web_search, file_controller"
         prompt = (
             f"Extract the best tool call for request: \"{user_input}\"\n"
             f"Allowed tools: [{tools_str}]\n"
@@ -383,7 +385,7 @@ class LocalAIProvider:
             return self.generate_structured(prompt, ToolCall)
         except Exception as e:
             logger.warning(f"[LocalAIProvider] Action extraction fallback: {e}")
-            return ToolCall(tool="app_launcher", action="open", parameters={"target": user_input})
+            return ToolCall(tool="open_app", action="open", parameters={"app_name": user_input})
 
 
 # ==============================================================================

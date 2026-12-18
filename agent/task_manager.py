@@ -6,7 +6,10 @@ import os
 import sys
 import re
 import json
+import logging
 import time
+
+logger = logging.getLogger("JARVIS.TaskManager")
 from datetime import datetime, timedelta
 from core.user_storage import profile_root
 from pathlib import Path
@@ -157,6 +160,7 @@ class UnifiedTaskManager:
         )
 
         # Trigger existing Windows Task Scheduler reminder if requested and due_at has time
+        self.last_reminder_error = None
         if set_system_reminder and due_at:
             try:
                 from actions.reminder import reminder
@@ -166,8 +170,14 @@ class UnifiedTaskManager:
                 res = reminder({"date": date_part, "time": time_part, "message": f"Task Due: {title}"})
                 if "Reminder set" in res:
                     new_task.reminder_set = True
-            except Exception:
-                pass
+                else:
+                    self.last_reminder_error = "ReminderNotConfirmed"
+            except Exception as exc:
+                self.last_reminder_error = type(exc).__name__
+                logger.warning(
+                    "operation=task_add phase=schedule_reminder outcome=error exception_class=%s",
+                    type(exc).__name__,
+                )
 
         tasks.append(new_task)
         self._save_tasks(tasks)
@@ -182,17 +192,21 @@ class UnifiedTaskManager:
             from actions.college_mode import load_college_config
             cfg = load_college_config()
             for asg in cfg.get("assignments", []):
+                asg_status = str(asg.get("status", "PENDING")).strip().upper()
+                if asg_status in {"COMPLETED", "CANCELLED", "DONE"}:
+                    continue
                 asg_title = asg.get("title", "")
+                course_val = asg.get("course") or asg.get("course_code") or ""
                 if not any(t.title.lower() == asg_title.lower() for t in tasks):
                     tasks.append(TaskItem(
                         id=f"asg_{asg.get('id', '1')}",
                         title=asg_title,
-                        description=f"Course: {asg.get('course_code', '')}",
+                        description=f"Course: {course_val}",
                         category="assignment",
                         priority="HIGH",
                         due_at=asg.get("due_date"),
                         status="PENDING",
-                        project_or_subject=asg.get("course_code")
+                        project_or_subject=course_val
                     ))
         except Exception:
             pass

@@ -325,6 +325,50 @@ def test_new_identical_reply_after_stop_is_accepted_as_new_request():
     assert engine._speech_queue.get_nowait()[2] > old_generation
 
 
+def test_sapi_completes_each_bounded_chunk_before_submitting_next():
+    from core.tts_engine import _local_speech_chunks
+
+    engine = speech_fixture()
+    text = " ".join(["The first example ends here."] * 30)
+    chunks = list(_local_speech_chunks(text))
+    assert len(chunks) > 1 and all(len(chunk) <= 180 for chunk in chunks)
+    assert " ".join(chunks) == text
+    assert engine._speak_sapi(text)
+    assert [call[0] for call in engine._sapi_voice.method_calls] == ["Speak", "WaitUntilDone"] * len(chunks)
+
+
+def test_sapi_timeout_purges_once_and_next_reply_can_complete(monkeypatch):
+    import core.tts_engine as speech
+
+    engine = speech_fixture()
+    engine._sapi_voice.WaitUntilDone.return_value = False
+    with patch.object(speech.time, "monotonic", side_effect=[0, 0, 31]):
+        assert not engine._speak_sapi("Old reply")
+    assert "timed out" in engine._last_playback_error
+    assert [call.args for call in engine._sapi_voice.Speak.call_args_list] == [("Old reply", 1), ("", 2)]
+    engine._sapi_voice.WaitUntilDone.return_value = True
+    assert engine._speak_sapi("Fresh reply")
+    assert engine._last_playback_error is None
+
+
+def test_sapi_stop_purges_and_skips_remaining_chunks():
+    engine = speech_fixture()
+    engine._sapi_voice.WaitUntilDone.side_effect = lambda _: engine.stop()
+    assert not engine._speak_sapi("A sentence with more content. " * 30)
+    assert engine._sapi_voice.Speak.call_count == 2
+    assert engine._sapi_voice.Speak.call_args.args == ("", 2)
+
+
+def test_sapi_device_error_does_not_replay_the_same_reply():
+    engine = speech_fixture()
+    voice = engine._sapi_voice
+    voice.WaitUntilDone.side_effect = OSError("Fixture device lost")
+    assert not engine._speak_sapi("Current reply")
+    assert engine._sapi_voice is None
+    assert "OSError" in engine._last_playback_error
+    assert [call.args for call in voice.Speak.call_args_list] == [("Current reply", 1), ("", 2)]
+
+
 def test_large_cached_audio_packet_can_stop_after_one_small_write():
     engine = speech_fixture()
     engine._audio_cache[('fixture', 'Charon', 'Haan, bolo.')] = (b'\0' * 48000,)

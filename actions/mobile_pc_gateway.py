@@ -3,11 +3,13 @@
 # Supports dynamic Android device discovery, state tracking, retry backoff, and unified status diagnostics.
 
 import os
+import re
 import sys
 import time
 import shutil
 import logging
 import subprocess
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Dict, Any, List, Optional
 
@@ -59,6 +61,14 @@ class AndroidDeviceManager:
         if _CACHED_ADB_PATH is not None or (now - _CACHED_ADB_LAST_CHECK < 30.0):
             return _CACHED_ADB_PATH
         _CACHED_ADB_PATH = shutil.which("adb")
+        if not _CACHED_ADB_PATH and os.name == 'nt':
+            sdk_roots = (os.environ.get('ANDROID_HOME'), os.environ.get('ANDROID_SDK_ROOT'),
+                         Path(os.environ['LOCALAPPDATA']) / 'Android' / 'Sdk' if os.environ.get('LOCALAPPDATA') else None)
+            for root in filter(None, sdk_roots):
+                candidate = Path(root) / 'platform-tools' / 'adb.exe'
+                if candidate.is_absolute() and candidate.is_file():
+                    _CACHED_ADB_PATH = str(candidate)
+                    break
         _CACHED_ADB_LAST_CHECK = now
         return _CACHED_ADB_PATH
 
@@ -75,7 +85,7 @@ class AndroidDeviceManager:
 
         discovered = {}
         try:
-            res = subprocess.run("adb devices -l", shell=True, capture_output=True, text=True, timeout=5.0)
+            res = subprocess.run([adb_path, "devices", "-l"], shell=False, capture_output=True, text=True, timeout=5.0)
             lines = res.stdout.strip().splitlines()
             
             for line in lines[1:]:
@@ -120,7 +130,13 @@ class AndroidDeviceManager:
 
     def _get_battery_level(self, serial: str) -> Optional[int]:
         try:
-            res = subprocess.run(f"adb -s {serial} shell dumpsys battery", shell=True, capture_output=True, text=True, timeout=3.0)
+            clean_serial = str(serial or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9._:-]+", clean_serial):
+                return None
+            adb_path = self.get_adb_path()
+            if not adb_path:
+                return None
+            res = subprocess.run([adb_path, "-s", clean_serial, "shell", "dumpsys", "battery"], shell=False, capture_output=True, text=True, timeout=3.0)
             for line in res.stdout.splitlines():
                 if "level:" in line:
                     return int(line.split(":")[1].strip())
@@ -148,7 +164,7 @@ class AndroidDeviceManager:
 
     def reconnect_device(self, serial: str = "") -> Dict[str, Any]:
         """Attempts safe reconnection with exponential backoff."""
-        adb_path = shutil.which("adb")
+        adb_path = self.get_adb_path()
         if not adb_path:
             return {"success": False, "message": "ADB is not installed or available on this PC."}
 
@@ -157,7 +173,7 @@ class AndroidDeviceManager:
             return {"success": False, "message": f"Connection retry limit ({self._max_retries}) reached. Please reconnect your Android device via USB/Wi-Fi."}
 
         try:
-            subprocess.run("adb reconnect", shell=True, capture_output=True, text=True, timeout=5.0)
+            subprocess.run([adb_path, "reconnect"], shell=False, capture_output=True, text=True, timeout=5.0)
             time.sleep(1.0)
             devs = self.discover_devices()
             conn = [d for d in devs.values() if d.state == "CONNECTED"]
@@ -297,13 +313,7 @@ class MobilePCGateway:
 
             # Dispatch action to Android
             res = None
-            if action in ["send_sms", "sms"]:
-                from actions.universal_calls_sms import send_sms_message
-                res = send_sms_message(payload.get("recipient", ""), payload.get("message", ""))
-            elif action in ["make_call", "call"]:
-                from actions.universal_calls_sms import make_call
-                res = make_call(payload.get("recipient", ""), confirm_call=payload.get("confirm_call", False))
-            elif action in ["whatsapp", "whatsapp_send_message"]:
+            if action in ["whatsapp", "whatsapp_send_message"]:
                 from actions.universal_messaging import send_universal_message
                 res = send_universal_message(
                     recipient=payload.get("recipient", ""),
@@ -399,7 +409,7 @@ def get_unified_connection_status() -> Dict[str, Any]:
 
     # 2. Android & ADB Status
     devs = android_device_manager.discover_devices()
-    adb_avail = bool(shutil.which("adb"))
+    adb_avail = bool(android_device_manager.get_adb_path())
     
     if any(d.state == "CONNECTED" for d in devs.values()):
         android_status = "CONNECTED"
@@ -424,18 +434,34 @@ def get_unified_connection_status() -> Dict[str, Any]:
     ig_health = check_service_session_health("instagram")
     dc_health = check_service_session_health("discord")
 
+    from actions.college_intelligence import get_college_intelligence
+    from agent.awareness.college_google import CollegeError
+    from actions.windows_whatsapp_desktop_executor import is_whatsapp_installed_or_running
+
+    try:
+        college = get_college_intelligence().status()
+        gmail = college["gmail_authorization"]
+        calendar = college["calendar_authorization"]
+    except (CollegeError, OSError, ValueError, TypeError):
+        gmail = calendar = "STATUS_UNAVAILABLE"
+    installed, running, _ = is_whatsapp_installed_or_running()
+    desktop = "RUNNING" if running else "INSTALLED" if installed else "UNAVAILABLE"
+    gateway_state = mobile_pc_gateway.get_connection_state()
+    phone_action = "DEVICE_CONNECTED / ACTION_UNVERIFIED" if gateway_state == GATEWAY_CONNECTED else "UNAVAILABLE"
+
     status_lines = [
         f"WINDOWS: {win_status}",
         f"ANDROID: {android_status} ({android_detail})",
         f"ADB: {adb_status}",
-        f"JARVIS GATEWAY: HEALTHY",
+        f"JARVIS GATEWAY: {gateway_state}",
         f"CHROME: {chrome_status}",
         f"WHATSAPP: {wa_health.get('status')}",
+        f"WHATSAPP DESKTOP: {desktop}",
+        f"COLLEGE GMAIL: {gmail}",
+        f"COLLEGE CALENDAR: {calendar}",
         f"INSTAGRAM: {ig_health.get('status')}",
         f"DISCORD: {dc_health.get('status')}",
-        f"SMS: {'AVAILABLE' if android_status == 'CONNECTED' else 'UNAVAILABLE'}",
-        f"CALLS: {'AVAILABLE' if android_status == 'CONNECTED' else 'UNAVAILABLE'}",
-        f"NOTIFICATIONS: AVAILABLE"
+        "NOTIFICATIONS: LOCAL DESKTOP / MOBILE DELIVERY UNVERIFIED",
     ]
 
     msg = "Boss, system connection diagnostic report:\n" + "\n".join(status_lines)
@@ -449,10 +475,27 @@ def get_unified_connection_status() -> Dict[str, Any]:
             "adb": adb_status,
             "chrome": chrome_status,
             "whatsapp": wa_health.get("status"),
+            "whatsapp_desktop": desktop,
+            "gateway": gateway_state,
+            "college_gmail": gmail,
+            "college_calendar": calendar,
             "instagram": ig_health.get("status"),
             "discord": dc_health.get("status"),
         }
     }
+
+
+def unified_connection_status_tool(parameters: Optional[Dict[str, Any]] = None, **kwargs: Any) -> Dict[str, Any]:
+    """Unified diagnostic & communication service discovery tool."""
+    res = get_unified_connection_status()
+    try:
+        from actions.service_discovery import discover_communication_services
+        svc = discover_communication_services()
+        if isinstance(svc, dict):
+            res.setdefault("details", {})["services"] = svc.get("services") or svc
+    except Exception:
+        pass
+    return res
 
 
 def resolve_target_device(command_text: str) -> Dict[str, Any]:

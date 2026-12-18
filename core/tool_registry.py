@@ -1,6 +1,7 @@
 # core/tool_registry.py
 # Unified Tool Registry & Deterministic Dispatcher for JARVIS
 
+import re
 import time
 import inspect
 import asyncio
@@ -12,8 +13,10 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Callable, Optional, List, Tuple
 
 from core.security import SecurityManager, RiskLevel, default_security_manager
+from core.logging_utils import configure_safe_logging
 
 logging.basicConfig(level=logging.INFO)
+configure_safe_logging(logging.INFO)
 logger = logging.getLogger("JARVIS.ToolRegistry")
 
 
@@ -31,6 +34,20 @@ class ToolResult:
     diagnostics: Dict[str, Any] = field(default_factory=dict)
 
     lifecycle: List[str] = field(default_factory=list)
+    outcome: str = ""
+
+    def compute_outcome(self) -> str:
+        """Standardized tri-state outcome: VERIFIED_SUCCESS, VERIFIED_FAILURE, or UNKNOWN."""
+        if self.outcome in {"VERIFIED_SUCCESS", "VERIFIED_FAILURE", "UNKNOWN"}:
+            return self.outcome
+        st = (self.status or result_status(self)).upper()
+        if st in {"UNKNOWN", "TIMED_OUT", "PARTIALLY_COMPLETED"} or self.data.get("execution_may_continue"):
+            return "UNKNOWN"
+        if self.success is True and self.verification.get("verified") is True and st == "SUCCESS":
+            return "VERIFIED_SUCCESS"
+        if self.success is True and self.verification.get("verified") is not True:
+            return "UNKNOWN"
+        return "VERIFIED_FAILURE"
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -45,6 +62,7 @@ class ToolResult:
             "lifecycle": list(self.lifecycle),
             "execution_time_ms": round(self.execution_time_ms, 2),
             "status": self.status or result_status(self),
+            "outcome": self.compute_outcome(),
         }
 
     def __str__(self) -> str:
@@ -52,6 +70,59 @@ class ToolResult:
             verif_str = " (Verified)" if self.verification.get("verified") else ""
             return f"[{self.tool}] [OK] {self.message}{verif_str}"
         return f"[{self.tool}] [ERROR]: {self.error or self.message}"
+
+
+_SAFE_TO_RETRY_TOOLS = frozenset({
+    "system_info",
+    "web_search",
+    "fetch_webpage",
+    "read_notifications",
+    "unified_connection_status",
+    "study_document",
+    "file_processor",
+})
+
+_UNSAFE_TO_RETRY_ACTIONS = frozenset({
+    "send", "send_message", "reply", "send_file", "attach", "send_attachment",
+    "call", "voice_call", "video_call", "send_dm", "schedule", "publish",
+    "post", "submit", "click", "delete", "delete_file", "delete_directory",
+    "remove", "move", "move_file", "write", "write_file", "append_file",
+    "shutdown", "restart", "close_app", "kill_process", "terminate_process",
+    "start_service", "stop_service", "restart_service", "install_app", "uninstall_app",
+    "create_exam", "add_exam", "create_reminder", "schedule_reminder",
+})
+
+_IDEMPOTENCY_SEEN: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_IDEMPOTENCY_LOCK = __import__("threading").Lock()
+
+
+def classify_retry_policy(tool_name: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Global retry rule: max 3 attempts w/ backoff for safe reads; max 1 attempt for unsafe mutations."""
+    name = (tool_name or "").lower().strip()
+    act = str((args or {}).get("action") or (args or {}).get("capability") or "").lower().strip()
+    if name in _SAFE_TO_RETRY_TOOLS and act not in _UNSAFE_TO_RETRY_ACTIONS:
+        return {"retry_class": "safe", "max_attempts": 3, "backoff_sec": 0.05}
+    return {"retry_class": "unsafe", "max_attempts": 1, "backoff_sec": 0.0}
+
+
+def _check_idempotency_key(key: Optional[str]) -> Optional[Dict[str, Any]]:
+    if not key:
+        return None
+    now = time.time()
+    with _IDEMPOTENCY_LOCK:
+        # Expire entries older than 1 hour
+        stale = [k for k, (ts, _) in _IDEMPOTENCY_SEEN.items() if now - ts > 3600.0]
+        for k in stale:
+            _IDEMPOTENCY_SEEN.pop(k, None)
+        hit = _IDEMPOTENCY_SEEN.get(key)
+        return dict(hit[1]) if hit is not None else None
+
+
+def _store_idempotency_key(key: Optional[str], payload: Dict[str, Any]) -> None:
+    if not key:
+        return
+    with _IDEMPOTENCY_LOCK:
+        _IDEMPOTENCY_SEEN[key] = (time.time(), dict(payload))
 
 
 class Tool:
@@ -142,7 +213,8 @@ class Tool:
             data = raw_output if isinstance(raw_output, dict) else {"output": raw_output}
 
             # 2. Run post-execution verification if defined
-            verif_res = {"verified": raw_output.get("verified", raw_output.get("success", False)) is True} if isinstance(raw_output, dict) else {"verified": False}
+            # Never default 'verified' to 'success' when explicit proof is absent.
+            verif_res = {"verified": raw_output.get("verified") is True} if isinstance(raw_output, dict) else {"verified": False}
             if self.verify_func:
                 try:
                     verif_res = bounded_call(lambda: self.verify_func(args=args, output=raw_output), max(0, deadline - (time.monotonic() - start_time)), cancel_event)
@@ -271,8 +343,28 @@ class ToolRegistry:
 
     def execute_tool(self, name: str, args: Any, player: Any = None, **kwargs) -> ToolResult:
         from core.receipts_ledger import get_receipts_ledger, ToolExecutionState
+        from core.trace_context import get_trace_id
         ledger = get_receipts_ledger()
         clean_args = args if isinstance(args, dict) else {"query": str(args)}
+        trace_id = kwargs.pop("trace_id", None) or get_trace_id()
+        idem_key = kwargs.pop("idempotency_key", None) or (clean_args.get("idempotency_key") if isinstance(clean_args, dict) else None)
+        if isinstance(clean_args, dict) and "idempotency_key" in clean_args:
+            clean_args = {k: v for k, v in clean_args.items() if k != "idempotency_key"}
+
+        # 0. Explicit idempotency key deduplication guard
+        if idem_key:
+            prior = _check_idempotency_key(str(idem_key))
+            if prior is not None:
+                return ToolResult(
+                    success=False,
+                    tool=name,
+                    message=f"Duplicate idempotent request '{idem_key}' suppressed (already handled as {prior.get('outcome')}).",
+                    data={"duplicate_suppressed": True, "idempotency_key": str(idem_key), "prior_op_id": prior.get("op_id")},
+                    error="IDEMPOTENT_REPLAY_BLOCKED",
+                    status="BLOCKED",
+                    outcome="VERIFIED_FAILURE",
+                    diagnostics={"trace_id": trace_id, "idempotency_key": str(idem_key)},
+                )
 
         # 1. Consequential deduplication guard
         dup = ledger.check_duplicate_action(name, clean_args)
@@ -284,18 +376,32 @@ class ToolRegistry:
                 message=f"Duplicate consequential action '{name}' suppressed (recent operation {dup.op_id} was {dup.status}).",
                 data={"op_id": dup.op_id, "duplicate_suppressed": True},
                 error="DUPLICATE_ACTION_SUPPRESSED",
-                status="BLOCKED"
+                status="BLOCKED",
+                outcome="VERIFIED_FAILURE",
+                diagnostics={"trace_id": trace_id},
             )
 
+        policy = classify_retry_policy(name, clean_args)
         stages = [ToolExecutionState.REQUESTED]
         receipt = ledger.create_receipt(name, clean_args)
 
         cat_lock = ledger._get_category_lock(name)
+        result: Optional[ToolResult] = None
+        attempts_used = 0
         with cat_lock:
-            result = self._dispatch(name, args, player, stages, receipt_id=receipt.op_id, ledger=ledger, **kwargs)
+            for attempt in range(1, policy["max_attempts"] + 1):
+                attempts_used = attempt
+                result = self._dispatch(name, clean_args, player, stages, receipt_id=receipt.op_id, ledger=ledger, **kwargs)
+                st_now = result_status(result)
+                # Only retry safe read-only tools on transient timeout/IO failure
+                if policy["retry_class"] != "safe" or result.success or st_now in {"CANCELLED", "BLOCKED", "SUCCESS"}:
+                    break
+                if attempt < policy["max_attempts"] and policy["backoff_sec"] > 0:
+                    time.sleep(policy["backoff_sec"] * attempt)
 
+        assert result is not None
         status = result_status(result)
-        if result.data.get("execution_may_continue") or status in {"UNKNOWN", "PARTIALLY_COMPLETED"}:
+        if result.data.get("execution_may_continue") or status in {"UNKNOWN", "PARTIALLY_COMPLETED", "TIMED_OUT"}:
             terminal = ToolExecutionState.UNKNOWN
         elif status == "SUCCESS":
             terminal = ToolExecutionState.SUCCEEDED if result.verification.get("verified") is True else ToolExecutionState.UNKNOWN
@@ -304,6 +410,16 @@ class ToolRegistry:
 
         result.lifecycle = [*stages, terminal]
         result.data["op_id"] = receipt.op_id
+        result.diagnostics = dict(result.diagnostics or {})
+        result.diagnostics.update({
+            "trace_id": trace_id,
+            "retry_class": policy["retry_class"],
+            "attempts": attempts_used,
+            "max_attempts": policy["max_attempts"],
+        })
+        result.outcome = result.compute_outcome()
+        if idem_key:
+            _store_idempotency_key(str(idem_key), {"op_id": receipt.op_id, "outcome": result.outcome, "status": status})
         ledger.update_status(
             receipt.op_id,
             terminal,
@@ -351,8 +467,30 @@ class ToolRegistry:
                 args["app_name"] = args["app_name"].strip(" '\"`.,")
 
         # Normalize existing WhatsApp aliases before required-field validation.
-        # The public required-contact schemas and authorization gates stay intact.
-        if name in {'whatsapp_voice_call','whatsapp_video_call','whatsapp_send_message'}:
+        if name == 'whatsapp':
+            act = str(args.get('action', '')).lower().strip()
+            q_raw = args.get('query') or args.get('text_prompt') or ''
+            if not act and q_raw:
+                low_q = q_raw.lower()
+                if re.search(r'\bvideo\s+call\b', low_q) or 'वीडियो' in low_q:
+                    act = 'video_call'
+                elif re.search(r'\bcall\b', low_q) or 'कॉल' in low_q:
+                    act = 'voice_call'
+                elif any(k in low_q for k in ('send', 'message', 'msg', 'bhej', 'bol', 'reply')):
+                    act = 'send_message'
+                args['action'] = act
+            if act in {'voice_call', 'video_call', 'call', 'send', 'send_message', 'reply', 'send_file', 'attach', 'send_attachment'}:
+                args['contact'] = args.get('contact') or args.get('recipient') or args.get('receiver') or ''
+                if not args['contact']:
+                    from actions.whatsapp_automation import parse_whatsapp_command
+                    parsed = parse_whatsapp_command(q_raw)
+                    args['contact'] = parsed.get('contact', '')
+                    if act in {'send', 'send_message', 'reply'} and not (args.get('message') or args.get('message_text')):
+                        args['message'] = parsed.get('message', '')
+                if not args['contact']:
+                    return ToolResult(False, name, 'Kis contact ko WhatsApp message/call karna hai? Exact naam batao.',
+                                      data={'requires_clarification': True, 'status': 'CONTACT_REQUIRED'}, status='CONTACT_REQUIRED')
+        elif name in {'whatsapp_voice_call', 'whatsapp_video_call', 'whatsapp_send_message'}:
             args['contact']=args.get('contact') or args.get('recipient') or args.get('receiver') or ''
             if not args['contact']:
                 from actions.whatsapp_automation import parse_whatsapp_command
@@ -399,8 +537,10 @@ class ToolRegistry:
             )
 
         # This exact message has just passed the real security confirmation gate.
-        if name=='send_message' and str(args.get('platform','whatsapp')).lower() in {'whatsapp','wa'}:
-            args['force_send']=True
+        if name == 'social_chat' and str(args.get('action', '')).lower() in {'send', 'send_message', 'reply'} and str(args.get('platform', 'whatsapp')).lower() in {'whatsapp', 'wa'}:
+            args['force_send'] = True
+        if name == 'whatsapp' and str(args.get('action', '')).lower() in {'send', 'send_message', 'reply', 'send_file', 'attach', 'send_attachment'}:
+            args['force_send'] = True
 
         stages.extend(("AUTHORIZED", "RUNNING"))
         if ledger and receipt_id:

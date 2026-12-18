@@ -293,28 +293,6 @@ APP_REGISTRY: Dict[str, Dict[str, Any]] = {
         "web_url": "https://vscode.dev",
         "process_names": ["code.exe", "code"],
     },
-    "notepad": {
-        "name": "Notepad",
-        "aliases": ["notepad", "notes", "text editor", "note pad"],
-        "category": "productivity",
-        "protocols": [],
-        "executables": ["notepad.exe", "notepad"],
-        "registry_keys": ["notepad.exe"],
-        "install_dirs": ["Windows", "System32"],
-        "web_url": None,
-        "process_names": ["notepad.exe", "Notepad.exe"],
-    },
-    "calculator": {
-        "name": "Calculator",
-        "aliases": ["calculator", "calc", "windows calculator"],
-        "category": "productivity",
-        "protocols": ["calculator:"],
-        "executables": ["calc.exe"],
-        "registry_keys": ["calc.exe"],
-        "install_dirs": [],
-        "web_url": None,
-        "process_names": ["CalculatorApp.exe", "calc.exe"],
-    },
 
     # ── MEDIA ──
     "spotify": {
@@ -400,18 +378,18 @@ APP_REGISTRY: Dict[str, Dict[str, Any]] = {
     },
     "calculator": {
         "name": "Calculator",
-        "aliases": ["calculator", "calc"],
+        "aliases": ["calculator", "calc", "windows calculator"],
         "category": "productivity",
         "protocols": ["calculator:"],
         "executables": ["calc.exe"],
         "registry_keys": ["calc.exe"],
         "install_dirs": [],
         "web_url": "https://www.google.com/search?q=calculator",
-        "process_names": ["Calculator.exe", "calc.exe"],
+        "process_names": ["Calculator.exe", "CalculatorApp.exe", "calc.exe"],
     },
     "notepad": {
         "name": "Notepad",
-        "aliases": ["notepad", "notes", "text editor"],
+        "aliases": ["notepad", "notes", "text editor", "note pad"],
         "category": "productivity",
         "protocols": [],
         "executables": ["notepad.exe"],
@@ -528,16 +506,22 @@ def normalize_app_name(input_name: str) -> str:
     return text.strip()
 
 
+_GENERIC_ROLE_ALIASES = frozenset({"browser", "mail", "email", "music", "video", "chat"})
+_GENERIC_ROLE_MODIFIERS = frozenset({"default", "web", "my", "the", "internet", "open", "launch", "start"})
+
+
 def resolve_app(input_name: str) -> Optional[Dict[str, Any]]:
     """
     Resolves natural language app name to a registry entry using:
     1. Normalized exact key match
     2. Exact alias match
-    3. Safe substring & token overlap matching
-    4. Dynamic fallback entry creation if confidence is reasonable
+    3. Safe whole-token / prefix matching (never mid-word generic alias hijacks)
+    4. Dynamic fallback entry creation for explicit custom/unregistered apps
     """
     if not input_name:
         return None
+
+    import re
 
     raw_clean = input_name.lower().strip()
     norm = normalize_app_name(input_name)
@@ -548,18 +532,35 @@ def resolve_app(input_name: str) -> Optional[Dict[str, Any]]:
     if raw_clean in APP_REGISTRY:
         return APP_REGISTRY[raw_clean]
 
-    # 2. Alias match
+    # 2. Exact alias match
     for key, entry in APP_REGISTRY.items():
         aliases = entry.get("aliases", [])
         if norm in aliases or raw_clean in aliases:
             return entry
 
-    # 3. Safe Substring / Token overlap match
+    # 3. Safe Whole-Token & Token-Prefix Matching (rejects arbitrary substring matches like "browser" inside "ZebraQuantumBrowser999")
+    norm_tokens = [t for t in norm.split() if t]
     for key, entry in APP_REGISTRY.items():
-        if key == norm or key in norm or norm in key:
+        if key == norm or (norm_tokens and re.search(rf"\b{re.escape(key)}\b", norm)):
+            return entry
+        if any(len(t) >= 4 and key.startswith(t) for t in norm_tokens):
             return entry
         for alias in entry.get("aliases", []):
-            if alias == norm or (len(alias) >= 3 and (alias in norm or norm in alias)):
+            alias_low = str(alias).lower().strip()
+            if not alias_low:
+                continue
+            if alias_low in _GENERIC_ROLE_ALIASES:
+                if norm == alias_low or (
+                    alias_low in norm_tokens
+                    and all(t == alias_low or t in _GENERIC_ROLE_MODIFIERS for t in norm_tokens)
+                ):
+                    return entry
+                continue
+            if alias_low == norm or alias_low in norm_tokens:
+                return entry
+            if len(alias_low) >= 4 and re.search(rf"\b{re.escape(alias_low)}\b", norm):
+                return entry
+            if any(len(t) >= 4 and (alias_low.startswith(t) or t == alias_low) for t in norm_tokens):
                 return entry
 
     # 4. Fallback: Create dynamic entry for custom/unregistered app

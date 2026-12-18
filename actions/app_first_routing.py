@@ -23,10 +23,12 @@ def resolve_app_or_web_target(target_name: str) -> Dict[str, Any]:
     explicit_web = any(w in lower_name for w in ["web", "browser", "chrome", "edge", "online"])
     explicit_app = any(w in lower_name for w in ["app", "desktop", "native", "software"])
 
-    # Clean target name for registry lookup
+    # Clean target name for registry lookup using word boundaries (never corrupt 'whatsapp'/'webcam')
+    import re as _re
     clean_name = lower_name
     for w in ["web", "browser", "chrome", "edge", "online", "app", "desktop", "native", "software", "kholo", "khol", "open", "launch"]:
-        clean_name = clean_name.replace(w, "").strip()
+        clean_name = _re.sub(rf"\b{_re.escape(w)}\b", "", clean_name)
+    clean_name = " ".join(clean_name.split()).strip()
 
     app_info = resolve_app(clean_name or raw_name)
     if not app_info:

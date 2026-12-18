@@ -281,34 +281,113 @@ async def _execute(action: str, params: Dict[str, Any]) -> Dict[str, Any]:
                 "target": desc,
                 "message": f"Consequential click on '{desc}' requires explicit confirmation.",
             }
-        
-        # Try locator by role
-        clicked = False
-        if role:
-            try:
-                loc = page.get_by_role(role, name=desc)
-                if await loc.count() > 0:
-                    await loc.first.click(timeout=6000)
-                    clicked = True
-            except Exception:
-                pass
-        if not clicked and desc:
-            for loc_gen in [
-                lambda: page.get_by_text(desc, exact=False),
-                lambda: page.get_by_label(desc, exact=False),
-                lambda: page.get_by_placeholder(desc, exact=False),
-            ]:
+
+        async def _count_safe(loc_obj):
+            for _ in range(2):
                 try:
-                    loc = loc_gen()
-                    if await loc.count() > 0:
-                        await loc.first.click(timeout=6000)
-                        clicked = True
-                        break
+                    c = await loc_obj.count()
+                    if isinstance(c, int):
+                        return c
                 except Exception:
                     continue
-        if clicked:
-            return {"success": True, "status": "CLICKED", "target": desc, "url": page.url}
-        return {"success": False, "status": "ELEMENT_NOT_FOUND", "target": desc, "url": page.url}
+            return None
+
+        async def _actionable(loc_obj):
+            try:
+                el = getattr(loc_obj, "first", loc_obj)
+                if hasattr(el, "is_visible"):
+                    v = await el.is_visible()
+                    if isinstance(v, bool) and not v:
+                        return False
+                if hasattr(el, "is_enabled"):
+                    e = await el.is_enabled()
+                    if isinstance(e, bool) and not e:
+                        return False
+            except Exception:
+                return False
+            return True
+
+        selectors = []
+        if role:
+            selectors.append((role, lambda: page.get_by_role(role, name=desc)))
+        elif desc:
+            selectors.extend([
+                ("text", lambda: page.get_by_text(desc, exact=False)),
+                ("label", lambda: page.get_by_label(desc, exact=False)),
+                ("placeholder", lambda: page.get_by_placeholder(desc, exact=False)),
+            ])
+        if role and desc:
+            # Allow read-only fallback lookup BEFORE any click dispatch if role locator count was 0.
+            selectors.extend([
+                ("text", lambda: page.get_by_text(desc, exact=False)),
+                ("label", lambda: page.get_by_label(desc, exact=False)),
+                ("placeholder", lambda: page.get_by_placeholder(desc, exact=False)),
+            ])
+
+        chosen = None
+        chosen_kind = None
+        for kind, getter in selectors:
+            try:
+                loc = getter()
+            except Exception:
+                continue
+            cnt = await _count_safe(loc)
+            if cnt is None or cnt == 0:
+                continue
+            if cnt > 1:
+                return {
+                    "success": False,
+                    "status": "AMBIGUOUS_TARGET",
+                    "target": desc,
+                    "match_count": cnt,
+                    "click_attempted": False,
+                    "url": page.url,
+                    "message": f"Multiple elements ({cnt}) matched '{desc}'. Refusing ambiguous click.",
+                }
+            if await _actionable(loc):
+                chosen = getattr(loc, "first", loc)
+                chosen_kind = kind
+                break
+
+        if chosen is None:
+            return {
+                "success": False,
+                "status": "ELEMENT_NOT_FOUND",
+                "target": desc,
+                "click_attempted": False,
+                "url": page.url,
+            }
+
+        pre_url = getattr(page, "url", "")
+        try:
+            await chosen.click(timeout=6000)
+            return {
+                "success": True,
+                "status": "CLICKED",
+                "target": desc,
+                "selector_kind": chosen_kind,
+                "click_attempted": True,
+                "url": getattr(page, "url", pre_url),
+            }
+        except Exception as exc:
+            post_url = getattr(page, "url", pre_url)
+            logger.warning(
+                "operation=browser_semantic_click phase=dispatch outcome=uncertain exception_class=%s",
+                type(exc).__name__,
+            )
+            return {
+                "success": False,
+                "status": "CLICK_UNCERTAIN",
+                "uncertain": True,
+                "click_attempted": True,
+                "needs_state_inspection": True,
+                "target": desc,
+                "selector_kind": chosen_kind,
+                "pre_url": pre_url,
+                "url": post_url,
+                "error": type(exc).__name__,
+                "message": f"Click on '{desc}' timed out with uncertain outcome; stopped all fallback clicks.",
+            }
 
     if action in {"semantic_type", "type"}:
         desc = str(params.get("description") or params.get("target") or "").strip()

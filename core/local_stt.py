@@ -10,42 +10,82 @@ import wave
 import site
 import logging
 import threading
-from typing import Optional, Union, Tuple
+import re
+from pathlib import Path
+from typing import Optional, Union, Tuple, Dict, Any
 import numpy as np
-
-# Robust discovery of NVIDIA CUDA runtime DLLs (cublas, cudnn)
-_SEARCH_PATHS = [
-    os.path.join(sys.prefix, "Lib", "site-packages", "nvidia"),
-    os.path.join(sys.prefix, "site-packages", "nvidia"),
-]
-try:
-    for sp in site.getsitepackages():
-        _SEARCH_PATHS.append(os.path.join(sp, "nvidia"))
-except Exception:
-    pass
-
-for base in _SEARCH_PATHS:
-    if os.path.exists(base):
-        cublas_bin = os.path.join(base, "cublas", "bin")
-        cudnn_bin = os.path.join(base, "cudnn", "bin")
-        if os.path.exists(cublas_bin):
-            os.environ["PATH"] = cublas_bin + ";" + cudnn_bin + ";" + os.environ.get("PATH", "")
-            if hasattr(os, "add_dll_directory"):
-                try:
-                    os.add_dll_directory(cublas_bin)
-                    if os.path.exists(cudnn_bin):
-                        os.add_dll_directory(cudnn_bin)
-                except Exception:
-                    pass
-            break
 
 logger = logging.getLogger("JARVIS.LocalSTT")
 
 DEFAULT_MODEL = os.environ.get("JARVIS_STT_MODEL", "small")
-INITIAL_PROMPT = (
-    "JARVIS assistant commands in English and Hinglish: "
-    "WhatsApp kholo, message bhejo, call karo, screen check karo, volume badhao, gaana bajao."
+_DEFAULT_ALLOWED_LANGS = tuple(
+    x.strip().lower()
+    for x in os.environ.get("JARVIS_STT_ALLOWED_LANGUAGES", "en,hi,ur").split(",")
+    if x.strip()
+) or ("en", "hi", "ur")
+_OFF_SCRIPT_RE = re.compile(
+    r"[\u0370-\u03FF\u1F00-\u1FFF\u0400-\u04FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0E00-\u0E7F\u0590-\u05FF]"
 )
+_URDU_COMMAND_RESCORE_HINT_RE = re.compile(
+    r"(?:گرو|روم|تروم|ونڈو|مینیمائز|منیمائز|میکسیمائز|کلوز|بند)",
+)
+_COMMAND_RESCORE_PREFER_EN_RE = re.compile(
+    r"\b(?:chrome|google|notepad|calculator|explorer|whatsapp|window|minimize|maximize|restore|close|open|jarvis)\b",
+    re.IGNORECASE,
+)
+_STT_INITIAL_PROMPT = (
+    "Jarvis, Chrome kholo, Chrome minimize karo, Chrome ka naya window kholo, Close Google Chrome, "
+    "Open Notepad and write a leave application, What can you do, Tu kya kar raha hai, Battery status."
+)
+_DLL_HANDLES = {}
+_DLL_LOCK = threading.Lock()
+
+
+def _windows_cuda_dirs():
+    """Find existing CUDA 12/cuDNN 9 runtimes without installing or copying DLLs."""
+    if sys.platform != "win32":
+        return ()
+
+    roots = [Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"]
+    roots.extend(Path(path) / "nvidia" for path in site.getsitepackages())
+    if getattr(sys, "frozen", False):
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            # PyInstaller replaces sys.prefix. Include this Python version's
+            # separate Windows Python Install Manager runtime, when installed.
+            version = f"{sys.version_info.major}.{sys.version_info.minor}"
+            runtime = Path(local) / "Python" / f"pythoncore-{version}-64"
+            roots.append(runtime / "Lib" / "site-packages" / "nvidia")
+
+    toolkit = os.environ.get("CUDA_PATH")
+    if toolkit and Path(toolkit).is_absolute():
+        bin_dir = Path(toolkit) / "bin"
+        if (bin_dir / "cublas64_12.dll").is_file() and (bin_dir / "cudnn64_9.dll").is_file():
+            return (bin_dir,)
+
+    for root in roots:
+        blas, dnn, nvrtc = (root / package / "bin" for package in ("cublas", "cudnn", "cuda_nvrtc"))
+        if ((blas / "cublas64_12.dll").is_file() and (blas / "cublasLt64_12.dll").is_file()
+                and (dnn / "cudnn64_9.dll").is_file()):
+            return tuple(path for path in (blas, dnn, nvrtc) if path.is_dir())
+    return ()
+
+
+def _register_windows_cuda_dirs():
+    with _DLL_LOCK:
+        directories = []
+        for path in _windows_cuda_dirs():
+            directory = str(path)
+            if directory not in _DLL_HANDLES:
+                try:
+                    _DLL_HANDLES[directory] = os.add_dll_directory(directory)
+                except OSError:
+                    logger.warning("[LocalSTT] CUDA DLL directory could not be registered.")
+                    continue
+            directories.append(directory)
+        existing = os.environ.get("PATH", "").split(os.pathsep)
+        if directories:
+            os.environ["PATH"] = os.pathsep.join(dict.fromkeys(directories + existing))
 
 
 class LocalSTTEngine:
@@ -61,11 +101,15 @@ class LocalSTTEngine:
         self._compute_type = "int8"
         self._is_ready = False
         self._last_latency_ms = 0.0
+        self._allowed_languages = set(_DEFAULT_ALLOWED_LANGS)
+        self._min_lang_prob = 0.45
+        self._last_meta: Dict[str, Any] = {}
 
         self._init_model()
 
     def _init_model(self) -> None:
         """Initializes the Whisper model on CUDA if available, else CPU."""
+        _register_windows_cuda_dirs()
         from faster_whisper import WhisperModel
         import ctranslate2
 
@@ -83,13 +127,168 @@ class LocalSTTEngine:
             except Exception as e:
                 logger.warning(f"[LocalSTT] CUDA load failed ({e}), falling back to CPU (int8)...")
 
-        # CPU Fallback
+        self._load_cpu_model()
+
+    def _load_cpu_model(self) -> None:
+        from faster_whisper import WhisperModel
+
         t0 = time.time()
+        self._is_ready = False
+        self._model = None
         self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
         self._device = "cpu"
         self._compute_type = "int8"
         self._is_ready = True
         logger.info(f"[LocalSTT] Loaded on CPU (int8) in {time.time() - t0:.2f}s")
+
+    @staticmethod
+    def _reset_seek(audio_input):
+        if isinstance(audio_input, io.BytesIO):
+            audio_input.seek(0)
+        elif hasattr(audio_input, "seek"):
+            try:
+                audio_input.seek(0)
+            except Exception:
+                pass
+
+    def _run_whisper_pass(self, audio_input, language: Optional[str], beam_size: int, *, initial_prompt: Optional[str] = None) -> Tuple[str, Dict[str, Any]]:
+        self._reset_seek(audio_input)
+        kw: Dict[str, Any] = {
+            "beam_size": beam_size,
+            "language": language,
+            # A decoder prompt can be echoed from background noise as a real command.
+            "condition_on_previous_text": False,
+            "vad_filter": True,
+            "vad_parameters": dict(min_silence_duration_ms=500),
+        }
+        if initial_prompt:
+            kw["initial_prompt"] = initial_prompt
+        segments, info = self._model.transcribe(audio_input, **kw)
+        seg_list = list(segments or [])
+        text = " ".join(str(getattr(seg, "text", "") or "").strip() for seg in seg_list).strip()
+        no_speech_probs = [float(getattr(seg, "no_speech_prob", 0.0) or 0.0) for seg in seg_list if hasattr(seg, "no_speech_prob")]
+        avg_logprobs = [float(getattr(seg, "avg_logprob", -0.5) or -0.5) for seg in seg_list if hasattr(seg, "avg_logprob")]
+        det_lang = str(getattr(info, "language", "") or "").lower().strip() if info is not None else (language or "")
+        lang_prob = float(getattr(info, "language_probability", 1.0) or 0.0) if info is not None else 1.0
+        meta = {
+            "language": det_lang,
+            "language_probability": round(lang_prob, 3),
+            "avg_no_speech_prob": round(sum(no_speech_probs) / len(no_speech_probs), 3) if no_speech_probs else 0.0,
+            "avg_logprob": round(sum(avg_logprobs) / len(avg_logprobs), 3) if avg_logprobs else -0.5,
+            "segment_count": len(seg_list),
+            "second_pass": False,
+            "rejected_reason": None,
+        }
+        return text, meta
+
+    def _read_transcript(self, audio, language, beam_size) -> str:
+        text, meta = self._read_transcript_with_meta(audio, language, beam_size)
+        self._last_meta = meta
+        return text
+
+    def _read_transcript_with_meta(self, audio, language, beam_size) -> Tuple[str, Dict[str, Any]]:
+        t_p1 = time.monotonic()
+        text, meta = self._run_whisper_pass(audio, language, beam_size)
+        pass1_ms = round((time.monotonic() - t_p1) * 1000.0, 1)
+        meta["pass1_ms"] = pass1_ms
+        meta["rescore_ms"] = 0.0
+        meta["passes_run"] = 1
+        if language is not None:
+            return text, meta
+
+        det_lang = meta["language"]
+        lang_prob = meta["language_probability"]
+        off_lang = bool(det_lang and det_lang not in self._allowed_languages)
+        low_prob = bool(det_lang and lang_prob < self._min_lang_prob)
+        off_script = bool(text and _OFF_SCRIPT_RE.search(text))
+        urdu_short_cmd = bool(
+            det_lang == "ur"
+            and meta["avg_no_speech_prob"] < 0.72
+            and (
+                lang_prob < 0.72
+                or len((text or "").split()) <= 6
+                or _URDU_COMMAND_RESCORE_HINT_RE.search(text or "")
+            )
+        )
+
+        # Reject automatic Greek/foreign low-confidence decodes like "Τα αλετήρα." (prob=0.14),
+        # and rescue short Urdu phonetic decodes of English/Hinglish commands ("گرو مینیمائز کر").
+        if off_lang or low_prob or off_script or urdu_short_cmd:
+            # If audio wasn't mostly silence, try English first (with Hinglish vocabulary hint) and short-circuit on clean hit.
+            if meta["avg_no_speech_prob"] < 0.72:
+                t_res = time.monotonic()
+                best_txt = ""
+                best_meta = dict(meta)
+                best_score = -999.0
+                cand_langs = ("en",) if urdu_short_cmd and not (off_lang or low_prob or off_script) else ("en", "hi")
+                passes_run = 1
+                for cand_lang in cand_langs:
+                    passes_run += 1
+                    try:
+                        c_txt, c_meta = self._run_whisper_pass(
+                            audio,
+                            cand_lang,
+                            beam_size=min(beam_size, 2),
+                            initial_prompt=_STT_INITIAL_PROMPT if cand_lang == "en" else None,
+                        )
+                    except TypeError:
+                        c_txt, c_meta = self._run_whisper_pass(audio, cand_lang, beam_size=min(beam_size, 2))
+                    if (
+                        c_txt
+                        and not _OFF_SCRIPT_RE.search(c_txt)
+                        and c_meta["avg_no_speech_prob"] < 0.72
+                        and c_meta["avg_logprob"] > -1.35
+                        and c_txt.strip() != _STT_INITIAL_PROMPT.strip()
+                    ):
+                        if c_meta["avg_logprob"] > best_score:
+                            best_score = c_meta["avg_logprob"]
+                            best_txt = c_txt
+                            best_meta = {
+                                **c_meta,
+                                "second_pass": True,
+                                "initial_detected_lang": det_lang,
+                                "initial_lang_prob": lang_prob,
+                                "pass1_ms": pass1_ms,
+                            }
+                        # Fast short-circuit: skip redundant second Hindi decode when English is already clear/confident
+                        if cand_lang == "en" and c_meta["avg_no_speech_prob"] < 0.65 and c_meta["avg_logprob"] > -0.80:
+                            break
+                rescore_ms = round((time.monotonic() - t_res) * 1000.0, 1)
+                if best_txt:
+                    prefer_en = True
+                    if urdu_short_cmd and not (off_lang or low_prob or off_script):
+                        # Only replace a valid Urdu decode if English has clean confidence or recognized command keywords
+                        prefer_en = bool(
+                            _COMMAND_RESCORE_PREFER_EN_RE.search(best_txt)
+                            or best_meta["avg_logprob"] >= (meta["avg_logprob"] - 0.15)
+                        )
+                    if prefer_en:
+                        best_meta["rescore_ms"] = rescore_ms
+                        best_meta["passes_run"] = passes_run
+                        logger.info(
+                            "[LocalSTT] Rescored (%s %.2f) -> %s (%r) pass1=%.0fms rescore=%.0fms",
+                            det_lang, lang_prob, best_meta["language"], best_txt[:60], pass1_ms, rescore_ms,
+                        )
+                        return best_txt, best_meta
+                meta["rescore_ms"] = rescore_ms
+                meta["passes_run"] = passes_run
+
+            if off_lang or low_prob or off_script:
+                meta["rejected_reason"] = f"low_confidence:{det_lang}:{lang_prob:.2f}"
+                logger.warning(
+                    "[LocalSTT] Rejected low-confidence/off-language transcript (lang=%s prob=%.2f no_speech=%.2f)",
+                    det_lang, lang_prob, meta["avg_no_speech_prob"],
+                )
+                return "", meta
+
+        if text and (meta["avg_no_speech_prob"] > 0.85 or meta["avg_logprob"] < -1.65):
+            meta["rejected_reason"] = f"low_acoustic_confidence:{meta['avg_logprob']:.2f}"
+            return "", meta
+
+        return text, meta
+
+    def get_last_meta(self) -> Dict[str, Any]:
+        return dict(self._last_meta)
 
     def transcribe(
         self,
@@ -106,11 +305,10 @@ class LocalSTTEngine:
 
         Returns (transcribed_text, latency_ms).
         """
-        if not self._is_ready or self._model is None:
-            raise RuntimeError("LocalSTTEngine model is not loaded.")
-
         t0 = time.time()
         with self._lock:
+            if not self._is_ready or self._model is None:
+                raise RuntimeError("LocalSTTEngine model is not loaded.")
             # Handle raw PCM bytes by wrapping into a temporary WAV buffer
             if isinstance(audio, (bytes, bytearray)):
                 wav_io = io.BytesIO()
@@ -125,21 +323,25 @@ class LocalSTTEngine:
                 audio_input = audio
 
             try:
-                segments, info = self._model.transcribe(
-                    audio_input,
-                    beam_size=beam_size,
-                    language=language,
-                    initial_prompt=INITIAL_PROMPT,
-                    vad_filter=True,
-                    vad_parameters=dict(min_silence_duration_ms=500)
-                )
-                text = " ".join([s.text.strip() for s in segments]).strip()
-            except Exception as e:
-                logger.error(f"[LocalSTT] Transcription error: {e}")
+                try:
+                    text = self._read_transcript(audio_input, language, beam_size)
+                except RuntimeError as error:
+                    if self._device != "cuda":
+                        raise
+                    # CUDA dependencies can fail on first inference, after model loading succeeded.
+                    logger.warning("[LocalSTT] CUDA inference failed (%s), retrying on CPU", error)
+                    self._load_cpu_model()
+                    if isinstance(audio_input, io.BytesIO):
+                        audio_input.seek(0)
+                    text = self._read_transcript(audio_input, language, beam_size)
+            except Exception as error:
+                logger.error("[LocalSTT] Transcription error: %s", error)
                 text = ""
 
         latency_ms = (time.time() - t0) * 1000.0
         self._last_latency_ms = latency_ms
+        if isinstance(self._last_meta, dict):
+            self._last_meta["latency_ms"] = round(latency_ms, 1)
         return text, latency_ms
 
     def get_info(self) -> dict:
@@ -163,4 +365,10 @@ def get_local_stt(model_size: str = DEFAULT_MODEL) -> LocalSTTEngine:
     with _STT_LOCK:
         if _STT_INSTANCE is None:
             _STT_INSTANCE = LocalSTTEngine(model_size=model_size)
+        return _STT_INSTANCE
+
+
+def peek_local_stt() -> Optional[LocalSTTEngine]:
+    """Return initialized LocalSTTEngine if already loaded, without triggering CUDA allocation."""
+    with _STT_LOCK:
         return _STT_INSTANCE

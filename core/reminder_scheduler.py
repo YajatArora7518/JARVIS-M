@@ -32,8 +32,15 @@ except ImportError:
 logger = logging.getLogger("JARVIS.ReminderScheduler")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-REMINDERS_FILE = profile_root() / "events" / "reminders.json"
+_DEFAULT_REMINDERS_FILE = profile_root() / "events" / "reminders.json"
+REMINDERS_FILE = _DEFAULT_REMINDERS_FILE
 DEFAULT_TIMEZONE = "Asia/Kolkata"
+
+
+def _active_reminders_file() -> Path:
+    if REMINDERS_FILE != _DEFAULT_REMINDERS_FILE:
+        return Path(REMINDERS_FILE)
+    return profile_root() / "events" / "reminders.json"
 
 
 def get_current_time(tz_name: str = DEFAULT_TIMEZONE) -> datetime:
@@ -133,10 +140,18 @@ class ReminderScheduler:
         self._reminders: Dict[str, ReminderItem] = {}
         self._running = False
         self._worker_thread: Optional[threading.Thread] = None
+        self._stop_event = threading.Event()
         self._voice_callback: Optional[Callable[[str], None]] = None
         self._notification_callback: Optional[Callable[[str, str], None]] = None
+        self._reminders_path = _active_reminders_file()
         self._load()
         self._initialized = True
+
+    def _ensure_active_profile_store(self) -> None:
+        target = _active_reminders_file()
+        if getattr(self, "_reminders_path", None) != target:
+            self._reminders_path = target
+            self._load()
 
     def set_callbacks(
         self,
@@ -152,7 +167,9 @@ class ReminderScheduler:
     def _load(self) -> None:
         with self._lock:
             try:
-                data = safe_read_json(REMINDERS_FILE, default={"reminders": []})
+                target = getattr(self, "_reminders_path", None) or _active_reminders_file()
+                self._reminders_path = target
+                data = safe_read_json(target, default={"reminders": []})
                 self._reminders.clear()
                 for item_dict in data.get("reminders", []):
                     item = ReminderItem.from_dict(item_dict)
@@ -161,13 +178,18 @@ class ReminderScheduler:
             except Exception as e:
                 logger.warning(f"[ReminderScheduler] Load error: {e}")
 
-    def _save(self) -> None:
+    def _save(self, *, raise_on_error: bool = False) -> bool:
         with self._lock:
             try:
+                target = getattr(self, "_reminders_path", None) or _active_reminders_file()
                 payload = {"reminders": [r.to_dict() for r in self._reminders.values()]}
-                atomic_write_json(REMINDERS_FILE, payload, indent=2, create_backup=True)
+                atomic_write_json(target, payload, indent=2, create_backup=True)
+                return True
             except Exception as e:
-                logger.error(f"[ReminderScheduler] Save error: {e}")
+                logger.error("operation=reminder_save phase=write outcome=error exception_class=%s", type(e).__name__)
+                if raise_on_error:
+                    raise
+                return False
 
     def schedule_reminder(
         self,
@@ -175,12 +197,15 @@ class ReminderScheduler:
         target_dt: datetime,
         timezone: str = DEFAULT_TIMEZONE,
         recurrence: str = "none",
-        day_of_week: Optional[int] = None
+        day_of_week: Optional[int] = None,
+        reminder_id: Optional[str] = None,
     ) -> ReminderItem:
         """Schedules and persists a new reminder with a durable identifier."""
         with self._lock:
+            self._ensure_active_profile_store()
             dt_iso = target_dt.strftime("%Y-%m-%dT%H:%M:%S")
             item = ReminderItem(
+                reminder_id=reminder_id or "",
                 message=message,
                 scheduled_time=dt_iso,
                 timezone=timezone,
@@ -189,8 +214,16 @@ class ReminderScheduler:
                 status=ReminderStatus.PENDING,
                 created_at=time.time(),
             )
+            previous = self._reminders.get(item.reminder_id)
             self._reminders[item.reminder_id] = item
-            self._save()
+            try:
+                self._save(raise_on_error=True)
+            except Exception:
+                if previous is None:
+                    self._reminders.pop(item.reminder_id, None)
+                else:
+                    self._reminders[item.reminder_id] = previous
+                raise
             logger.info(
                 f"[ReminderScheduler] Scheduled reminder '{item.reminder_id}' for {dt_iso} "
                 f"({recurrence}): {message}"
@@ -256,117 +289,70 @@ class ReminderScheduler:
             return item
 
     def check_and_trigger_due_reminders(self) -> List[ReminderItem]:
-        """Checks for pending reminders whose scheduled time has arrived and triggers them."""
-        triggered: List[ReminderItem] = []
-        now = datetime.now()
-
-        with self._lock:
-            for item in list(self._reminders.values()):
-                if item.status != ReminderStatus.PENDING:
-                    continue
-
-                try:
-                    sched_dt = datetime.fromisoformat(item.scheduled_time)
-                except Exception:
-                    continue
-
-                if sched_dt <= now:
-                    # Mark TRIGGERED immediately under lock to prevent race/duplicate
-                    item.status = ReminderStatus.TRIGGERED
-                    item.triggered_at = time.time()
-                    triggered.append(item)
-
-                    # If recurring, compute and persist the next occurrence
-                    if item.recurrence == "daily":
-                        next_dt = sched_dt + timedelta(days=1)
-                        next_item = ReminderItem(
-                            message=item.message,
-                            scheduled_time=next_dt.strftime("%Y-%m-%dT%H:%M:%S"),
-                            timezone=item.timezone,
-                            recurrence="daily",
-                            status=ReminderStatus.PENDING,
-                        )
-                        self._reminders[next_item.reminder_id] = next_item
-                    elif item.recurrence == "weekly":
-                        next_dt = sched_dt + timedelta(weeks=1)
-                        next_item = ReminderItem(
-                            message=item.message,
-                            scheduled_time=next_dt.strftime("%Y-%m-%dT%H:%M:%S"),
-                            timezone=item.timezone,
-                            recurrence="weekly",
-                            day_of_week=item.day_of_week,
-                            status=ReminderStatus.PENDING,
-                        )
-                        self._reminders[next_item.reminder_id] = next_item
-
-            if triggered:
-                self._save()
-
-        # Dispatch triggered reminders outside lock
-        for item in triggered:
-            self._dispatch_notification(item)
-
-        return triggered
+        """Deliver due reminders once for each identical occurrence."""
+        return self._deliver_ready()
 
     def catchup_missed_reminders(self) -> List[ReminderItem]:
-        """Scans for reminders that became due while the system was sleeping or JARVIS was closed.
-        
-        Marks them as MISSED/TRIGGERED and delivers them safely without spamming or duplicating.
-        """
-        now = datetime.now()
-        missed: List[ReminderItem] = []
+        """Deliver missed occurrences and advance recurring reminders past now."""
+        return self._deliver_ready(is_missed=True)
 
+    @staticmethod
+    def _occurrence(item):
+        return (item.message.casefold(), item.scheduled_time, item.timezone,
+                item.recurrence, item.day_of_week)
+
+    def _deliver_ready(self, *, is_missed=False) -> List[ReminderItem]:
+        ready = []
+        now = datetime.now()
+        changed = False
         with self._lock:
-            for item in list(self._reminders.values()):
+            self._ensure_active_profile_store()
+            items = list(self._reminders.values())
+            handled = {self._occurrence(item) for item in items
+                       if item.status in (ReminderStatus.TRIGGERED, ReminderStatus.MISSED, ReminderStatus.COMPLETED)}
+            scheduled = {self._occurrence(item) for item in items if item.status == ReminderStatus.PENDING}
+            for item in items:
                 if item.status != ReminderStatus.PENDING:
                     continue
-
                 try:
-                    sched_dt = datetime.fromisoformat(item.scheduled_time)
-                except Exception:
+                    due = datetime.fromisoformat(item.scheduled_time)
+                    if due.tzinfo is not None:
+                        due = due.astimezone().replace(tzinfo=None)
+                except (TypeError, ValueError):
                     continue
-
-                if sched_dt < now:
-                    item.status = ReminderStatus.MISSED
-                    item.missed = True
-                    item.triggered_at = time.time()
-                    missed.append(item)
-
-                    # If recurring, schedule the future occurrence
-                    if item.recurrence == "daily":
-                        next_dt = sched_dt + timedelta(days=1)
-                        while next_dt <= now:
-                            next_dt += timedelta(days=1)
-                        next_item = ReminderItem(
-                            message=item.message,
-                            scheduled_time=next_dt.strftime("%Y-%m-%dT%H:%M:%S"),
-                            timezone=item.timezone,
-                            recurrence="daily",
-                            status=ReminderStatus.PENDING,
-                        )
-                        self._reminders[next_item.reminder_id] = next_item
-                    elif item.recurrence == "weekly":
-                        next_dt = sched_dt + timedelta(weeks=1)
-                        while next_dt <= now:
-                            next_dt += timedelta(weeks=1)
-                        next_item = ReminderItem(
-                            message=item.message,
-                            scheduled_time=next_dt.strftime("%Y-%m-%dT%H:%M:%S"),
-                            timezone=item.timezone,
-                            recurrence="weekly",
-                            day_of_week=item.day_of_week,
-                            status=ReminderStatus.PENDING,
-                        )
-                        self._reminders[next_item.reminder_id] = next_item
-
-            if missed:
+                if due > now or (is_missed and due == now):
+                    continue
+                changed = True
+                occurrence = self._occurrence(item)
+                if occurrence in handled:
+                    # Keep the duplicate record and ID for review, with no
+                    # second notification or recurring successor.
+                    item.status = ReminderStatus.COMPLETED
+                    continue
+                handled.add(occurrence)
+                item.status = ReminderStatus.MISSED if is_missed else ReminderStatus.TRIGGERED
+                item.missed = is_missed
+                item.triggered_at = time.time()
+                ready.append(item)
+                if item.recurrence in ("daily", "weekly"):
+                    step = timedelta(days=1 if item.recurrence == "daily" else 7)
+                    next_due = due + step
+                    if is_missed and next_due <= now:
+                        next_due += step * ((now - next_due) // step + 1)
+                    successor = ReminderItem(message=item.message,
+                        scheduled_time=next_due.strftime("%Y-%m-%dT%H:%M:%S"),
+                        timezone=item.timezone, recurrence=item.recurrence,
+                        day_of_week=item.day_of_week)
+                    key = self._occurrence(successor)
+                    if key not in scheduled and key not in handled:
+                        self._reminders[successor.reminder_id] = successor
+                        scheduled.add(key)
+            if changed:
                 self._save()
 
-        # Dispatch missed notices safely
-        for item in missed:
-            self._dispatch_notification(item, is_missed=True)
-
-        return missed
+        for item in ready:
+            self._dispatch_notification(item, is_missed=is_missed)
+        return ready
 
     def _dispatch_notification(self, item: ReminderItem, is_missed: bool = False) -> None:
         """Dispatches desktop popup and optional voice notice."""
@@ -374,20 +360,35 @@ class ReminderScheduler:
         display_text = f"[{prefix}] {item.message}"
         logger.info(f"[ReminderScheduler] Triggering notification: {display_text}")
 
-        # 1. Windows Shell Popup (safe non-blocking notification)
-        try:
-            import win32com.client
-            shell = win32com.client.Dispatch("WScript.Shell")
-            shell.Popup(item.message, 10, prefix, 0x40)
-        except Exception:
-            pass
+        # 1. Windows Shell Popup + System Beep (non-blocking daemon thread so _scheduler_loop never stalls 10s)
+        if os.environ.get("QT_QPA_PLATFORM", "").lower() != "offscreen":
+            def _async_desktop_alert(msg_text=item.message, title_text=prefix):
+                co_init = False
+                try:
+                    import pythoncom
+                    pythoncom.CoInitialize()
+                    co_init = True
+                except Exception:
+                    pass
+                try:
+                    import win32com.client
+                    shell = win32com.client.Dispatch("WScript.Shell")
+                    shell.Popup(msg_text, 10, title_text, 0x40)
+                except Exception:
+                    pass
+                finally:
+                    if co_init:
+                        try:
+                            pythoncom.CoUninitialize()
+                        except Exception:
+                            pass
+                try:
+                    import winsound
+                    winsound.Beep(1000, 250)
+                except Exception:
+                    pass
 
-        # 2. System Beep Alert
-        try:
-            import winsound
-            winsound.Beep(1000, 250)
-        except Exception:
-            pass
+            threading.Thread(target=_async_desktop_alert, daemon=True, name="JARVIS_Reminder_Popup").start()
 
         # 3. Dedicated voice callback if available (Live voice session)
         if self._voice_callback:
@@ -407,11 +408,13 @@ class ReminderScheduler:
     def start(self) -> None:
         """Starts background checking loop."""
         with self._lock:
-            if self._running:
+            if self._worker_thread and self._worker_thread.is_alive():
                 return
             self._running = True
+            self._stop_event = threading.Event()
             self._worker_thread = threading.Thread(
                 target=self._scheduler_loop,
+                args=(self._stop_event,),
                 daemon=True,
                 name="JARVIS_Reminder_Worker"
             )
@@ -422,18 +425,21 @@ class ReminderScheduler:
         """Stops background scheduler."""
         with self._lock:
             self._running = False
-        if self._worker_thread and self._worker_thread.is_alive():
-            self._worker_thread.join(timeout=1.0)
-        self._worker_thread = None
+            self._stop_event.set()
+            worker = self._worker_thread
+        if worker and worker.is_alive() and worker is not threading.current_thread():
+            worker.join(timeout=1.0)
 
-    def _scheduler_loop(self) -> None:
-        while self._running:
+    def _scheduler_loop(self, stop_event: threading.Event) -> None:
+        while not stop_event.is_set():
             try:
                 self.check_and_trigger_due_reminders()
             except Exception as ex:
                 logger.debug(f"[ReminderScheduler] Check error (contained): {ex}")
-            time.sleep(self.check_interval_sec)
+            stop_event.wait(self.check_interval_sec)
 
 
 def get_reminder_scheduler() -> ReminderScheduler:
-    return ReminderScheduler()
+    sched = ReminderScheduler()
+    sched._ensure_active_profile_store()
+    return sched

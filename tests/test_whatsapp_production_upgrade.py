@@ -53,9 +53,10 @@ class TestContactResolution(unittest.TestCase):
 
     def test_unknown_contact_passthrough(self):
         from actions.windows_whatsapp_desktop_executor import resolve_contact_ambiguity
-        res = resolve_contact_ambiguity("Rahul")
+        with patch("actions.contact_directory.resolve_saved_contact", return_value=None):
+            res = resolve_contact_ambiguity("SyntheticUnknownRecipient")
         self.assertEqual(res["status"], "RESOLVED")
-        self.assertEqual(res["contact"], "Rahul")
+        self.assertEqual(res["contact"], "SyntheticUnknownRecipient")
 
     def test_empty_contact(self):
         from actions.windows_whatsapp_desktop_executor import resolve_contact_ambiguity
@@ -282,12 +283,12 @@ class TestFollowupAndMultiStep(unittest.TestCase):
         """Isolated app + exact quoted-message sequence; no native account controls."""
         from core.command_pipeline import process_user_command
         from core.tool_registry import ToolResult
-        fixture = ToolResult(True, 'whatsapp_send_message', 'fixture', verification={'verified': True})
+        fixture = ToolResult(True, 'whatsapp', 'fixture', verification={'verified': True})
         with patch('core.command_pipeline.default_tool_registry.execute_tool', return_value=fixture) as execute:
             res = process_user_command('WhatsApp kholo aur WhatsApp par Fixture ko message bhejo "hello"', source="text")
         self.assertTrue(res['verified'])
         self.assertEqual(execute.call_count, 2)
-        self.assertEqual(execute.call_args.args, ('whatsapp_send_message', {'contact': 'Fixture', 'message': 'hello', 'force_send': True}))
+        self.assertEqual(execute.call_args.args, ('whatsapp', {'action': 'send_message', 'contact': 'Fixture', 'message': 'hello', 'force_send': True}))
 
     def test_whatsapp_verification_distinguishes_desktop_and_web(self):
         """Test verify_whatsapp_launched distinguishes between Desktop and Web."""
@@ -303,7 +304,7 @@ class TestFollowupAndMultiStep(unittest.TestCase):
         from core.intent_router import classify_intent
         res = classify_intent("Isme hello type karo")
         self.assertEqual(res.get("intent"), "TYPING")
-        self.assertEqual(res.get("tool"), "computer_control")
+        self.assertEqual(res.get("tool"), "windows_system_controller")
 
     def test_voice_call_dry_run_safety(self):
         """Test that voice call in dry-run mode does not crash and respects mock boundary."""

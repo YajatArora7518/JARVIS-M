@@ -1,19 +1,21 @@
 """Local, JARVIS-managed browser search preferences (never edits native profiles)."""
 from __future__ import annotations
 
-import copy
 import json
 import ipaddress
 import os
 import re
-import tempfile
 import threading
 from pathlib import Path
 from urllib.parse import quote_plus, urlsplit
 
+from core.storage_security import atomic_write_json
+from core.user_storage import DEFAULT_PROFILE, profile_root
+
 SCHEMA_VERSION = 1
 _LOCK = threading.RLock()
-_CONFIG = Path(__file__).resolve().parent.parent / "config" / "search_preferences.json"
+_LEGACY_CONFIG = Path(__file__).resolve().parent.parent / "config" / "search_preferences.json"
+_CONFIG = None
 _ENGINES = {
     "google": "https://www.google.com/search?q={query}",
     "bing": "https://www.bing.com/search?q={query}",
@@ -58,9 +60,6 @@ def _validate(data):
     base = _default_config()
     glob = data.get("global") if isinstance(data.get("global"), dict) else {}
     engine = str(glob.get("default_engine", "google")).lower()
-    raw_customs = data.get("custom_engines", {})
-    custom_names = raw_customs.keys() if isinstance(raw_customs, dict) else ()
-    if engine not in (*_ENGINES, *custom_names): engine = "google"
     base["global"].update(glob)
     base["global"]["default_engine"] = engine
     try: base["global"]["result_limit"] = max(1, min(10, int(base["global"].get("result_limit", 5))))
@@ -76,7 +75,10 @@ def _validate(data):
             except (ValueError, TypeError): continue
             base["custom_engines"][key] = {"name": str(value.get("name") or key)[:80], "url": url,
                                            "enabled": value.get("enabled") is not False,
-                                           "browsers": [b for b in value.get("browsers", []) if b in _BROWSERS]}
+                                           "browsers": [b for b in value["browsers"] if b in _BROWSERS]
+                                           if isinstance(value.get("browsers"), list) else []}
+    if engine not in (*_ENGINES, *base["custom_engines"]):
+        base["global"]["default_engine"] = "google"
     browser_data = data.get("browsers", {})
     for browser in _BROWSERS:
         current = browser_data.get(browser) if isinstance(browser_data, dict) else None
@@ -97,23 +99,38 @@ def _validate(data):
     return base
 
 
-def _read():
-    if not _CONFIG.exists(): return _default_config()
+def _read(path, legacy=None):
     try:
-        return _validate(json.loads(_CONFIG.read_text(encoding="utf-8")))
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        try:
+            raw = path.read_text(encoding="utf-8-sig")
+        except FileNotFoundError:
+            if legacy is None:
+                return _default_config()
+            raw = legacy.read_text(encoding="utf-8-sig")
+        return _validate(json.loads(raw))
+    except (OSError, ValueError, TypeError):
         # Preserve the malformed file for inspection; do not overwrite it just by reading.
         return _default_config()
 
 
+def _settings_paths():
+    if _CONFIG is not None:
+        return _CONFIG, None
+    profile = profile_root()
+    legacy = _LEGACY_CONFIG if profile.name == DEFAULT_PROFILE else None
+    return profile / "settings" / "search_preferences.json", legacy
+
+
 def get_search_preferences():
-    with _LOCK: return copy.deepcopy(_read())
+    with _LOCK:
+        return _read(*_settings_paths())
 
 
 def update_search_preferences(*, global_settings=None, browser_settings=None, custom_engines=None, remove_custom_engines=None):
     """Apply a partial update and atomically persist it, preserving other browser entries."""
     with _LOCK:
-        config = _read()
+        path, legacy = _settings_paths()
+        config = _read(path, legacy)
         if isinstance(global_settings, dict): config["global"].update(global_settings)
         if isinstance(browser_settings, dict):
             for browser, values in browser_settings.items():
@@ -136,34 +153,19 @@ def update_search_preferences(*, global_settings=None, browser_settings=None, cu
             config["custom_engines"].update(validated_engines)
         for name in remove_custom_engines or []: config["custom_engines"].pop(str(name), None)
         config = _validate(config)
-        _CONFIG.parent.mkdir(parents=True, exist_ok=True)
-        if _CONFIG.exists():
+        quarantined_corrupt = False
+        if path.exists():
+            saved = path.read_bytes()
             try:
-                json.loads(_CONFIG.read_text(encoding="utf-8"))
-                backup = _CONFIG.with_suffix(".json.bak")
-                if not backup.exists(): backup.write_bytes(_CONFIG.read_bytes())
-            except (OSError, ValueError):
-                corrupt = _CONFIG.with_suffix(".json.corrupt")
-                if not corrupt.exists(): corrupt.write_bytes(_CONFIG.read_bytes())
-        fd, temp_name = tempfile.mkstemp(prefix=".search_preferences_", suffix=".tmp", dir=str(_CONFIG.parent))
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump(config, stream, indent=2, ensure_ascii=False)
-                stream.flush(); os.fsync(stream.fileno())
-            for attempt in range(5):
-                try:
-                    os.replace(temp_name, _CONFIG)
-                    break
-                except (PermissionError, OSError):
-                    if attempt < 4:
-                        time.sleep(0.05 * (attempt + 1))
-                    else:
-                        import shutil
-                        shutil.copyfile(temp_name, _CONFIG)
-                        break
-        finally:
-            if os.path.exists(temp_name): os.unlink(temp_name)
-        return copy.deepcopy(config)
+                _validate(json.loads(saved))
+                backup = path.with_suffix(".json.bak")
+            except (ValueError, TypeError):
+                backup = path.with_suffix(".json.corrupt")
+                quarantined_corrupt = True
+            if not backup.exists():
+                backup.write_bytes(saved)
+        atomic_write_json(path, config, create_backup=False, allow_overwrite_corrupt=quarantined_corrupt)
+        return config
 
 
 def reset_browser_to_global(browser):

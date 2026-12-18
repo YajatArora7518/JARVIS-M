@@ -91,10 +91,10 @@ class JarvisAPI:
             return self.call_tool("open_app", {"app_name": app_name})
 
         if "volume" in cmd or "mute" in cmd or "close " in cmd:
-            return self.call_tool("computer_settings", {"description": command_text})
+            return self.call_tool("windows_system_controller", {"description": command_text})
 
         if "screenshot" in cmd:
-            return self.call_tool("computer_control", {"action": "screenshot"})
+            return self.call_tool("windows_system_controller", {"action": "screenshot"})
 
         # Fallback to web search if query-like
         return self.call_tool("web_search", {"query": command_text})
@@ -156,4 +156,4 @@ class JarvisAPI:
         """
         Runs vision analysis on the current display screen.
         """
-        return self.call_tool("computer_control", {"action": "screenshot"})
+        return self.call_tool("windows_system_controller", {"action": "screenshot"})

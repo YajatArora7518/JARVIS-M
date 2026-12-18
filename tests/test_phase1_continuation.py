@@ -35,7 +35,8 @@ def test_hinglish_whatsapp_read_keeps_current_tool_contract():
     for query in ['Rahul ka WhatsApp message batao','Check my WhatsApp']:
         result=classify_intent(query)
         assert result['intent']=='WHATSAPP_READ'
-        assert result['tool']=='whatsapp_read_messages'
+        assert result['tool']=='whatsapp'
+        assert result['action']=='read'
 
 
 def test_named_argument_with_kwargs_is_not_lost_in_lazy_dispatch():

@@ -8,7 +8,10 @@ import time
 def find_voice_icon(state):
     import cv2
     import numpy as np
-    template = cv2.imread(str(Path(__file__).resolve().parent.parent / "assets" / "whatsapp_voice_call.png"), cv2.IMREAD_GRAYSCALE)
+    path = Path(__file__).resolve().parent.parent / "assets" / "whatsapp_voice_call.png"
+    if not path.is_file():
+        return None
+    template = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
     if template is None:
         return None
     frame = cv2.cvtColor(np.asarray(state.image.convert("RGB")), cv2.COLOR_RGB2GRAY)
@@ -57,8 +60,26 @@ def _call_text(hwnd):
         return []
     with tempfile.TemporaryDirectory(prefix="jarvis_call_ocr_") as directory:
         path = Path(directory) / "call.png"
-        ImageGrab.grab(bbox=win32gui.GetWindowRect(hwnd)).save(path)
+        ImageGrab.grab(bbox=win32gui.GetWindowRect(hwnd), all_screens=True).save(path)
         return [line["text"].strip() for line in recognize_image(path)]
+
+
+def _native_voice_windows(chat):
+    """Return separate visible Voice call windows owned by the chat process."""
+    import win32gui
+    import win32process
+
+    pid = win32process.GetWindowThreadProcessId(chat)[1]
+    windows = []
+
+    def collect(hwnd, _):
+        if (hwnd != chat and win32gui.IsWindowVisible(hwnd)
+                and win32gui.GetWindowText(hwnd).strip().casefold() in {"voice call", "video call"}
+                and win32process.GetWindowThreadProcessId(hwnd)[1] == pid):
+            windows.append(hwnd)
+
+    win32gui.EnumWindows(collect, None)
+    return windows
 
 
 def color_call_button(image, color):
@@ -79,7 +100,63 @@ def color_call_button(image, color):
     return matches[0] if len(matches) == 1 else None
 
 
+def _inspect_uia_call_controls(hwnd):
+    """Best-effort Windows UIAutomation inspection of native WhatsApp Desktop call window controls."""
+    info = {
+        "caller": None,
+        "mute_call": None,
+        "unmute_call": None,
+        "camera_on": None,
+        "camera_off": None,
+        "audio_device": None,
+        "camera_device": None,
+        "call_muted": None,
+        "camera_disabled": None,
+    }
+    try:
+        from pywinauto import Desktop
+        win = Desktop(backend="uia").window(handle=hwnd)
+        buttons = win.descendants(control_type="Button")
+        for btn in buttons[:30]:
+            try:
+                name = str(btn.window_text() or "").strip()
+            except Exception:
+                continue
+            low = name.casefold()
+            if not low:
+                continue
+            if "unmute" in low or "microphone off" in low:
+                info["unmute_call"] = btn
+                info["call_muted"] = True
+            elif "mute" in low and "unmute" not in low:
+                info["mute_call"] = btn
+                info["call_muted"] = False
+            elif any(tok in low for tok in ("turn on camera", "start video", "camera on", "enable video", "turn camera on")):
+                info["camera_on"] = btn
+                info["camera_disabled"] = True
+            elif any(tok in low for tok in ("turn off camera", "stop video", "camera off", "disable video", "turn camera off")):
+                info["camera_off"] = btn
+                info["camera_disabled"] = False
+            elif any(tok in low for tok in ("camera settings", "switch camera", "video settings", "flip camera")):
+                info["camera_device"] = btn
+            elif any(tok in low for tok in ("audio", "speaker", "device", "microphone settings")):
+                info["audio_device"] = btn
+        for txt in win.descendants(control_type="Text")[:12]:
+            try:
+                val = str(txt.window_text() or "").strip()
+            except Exception:
+                continue
+            if (val and not re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", val)
+                    and val.casefold() not in {"calling...", "calling…", "ringing...", "ringing…", "voice call", "video call", "end-to-end encrypted"}):
+                info["caller"] = val
+                break
+    except Exception:
+        pass
+    return info
+
+
 def _capture_call(hwnd):
+    import hashlib
     import win32gui
     from PIL import ImageGrab
     from actions.whatsapp_desktop_visual import recognize_image
@@ -96,15 +173,30 @@ def _capture_call(hwnd):
     incoming = any(re.search(r"\b(incoming (?:voice |video )?call|is calling)\b", text, re.I) for text in texts)
     timer = any(re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", text) for text in texts)
     pending = any(text.casefold() in ("calling...", "calling…", "ringing...", "ringing…") for text in texts)
+    identity_text = "\n".join(text for text in texts if not re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", text))
+    uia = _inspect_uia_call_controls(hwnd)
     return {"hwnd": hwnd, "rect": rect, "incoming": incoming, "active": timer or pending,
+            "is_video": any("video" in t.casefold() for t in texts) or bool(uia.get("camera_on") or uia.get("camera_off")),
+            "identity": hashlib.sha256(identity_text.encode("utf-8")).hexdigest(),
+            "caller": uia.get("caller"),
+            "call_muted": uia.get("call_muted"),
+            "camera_disabled": uia.get("camera_disabled"),
+            "uia": uia,
             "red": color_call_button(image, "red"), "green": color_call_button(image, "green")}
 
 
-def execute_call_control(action):
+def execute_call_control(action, *, expected=None):
+    from actions.whatsapp_desktop_visual import physical_pixel_coordinates
+    with physical_pixel_coordinates():
+        return _execute_call_control_impl(action, expected=expected)
+
+
+def _execute_call_control_impl(action, *, expected=None):
     from actions.whatsapp_desktop_dom import failed
     import win32gui
     import pyautogui
     from actions.windows_whatsapp_desktop_executor import win32_activate_hwnd
+    from core.execution_control import execution_cancelled
     windows = []
     def collect(hwnd, _):
         try:
@@ -113,20 +205,111 @@ def execute_call_control(action):
         except Exception:
             pass
     win32gui.EnumWindows(collect, None)
-    selected = None
+    candidates = []
+    observed = []
     for hwnd in windows[:4]:
+        if execution_cancelled():
+            return failed("Call action cancelled before input.", "CANCELLED")
         if not win32_activate_hwnd(hwnd):
             continue
         snapshot = _capture_call(hwnd)
-        if snapshot and snapshot["red"] and (snapshot["active"] or snapshot["incoming"]):
-            selected = snapshot
-            break
-    if not selected:
+        if not snapshot or not (snapshot["active"] or snapshot["incoming"]):
+            continue
+        observed.append(snapshot)
+        matches = (action == "inspect" or
+                   (snapshot["incoming"] if action in ("answer", "decline") else snapshot["active"] and not snapshot["incoming"]))
+        if matches:
+            candidates.append(snapshot)
+    if len(candidates) > 1 or len(windows) > 4:
+        return failed("More than one call window may match. Select the call in WhatsApp.", "CALL_TARGET_AMBIGUOUS")
+    if not observed:
         return failed("Native call ki active/incoming window verify nahi hui.", "ICON_CONTROL_UNAVAILABLE")
-    if action in ("answer", "decline") and not selected["incoming"]:
-        return failed("Incoming call verify nahi hui; control click nahi kiya.", "NO_INCOMING_CALL")
+    if not candidates:
+        if action in ("answer", "decline"):
+            return failed("No incoming WhatsApp call was observed.", "NO_INCOMING_CALL")
+        return failed("No active WhatsApp call was observed.", "CALL_NOT_ACTIVE")
+    selected = candidates[0]
+    target = (selected["hwnd"], selected["rect"], selected["incoming"], selected.get("identity"))
+    uia = selected.get("uia") or {}
+    if action == "inspect":
+        incoming = selected["incoming"]
+        controls = (["answer"] if selected["green"] else []) + (["decline"] if selected["red"] else []) if incoming else (["end_call"] if selected["red"] else [])
+        if not incoming:
+            controls.append("focus_call")
+            if uia.get("mute_call") is not None:
+                controls.append("mute_call")
+            if uia.get("unmute_call") is not None:
+                controls.append("unmute_call")
+            if uia.get("camera_off") is not None:
+                controls.append("camera_off")
+            if uia.get("camera_on") is not None:
+                controls.append("camera_on")
+        caller = selected.get("caller")
+        msg = (f"Incoming WhatsApp {'video ' if selected.get('is_video') else ''}call observed{' from ' + caller if caller else ''}."
+               if incoming else f"WhatsApp call controls observed{' (' + caller + ')' if caller else ''}. Peer connection is unverified.")
+        return {"success": True, "verified": True,
+                "status": "INCOMING_CALL_DETECTED" if incoming else "CALL_UI_ACTIVE",
+                "message": msg,
+                "caller": caller, "is_video": bool(selected.get("is_video")),
+                "call_muted": selected.get("call_muted"),
+                "camera_disabled": selected.get("camera_disabled"),
+                "controls": controls, "target": target}
+    if expected is not None and expected != target:
+        return failed("WhatsApp call window or state changed. Check calls again.", "CALL_TARGET_CHANGED")
+    if action == "focus_call":
+        focused = bool(win32_activate_hwnd(selected["hwnd"]))
+        return {"success": focused, "verified": focused,
+                "status": "VERIFIED_SUCCESS" if focused else "CALL_CONTROL_UNAVAILABLE",
+                "message": "WhatsApp call window focused." if focused else "Could not focus WhatsApp call window."}
+    if action in ("mute_call", "unmute_call"):
+        btn = uia.get(action)
+        if btn is None:
+            return failed("WhatsApp call mute/unmute control was not reliably exposed by the desktop window.", "CONTROL_NOT_FOUND")
+        if execution_cancelled():
+            return failed("Call action cancelled before input.", "CANCELLED")
+        try:
+            btn.invoke()
+            return {"success": True, "verified": True, "status": "VERIFIED_SUCCESS",
+                    "call_muted": action == "mute_call",
+                    "message": "WhatsApp call microphone muted." if action == "mute_call" else "WhatsApp call microphone unmuted."}
+        except Exception as exc:
+            return failed(f"WhatsApp call {action} unavailable: {type(exc).__name__}", "CALL_CONTROL_UNAVAILABLE")
+    if action in ("camera_on", "camera_off"):
+        btn = uia.get(action)
+        if btn is None:
+            return failed("WhatsApp video call camera on/off control was not reliably exposed by the desktop window.", "CONTROL_NOT_FOUND")
+        if execution_cancelled():
+            return failed("Call camera action cancelled before input.", "CANCELLED")
+        try:
+            btn.invoke()
+            return {"success": True, "verified": True, "status": "VERIFIED_SUCCESS",
+                    "camera_disabled": action == "camera_off",
+                    "message": "WhatsApp call camera turned off." if action == "camera_off" else "WhatsApp call camera turned on."}
+        except Exception as exc:
+            return failed(f"WhatsApp call {action} unavailable: {type(exc).__name__}", "CALL_CONTROL_UNAVAILABLE")
+    if action in ("switch_audio_device", "list_audio_devices"):
+        from actions.system_telemetry import get_audio_devices_info
+        devices = get_audio_devices_info()
+        exposed = uia.get("audio_device") is not None
+        return {"success": False if action == "switch_audio_device" else True,
+                "verified": action == "list_audio_devices",
+                "status": "CALL_CONTROL_UNAVAILABLE" if action == "switch_audio_device" else "DEVICES_OBSERVED",
+                "device_picker_exposed": exposed,
+                "audio_devices": devices,
+                "message": ("Interactive device selection inside WhatsApp audio menu requires user selection."
+                            if exposed else "WhatsApp Desktop did not expose a reliable per-call audio device control.")}
+    if action in ("select_camera_device", "list_camera_devices"):
+        exposed = uia.get("camera_device") is not None
+        return {"success": False, "verified": False, "status": "CALL_CONTROL_UNAVAILABLE",
+                "device_picker_exposed": exposed,
+                "message": ("Interactive camera selection inside WhatsApp video menu requires user selection."
+                            if exposed else "WhatsApp Desktop did not expose a reliable per-call camera switcher control.")}
     point = selected["green"] if action == "answer" else selected["red"]
-    if not point or win32gui.GetForegroundWindow() != selected["hwnd"] or win32gui.GetWindowRect(selected["hwnd"]) != selected["rect"]:
+    if not point:
+        return failed("The required WhatsApp call control was not found.", "CONTROL_NOT_FOUND")
+    if execution_cancelled():
+        return failed("Call action cancelled before input.", "CANCELLED")
+    if win32gui.GetForegroundWindow() != selected["hwnd"] or win32gui.GetWindowRect(selected["hwnd"]) != selected["rect"]:
         return failed("Call control/window badal gaya; click nahi kiya.", "CALL_CONTROL_UNAVAILABLE")
     pyautogui.click(selected["rect"][0]+point[0], selected["rect"][1]+point[1])
     time.sleep(.5)
@@ -140,7 +323,24 @@ def execute_call_control(action):
     return failed("Call control click hua, state verify nahi hui; dobara attempt nahi kiya.", "CALL_UNVERIFIED")
 
 
+def workspace_call_control(action, *, expected=None):
+    from actions.whatsapp_desktop_visual import physical_pixel_coordinates
+    from actions.whatsapp_desktop_dom import failed
+
+    if action != "inspect" and (action not in {"answer", "decline", "end_call", "mute_call", "unmute_call", "camera_on", "camera_off", "focus_call"} or expected is None):
+        return failed("Check the call before using a control.", "CALL_TARGET_UNVERIFIED")
+    with physical_pixel_coordinates():
+        return execute_call_control(action, expected=expected)
+
+
 def execute_icon_call(action, recipient="", *, current_only=False):
+    from actions.whatsapp_desktop_visual import physical_pixel_coordinates
+
+    with physical_pixel_coordinates():
+        return _execute_icon_call(action, recipient, current_only=current_only)
+
+
+def _execute_icon_call(action, recipient="", *, current_only=False):
     from actions.whatsapp_desktop_dom import failed
     if action in ("answer", "decline", "end_call"):
         try:
@@ -154,6 +354,7 @@ def execute_icon_call(action, recipient="", *, current_only=False):
         import win32gui
         import pyautogui
         from actions.whatsapp_desktop_visual import execute_visual, WhatsAppObservation, normalize
+        from actions.whatsapp_number_navigation import international_number, recipient_matches
         from actions.windows_whatsapp_desktop_executor import win32_find_whatsapp_hwnd
         selected = execute_visual("open_chat", recipient, current_only=True) if current_only else execute_visual("open_chat", recipient)
         if not selected.get("success") or not selected.get("verified"):
@@ -163,7 +364,10 @@ def execute_icon_call(action, recipient="", *, current_only=False):
         icon = find_voice_icon(state)
         if not icon:
             return failed("Exact unique phone icon verify nahi hua.", "ICON_CONTROL_UNAVAILABLE")
-        if not state.chat_header_matches(recipient) or win32gui.GetForegroundWindow() != hwnd or win32gui.GetWindowRect(hwnd) != state.rect:
+        number_verified_path = current_only and bool(international_number(recipient))
+        if number_verified_path and _native_voice_windows(hwnd):
+            return failed("Existing WhatsApp call window detected; no new call was placed.", "CALL_ALREADY_ACTIVE")
+        if not recipient_matches(state, recipient, current_only=current_only) or win32gui.GetForegroundWindow() != hwnd or win32gui.GetWindowRect(hwnd) != state.rect:
             return failed("WhatsApp recipient/window badal gaya; call nahi ki.", "RECIPIENT_UNVERIFIED")
         from core.execution_control import execution_cancelled
         if execution_cancelled():return failed('Call request cancel/timeout hui; call nahi ki.','CANCELLED')
@@ -173,14 +377,20 @@ def execute_icon_call(action, recipient="", *, current_only=False):
         # A call popup can appear after the first frame. Poll observations only;
         # never click again or interpret ordinary chat timestamps as call timers.
         deadline = time.monotonic() + 5
-        for _ in range(4):
+        for _ in range(20 if number_verified_path else 4):
             popup = win32gui.GetForegroundWindow()
-            texts = _call_text(popup)
+            native_popup = number_verified_path and _native_voice_windows(hwnd) == [popup]
+            texts = _call_text(popup) if not number_verified_path or native_popup else []
             caller_verified = any(normalize(text) == normalize(recipient) for text in texts)
-            pending = any(normalize(text) in ("calling...", "calling…", "ringing...", "ringing…") for text in texts)
+            states = {normalize(text).rstrip(".…").rstrip() for text in texts}
+            pending = bool(states & {"calling", "ringing"})
             counter = any(re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", text) for text in texts)
-            if caller_verified and popup != hwnd and (pending or counter):
-                phase='RINGING' if any(normalize(t).startswith('ringing') for t in texts) else 'INITIATING_CALL' if pending else 'CONNECTED'
+            # The Store popup displays a contact name even when the verified
+            # chat was selected by number. Only a newly opened native popup
+            # showing an outbound state can stand in for literal peer text.
+            observed = (caller_verified and (pending or counter)) or (native_popup and pending)
+            if popup != hwnd and observed:
+                phase = 'RINGING' if 'ringing' in states else 'INITIATING_CALL' if pending else 'CONNECTED'
                 return {"success": True, "verified": True, "status": "CALL_UI_ACTIVE", "call_phase":phase,"peer_connected":bool(counter and not pending),"message": f"{recipient} ki WhatsApp call window verify hui. Peer connection {'confirm nahi hai' if pending else 'duration counter dikh raha hai'}.", "verification_method": "observed icon and offline call OCR"}
             if time.monotonic() >= deadline:
                 break

@@ -103,6 +103,36 @@ def _safe_eval_node(node: ast.AST) -> Union[int, float]:
     raise ValueError(f"Unsupported syntax construct: {type(node).__name__}")
 
 
+_SMALL_NUMBER_WORDS = dict(zip(
+    'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(),
+    range(20),
+))
+_TENS_WORDS = dict(zip('twenty thirty forty fifty sixty seventy eighty ninety'.split(), range(20, 100, 10)))
+_UNIT_WORDS = tuple(word for word, value in _SMALL_NUMBER_WORDS.items() if 0 < value < 10)
+_NUMBER_WORD_PATTERN = re.compile(
+    r'\b(?:(' + '|'.join(_TENS_WORDS) + r')(?:[- ](' + '|'.join(_UNIT_WORDS)
+    + r'))?|(' + '|'.join(_SMALL_NUMBER_WORDS) + r'))\b'
+)
+
+
+def _replace_number_words(expression: str) -> str:
+    def render(match):
+        tens, units, standalone = match.groups()
+        if tens:
+            return str(_TENS_WORDS[tens] + _SMALL_NUMBER_WORDS.get(units, 0))
+        return str(_SMALL_NUMBER_WORDS[standalone])
+
+    return _NUMBER_WORD_PATTERN.sub(render, expression)
+
+
+# Only strip explicit trailing output-format clauses. Keep the AST allowlist intact.
+_NUMBER_ONLY = re.compile(
+    r"(?:[?,!.;]\s*|\s+)(?:please\s+)?(?:(?:reply|respond|answer)\s+with\s+"
+    r"(?:just\s+|only\s+)?(?:the\s+)?(?:number|result|answer)(?:\s+only)?|"
+    r"(?:number|result|answer)\s+only)[.?!]*\s*$", re.IGNORECASE
+)
+
+
 def normalize_math_query(text: str) -> str:
     """
     Normalizes natural language conversational queries into valid mathematical syntax.
@@ -115,13 +145,14 @@ def normalize_math_query(text: str) -> str:
       - 'What\'s 125 + 378?' -> '125 + 378'
     """
     raw = (text or "").strip()
-    s = raw.lower()
+    s = _NUMBER_ONLY.sub('', raw).strip().lower()
 
     # Normalize wake words & prefixes
     s = re.sub(r"^(boss|sir|jarvis|hey jarvis|ok jarvis)[,\s]+", "", s).strip()
     s = re.sub(r"^(what\s+is|what\'s|whats|calculate|compute|solve|find|evaluate|tell\s+me)(\s+(the|value\s+of|result\s+of))?\s+", "", s).strip()
     s = re.sub(r"^(the\s+)?", "", s).strip()
     s = re.sub(r"[?!.,;]+$", "", s).strip()
+    s = _replace_number_words(s)
 
     # Square root / cube root
     s = re.sub(r"\bsquare\s+root\s+of\s+([0-9.]+)", r"sqrt(\1)", s)
@@ -175,7 +206,7 @@ def calculate(query: str) -> Dict[str, Any]:
             "formatted_result": str(final_result),
             "expression": clean_expr,
             "query": query,
-            "message": f"The answer is {final_result}."
+            "message": str(final_result) if _NUMBER_ONLY.search(query) else f"The answer is {final_result}."
         }
     except ZeroDivisionError:
         return {

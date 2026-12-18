@@ -1,17 +1,35 @@
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 from pathlib import Path
 root = Path(SPECPATH)
-hiddenimports = []
-for package in ("actions", "agent", "core", "memory"):
+import atexit
+import sys
+if sys.platform == "win32":
+    sys.path.insert(0, str(root))
+    from tools.release_guard import writer
+    build_guard = writer()
+    build_guard.__enter__()
+    atexit.register(build_guard.__exit__, None, None, None)
+hiddenimports = ["workspace_ui", "college_ui", "actions.semester_autosync"]
+for package in ("actions", "agent", "core", "jarvis_api", "memory"):
     hiddenimports.extend(collect_submodules(package))
 
 # Only product assets and non-secret defaults belong in the private build.
 assets = root / "assets"
-datas = [(str(assets / name), "assets/" + name) for name in ("icons", "model_samples", "three/node_modules/three")]
-datas += [(str(file), "assets") for pattern in ("*.html", "jarvis_globe*") for file in assets.glob(pattern)]
-datas += [(str(root / "config/runtime.json"), "config"), (str(root / "core/hermes_worker.py"), "core")]
+datas = [(str(assets / "icons"), "assets/icons")]
+datas.append((str(assets / "whatsapp_voice_call.png"), "assets"))
+datas += [(str(root / "config" / name), "config") for name in ("runtime.json", "search_preferences.json")]
+datas.append((str(root / "core/hermes_worker.py"), "core"))
+datas.append((str(root / "core/hinglish_voice_worker.py"), "core"))
+datas.append((str(root / "core/prompt.txt"), "core"))
+datas.append((str(root / "scripts/windows_ocr.ps1"), "scripts"))
+from importlib.metadata import distribution
+capture_dist = distribution("windows-capture")
+for entry in capture_dist.files:
+    if entry.name in ("windows_capture.pyd", "LICENCE"):
+        datas.append((str(capture_dist.locate_file(entry)), "vision_native"))
+datas += collect_data_files("faster_whisper", includes=["assets/*.onnx"])
 
 a = Analysis(
     [str(root / "main.py")],
@@ -22,10 +40,13 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['pytest', 'torch', 'tensorflow'],
+    excludes=['pytest', 'torch', 'tensorflow', 'ui'],
     noarchive=False,
     optimize=0,
 )
+# Windows 11 supplies its own ICU interface. Toolchains on PATH can expose
+# an incompatible ICU with the same DLL name and break Qt at import time.
+a.binaries = [entry for entry in a.binaries if Path(entry[0]).name.lower() not in {"icuuc.dll", "icudt78.dll"}]
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -39,6 +60,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=True,
+    hide_console='hide-early',
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

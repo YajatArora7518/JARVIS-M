@@ -8,10 +8,10 @@ Returns SCREEN_UNAVAILABLE on error or when disabled.
 import threading
 import time
 from typing import Dict, Any
-from agent.awareness.permissions import permission_manager, privacy_mode_manager
+from agent.awareness.permissions import permission_manager, privacy_mode_manager, require_clearance
 
 try:
-    from ui import get_active_window_info
+    from core.window_utils import get_active_window_info
     _HAS_WIN32_HELPER = True
 except ImportError:
     _HAS_WIN32_HELPER = False
@@ -27,9 +27,7 @@ class ScreenAwarenessProvider:
         self._lock = threading.Lock()
 
     def enable(self) -> bool:
-        if privacy_mode_manager.is_privacy_mode_active():
-            return False
-        if not permission_manager.is_granted("SCREEN_ACCESS"):
+        if not require_clearance("SCREEN_ACCESS"):
             return False
         with self._lock:
             self._enabled = True
@@ -40,7 +38,7 @@ class ScreenAwarenessProvider:
             self._enabled = False
 
     def is_enabled(self) -> bool:
-        if privacy_mode_manager.is_privacy_mode_active():
+        if not require_clearance("SCREEN_ACCESS"):
             return False
         with self._lock:
             return self._enabled

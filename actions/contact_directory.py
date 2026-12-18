@@ -5,8 +5,11 @@ Codex connectors are deliberately not a runtime dependency of this app.
 import csv
 import hashlib
 import json
+import logging
+import os
 import re
 import secrets
+import shutil
 import threading
 import time
 import webbrowser
@@ -36,17 +39,30 @@ def _contact_path(legacy_path):
     return profile / "integrations" / "contacts" / legacy_path.name
 
 
-def _read(path):
+def _read_valid_json(path):
     if not path.exists():
-        return {}
-    return json.loads(path.read_text(encoding='utf-8-sig'))
+        return None
+    raw = path.read_bytes()
+    if not raw or not raw.strip(b"\x00\r\n\t "):
+        return None
+    return json.loads(raw.decode("utf-8-sig"))
+
+
+def _read(path):
+    bak = path.with_suffix(path.suffix + ".bak")
+    for candidate in (path, bak):
+        try:
+            data = _read_valid_json(candidate)
+            if data is not None:
+                return data
+        except (OSError, ValueError, UnicodeDecodeError) as exc:
+            logging.getLogger(__name__).warning("Skipping unreadable JSON %s: %s", candidate.name, exc)
+    return {}
 
 
 def _save(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + '.tmp')
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
-    temp.replace(path)
+    from core.storage_security import atomic_write_json
+    return atomic_write_json(path, data, indent=2, create_backup=True)
 
 
 def import_contacts(contacts, source, *, complete=False, method=None):
@@ -161,10 +177,41 @@ def _selected_csv_path():
 
 
 def _credentials():
+    from agent.awareness.college_google import load_secret
+    protected = _contact_client_path()
+    if protected.exists():
+        return load_secret(protected)
     config = _read(_contact_path(CLIENT)).get('installed', {})
     if not config.get('client_id') or not config.get('client_secret'):
         raise ValueError('Google sync ka setup baaki hai: apne Desktop OAuth client ki JSON config/google_contacts_client.user.json mein rakho. Bina setup ke Attach se Google Contacts CSV import kar sakte ho.')
     return config
+
+
+def _contact_client_path():
+    return profile_root() / 'integrations' / 'contacts' / 'google_client.dpapi.json'
+
+
+def configure_google_client(path):
+    from agent.awareness.college_google import read_desktop_client, save_secret
+    save_secret(_contact_client_path(), read_desktop_client(path))
+    return {'status':'OAUTH_CLIENT_SAVED'}
+
+
+def google_connection_status():
+    try:
+        _credentials()
+        grant = 'AUTHORIZATION_SAVED' if _load_token().get('refresh_token') else 'AUTHORIZATION_REQUIRED'
+    except ValueError:
+        grant = 'OAUTH_CONFIGURATION_REQUIRED'
+    except Exception:
+        grant = 'CREDENTIAL_STORAGE_UNAVAILABLE'
+    source = _read(_contact_path(DIRECTORY)).get('sources',{}).get('google_oauth',{})
+    return {'status':grant,'last_sync':source.get('updated_at') or source.get('synced_at'),'permission':'Contacts read-only'}
+
+
+def disconnect_google():
+    _contact_path(TOKEN).unlink(missing_ok=True)
+    return {'status':'DISCONNECTED'}
 
 
 def _store_token(token):
@@ -206,7 +253,7 @@ def connect_google():
         url = 'https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
             'client_id': client['client_id'], 'redirect_uri': redirect, 'response_type': 'code',
             'scope': SCOPE, 'state': state, 'code_challenge': challenge, 'code_challenge_method': 'S256',
-            'access_type': 'offline', 'prompt': 'consent'})
+            'access_type': 'offline', 'prompt': 'select_account consent'})
         if not webbrowser.open(url):
             raise RuntimeError('Google login window nahi khuli.')
         deadline = time.monotonic() + 150
@@ -263,7 +310,7 @@ def contact_directory(parameters, **kwargs):
     profile_token = _operation_profile.set(profile_root())
     action = parameters.get('action', 'status')
     try:
-        if action in ('connect', 'sync') and not _contact_path(CLIENT).exists():
+        if action in ('connect', 'sync') and not _contact_path(CLIENT).exists() and not _contact_client_path().exists():
             from actions.google_contacts_browser import sync_contacts_in_browser
             return sync_contacts_in_browser()
         if action in ('connect', 'sync', 'import'):

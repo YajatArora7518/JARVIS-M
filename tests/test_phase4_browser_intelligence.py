@@ -3,10 +3,58 @@ Tests for Phase 4: Advanced Browser Automation & Intelligence
 Covers 4-tier adapters, tab management, semantic accessibility locators,
 security gates, prompt injection protection, multi-step research, and voice intent routing.
 """
+import asyncio
+import inspect
+
 import pytest
 from unittest.mock import MagicMock, patch
 from actions import browser_control, browser_intelligence
 from core.intent_router import classify_intent
+
+
+def _run_returning(value):
+    def _runner(coro, timeout=None):
+        if inspect.iscoroutine(coro):
+            coro.close()
+        return value
+    return _runner
+
+
+def test_browser_run_closes_unsubmitted_requests_and_cancels_on_timeout():
+    thread = browser_control._BrowserThread()
+    rejected = asyncio.sleep(0)
+    with pytest.raises(RuntimeError):
+        thread.run(rejected)
+    assert inspect.getcoroutinestate(rejected) == inspect.CORO_CLOSED
+
+    thread._loop = asyncio.new_event_loop()
+    thread._ready.set()
+    waiting = asyncio.sleep(0)
+    future = MagicMock()
+    future.result.side_effect = TimeoutError
+    try:
+        with patch.object(browser_control.asyncio, "run_coroutine_threadsafe", return_value=future):
+            with pytest.raises(TimeoutError):
+                thread.run(waiting, timeout=0.1)
+        future.cancel.assert_called_once_with()
+    finally:
+        waiting.close()
+        thread._loop.close()
+
+
+def test_browser_automation_closes_request_when_submission_fails():
+    from actions.browser_automation import BrowserAutomationEngine
+
+    engine = BrowserAutomationEngine()
+    engine._loop = asyncio.new_event_loop()
+    request = asyncio.sleep(0)
+    try:
+        with patch("actions.browser_automation.asyncio.run_coroutine_threadsafe", side_effect=RuntimeError):
+            with pytest.raises(RuntimeError):
+                engine.run(request)
+        assert inspect.getcoroutinestate(request) == inspect.CORO_CLOSED
+    finally:
+        engine._loop.close()
 
 
 # ── 1. 4-TIER ADAPTER STRATEGY & STATUS ──────────────────────────────────────
@@ -26,10 +74,9 @@ def test_browser_control_tier_b_fallback_when_no_cdp(monkeypatch):
     """When CDP is not active, browser_control seamlessly uses Tier B Playwright."""
     monkeypatch.setattr(browser_intelligence, "is_cdp_active", lambda: False)
     
-    mock_run = MagicMock(return_value=[
+    monkeypatch.setattr(browser_control._bt, "run", _run_returning([
         {"context": 0, "index": 0, "url": "https://example.com/physics", "title": "Physics Notes", "active": True}
-    ])
-    monkeypatch.setattr(browser_control._bt, "run", mock_run)
+    ]))
     monkeypatch.setattr(browser_control, "_ensure_started", lambda: None)
     
     result = browser_control.browser_control({"action": "list_tabs"})
@@ -45,7 +92,7 @@ def test_browser_control_tab_operations(monkeypatch):
     monkeypatch.setattr(browser_control, "_ensure_started", lambda: None)
 
     # Test new_tab
-    monkeypatch.setattr(browser_control._bt, "run", MagicMock(return_value={
+    monkeypatch.setattr(browser_control._bt, "run", _run_returning({
         "success": True, "title": "New Tab", "url": "about:blank", "index": 1, "verified": True
     }))
     res_new = browser_control.browser_control({"action": "new_tab"})
@@ -53,7 +100,7 @@ def test_browser_control_tab_operations(monkeypatch):
     assert res_new["index"] == 1
 
     # Test switch_tab
-    monkeypatch.setattr(browser_control._bt, "run", MagicMock(return_value={
+    monkeypatch.setattr(browser_control._bt, "run", _run_returning({
         "success": True, "tab_index": 0, "title": "Physics Notes", "url": "https://example.com/physics"
     }))
     res_switch = browser_control.browser_control({"action": "switch_tab", "query": "physics"})
@@ -61,7 +108,7 @@ def test_browser_control_tab_operations(monkeypatch):
     assert res_switch["title"] == "Physics Notes"
 
     # Test close_tab
-    monkeypatch.setattr(browser_control._bt, "run", MagicMock(return_value={
+    monkeypatch.setattr(browser_control._bt, "run", _run_returning({
         "success": True, "closed_tab_index": 0, "remaining_tabs": 1
     }))
     res_close = browser_control.browser_control({"action": "close_tab", "tab_index": 0})
@@ -84,7 +131,7 @@ def test_page_summary_generation(monkeypatch):
         "summary": "Page: Quantum Mechanics Overview\nKey Takeaways:\n1. Wave particle duality explains quantum behavior.",
         "key_takeaways": ["Wave particle duality explains quantum behavior."],
     }
-    monkeypatch.setattr(browser_control._bt, "run", MagicMock(return_value=mock_summary))
+    monkeypatch.setattr(browser_control._bt, "run", _run_returning(mock_summary))
     
     result = browser_control.browser_control({"action": "page_summary"})
     assert result["success"] is True
@@ -122,7 +169,7 @@ def test_consequential_click_requires_confirmation():
     assert res["confirmation_required"] is True
 
     # When confirmed=True or force=True, security gate allows it to proceed
-    with patch.object(browser_control._bt, "run", return_value="Clicked: Submit Payment Form"):
+    with patch.object(browser_control._bt, "run", side_effect=_run_returning("Clicked: Submit Payment Form")):
         with patch.object(browser_control, "_ensure_started"):
             res_confirmed = browser_control.browser_control({
                 "action": "semantic_click",
@@ -145,8 +192,7 @@ def test_download_executable_requires_confirmation():
 
     # Safe file like .pdf does not require confirmation
     with patch.object(browser_intelligence, "is_cdp_active", return_value=True):
-        with patch("actions.browser_intelligence.browser_automation_engine.run") as mock_run:
-            mock_run.return_value = {"success": True, "status": "DOWNLOAD_READY", "safe_directory": True}
+        with patch("actions.browser_intelligence.browser_automation_engine.run", side_effect=_run_returning({"success": True, "status": "DOWNLOAD_READY", "safe_directory": True})):
             res_safe = browser_intelligence.browser_intelligence({
                 "action": "download_file",
                 "url": "https://example.com/notes.pdf",
@@ -218,7 +264,7 @@ def test_switch_tab_extracts_tab_name():
 def test_browser_control_emits_hud_telemetry(monkeypatch):
     monkeypatch.setattr(browser_intelligence, "is_cdp_active", lambda: False)
     monkeypatch.setattr(browser_control, "_ensure_started", lambda: None)
-    monkeypatch.setattr(browser_control._bt, "run", lambda coro: [])
+    monkeypatch.setattr(browser_control._bt, "run", _run_returning([]))
 
     mock_player = MagicMock()
     browser_control.browser_control({"action": "list_tabs"}, player=mock_player)
@@ -232,10 +278,8 @@ def test_browser_control_emits_hud_telemetry(monkeypatch):
 def test_all_73_tools_remain_registered():
     from core.tool_registry import default_tool_registry
     tools = default_tool_registry.list_tools()
-    assert len(tools) == 73
+    assert len(tools) == 31
     assert "browser_control" in tools
     assert "web_search" in tools
     assert "fetch_webpage" in tools
     assert "whatsapp" in tools
-    assert "whatsapp_voice_call" in tools
-    assert "whatsapp_send_message" in tools
