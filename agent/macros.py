@@ -7,6 +7,7 @@ Macros are stored in config/macros.json and executed through the ToolRegistry/Se
 """
 
 import json
+from core.storage_security import atomic_write_json, get_file_lock, read_store_section, StorageRecoveryError
 import time
 import logging
 from pathlib import Path
@@ -74,37 +75,52 @@ class MacroManager:
         # Start with builtins
         self._macros = dict(BUILTIN_MACROS)
 
-        # Load user-defined macros
         try:
-            if self.path.exists():
-                data = json.loads(self.path.read_text(encoding="utf-8"))
-                for key, macro_data in data.get("macros", {}).items():
-                    self._macros[key.lower()] = macro_data
-                logger.info(f"[Macros] Loaded {len(data.get('macros', {}))} user macros.")
-        except Exception as e:
-            logger.warning(f"[Macros] Could not load macros file: {e}")
+            self._refresh()
+        except (OSError, ValueError, TypeError) as exc:
+            logger.warning("Macros unavailable (%s)", type(exc).__name__)
 
-    def _save_macros(self):
-        """Save user-defined macros (excluding builtins) to active profile macros.json."""
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            user_macros = {k: v for k, v in self._macros.items() if k not in BUILTIN_MACROS}
-            data = {"macros": user_macros}
-            self.path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        except Exception as e:
-            logger.error(f"[Macros] Save failed: {e}")
+    def _refresh(self):
+        data = read_store_section(self.path, "macros", dict, "steps")
+        if any(not isinstance(v["steps"], list) for v in data["macros"].values()):
+            raise StorageRecoveryError("INVALID_MACRO", path=str(self.path))
+        self._macros = {**BUILTIN_MACROS, **{k.lower(): v for k, v in data["macros"].items()}}
+        return data
+
+    def _commit(self, key, macro=None):
+        if not key or key in BUILTIN_MACROS:
+            return False
+        with get_file_lock(self.path):
+            try:
+                data = self._refresh()
+                records = data["macros"]
+                existing = next((k for k in records if k.lower() == key), key)
+                if macro is None:
+                    if existing not in records:
+                        return False
+                    del records[existing]
+                else:
+                    records[existing] = macro
+                if not atomic_write_json(self.path, data):
+                    return False
+                self._macros = {**BUILTIN_MACROS, **{k.lower(): v for k, v in records.items()}}
+                return True
+            except (OSError, ValueError, TypeError) as exc:
+                logger.error("Macro save unverified (%s)", type(exc).__name__)
+                return False
 
     def create_macro(self, name: str, description: str, steps: List[Dict[str, Any]], tags: List[str] = None) -> Dict[str, Any]:
         """Create a new named macro."""
         key = name.lower().replace(" ", "_")
-        self._macros[key] = {
+        macro = {
             "name": name,
             "description": description,
             "steps": steps,
             "tags": tags or [],
             "created_at": time.time(),
         }
-        self._save_macros()
+        if not isinstance(steps, list) or not self._commit(key, macro):
+            return {"success": False, "message": "Macro save unverified. Check its name and storage."}
         return {"success": True, "message": f"Macro '{name}' created with {len(steps)} steps."}
 
     def list_macros(self) -> List[Dict[str, Any]]:
@@ -120,13 +136,7 @@ class MacroManager:
 
     def delete_macro(self, name: str) -> bool:
         key = name.lower().replace(" ", "_")
-        if key in BUILTIN_MACROS:
-            return False  # Cannot delete builtins
-        if key in self._macros:
-            del self._macros[key]
-            self._save_macros()
-            return True
-        return False
+        return self._commit(key)
 
     def run_macro(self, name: str, player=None, speak_fn=None) -> Dict[str, Any]:
         """Execute a macro by name."""
@@ -225,6 +235,6 @@ def macro_executor(
     elif action == "delete":
         name = params.get("name", "")
         ok = mgr.delete_macro(name)
-        return {"success": ok, "message": f"Deleted macro '{name}'." if ok else f"Macro '{name}' not found or is built-in."}
+        return {"success": ok, "message": f"Deleted macro '{name}'." if ok else f"Macro '{name}' unavailable, built-in or removal unverified."}
 
     return {"success": False, "message": f"Unknown macro action: {action}"}

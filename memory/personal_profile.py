@@ -9,6 +9,7 @@ Integrates with adaptive_intelligence.py as a data source.
 """
 
 import json
+from core.storage_security import atomic_write_json, get_file_lock, read_store_section, StorageRecoveryError
 import time
 import logging
 from pathlib import Path
@@ -74,37 +75,50 @@ class PersonalProfile:
         self._load()
 
     def _load(self):
-        """Load profile from disk."""
         try:
-            if self.path.exists():
-                data = json.loads(self.path.read_text(encoding="utf-8"))
-                for key, field_data in data.get("fields", {}).items():
-                    self._fields[key] = ProfileField.from_dict(field_data)
-                logger.info(f"[PersonalProfile] Loaded {len(self._fields)} fields.")
-        except Exception as e:
-            logger.warning(f"[PersonalProfile] Could not load: {e}")
+            self._refresh()
+        except (OSError, ValueError, TypeError) as exc:
+            logger.warning("Profile unavailable (%s)", type(exc).__name__)
 
-    def _save(self):
-        """Persist profile to disk."""
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            data = {"fields": {k: v.to_dict() for k, v in self._fields.items()}}
-            self.path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        except Exception as e:
-            logger.error(f"[PersonalProfile] Save failed: {e}")
+    def _refresh(self):
+        data = read_store_section(self.path, "fields", dict, "value")
+        self._fields = {k: ProfileField.from_dict(v) for k, v in data["fields"].items()}
+        return data
+
+    def _commit(self, key=None, field=None):
+        with get_file_lock(self.path):
+            try:
+                data = self._refresh()
+                fields = data["fields"]
+                count = len(fields)
+                if key is None:
+                    fields.clear()
+                elif field is None:
+                    if key not in fields:
+                        return None
+                    del fields[key]
+                else:
+                    fields[key] = field.to_dict()
+                if not atomic_write_json(self.path, data):
+                    return None
+                self._fields = {k: ProfileField.from_dict(v) for k, v in fields.items()}
+                return count
+            except (OSError, ValueError, TypeError) as exc:
+                logger.error("Profile save unverified (%s)", type(exc).__name__)
+                return None
 
     def set_field(self, key: str, value: Any, source: str = "user_explicit", confidence: float = 1.0) -> Dict[str, Any]:
         """Set or update a profile field."""
         key = key.lower().strip().replace(" ", "_")
-        self._fields[key] = ProfileField(
+        field = ProfileField(
             value=value,
             source=source,
             timestamp=time.time(),
             confidence=confidence,
             user_confirmed=(source == "user_explicit"),
         )
-        self._save()
-        logger.info(f"[PersonalProfile] Set '{key}' = '{value}' (source={source})")
+        if self._commit(key, field) is None:
+            return {"success": False, "message": "Profile save unverified. Check storage and backups."}
         return {"success": True, "message": f"Noted: {key} = {value}"}
 
     def get_field(self, key: str) -> Optional[Any]:
@@ -137,18 +151,13 @@ class PersonalProfile:
     def delete_field(self, key: str) -> bool:
         """Delete a profile field (privacy control)."""
         key = key.lower().strip().replace(" ", "_")
-        if key in self._fields:
-            del self._fields[key]
-            self._save()
-            logger.info(f"[PersonalProfile] Deleted field: {key}")
-            return True
-        return False
+        return self._commit(key) is not None
 
     def clear_all(self) -> Dict[str, Any]:
-        """Clear entire profile (privacy mode)."""
-        count = len(self._fields)
-        self._fields.clear()
-        self._save()
+        """Clear only after confirming the current data can be preserved."""
+        count = self._commit()
+        if count is None:
+            return {"success": False, "message": "Could not verify profile clear. Check storage."}
         return {"success": True, "message": f"Cleared {count} profile fields."}
 
 
@@ -203,7 +212,7 @@ def personal_profile_tool(
     elif action == "delete":
         key = params.get("key", params.get("field", ""))
         ok = profile.delete_field(key)
-        return {"success": ok, "message": f"Deleted '{key}'." if ok else f"Field '{key}' not found."}
+        return {"success": ok, "message": f"Deleted '{key}'." if ok else f"Field '{key}' unavailable or removal unverified."}
 
     elif action == "clear":
         return profile.clear_all()

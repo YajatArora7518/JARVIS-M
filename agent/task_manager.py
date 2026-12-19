@@ -6,6 +6,7 @@ import os
 import sys
 import re
 import json
+from core.storage_security import atomic_write_json, get_file_lock, read_store_section, StorageRecoveryError
 import logging
 import time
 
@@ -14,13 +15,19 @@ from datetime import datetime, timedelta
 from core.user_storage import profile_root
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
-from threading import Lock
+from functools import wraps
 from uuid import uuid4
 from typing import Dict, Any, List, Optional, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TASKS_STORE_PATH = profile_root() / "planning" / "tasks.json"
-_task_lock = Lock()
+
+def _serialized(method):
+    @wraps(method)
+    def locked(self, *args, **kwargs):
+        with get_file_lock(self.store_path):
+            return method(self, *args, **kwargs)
+    return locked
 
 
 def parse_assignment(text: str) -> Optional[Tuple[str, str]]:
@@ -88,30 +95,31 @@ class UnifiedTaskManager:
         self.store_path = store_path
         self._ensure_store()
 
+    @_serialized
     def _ensure_store(self) -> None:
         if not self.store_path.exists():
-            self.store_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.store_path, "w", encoding="utf-8") as f:
-                json.dump({"tasks": []}, f, indent=2)
+            atomic_write_json(self.store_path, {"schema_version": 1, "tasks": []})
 
+    def _document(self):
+        data = read_store_section(self.store_path, "tasks", list, "id")
+        if any(not isinstance(row.get("title"), str) or not isinstance(row["id"], str)
+               for row in data["tasks"]):
+            raise StorageRecoveryError("INVALID_TASK", path=str(self.store_path))
+        return data
+
+    @_serialized
     def _load_tasks(self) -> List[TaskItem]:
-        with _task_lock:
-            if not self.store_path.exists():
-                return []
-            try:
-                with open(self.store_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    return [TaskItem.from_dict(t) for t in data.get("tasks", [])]
-            except Exception:
-                return []
+        return [TaskItem.from_dict(row) for row in self._document()["tasks"]]
 
+    @_serialized
     def _save_tasks(self, tasks: List[TaskItem]) -> None:
-        with _task_lock:
-            self.store_path.parent.mkdir(parents=True, exist_ok=True)
-            data = {"tasks": [t.to_dict() for t in tasks]}
-            with open(self.store_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+        data = self._document()
+        original = {row["id"]: row for row in data["tasks"]}
+        data["tasks"] = [{**original.get(t.id, {}), **t.to_dict()} for t in tasks]
+        if not atomic_write_json(self.store_path, data):
+            raise StorageRecoveryError("WRITE_UNVERIFIED", path=str(self.store_path))
 
+    @_serialized
     def add_task(
         self,
         title: str,
@@ -159,6 +167,8 @@ class UnifiedTaskManager:
             assignee=assignee
         )
 
+        tasks.append(new_task)
+        self._save_tasks(tasks)
         # Trigger existing Windows Task Scheduler reminder if requested and due_at has time
         self.last_reminder_error = None
         if set_system_reminder and due_at:
@@ -179,8 +189,8 @@ class UnifiedTaskManager:
                     type(exc).__name__,
                 )
 
-        tasks.append(new_task)
-        self._save_tasks(tasks)
+        if new_task.reminder_set:
+            self._save_tasks(tasks)
         return new_task, True
 
     def get_pending_tasks(self) -> List[TaskItem]:
@@ -224,6 +234,7 @@ class UnifiedTaskManager:
         pending = self.get_pending_tasks()
         return pending[0] if pending else None
 
+    @_serialized
     def mark_completed(self, query_or_id: str) -> Optional[TaskItem]:
         """Marks a task matching the query or ID as completed."""
         tasks = self._load_tasks()
@@ -238,6 +249,13 @@ class UnifiedTaskManager:
         return None
 
     def handle_natural_command(self, text: str) -> Optional[str]:
+        try:
+            return self._handle_natural_command(text)
+        except (OSError, ValueError, TypeError) as exc:
+            logger.error("Task operation unverified (%s)", type(exc).__name__)
+            return "Task storage unavailable. Check backups before trying again."
+
+    def _handle_natural_command(self, text: str) -> Optional[str]:
         """
         Natural Language interface for Hinglish and English task directives:
         - 'Ye yaad rakhna: ...'

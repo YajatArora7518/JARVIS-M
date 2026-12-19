@@ -673,3 +673,16 @@ def safe_read_json(
                         quarantine_path=str(corrupt_dest),
                     ) from bak_err
                 return _recovery_fallback(default, err_info, return_error=return_error)
+
+
+def read_store_section(path, section, kind, required_key):
+    """Reject malformed nested records before a read-modify-write operation."""
+    data = safe_read_json(path, default={section: kind(), "schema_version": 1},
+                          required_fields=(section,), raise_on_error=True)
+    records = data[section]
+    if not isinstance(records, kind):
+        raise StorageRecoveryError("INVALID_SECTION", path=str(path))
+    for record in records.values() if kind is dict else records:
+        if not isinstance(record, dict) or required_key not in record:
+            raise StorageRecoveryError("INVALID_RECORD", path=str(path))
+    return data
