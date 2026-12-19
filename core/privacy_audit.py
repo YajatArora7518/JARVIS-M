@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -66,13 +67,17 @@ def record_privacy_event(
             if path.exists() and path.stat().st_size > _MAX_ENTRIES_BYTES:
                 rotated = path.with_suffix(".jsonl.1")
                 try:
-                    if rotated.exists():
-                        rotated.unlink()
-                    path.replace(rotated)
+                    # os.replace atomically replaces rotated on Windows without an unlink loss window.
+                    os.replace(path, rotated)
                 except OSError as rot_exc:
                     logger.debug("privacy_audit rotate skipped (%s)", type(rot_exc).__name__)
             with path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                fh.flush()
+                try:
+                    os.fsync(fh.fileno())
+                except OSError:
+                    pass
     except OSError as exc:
         logger.warning("operation=privacy_audit outcome=write_error exception_class=%s", type(exc).__name__)
     return entry

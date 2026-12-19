@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -724,7 +725,28 @@ class CollegeIntelligence:
         base=(self.root/'data'/'college_documents').resolve();path=base/subject/(digest+extension)
         if not path.resolve().is_relative_to(base): raise CollegeError('ATTACHMENT_PATH_REJECTED')
         path.parent.mkdir(parents=True,exist_ok=True)
-        if not path.exists(): path.write_bytes(content)
+        needs_write = True
+        if path.exists():
+            try:
+                needs_write = (hashlib.sha256(path.read_bytes()).hexdigest() != digest)
+            except OSError:
+                needs_write = True
+        if needs_write:
+            tmp_path = path.with_suffix(path.suffix + f'.{os.getpid()}.tmp')
+            try:
+                with tmp_path.open('wb') as fh:
+                    fh.write(content)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                if hashlib.sha256(tmp_path.read_bytes()).hexdigest() != digest:
+                    raise CollegeError('ATTACHMENT_WRITE_CORRUPT')
+                os.replace(tmp_path, path)
+            except Exception:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise
         with self.lock:
             state=self.state();downloads=state['notices'][notice_id].setdefault('downloads',[])
             entry={'sha256':digest,'path':str(path.relative_to(self.root)),'original_filename':name,'message_id':notice_id}

@@ -384,6 +384,18 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
             tool_dispatched="open_app",
         )
 
+    # Special handling for Google Chrome or explicit generic browser requests: restore/focus or launch Yajat profile & verify foreground
+    # MUST run before shutil.which/registry fallbacks so an existing Chrome window is focused via activate_hwnd instead of spawning a duplicate process.
+    _generic_browser_terms = {"chrome", "google chrome", "browser", "default browser", "web browser", "internet browser"}
+    if (descriptor and descriptor.normalized_name == "chrome") or raw_clean in _generic_browser_terms:
+        from actions.windows_window_controller import control_application_window
+        return control_application_window(
+            "OPEN_NEW_WINDOW" if new_window else "OPEN",
+            "chrome",
+            normalized_intent="WINDOWS_APPLICATION",
+            tool_dispatched="open_app",
+        )
+
     # Store Notepad can keep a background process without an editor window.
     # Use the foreground-verifying launcher before allowing a follow-up to type.
     needs_editor_window = descriptor is not None and descriptor.normalized_name == "notepad"
@@ -421,17 +433,6 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
                     "verified": True,
                     "message": f"Opened {input_name} from registry ({reg_path})."
                 }
-
-    # Special handling for Google Chrome or explicit generic browser requests: restore/focus or launch Yajat profile & verify foreground
-    _generic_browser_terms = {"chrome", "google chrome", "browser", "default browser", "web browser", "internet browser"}
-    if (descriptor and descriptor.normalized_name == "chrome") or raw_clean in _generic_browser_terms:
-        from actions.windows_window_controller import control_application_window
-        return control_application_window(
-            "OPEN_NEW_WINDOW" if new_window else "OPEN",
-            "chrome",
-            normalized_intent="WINDOWS_APPLICATION",
-            tool_dispatched="open_app",
-        )
 
     if descriptor:
         if not needs_editor_window:

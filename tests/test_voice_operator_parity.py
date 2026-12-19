@@ -228,6 +228,16 @@ class TestWindowsForegroundAndZeroFalseSuccess:
         assert res["verification"] == "PASS"
         ctrl_mock.assert_called_once()
 
+    def test_invented_app_name_is_rejected_honestly(self):
+        invented = "ZorblaxQuantumFictionalApp98765"
+        res = open_app_structured(invented)
+        assert res["success"] is False
+        assert res["verified"] is False
+        assert res["failure_code"] == "TARGET_NOT_FOUND"
+        assert res["failure_reason"] == "TARGET_NOT_FOUND"
+        assert res["mode"] == "none"
+        assert "opened" not in res["message"].lower()
+
     def test_conversational_llm_hallucination_blocked_when_no_tool_ran(self):
         fake_ai = SimpleNamespace(
             generate_response=lambda *a, **kw: {

@@ -196,14 +196,14 @@ def _get_camera_index() -> int:
         raise RuntimeError('No camera supplied a valid frame')
 
     try:
+        from core.storage_security import atomic_write_json, get_file_lock
         runtime_path = API_CONFIG_PATH.with_name('runtime.json')
-        cfg = json.loads(runtime_path.read_text(encoding='utf-8')) if runtime_path.exists() else {}
-        if not isinstance(cfg, dict):
-            raise ValueError('Invalid runtime preferences')
-        cfg["camera_index"] = best_index
-        temporary = runtime_path.with_suffix('.tmp')
-        temporary.write_text(json.dumps(cfg, indent=2) + '\n', encoding='utf-8')
-        temporary.replace(runtime_path)
+        with get_file_lock(runtime_path):
+            cfg = json.loads(runtime_path.read_text(encoding='utf-8')) if runtime_path.exists() else {}
+            if not isinstance(cfg, dict):
+                raise ValueError('Invalid runtime preferences')
+            cfg["camera_index"] = best_index
+            atomic_write_json(runtime_path, cfg, create_backup=True, allow_overwrite_corrupt=False)
         print(f"[Camera] Camera index {best_index} saved to runtime preferences.")
     except Exception as e:
         print(f"[Camera] Could not save camera index: {str(e).encode('ascii', errors='replace').decode()}")

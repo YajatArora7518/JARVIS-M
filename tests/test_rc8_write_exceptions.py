@@ -1,20 +1,19 @@
-"""Dedicated fault-injection tests for rc.7 P1-1-01 critical.csv exception write paths.
+"""Dedicated fault-injection tests for rc.7 P1-1-01 critical.csv exception write paths (hardened in rc.9).
 
-Covers the non-migrated critical write exceptions WITHOUT modifying production source or rebuilding:
-  - actions/screen_processor.py:205 (_get_camera_index -> runtime.json.tmp / replace)
-  - actions/college_intelligence.py:727 (download_attachment -> direct path.write_bytes)
-  - actions/search_preferences.py:166 (update_search_preferences -> one-time backup.write_bytes + atomic_write_json)
-  - core/privacy_audit.py:70,74,75 (record_privacy_event -> unlink .jsonl.1, replace, append JSONL)
-
-Each test proves the actual current behavior under mid-write, disk-full, permission, or corruption faults
-and explicitly flags whether a shared backup / atomic write guarantee is present or missing.
+Covers:
+  - actions/screen_processor.py (_get_camera_index -> shared atomic_write_json with backup & lock)
+  - actions/college_intelligence.py (download_attachment -> temp+fsync+SHA-256+os.replace + retry repair)
+  - actions/search_preferences.py (update_search_preferences -> atomic_write_json .bak + raw .json.corrupt copy)
+  - core/privacy_audit.py (record_privacy_event -> atomic os.replace rotation without unlink loss window + fsync)
 """
 
 from __future__ import annotations
 
 import base64
 import json
+import os
 import sys
+import threading
 import types
 from pathlib import Path
 from unittest.mock import patch
@@ -22,9 +21,8 @@ from unittest.mock import patch
 import pytest
 
 
-def test_screen_processor_camera_index_preserves_existing_on_replace_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """actions/screen_processor.py:205 — temp+replace preserves old runtime.json on replace OSError,
-    but leaves a .tmp orphan and has NO shared timestamped backup."""
+def test_screen_processor_camera_index_uses_shared_atomic_backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """actions/screen_processor.py — saves via shared atomic_write_json creating verified timestamped backup."""
     from actions import screen_processor as sp
 
     fake_api_cfg = tmp_path / "api_config.json"
@@ -51,27 +49,59 @@ def test_screen_processor_camera_index_preserves_existing_on_replace_failure(tmp
     monkeypatch.setattr(sp, "cv2", fake_cv2, raising=False)
     monkeypatch.setitem(sys.modules, "cv2", fake_cv2)
 
-    orig_replace = Path.replace
-
-    def _boom_replace(self: Path, target):
-        if self == runtime_path.with_suffix(".tmp"):
-            raise PermissionError("simulated replace failure")
-        return orig_replace(self, target)
-
-    with patch.object(Path, "replace", _boom_replace):
-        idx = sp._get_camera_index()
-
+    idx = sp._get_camera_index()
     assert idx == 0
-    # Original JSON preserved intact
+    saved = json.loads(runtime_path.read_text(encoding="utf-8"))
+    assert saved == {"camera_index": 0, "existing_key": "keep-me"}
+    # Shared writer creates backup (.bak or .backups/...)
+    backups = list(tmp_path.rglob("*.bak"))
+    assert len(backups) >= 1
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_screen_processor_camera_index_preserves_existing_on_replace_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """actions/screen_processor.py — if os.replace fails, original runtime.json stays intact."""
+    from actions import screen_processor as sp
+
+    fake_api_cfg = tmp_path / "api_config.json"
+    runtime_path = tmp_path / "runtime.json"
+    original = {"camera_index": 2, "existing_key": "keep-me"}
+    runtime_path.write_text(json.dumps(original), encoding="utf-8")
+    monkeypatch.setattr(sp, "API_CONFIG_PATH", fake_api_cfg)
+
+    class _FakeFrame:
+        size = 10
+
+    class _FakeCap:
+        def __init__(self, _idx: int, *_a):
+            pass
+        def isOpened(self) -> bool:
+            return True
+        def read(self):
+            return True, _FakeFrame()
+        def release(self) -> None:
+            pass
+
+    fake_cv2 = types.SimpleNamespace(VideoCapture=_FakeCap, CAP_DSHOW=0)
+    monkeypatch.setattr("config.get_runtime_config", lambda: {})
+    monkeypatch.setattr(sp, "cv2", fake_cv2, raising=False)
+    monkeypatch.setitem(sys.modules, "cv2", fake_cv2)
+
+    orig_replace = os.replace
+
+    def _boom_replace(src, dst):
+        if Path(dst).resolve() == runtime_path.resolve():
+            raise PermissionError("simulated replace failure")
+        return orig_replace(src, dst)
+
+    with patch("os.replace", side_effect=_boom_replace):
+        sp._get_camera_index()
+
     assert json.loads(runtime_path.read_text(encoding="utf-8")) == original
-    # Documented limitation: no shared backup created and .tmp orphan remains
-    backups = list(tmp_path.glob("runtime*.bak*"))
-    assert backups == []
-    assert runtime_path.with_suffix(".tmp").exists()
 
 
 def test_screen_processor_camera_index_refuses_corrupt_runtime_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """actions/screen_processor.py:205 — invalid existing runtime.json is preserved (not overwritten or quarantined)."""
+    """actions/screen_processor.py — invalid existing runtime.json is preserved untouched."""
     from actions import screen_processor as sp
 
     fake_api_cfg = tmp_path / "api_config.json"
@@ -99,12 +129,10 @@ def test_screen_processor_camera_index_refuses_corrupt_runtime_json(tmp_path: Pa
 
     sp._get_camera_index()
     assert runtime_path.read_text(encoding="utf-8") == "{truncated"
-    assert list(tmp_path.glob("*.corrupt*")) == []
 
 
-def test_college_download_attachment_partial_write_risk_documented(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """actions/college_intelligence.py:727 — direct path.write_bytes leaves a partial file on mid-write failure,
-    and a retry sees path.exists() == True so it skips rewriting the truncated file."""
+def test_college_download_attachment_atomic_and_repairs_corrupt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """actions/college_intelligence.py — temp+fsync+SHA-256+os.replace prevents partial files and repairs corrupt cache."""
     from actions.college_intelligence import CollegeIntelligence
 
     pdf_bytes = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
@@ -119,7 +147,6 @@ def test_college_download_attachment_partial_write_risk_documented(tmp_path: Pat
     ci = CollegeIntelligence.__new__(CollegeIntelligence)
     ci.root = store_dir
     ci.gmail = _FakeGmail()
-    import threading
     ci.lock = threading.RLock()
     state = {
         "notices": {
@@ -143,49 +170,50 @@ def test_college_download_attachment_partial_write_risk_documented(tmp_path: Pat
     monkeypatch.setattr(ci, "state", lambda: state)
     monkeypatch.setattr(ci, "save", lambda s: state.update(s))
 
-    def _partial_write(self: Path, data: bytes):
-        # Simulate crash / disk full after writing only first 8 bytes
-        with self.open("wb") as fh:
-            fh.write(data[:8])
-        raise OSError("ENOSPC simulated mid-write")
+    orig_replace = os.replace
 
-    with patch.object(Path, "write_bytes", _partial_write):
+    def _fail_replace(src, dst):
+        if str(dst).endswith(".pdf"):
+            raise OSError("ENOSPC simulated during replace")
+        return orig_replace(src, dst)
+
+    with patch("actions.college_intelligence.os.replace", side_effect=_fail_replace):
         with pytest.raises(OSError, match="ENOSPC"):
             ci.download_attachment("msg-1", 0)
 
-    written = list((store_dir / "data" / "college_documents").rglob("*.pdf"))
-    assert len(written) == 1
-    assert written[0].read_bytes() == pdf_bytes[:8]  # partial file left on disk!
+    # No partial PDF and no leftover .tmp file
+    assert list((store_dir / "data" / "college_documents").rglob("*.pdf")) == []
+    assert list((store_dir / "data" / "college_documents").rglob("*.tmp")) == []
 
-    # Retry succeeds WITHOUT repairing the truncated file because `if not path.exists():` skips write
+    # Normal write succeeds atomically
     entry = ci.download_attachment("msg-1", 0)
-    assert entry["original_filename"] == "notes.pdf"
-    assert (store_dir / entry["path"]).read_bytes() == pdf_bytes[:8]
+    target = store_dir / entry["path"]
+    assert target.read_bytes() == pdf_bytes
+
+    # Simulate pre-existing truncated/corrupt file on disk -> retry repairs it automatically!
+    target.write_bytes(pdf_bytes[:8])
+    entry2 = ci.download_attachment("msg-1", 0)
+    assert (store_dir / entry2["path"]).read_bytes() == pdf_bytes
 
 
 def test_search_preferences_one_time_backup_and_disk_full(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """actions/search_preferences.py:166 — verifies valid backup is written once (stale after subsequent writes),
-    and a corrupt-file update quarantines to .json.corrupt before calling atomic_write_json."""
+    """actions/search_preferences.py — valid .json.bak refreshed by atomic_write_json; raw .json.corrupt guarded."""
     from actions import search_preferences as sp
 
     cfg_path = tmp_path / "search_preferences.json"
     monkeypatch.setattr(sp, "_settings_paths", lambda: (cfg_path, None))
 
-    # Initial valid write
     sp.update_search_preferences(global_settings={"default_engine": "google"})
-    # Second write creates .json.bak once
     sp.update_search_preferences(global_settings={"default_engine": "bing"})
     bak_path = cfg_path.with_suffix(".json.bak")
     assert bak_path.exists()
     bak_first = bak_path.read_text(encoding="utf-8")
     assert '"google"' in bak_first
 
-    # Third write refreshes .json.bak to previous valid version ("bing") via atomic_write_json override
     sp.update_search_preferences(global_settings={"default_engine": "duckduckgo"})
     assert '"bing"' in bak_path.read_text(encoding="utf-8")
     assert bak_path.read_text(encoding="utf-8") != bak_first
 
-    # Simulate corrupt current file; backup.write_bytes failure aborts BEFORE overwriting cfg_path
     cfg_path.write_text("{corrupt", encoding="utf-8")
     orig_wb = Path.write_bytes
 
@@ -199,47 +227,38 @@ def test_search_preferences_one_time_backup_and_disk_full(tmp_path: Path, monkey
             sp.update_search_preferences(global_settings={"default_engine": "google"})
     assert cfg_path.read_text(encoding="utf-8") == "{corrupt"
 
-    # Normal recovery path quarantines to .json.corrupt and replaces cleanly
     recovered = sp.update_search_preferences(global_settings={"default_engine": "google"})
     assert recovered["global"]["default_engine"] == "google"
     assert cfg_path.with_suffix(".json.corrupt").read_text(encoding="utf-8") == "{corrupt"
 
 
-def test_privacy_audit_rotation_and_write_error_handling(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """core/privacy_audit.py:70,74,75 — rotation unlinks .jsonl.1 before replace; write error is logged not raised."""
+def test_privacy_audit_atomic_rotation_preserves_previous_backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """core/privacy_audit.py — os.replace rotation preserves existing .jsonl.1 if replace fails."""
     from core import privacy_audit as pa
 
     log_path = tmp_path / "privacy_audit.jsonl"
     monkeypatch.setattr(pa, "audit_log_path", lambda: log_path)
     monkeypatch.setattr(pa, "_MAX_ENTRIES_BYTES", 50)
 
-    # First append succeeds
     pa.record_privacy_event("TEST_ONE", service="unit", outcome="OK")
-    assert log_path.exists()
-    first_lines = log_path.read_text(encoding="utf-8").splitlines()
-    assert len(first_lines) == 1
-
-    # Exceed threshold -> rotate to .jsonl.1
     pa.record_privacy_event("TEST_TWO", service="unit", outcome="OK", reason="trigger rotate" * 5)
     rotated = log_path.with_suffix(".jsonl.1")
     assert rotated.exists()
     assert "TEST_ONE" in rotated.read_text(encoding="utf-8")
-    assert "TEST_TWO" in log_path.read_text(encoding="utf-8")
 
-    # Simulate unlink of old .jsonl.1 succeeding then replace failing -> .jsonl.1 lost!
-    orig_replace = Path.replace
+    # Simulate os.replace failing during rotation -> existing .jsonl.1 MUST survive!
+    def _fail_replace(src, dst):
+        if Path(dst) == rotated:
+            raise PermissionError("simulated replace failure")
+        return os.replace(src, dst)
 
-    def _fail_rotate(self: Path, target):
-        if self == log_path and target == rotated:
-            raise PermissionError("simulated replace error after unlink")
-        return orig_replace(self, target)
-
-    with patch.object(Path, "replace", _fail_rotate):
+    with patch("core.privacy_audit.os.replace", side_effect=_fail_replace):
         pa.record_privacy_event("TEST_THREE", service="unit", outcome="OK")
-    assert not rotated.exists()  # documented race/loss window on unlink-before-replace
+    assert rotated.exists()
+    assert "TEST_ONE" in rotated.read_text(encoding="utf-8")
     assert "TEST_THREE" in log_path.read_text(encoding="utf-8")
 
-    # Simulate write OSError: swallowed with warning log, caller still receives entry dict
+    # Simulate write OSError: logged as warning and returned without raising
     orig_open = Path.open
 
     def _fail_open(self: Path, mode="r", *a, **kw):

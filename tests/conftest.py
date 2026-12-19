@@ -64,7 +64,8 @@ def pytest_configure(config):
         config.add_cleanup(_cleanup_profile)
         config.add_cleanup(guard.undo)
     from core import reminder_scheduler
-    from actions import contact_directory
+    from actions import contact_directory, stock_market
+    from agent import daily_planner
 
     workspace = TemporaryDirectory(prefix="jarvis_test_reminders_")
     previous = reminder_scheduler.REMINDERS_FILE
@@ -73,6 +74,13 @@ def pytest_configure(config):
     contact_directory.DIRECTORY = Path(workspace.name) / "contacts.user.json"
     contact_directory.CLIENT = Path(workspace.name) / "google_contacts_client.user.json"
     contact_directory.TOKEN = Path(workspace.name) / "google_contacts_token.user.json"
+    prev_watchlist, prev_alerts = stock_market.WATCHLIST_FILE, stock_market.ALERTS_FILE
+    stock_market.WATCHLIST_FILE = Path(workspace.name) / "watchlist.json"
+    stock_market.ALERTS_FILE = Path(workspace.name) / "price_alerts.json"
+    prev_dp_root = daily_planner.ROOT
+    prev_dp_singleton = daily_planner._planner
+    daily_planner.ROOT = Path(workspace.name)
+    daily_planner._planner = None
 
     def cleanup():
         import gc
@@ -192,6 +200,9 @@ def pytest_configure(config):
         gc.collect()
         reminder_scheduler.REMINDERS_FILE = previous
         contact_directory.DIRECTORY, contact_directory.CLIENT, contact_directory.TOKEN = prev_dir, prev_client, prev_token
+        stock_market.WATCHLIST_FILE, stock_market.ALERTS_FILE = prev_watchlist, prev_alerts
+        daily_planner.ROOT = prev_dp_root
+        daily_planner._planner = prev_dp_singleton
         workspace.cleanup()
 
     config.add_cleanup(cleanup)
