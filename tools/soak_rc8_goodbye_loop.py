@@ -72,7 +72,7 @@ def main() -> int:
     from workspace_ui import WorkspaceWindow
     from core.exit_audit import is_explicit_jarvis_shutdown_phrase, shutdown_jarvis_tool
     from core.security import SecurityManager
-    from core.tool_registry import get_tool_registry
+    from core.register_tools import default_tool_registry
 
     app = QApplication.instance() or QApplication(["JARVIS_GOODBYE_LOOP"])
     win = WorkspaceWindow()
@@ -84,8 +84,8 @@ def main() -> int:
     win.runtime_quit.connect(lambda tr: exit_signals.append(str(tr)))
 
     # SecurityManager with confirmation callback always returning False (unconfirmed/declined)
-    sec = SecurityManager()
-    registry = get_tool_registry()
+    sec = SecurityManager(confirmation_callback=lambda _msg: False)
+    registry = default_tool_registry
     proc = psutil.Process(os.getpid())
 
     rows = []
@@ -127,7 +127,6 @@ def main() -> int:
                 allowed, reason = sec.validate_and_authorize(
                     "shutdown_jarvis",
                     {"trigger": "voice_phrase", "phrase": phrase},
-                    confirm_callback=lambda _msg: False,
                 )
                 if not allowed:
                     blocked_security += 1
