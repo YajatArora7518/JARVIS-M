@@ -55,7 +55,7 @@ def test_quota_blocks_repeat_provider_requests_and_explains_wait_without_robot_v
         engine._speech_queue.put(None)
         engine._worker_loop()
     client.post.assert_awaited_once()
-    engine._sapi_voice.Speak.assert_not_called()
+    assert engine._last_speech_provider is None
     assert 'rate limit' in engine._on_notice_cb.call_args.args[0]
     assert '60 minute' in engine._on_notice_cb.call_args.args[0]
     assert engine._speech_queue.unfinished_tasks == 0
@@ -118,7 +118,7 @@ def test_charon_live_backup_uses_reply_only_and_never_repeats_partial_tts(primar
     client = MagicMock()
     client.aio.live.connect.return_value.__aenter__.return_value = session
     client.aio.aclose = AsyncMock()
-    def limited(*args):
+    def limited(*args, **kwargs):
         engine._voice_rate_limited = True
         engine._tts_retry_after = __import__('time').monotonic() + 3600
         return primary_spoke

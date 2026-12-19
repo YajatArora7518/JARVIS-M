@@ -21,7 +21,7 @@
   "allow_robotic_voice_fallback": false,
   "voice_use_windows_when_charon_unavailable": false,
   "prefer_indic_voice": false,
-  "local_speech_fallback": true,
+  "local_speech_fallback": false,
   "voice_barge_in": true,
   "voice_require_address": true,
   "local_echo_guard_seconds": 0.5,

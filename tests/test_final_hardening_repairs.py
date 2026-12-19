@@ -606,8 +606,7 @@ def test_11_tts_on_complete_callback_and_atexit_cleanup(monkeypatch):
     eng = te.UniversalTTSEngine()
     results = []
     try:
-        # Mock _speak_natural failing without robotic Windows fallback -> played_ok must be False
-        monkeypatch.setattr(te, "active_voice", lambda: "original")
+        # Mock _speak_natural failing without fallback voice -> played_ok must be False
         monkeypatch.setattr(
             "config.get_runtime_config",
             lambda: {
@@ -618,7 +617,7 @@ def test_11_tts_on_complete_callback_and_atexit_cleanup(monkeypatch):
             },
         )
         monkeypatch.setattr("core.ai_policy.is_cloud_ai_allowed", lambda: True)
-        monkeypatch.setattr(eng, "_speak_natural", lambda txt: False)
+        monkeypatch.setattr(eng, "_speak_natural", lambda txt, **kw: False)
 
         done_evt = threading.Event()
         queued = eng.speak(

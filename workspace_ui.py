@@ -2862,9 +2862,7 @@ class WorkspaceWindow(QMainWindow):
         v_lbl.setObjectName("StatusBadge")
         v_top.addWidget(v_lbl)
         self.voice_select = QComboBox()
-        self.voice_select.addItem("Original JARVIS (Gemini Live Charon · EN/HI/Hinglish)", "original")
-        self.voice_select.addItem("OmniVoice Hinglish (Local Hindi/Hinglish)", "hinglish")
-        self.voice_select.addItem("Anika (Text / Fallback)", "anika")
+        self.voice_select.addItem("Original JARVIS (Gemini Charon · Only Voice · EN/HI/Hinglish)", "original")
         v_top.addWidget(self.voice_select, 1)
         vol_lbl = QLabel("Volume:")
         vol_lbl.setStyleSheet("border: none;")
@@ -3765,14 +3763,21 @@ class WorkspaceWindow(QMainWindow):
     def _voice_display_label(self, state: Optional[str] = None) -> str:
         if state is not None:
             self._voice_state_text = str(state).strip() or "Idle"
+        voice_tag = "Charon"
         try:
-            from core.anika_voice import active_voice
-            v = active_voice()
+            from core.ai_policy import is_explicit_local_only, reply_voice_allowed
+            if is_explicit_local_only():
+                silence_tag = "Silent · Local Only"
+            elif not reply_voice_allowed():
+                silence_tag = "Silent · Cloud Off"
+            else:
+                silence_tag = ""
         except Exception:
-            v = "original"
-        voice_tag = {"original": "Charon", "hinglish": "OmniVoice HI", "anika": "Anika"}.get(v, "Charon")
+            silence_tag = ""
         if self.muted:
-            return f"○ {voice_tag} · Mic Muted"
+            return f"○ {voice_tag} · {silence_tag + ' · ' if silence_tag else ''}Mic Muted"
+        if silence_tag:
+            return f"○ {voice_tag} · {silence_tag}"
         return f"● {voice_tag} · {self._voice_state_text.title()}"
 
     def _toggle_mic_mute(self) -> None:
@@ -8507,10 +8512,12 @@ class WorkspaceWindow(QMainWindow):
                         self._voice_key_job.completed.connect(_done_vk)
                         self._voice_key_job.start()
                     has_key = True  # Optimistic non-blocking render until async credential probe returns
+            from core.ai_policy import is_cloud_ai_allowed, is_explicit_local_only
             mode = (
-                "Basic/Local Mode (Charon disabled)"
-                if not cloud_ok
-                else ("Gemini Live Charon Ready" if has_key else "Gemini API key missing")
+                "Silent — Local Only (outbound blocked, no fallback voice)"
+                if is_explicit_local_only()
+                else ("Silent — Cloud AI off (text only, no fallback voice)" if not cloud_ok
+                      else ("Gemini Charon Ready" if has_key else "Silent — Gemini API key missing"))
             )
             self.voice_status_label.setText(
                 f"Active voice: {active_voice().upper()} · {mode} · Output state: {route.get('state')} · Last: {route.get('provider') or 'Ready'} ({route.get('format') or '24kHz PCM16'})"
@@ -8607,20 +8614,12 @@ class WorkspaceWindow(QMainWindow):
 
     def _test_voice_speaker_ui(self) -> None:
         from core.tts_engine import get_tts_engine
-        from core.anika_voice import active_voice
-        engine = get_tts_engine()
-        v = active_voice()
-        if v == "anika":
-            queued = engine.play_local_voice_test(volume=int(self.voice_vol_spin.value()))
-        elif v == "hinglish":
-            queued = engine.speak("नमस्ते! आज का speaker test तैयार है।", source="diagnostics")
-        else:
-            queued = engine.speak(
-                "Namaste Yajat! Charon voice pipeline connected hai, aur natural Hinglish audio active hai.",
-                source="diagnostics",
-            )
+        queued = get_tts_engine().speak(
+            "Namaste Yajat! Charon voice pipeline connected hai, aur natural Hinglish audio active hai.",
+            source="diagnostics",
+        )
         self.voice_status_label.setText(
-            "Speaker test queued (Charon / active output). Click Refresh Audio after playback completes."
+            "Speaker test queued (Charon only). Click Refresh Audio after playback completes."
             if queued
             else "Could not queue speaker test."
         )

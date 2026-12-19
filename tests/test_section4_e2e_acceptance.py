@@ -34,7 +34,7 @@ def _generated_card_bytes(label: str = "CARD_ALPHA_42") -> bytes:
 def test_section4_voice_policy_cooldown_recovery_and_routing(tmp_path, monkeypatch):
     from types import SimpleNamespace
     import httpx
-    from core import intent_router, tts_engine as tts_mod
+    from core import anika_voice, intent_router, tts_engine as tts_mod
     from core.command_pipeline import process_user_command
     from core.smart_model_router import SmartModelRouter
 
@@ -44,7 +44,7 @@ def test_section4_voice_policy_cooldown_recovery_and_routing(tmp_path, monkeypat
     eng = tts_mod.UniversalTTSEngine()
     try:
         assert eng is not None
-        assert tts_mod.active_voice() == "original"
+        assert anika_voice.active_voice() == "original"
 
         # Retry-After: 65 cooldown computed & respected cleanly
         req = httpx.Request("POST", "https://example.invalid/tts")

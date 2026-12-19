@@ -8,8 +8,7 @@ from PyQt6.QtWidgets import (
 )
 
 from college_ui import CollegeOperation
-from core.anika_voice import ANIKA_NAME, ANIKA_UNAVAILABLE, VoiceSettings, active_voice, saved_voice_settings, save_voice_settings
-from core.hinglish_voice import VOICE_LABEL
+from core.anika_voice import VoiceSettings, active_voice, saved_voice_settings, save_voice_settings
 
 
 class ConnectionsDialog(QDialog):
@@ -620,9 +619,7 @@ class ConnectionsDialog(QDialog):
             layout = QVBoxLayout(self.voice_dialog)
             form = QFormLayout()
             self.voice_selection = QComboBox()
-            self.voice_selection.addItem("Original JARVIS Voice (Gemini Live — Charon)", "original")
-            self.voice_selection.addItem(VOICE_LABEL, "hinglish")
-            self.voice_selection.addItem(f"{ANIKA_NAME} (text replies)", "anika")
+            self.voice_selection.addItem("Original JARVIS Voice (Gemini Charon — Only Voice)", "original")
             self.voice_volume = QSpinBox()
             self.voice_volume.setRange(0, 100)
             self.voice_volume.setSuffix("%")
@@ -664,19 +661,15 @@ class ConnectionsDialog(QDialog):
         self.voice_volume.setValue(settings.volume)
         self._set_voice_preview(settings.preview)
         from config import get_api_key
-        from core.ai_policy import is_cloud_ai_allowed
-        if settings.voice != active_voice():
-            status_text = "Restart JARVIS to apply the saved voice."
-        elif settings.voice == "anika":
-            status_text = "Anika synthesis is unavailable. Replies appear in the HUD as text."
-        elif settings.voice == "hinglish":
-            status_text = "Hinglish Neural Voice is active. Synthesis runs on this PC."
+        from core.ai_policy import is_cloud_ai_allowed, is_explicit_local_only
+        if is_explicit_local_only():
+            status_text = "Charon voice is silent (Local Only mode blocks all outbound traffic). Replies are shown as text."
         elif not is_cloud_ai_allowed():
-            status_text = "Charon selected, but Local/Basic Mode is active (using Windows SAPI — not Charon). Switch AI & Microphone Mode to Hybrid Gemini Live to hear Charon."
+            status_text = "Charon voice is silent (Cloud AI off). Replies are shown as text; no fallback voice is used."
         elif not get_api_key("gemini_api_key"):
             status_text = "Charon selected, but Gemini API key is missing. Set your Gemini key first."
         else:
-            status_text = "Original Gemini Live Charon voice is active."
+            status_text = "Gemini Charon voice is active (English / Hindi / Hinglish matching)."
         self.voice_change_status.setText(status_text)
         self.voice_dialog.show()
         self.voice_dialog.raise_()
@@ -735,14 +728,8 @@ class ConnectionsDialog(QDialog):
 
     def _test_speaker(self):
         from core.tts_engine import get_tts_engine
-        engine = get_tts_engine()
-        if active_voice() == "anika":
-            queued = engine.play_local_voice_test(volume=self.voice_volume.value())
-        elif active_voice() == "hinglish":
-            queued = engine.speak("नमस्ते! आज का speaker test तैयार है।", source="diagnostics")
-        else:
-            queued = engine.speak("JARVIS speaker test.", source="diagnostics")
-        self.voice_summary.setPlainText("Speaker test queued. Refresh for playback status." if queued else "Speaker test could not be queued.")
+        queued = get_tts_engine().speak("JARVIS Charon speaker test.", source="diagnostics")
+        self.voice_summary.setPlainText("Speaker test queued (Charon). Refresh for playback status." if queued else "Speaker test could not be queued.")
 
     @staticmethod
     def _voice_status():

@@ -207,7 +207,9 @@ def test_generated_reminder_finishes_speech_and_never_waits_on_an_indefinite_dia
     code = script.read_text(encoding="utf-8")
     with patch("win32com.client.Dispatch", side_effect=lambda name: voice if name == "SAPI.SpVoice" else shell), patch("winsound.Beep"), patch("time.sleep"), patch.object(sys, "path", list(sys.path)):
         exec(compile(code, str(script), "exec"), {"__file__": str(script)})
-    voice.Speak.assert_called_once_with("Reminder. Fixture reminder", 0)
+    # rc.10 Charon-only policy: reminder popup script must NOT invoke SAPI.SpVoice; keeps popup & cleanup.
+    voice.Speak.assert_not_called()
+    assert "SAPI.SpVoice" not in code
     shell.Popup.assert_called_once_with("Fixture reminder", 15, "JARVIS Reminder", 0x40)
     assert not script.exists()
 

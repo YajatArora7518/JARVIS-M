@@ -177,3 +177,30 @@ def detect_turn_language(text: str, explicit_override: Optional[str] = None) -> 
 def language_instruction(user_text: str, explicit_override: Optional[str] = None) -> str:
     directive = detect_turn_language(user_text, explicit_override=explicit_override)
     return f"[TURN LANGUAGE RULE: {directive.language.upper()}]\n{directive.instruction()}"
+
+
+def charon_tts_style_instruction(reply_text: str, user_text: str = "") -> tuple[str, str]:
+    """Return (language, style_instruction) for Gemini Charon synthesis on every turn.
+
+    Detects language from the user turn when provided (else from reply_text) so Charon
+    always matches English->English, Hinglish->Hinglish, Hindi->Hindi, including switches.
+    """
+    source_text = str(user_text or "").strip() or str(reply_text or "").strip()
+    directive = detect_turn_language(source_text)
+    if directive.language == "english":
+        return (
+            "english",
+            "Speak in natural, calm, friendly English matching the user's English turn. "
+            "No announcer voice. Pronounce technical terms clearly.",
+        )
+    if directive.language == "hindi":
+        return (
+            "hindi",
+            "Speak in natural, calm, friendly Hindi matching the user's Hindi turn. "
+            "No announcer voice. Keep technical terms clear.",
+        )
+    return (
+        "hinglish",
+        "Speak in natural, calm, friendly everyday Indian Hinglish matching the user's Hinglish turn. "
+        "Keep English technical words natural; no announcer voice.",
+    )

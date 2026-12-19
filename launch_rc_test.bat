@@ -1,15 +1,9 @@
 @echo off
 setlocal EnableExtensions
 
-REM JARVIS Private Beta - Disposable Smoke-Test Launcher (RC)
+REM JARVIS Private Beta - Disposable Smoke-Test Launcher (RC10, Cloud AI OFF)
 REM Starts JarvisPrivate.exe with a fresh disposable UUID profile, null keyring,
 REM cloud AI disabled, and NO access to your real Windows AppData/profile/accounts.
-REM
-REM Folders written by this script:
-REM   1. %TEMP%\jarvis-smoke-<GUID>
-REM   2. %TEMP%\jarvis-smoke-<GUID>\JARVIS\profiles\<GUID>
-REM To delete all test data afterward:
-REM   rmdir /s /q "<path printed below>"
 
 for /f "usebackq delims=" %%G in (`powershell -NoProfile -Command "[guid]::NewGuid().ToString()"`) do set "JARVIS_SMOKE_ID=%%G"
 if not defined JARVIS_SMOKE_ID (
@@ -39,21 +33,21 @@ set "JARVIS_CLOUD_AI=false"
 set "TARGET_EXE=%~dp0JarvisPrivate.exe"
 if not exist "%TARGET_EXE%" (
     echo [ERROR] JarvisPrivate.exe not found next to this script: %TARGET_EXE%
-    echo Place launch_rc_test.bat inside the portable JarvisPrivate folder.
     exit /b 1
 )
 
 echo ========================================================================
-echo JARVIS Disposable Smoke-Test Launcher
+echo JARVIS Disposable Smoke-Test Launcher (Cloud AI OFF - Local Only)
 echo   EXE        : %TARGET_EXE%
-echo   Profile ID : %JARVIS_PROFILE_ID%
+echo   Profile ID : %JARVIS_SMOKE_ID%
 echo   Writes to  : %JARVIS_SMOKE_ROOT%
 echo   Profile dir: %JARVIS_PROFILE_DIR%
 echo   Keyring    : keyring.backends.null.Keyring (null - no saved creds)
-echo   Cloud AI   : OFF (JARVIS_CLOUD_AI=false)
+echo   Cloud AI   : OFF (JARVIS_CLOUD_AI=false; Charon voice will be silent)
 echo.
-echo Cleanup after quitting JARVIS:
-echo   rmdir /s /q "%JARVIS_SMOKE_ROOT%"
+echo   *** WARNING: Do NOT run cleanup until SM-08 is finished. ***
+echo   For SM-07 restart with the SAME profile, run:
+echo     relaunch_same_profile.bat %JARVIS_SMOKE_ID%
 echo ========================================================================
 
 start "" /d "%~dp0" "%TARGET_EXE%"

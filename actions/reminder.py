@@ -63,19 +63,8 @@ def _schedule_reminder(
 sys.path.insert(0, {project_root!r})
 message = {safe_message!r}
 
-try:
-    try:
-        with open({voice_settings!r}, encoding="utf-8") as settings:
-            original_voice = json.load(settings).get("voice") == "original"
-    except FileNotFoundError:
-        original_voice = True
-    if original_voice:
-        import win32com.client
-        voice = win32com.client.Dispatch("SAPI.SpVoice")
-        voice.Speak("Reminder. " + message, 0)
-except Exception:
-    pass
-
+# Non-Charon SAPI voice output removed (rc.10 Charon-only voice policy).
+# Reminder still alerts visibly (popup) and via system chime.
 try:
     import winsound
     for freq in [800, 1000, 1200]:

@@ -1425,6 +1425,8 @@ class JarvisLive:
                 from core.language_policy import detect_turn_language
                 if isinstance(res, dict) and query:
                     res["user_language"] = detect_turn_language(query).language
+                if query and getattr(self, "tts_engine", None) is not None and hasattr(self.tts_engine, "set_turn_language"):
+                    self.tts_engine.set_turn_language(query)
             except Exception:
                 pass
             self._turn_command_results[cache_key] = res

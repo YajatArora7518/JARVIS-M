@@ -219,13 +219,12 @@ def test_typed_text_keeps_case_punctuation_and_newlines():
     assert classify_intent("Write Python code for a calculator")["intent"] != "TYPING"
 
 
-def test_missing_charon_credential_recovers_with_labeled_windows_voice():
+def test_missing_charon_credential_never_falls_back_to_windows_voice():
     from unittest.mock import MagicMock, patch
     from tests.test_runtime_glitches import speech_fixture
 
     voice = speech_fixture()
     voice._on_notice_cb = MagicMock()
-    voice._sapi_voice.Status.RunningState = 1
     voice.speak("Emergency speech fixture")
     voice._speech_queue.put(None)
     prefs = {"natural_chat_voice": True, "voice_use_windows_when_charon_unavailable": True,
@@ -235,9 +234,11 @@ def test_missing_charon_credential_recovers_with_labeled_windows_voice():
     ), patch("config.get_api_key", return_value=""):
         voice._worker_loop()
 
-    voice._sapi_voice.Speak.assert_called_once_with("Emergency speech fixture", 1)
     voice._on_notice_cb.assert_called_once()
-    assert "Windows SAPI (local voice)" in voice._on_notice_cb.call_args.args[0]
+    notice_txt = voice._on_notice_cb.call_args.args[0]
+    assert "Voice unavailable" in notice_txt
+    assert "no fallback voice" in notice_txt
+    assert voice.diagnostics()["provider"] is None
     assert voice.diagnostics()["generation_error"] == "Gemini key missing in Windows credentials."
 
 
