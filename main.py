@@ -2746,8 +2746,22 @@ def acquire_single_instance_lock() -> bool:
         return True
 
 
+def _launch_model_warmup():
+    def warm():
+        try:
+            from core.ai_multitier_engine import get_ai_engine
+            get_ai_engine().prewarm_background()
+        except Exception as exc:
+            logger.warning("Local prewarm unavailable (%s)", type(exc).__name__)
+    threading.Thread(target=warm, name="LaunchModelWarmup", daemon=True).start()
+
+
 def main():
     print("[BOOT] 1/9 Main entry point reached", flush=True)
+
+    if "--verify-workspace" in sys.argv:
+        from tools.verify_workspace import run_offscreen
+        sys.exit(run_offscreen(_launch_model_warmup))
 
     if "--demo" in sys.argv:
         run_demo_mode()
@@ -2783,6 +2797,8 @@ def main():
     _STARTUP_METRICS["ui_visible_ms"] = round((time.monotonic() - _PROCESS_START_MONO) * 1000.0, 2)
     _STARTUP_METRICS["workspace_create_ms"] = round((time.monotonic() - _t_ui0) * 1000.0, 2)
     print(f"[BOOT] PyQt6 White Workspace Created ({_STARTUP_METRICS['ui_visible_ms']}ms)", flush=True)
+
+    _launch_model_warmup()
 
     # Activate Proactive Engine (non-blocking background daemon)
     try:
@@ -2828,11 +2844,7 @@ def main():
                     init_search_providers()
                 except Exception as e:
                     print(f"[BOOT] ⚠️ Web Search init warning: {e}", flush=True)
-                try:
-                    from core.ai_multitier_engine import get_ai_engine
-                    get_ai_engine().prewarm_background()
-                except Exception as e:
-                    print(f"[BOOT] ⚠️ AI Brain prewarm note: {e}", flush=True)
+
 
             threading.Thread(target=_deferred_boot_probes, daemon=True, name="DeferredBootProbes").start()
 

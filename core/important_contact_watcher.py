@@ -1,6 +1,7 @@
 # core/important_contact_watcher.py
 # High-Priority Contact Message Watcher & Deduplication Engine for JARVIS
 
+from core.storage_security import safe_read_json, atomic_write_json, get_file_lock
 import json
 import hashlib
 import logging
@@ -36,29 +37,41 @@ class ImportantContactWatcher:
 
     def _load_contacts(self) -> List[str]:
         path = _active_contacts_path()
+        self._saved_bytes = None
+        self._damaged = False
+        self._document = {"schema_version": 1}
         if path.exists():
             try:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    self.contact_aliases = data.get("contact_aliases", {})
-                    return data.get("important_contacts", DEFAULT_IMPORTANT_CONTACTS)
-            except Exception as e:
-                logger.warning(f"Failed to load important contacts: {e}")
-        self.contact_aliases = {}
+                with get_file_lock(path):
+                    data = safe_read_json(path, required_fields=("important_contacts",), raise_on_error=True)
+                    names = data["important_contacts"]
+                    aliases = data.get("contact_aliases", {})
+                    if not isinstance(names, list) or not all(isinstance(v,str) for v in names) or not isinstance(aliases, dict):
+                        raise ValueError("Invalid contact settings")
+                    self._saved_bytes = path.read_bytes()
+                    self._document = data
+                    self.contact_aliases = aliases
+                    return list(names)
+            except (OSError, ValueError, TypeError) as exc:
+                self._damaged = True
+                logger.warning("Contact settings unavailable (%s)", type(exc).__name__)
+                return []
         return DEFAULT_IMPORTANT_CONTACTS.copy()
 
     def _save_contacts(self) -> bool:
+        path = _active_contacts_path()
         try:
-            path = _active_contacts_path()
-            path.parent.mkdir(parents=True, exist_ok=True)
-            data = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-            data['important_contacts'] = self.important_contacts
-            temp = path.with_suffix('.json.tmp')
-            temp.write_text(json.dumps(data, ensure_ascii=False, indent=4), encoding='utf-8')
-            temp.replace(path)
-            return True
-        except Exception as e:
-            logger.warning(f"Failed to save important contacts: {e}")
+            with get_file_lock(path):
+                if self._damaged or self._saved_bytes != (path.read_bytes() if path.exists() else None):
+                    return False
+                data = dict(self._document, important_contacts=list(self.important_contacts))
+                if not atomic_write_json(path, data, indent=4):
+                    return False
+                self._saved_bytes = path.read_bytes()
+                self._document = data
+                return True
+        except (OSError, ValueError, TypeError) as exc:
+            logger.warning("Contact save unverified (%s)", type(exc).__name__)
             return False
 
     def add_important_contact(self, name: str) -> Dict[str, Any]:

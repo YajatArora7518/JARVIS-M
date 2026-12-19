@@ -4,6 +4,7 @@ Uses the existing task and college stores. No screen/camera capture or external 
 """
 from datetime import datetime, timedelta
 import json
+from core.storage_security import safe_read_json, atomic_write_json, get_file_lock, StorageRecoveryError
 import logging
 from pathlib import Path
 import random
@@ -73,11 +74,14 @@ class DailyPlanner:
         self.last_user_at = 0
         self.last_save_at = 0
         self.load_error = None
+        self._saved_bytes = None
         self.state = {'settings': {'enabled': True, 'casual_per_day': 1, 'review_time': '21:00'},
                       'days': {}, 'last_seen': 0, 'paused_until': 0, 'pending': None}
         if self.path.exists():
             try:
-                data = json.loads(self.path.read_text(encoding='utf-8'))
+                with get_file_lock(self.path):
+                    data = safe_read_json(self.path, required_fields=("days","settings"), raise_on_error=True)
+                    self._saved_bytes = self.path.read_bytes()
                 self.state.update(data)
                 if not isinstance(self.state['days'], dict) or not isinstance(self.state['settings'], dict):
                     raise ValueError('Invalid daily planner structure')
@@ -87,11 +91,16 @@ class DailyPlanner:
                 logger.warning('Daily planner store could not be loaded; preserving file: %s', error)
 
     def _save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.state['days'] = dict(sorted(self.state['days'].items())[-30:])
-        temporary = self.path.with_suffix('.tmp')
-        temporary.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding='utf-8')
-        temporary.replace(self.path)
+        with get_file_lock(self.path):
+            if self.load_error or self._saved_bytes != (self.path.read_bytes() if self.path.exists() else None):
+                raise StorageRecoveryError("PLANNER_CHANGED_OR_DAMAGED", path=str(self.path))
+            candidate = dict(self.state)
+            candidate.setdefault("schema_version", 1)
+            candidate["days"] = dict(sorted(self.state["days"].items())[-30:])
+            if not atomic_write_json(self.path, candidate):
+                raise StorageRecoveryError("WRITE_UNVERIFIED", path=str(self.path))
+            self._saved_bytes = self.path.read_bytes()
+            self.state.update(candidate)
 
     def _day(self, now):
         return self.state['days'].setdefault(now.date().isoformat(), {'goals': [], 'notes': [], 'delivered': {}})

@@ -785,6 +785,7 @@ class AdaptiveIntelligenceEngine:
         self.session_active = True
         self._recent_tool_history: List[str] = []
 
+        self.last_save_report = {"state": "not_started"}
         self._blocked_stores = set()
         # Load modular databases safely
         self.insights_data = self._load_json_safely(self.insights_path, "insights")
@@ -850,6 +851,7 @@ class AdaptiveIntelligenceEngine:
     def save(self) -> bool:
         """Preserve the previous version of each dataset during replacement."""
         if self._blocked_stores:
+            self.last_save_report = {"state": "blocked", "damaged": sorted(p.name for p in self._blocked_stores)}
             return False
         if not self.session_active:
             return False
@@ -868,16 +870,25 @@ class AdaptiveIntelligenceEngine:
                     (self.outcomes_path, self.outcomes_data),
                 ]
 
-                for path, data in files_and_data:
+                committed = []
+                self.last_save_report = {"state": "saving", "verified": committed}
+                for index, (path, data) in enumerate(files_and_data):
                     data.setdefault("meta", {})["last_updated"] = now_str
                     data["meta"]["learning_enabled"] = self.learning_enabled
                     data["meta"]["predictive_enabled"] = self.predictive_enabled
 
                     if not atomic_write_json(path, data):
-                        return False
+                        raise OSError("Unverified write")
+                    committed.append(path.name)
+                self.last_save_report["state"] = "complete"
                 return True
             except Exception as exc:
-                print(f"[AdaptiveIntelligence] Save unverified ({type(exc).__name__}).")
+                report = {"state": "unverified", "error": type(exc).__name__}
+                if "index" in locals():
+                    report.update(verified=committed, uncertain=path.name,
+                                  untouched=[p.name for p, _ in files_and_data[index+1:]])
+                self.last_save_report = report
+                print("[AdaptiveIntelligence] Save unverified", report)
                 return False
 
     # ════════════════════════════════════════════════════════════

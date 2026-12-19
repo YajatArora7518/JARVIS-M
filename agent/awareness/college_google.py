@@ -1,4 +1,5 @@
 """College-only desktop Google authorization; no Contacts grant reuse."""
+from core.storage_security import safe_read_json, atomic_write_json, get_file_lock
 import base64
 import hashlib
 import html as _html
@@ -666,12 +667,16 @@ class GoogleCollegeAccount:
             raise CollegeError("ACCOUNT_MISMATCH")
         history_path = self.root / "memory" / "college_email_history.json"
         history_path.parent.mkdir(parents=True, exist_ok=True)
-        seen_ids = set()
-        if history_path.exists():
-            try:
-                seen_ids = set(json.loads(history_path.read_text(encoding="utf-8")).get("seen_ids", []))
-            except Exception:
-                pass
+        try:
+            with get_file_lock(history_path):
+                history = safe_read_json(history_path, default={"seen_ids": [], "schema_version": 1},
+                                         required_fields=("seen_ids",), raise_on_error=True)
+                if not isinstance(history["seen_ids"], list) or not all(isinstance(v, str) for v in history["seen_ids"]):
+                    raise ValueError("Malformed history")
+                previous = history_path.read_bytes() if history_path.exists() else None
+                seen_ids = set(history["seen_ids"])
+        except (ValueError, OSError, TypeError):
+            return {"success": False, "status": "HISTORY_DAMAGED", "message": "Review college sync history and backups."}
         try:
             token = self.access_token(target)
             from urllib.parse import quote
@@ -686,7 +691,15 @@ class GoogleCollegeAccount:
                     full_msg = self.api("GET", f"messages/{m_id}", target)
                     new_notices.append(full_msg)
             from datetime import datetime, timezone
-            history_path.write_text(json.dumps({"seen_ids": list(seen_ids), "last_sync": datetime.now(timezone.utc).isoformat()}, indent=2), encoding="utf-8")
+            with get_file_lock(history_path):
+                try:
+                    if previous != (history_path.read_bytes() if history_path.exists() else None):
+                        return {"success": False, "status": "HISTORY_CHANGED"}
+                    history.update(seen_ids=sorted(seen_ids), last_sync=datetime.now(timezone.utc).isoformat())
+                    if not atomic_write_json(history_path, history):
+                        raise OSError("Unverified sync")
+                except (ValueError, OSError, TypeError):
+                    return {"success": False, "status": "HISTORY_SAVE_FAILED", "message": "College sync could not be verified."}
             return {
                 "success": True,
                 "target_email": target,

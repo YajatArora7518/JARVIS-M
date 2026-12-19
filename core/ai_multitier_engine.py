@@ -217,7 +217,7 @@ class MultiTierAIEngine:
         t.start()
 
     def _prewarm_worker(self):
-        """Pre-warm only the single preferred primary model (gemma3:4b in Auto, or pinned choice) respecting RAM pressure."""
+        """Pre-warm only the single preferred primary model (general model in Auto, or pinned choice) respecting RAM pressure."""
         try:
             from core.ollama_provider import is_ollama_available, generate_ollama_response, get_available_ollama_models
             from core.smart_model_router import get_smart_model_router, read_system_memory_pressure, defer_background_load
@@ -231,7 +231,12 @@ class MultiTierAIEngine:
                 return
             router = get_smart_model_router()
             installed = get_available_ollama_models()
+            from core.smart_model_router import MODE_AUTO, resolve_installed_tag
             selected_model = router.get_preferred_prewarm_model(installed)
+            if router.get_mode() == MODE_AUTO:
+                selected_model = resolve_installed_tag("llama3.1:8b", installed) or selected_model
+            if not selected_model:
+                return
             logger.info(f"[AIBrain] 🚀 Pre-warming Tier 1 primary model '{selected_model or 'auto'}' into memory...")
             t0 = time.monotonic()
             res = generate_ollama_response(

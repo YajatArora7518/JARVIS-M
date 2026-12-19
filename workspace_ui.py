@@ -2159,6 +2159,12 @@ class WorkspaceWindow(QMainWindow):
         self.wa_status_badge.setObjectName("StatusBadge")
         wa_hdr.addWidget(self.wa_status_badge)
         wa_lay.addLayout(wa_hdr)
+        self.wa_auto_reply_notice = QLabel(
+            "Auto-reply unavailable from chat previews. JARVIS cannot verify who sent "
+            "the last message. Open the chat and review it before replying manually."
+        )
+        self.wa_auto_reply_notice.setWordWrap(True)
+        wa_lay.addWidget(self.wa_auto_reply_notice)
 
         wa_inputs = QHBoxLayout()
         wa_inputs.setSpacing(8)
