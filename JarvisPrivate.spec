@@ -21,7 +21,6 @@ datas = [(str(assets / "icons"), "assets/icons")]
 datas.append((str(assets / "whatsapp_voice_call.png"), "assets"))
 datas += [(str(root / "config" / name), "config") for name in ("runtime.json", "search_preferences.json")]
 datas.append((str(root / "core/hermes_worker.py"), "core"))
-datas.append((str(root / "core/hinglish_voice_worker.py"), "core"))
 datas.append((str(root / "core/prompt.txt"), "core"))
 datas.append((str(root / "scripts/windows_ocr.ps1"), "scripts"))
 from importlib.metadata import distribution
