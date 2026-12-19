@@ -5189,6 +5189,10 @@ class WorkspaceWindow(QMainWindow):
                 if getattr(self, "_exp_web_view", None) is None:
                     from PyQt6.QtWebEngineWidgets import QWebEngineView
                     wv = QWebEngineView(self.exp_web_host)
+                    # Isolate Chromium compositor surface in its own native child HWND
+                    # so Qt backing store does not share GL/D3D11 contexts with web panels.
+                    wv.setAttribute(Qt.WidgetAttribute.WA_NativeWindow, True)
+                    wv.setAttribute(Qt.WidgetAttribute.WA_DontCreateNativeAncestors, True)
                     self._exp_web_view = wv
                     self.exp_web_layout.addWidget(wv)
                 self._exp_web_view.setUrl(QUrl(self._exp_current_url))
@@ -9094,8 +9098,8 @@ def create_production_workspace():
     from core.profile_manager import get_profile_metadata
     from core.security import default_security_manager
 
-    if QApplication.instance() is None and os.environ.get("QT_QPA_PLATFORM", "").lower() != "offscreen":
-        QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
+    # Do NOT enable global AA_ShareOpenGLContexts: inline web panels isolate via WA_NativeWindow
+    # to avoid D3D11/SkSurface shared-context Read conflicts without altering global GPU settings.
     app = QApplication.instance() or QApplication(sys.argv)
     if (app.style().objectName() if app.style() else "").lower() != "fusion":
         app.setStyle("Fusion")
