@@ -1,9 +1,10 @@
 import json
+from core.storage_security import atomic_write_json, get_file_lock, safe_read_json, StorageRecoveryError
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 import re
 from datetime import datetime
-from threading import Lock
+from threading import RLock
 from pathlib import Path
 from core.user_storage import profile_root, DEFAULT_PROFILE
 import sys
@@ -17,7 +18,7 @@ def get_base_dir() -> Path:
 
 BASE_DIR         = get_base_dir()
 MEMORY_PATH      = BASE_DIR / "memory" / "long_term.json"
-_lock            = Lock()
+_lock            = RLock()
 MAX_VALUE_LENGTH = 380
 MEMORY_MAX_CHARS = 2200
 
@@ -57,7 +58,7 @@ def load_memory() -> dict:
                 import copy
                 return copy.deepcopy(_cached_memory_data)
 
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = safe_read_json(path, raise_on_error=True)
             if isinstance(data, dict):
                 base = _empty_memory()
                 for key in base:
@@ -112,24 +113,14 @@ def save_memory(memory: dict) -> None:
     with _lock:
         mem_copy = copy.deepcopy(memory)
         mem_copy = _trim_to_limit(mem_copy)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_file = path.parent / f"long_term.tmp.{os.getpid()}_{time.time_ns()}.json"
-        try:
-            tmp_file.write_text(
-                json.dumps(mem_copy, indent=2, ensure_ascii=False),
-                encoding="utf-8"
-            )
-            tmp_file.replace(path)
+        with get_file_lock(path):
+            if path.exists() and not isinstance(safe_read_json(path, recover_corrupt=False, raise_on_error=True), dict):
+                raise StorageRecoveryError("INVALID_MEMORY", path=str(path))
+            if not atomic_write_json(path, mem_copy):
+                raise StorageRecoveryError("WRITE_UNVERIFIED", path=str(path))
             _cached_path = path
             _cached_memory_mtime = path.stat().st_mtime
             _cached_memory_data = copy.deepcopy(mem_copy)
-        except Exception as e:
-            print(f"[Memory] ⚠️ Save error: {e}")
-            if tmp_file.exists():
-                try:
-                    tmp_file.unlink()
-                except Exception:
-                    pass
 
 
 def _truncate_value(val: str) -> str:
@@ -250,11 +241,11 @@ def update_memory(memory_update: dict | str = None, key: Optional[str] = None, v
     if not isinstance(memory_update, dict) or not memory_update:
         return load_memory()
 
-    memory = load_memory()
-    if _recursive_update(memory, memory_update):
-        save_memory(memory)
-        print(f"[Memory] Saved: {list(memory_update.keys())}")
-    return memory
+    with _lock:
+        memory = load_memory()
+        if _recursive_update(memory, memory_update):
+            save_memory(memory)
+        return memory
 
 
 def _load_gemini_key() -> str:

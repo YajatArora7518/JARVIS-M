@@ -4,6 +4,7 @@
 import os
 import re
 import json
+from core.storage_security import atomic_write_json, get_file_lock, safe_read_json, StorageRecoveryError
 import time
 import asyncio
 import logging
@@ -110,7 +111,8 @@ def load_autoreply_config() -> Dict[str, Any]:
 def save_autoreply_config(config: Dict[str, Any]) -> None:
     cfg_path = _autoreply_config_path()
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
-    cfg_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
+    if config.get("corrupt") or not atomic_write_json(cfg_path, config):
+        raise StorageRecoveryError("CONFIG_UNVERIFIED", path=str(cfg_path))
 
 def load_autoreply_state() -> Dict[str, Any]:
     state_path = _autoreply_state_path()
@@ -141,7 +143,8 @@ def save_autoreply_state(state: Dict[str, Any]) -> None:
     # Limit stored processed IDs to 200 items to prevent unbounded growth
     if len(state.get("processed_ids", [])) > 200:
         state["processed_ids"] = state["processed_ids"][-200:]
-    state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    if state.get("corrupt") or not atomic_write_json(state_path, state):
+        raise StorageRecoveryError("STATE_UNVERIFIED", path=str(state_path))
 
 
 # ════════════════════════════════════════════
@@ -628,7 +631,7 @@ async def _async_whatsapp_read(recipient: Optional[str] = None, limit: int = 5, 
                         "contact": name,
                         "last_message": msg_preview,
                         "time": time_str,
-                        "direction": "incoming",
+                        "direction": "unknown",  # A chat preview cannot establish the sender.
                         "unread": has_unread
                     })
             except Exception:
@@ -701,20 +704,28 @@ def whatsapp_reply(recipient: str, message: str) -> Dict[str, Any]:
 def whatsapp_set_auto_reply(enabled: bool = True, contact: Optional[str] = None, template: Optional[str] = None) -> Dict[str, Any]:
     """Configures persistent auto-reply settings with contact opt-in safety."""
     cfg = load_autoreply_config()
+    if cfg.get("corrupt") or not isinstance(cfg.get("allowed_contacts"), list):
+        return {"success": False, "verified": False, "status": "CONFIG_DAMAGED"}
     cfg["enabled"] = bool(enabled)
 
     if contact:
         res = resolve_contact(contact)
-        c_name = res["contact"]["name"] if res.get("contact") else contact
+        c_name = (res.get("contact") or {}).get("name", "")
+        if res.get("status") != "exact" or not c_name or c_name.strip().casefold() != contact.strip().casefold():
+            return {"success": False, "verified": False, "status": "CONTACT_NOT_VERIFIED",
+                    "message": "Select the exact contact before enabling auto-reply."}
         if c_name not in cfg["allowed_contacts"]:
             cfg["allowed_contacts"].append(c_name)
 
     if template:
         cfg["template"] = template.strip()
 
-    save_autoreply_config(cfg)
+    try:
+        save_autoreply_config(cfg)
+    except (OSError, ValueError, TypeError):
+        return {"success": False, "verified": False, "status": "CONFIG_UNVERIFIED"}
     status_str = "ENABLED" if cfg["enabled"] else "DISABLED"
-    contacts_str = ", ".join(cfg["allowed_contacts"]) if cfg["allowed_contacts"] else "All allowed"
+    contacts_str = ", ".join(cfg["allowed_contacts"]) if cfg["allowed_contacts"] else "No contacts"
 
     return {
         "success": True,
@@ -728,6 +739,11 @@ def whatsapp_set_auto_reply(enabled: bool = True, contact: Optional[str] = None,
 
 
 def whatsapp_check_auto_reply() -> Dict[str, Any]:
+    with get_file_lock(_autoreply_state_path()):
+        return _check_auto_reply_locked()
+
+
+def _check_auto_reply_locked() -> Dict[str, Any]:
     """
     Checks incoming WhatsApp messages and applies strict Loop-Protected Auto-Reply:
     1. Must be explicitly enabled (defaults to DISABLED).
@@ -738,44 +754,75 @@ def whatsapp_check_auto_reply() -> Dict[str, Any]:
     6. Fails closed if sender/direction is uncertain.
     """
     cfg = load_autoreply_config()
-    if not cfg.get("enabled"):
-        return {"success": True, "status": "DISABLED", "replied": False, "reason": "Auto-reply is disabled."}
+    def stopped(status):
+        return {"success": False, "status": status, "replied": False, "verified": False,
+                "message": "Auto-reply stopped. Check the chat and settings before taking further action."}
 
-    allowed = cfg.get("allowed_contacts", [])
+    if cfg.get("corrupt"):
+        return stopped("CONFIG_DAMAGED")
+    if cfg.get("enabled") is not True:
+        return {"success": True, "status": "DISABLED", "replied": False, "reason": "Auto-reply is disabled."}
+    allowed = cfg.get("allowed_contacts")
+    if not isinstance(allowed, list) or not all(isinstance(x, str) and x.strip() for x in allowed):
+        return stopped("CONFIG_DAMAGED")
     if not allowed:
         return {"success": True, "status": "NO_ALLOWED_CONTACTS", "replied": False, "reason": "No contacts configured for auto-reply."}
-
-    read_res = whatsapp_read_messages(limit=5, unread_only=True)
-    if not read_res.get("success") or not read_res.get("chats"):
-        return {"success": True, "status": "NO_UNREAD", "replied": False, "reason": "No unread messages found."}
-
     state = load_autoreply_state()
-    processed = set(state.get("processed_ids", []))
-    last_replied = state.get("last_replied", {})
+    processed = state.get("processed_ids")
+    last_replied = state.get("last_replied")
+    if (state.get("corrupt") or not isinstance(processed, list) or
+            not all(isinstance(x, str) for x in processed) or not isinstance(last_replied, dict)):
+        return stopped("STATE_DAMAGED")
+    if state.get("pending"):
+        return stopped("PREVIOUS_REPLY_UNVERIFIED")
+    read_res = whatsapp_read_messages(limit=5, unread_only=True)
+    if not read_res.get("success"):
+        return stopped("READ_UNVERIFIED")
+    if not read_res.get("chats"):
+        return {"success": True, "status": "NO_UNREAD", "replied": False, "reason": "No unread messages found."}
     now = time.time()
-    rate_limit_sec = float(cfg.get("rate_limit_minutes", 5)) * 60.0
-
+    import math
+    try:
+        rate_limit_sec = float(cfg.get("rate_limit_minutes", 5)) * 60.0
+        if not math.isfinite(rate_limit_sec) or rate_limit_sec < 0:
+            return stopped("CONFIG_DAMAGED")
+        if not all(math.isfinite(float(v)) for v in last_replied.values()):
+            return stopped("STATE_DAMAGED")
+    except (ValueError, TypeError, OverflowError):
+        return stopped("STATE_DAMAGED")
+    if not isinstance(cfg.get("template"), str) or not cfg["template"].strip():
+        return stopped("CONFIG_DAMAGED")
     replied_list = []
+    import hashlib
 
     for chat in read_res.get("chats", []):
+        if not isinstance(chat, dict) or chat.get("unread") is not True:
+            continue
         contact_name = chat.get("contact", "")
         last_msg = chat.get("last_message", "")
 
         # Fail closed: uncertain identity
-        if not contact_name:
+        if not isinstance(contact_name, str) or not contact_name.strip() or not isinstance(last_msg, str):
             continue
 
         # Protection 1: Allowed contacts check
-        if not any(a.lower() in contact_name.lower() for a in allowed):
+        if not any(a.strip().casefold() == contact_name.strip().casefold() for a in allowed):
             continue
 
+        if chat.get("direction") not in ("incoming", "outgoing"):
+            return stopped("DIRECTION_UNVERIFIED")
         # Protection 2: Direction check (ignore outgoing & JARVIS's own messages)
-        if chat.get("direction") == "outgoing" or "[Auto-Reply]" in last_msg or "JARVIS" in contact_name:
+        if chat.get("direction") != "incoming" or not last_msg or "[Auto-Reply]" in last_msg or "JARVIS" in contact_name:
             continue
 
+        match = resolve_contact(contact_name)
+        if (match.get("status") != "exact" or
+                (match.get("contact") or {}).get("name", "").strip().casefold() != contact_name.strip().casefold()):
+            return stopped("CONTACT_NOT_VERIFIED")
         # Protection 3: Fingerprint deduplication
         msg_id = f"{contact_name}_{last_msg}_{chat.get('time', '')}"
-        if msg_id in processed:
+        fingerprint = hashlib.sha256(msg_id.encode("utf-8")).hexdigest()
+        if msg_id in processed or fingerprint in processed:
             continue
 
         # Protection 4: 5-minute rate limit check
@@ -783,18 +830,27 @@ def whatsapp_check_auto_reply() -> Dict[str, Any]:
         if now - last_t < rate_limit_sec:
             continue
 
-        # Generate & Send Auto-Reply
-        reply_text = f"[Auto-Reply] {cfg.get('template')}"
-        send_res = whatsapp_reply(recipient=contact_name, message=reply_text)
-
-        if send_res.get("success"):
-            processed.add(msg_id)
-            last_replied[contact_name] = now
-            replied_list.append(contact_name)
-
-    state["processed_ids"] = list(processed)
-    state["last_replied"] = last_replied
-    save_autoreply_state(state)
+        # Persist the claim before dispatch. A timeout must never trigger a second send.
+        state["pending"] = fingerprint
+        processed.append(fingerprint)
+        last_replied[contact_name] = now
+        try:
+            save_autoreply_state(state)
+        except (OSError, ValueError, TypeError):
+            return stopped("STATE_UNVERIFIED")
+        try:
+            send_res = whatsapp_reply(recipient=contact_name, message=f"[Auto-Reply] {cfg.get('template')}")
+        except Exception:
+            return stopped("REPLY_UNVERIFIED")
+        if not (isinstance(send_res, dict) and send_res.get("success") is True and
+                send_res.get("verified") is True and send_res.get("status") in ("SENT_VERIFIED", "SENT_UI_VERIFIED")):
+            return stopped("REPLY_UNVERIFIED")
+        state.pop("pending")
+        try:
+            save_autoreply_state(state)
+        except (OSError, ValueError, TypeError):
+            return stopped("RECEIPT_UNVERIFIED")
+        replied_list.append(contact_name)
 
     if replied_list:
         return {

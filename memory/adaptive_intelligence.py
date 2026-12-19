@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from core.storage_security import atomic_write_json, get_file_lock, safe_read_json, StorageRecoveryError
 import math
 import os
 import re
@@ -784,6 +785,7 @@ class AdaptiveIntelligenceEngine:
         self.session_active = True
         self._recent_tool_history: List[str] = []
 
+        self._blocked_stores = set()
         # Load modular databases safely
         self.insights_data = self._load_json_safely(self.insights_path, "insights")
         self.patterns_data = self._load_json_safely(self.patterns_path, "patterns")
@@ -833,30 +835,22 @@ class AdaptiveIntelligenceEngine:
 
         with _lock:
             try:
-                raw = file_path.read_text(encoding="utf-8")
-                data = json.loads(raw)
-                if isinstance(data, dict):
-                    meta = data.get("meta", {})
-                    self.learning_enabled = meta.get("learning_enabled", True)
-                    self.predictive_enabled = meta.get("predictive_enabled", True)
-                    return data
-                raise ValueError(f"Invalid schema structure in {file_path.name}")
-            except Exception as e:
-                print(f"[AdaptiveIntelligence] [WARN] Storage corruption in {file_path.name} ({e}). Creating backup.")
-                self._backup_file(file_path)
+                data = safe_read_json(file_path, raise_on_error=True)
+                if not isinstance(data, dict) or not isinstance(data.get("meta", {}), dict):
+                    raise ValueError("Invalid memory schema")
+                meta = data.get("meta", {})
+                self.learning_enabled = meta.get("learning_enabled", True)
+                self.predictive_enabled = meta.get("predictive_enabled", True)
+                return data
+            except (OSError, ValueError, TypeError) as exc:
+                self._blocked_stores.add(file_path)
+                print(f"[AdaptiveIntelligence] Memory damaged. Saving disabled pending recovery ({type(exc).__name__}).")
                 return self._default_schema(root_key)
 
-    def _backup_file(self, file_path: Path):
-        try:
-            if file_path.exists():
-                bak_path = file_path.with_suffix(f".bak.{int(time.time())}")
-                file_path.rename(bak_path)
-                print(f"[AdaptiveIntelligence] [BACKUP] Saved corrupted dataset to {bak_path.name}")
-        except Exception as ex:
-            print(f"[AdaptiveIntelligence] [WARN] Backup failed: {ex}")
-
     def save(self) -> bool:
-        """Atomic write across all modular JSON files."""
+        """Preserve the previous version of each dataset during replacement."""
+        if self._blocked_stores:
+            return False
         if not self.session_active:
             return False
 
@@ -879,22 +873,11 @@ class AdaptiveIntelligenceEngine:
                     data["meta"]["learning_enabled"] = self.learning_enabled
                     data["meta"]["predictive_enabled"] = self.predictive_enabled
 
-                    tmp_path = path.with_suffix(".tmp")
-                    serialized = json.dumps(data, indent=2, ensure_ascii=False)
-
-                    tmp_path.parent.mkdir(parents=True, exist_ok=True)
-                    tmp_path.write_text(serialized, encoding="utf-8")
-
-                    json.loads(tmp_path.read_text(encoding="utf-8"))
-
-                    if sys.platform == "win32":
-                        if path.exists():
-                            path.unlink()
-                    tmp_path.rename(path)
-
+                    if not atomic_write_json(path, data):
+                        return False
                 return True
-            except Exception as e:
-                print(f"[AdaptiveIntelligence] ⚠️ Save failed: {e}")
+            except Exception as exc:
+                print(f"[AdaptiveIntelligence] Save unverified ({type(exc).__name__}).")
                 return False
 
     # ════════════════════════════════════════════════════════════
