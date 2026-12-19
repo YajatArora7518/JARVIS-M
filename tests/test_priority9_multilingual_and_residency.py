@@ -5,6 +5,7 @@ multi-turn window/context continuity, adaptive GPU/RAM residency, and TTS echo s
 from __future__ import annotations
 
 import collections
+import os
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -112,9 +113,9 @@ def test_residency_manager_coordinates_whisper_vram_and_keep_alive(monkeypatch, 
     assert evicted == ["gemma3:4b"]
 
     with patch("core.smart_model_router.read_system_memory_pressure", return_value={"ram_pct": 93, "avail_gb": 1.1}):
-        assert router.recommended_keep_alive() == "5m"
+        assert router.recommended_keep_alive() == "10m"
     with patch("core.smart_model_router.read_system_memory_pressure", return_value={"ram_pct": 72, "avail_gb": 4.5}):
-        assert router.recommended_keep_alive() == "25m"
+        assert router.recommended_keep_alive() == os.environ.get("OLLAMA_KEEP_ALIVE", "2h")
 
 
 def test_tts_self_echo_suppression_preserves_jarvis_ruk_barge_in():

@@ -89,7 +89,7 @@ def test_command_pipeline_unbound_haan_disambiguation_and_tool_pruning():
     assert len(pruned) <= 7
 
     from core.ollama_provider import DEFAULT_KEEP_ALIVE
-    assert DEFAULT_KEEP_ALIVE == os.environ.get("OLLAMA_KEEP_ALIVE", "30m")
+    assert DEFAULT_KEEP_ALIVE == os.environ.get("OLLAMA_KEEP_ALIVE", "2h")
 
 
 def test_runtime_supervisor_diagnostics_and_nonblocking_ollama_health():

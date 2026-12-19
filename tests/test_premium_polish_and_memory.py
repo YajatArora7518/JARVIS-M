@@ -120,7 +120,7 @@ def test_search_workspace_empty_state_collapsible_memory_and_responsive_sizes(tm
 
 def test_ollama_keep_alive_and_google_reconnect_plan():
     if "OLLAMA_KEEP_ALIVE" not in os.environ:
-        assert DEFAULT_KEEP_ALIVE == "30m"
+        assert DEFAULT_KEEP_ALIVE == "2h"
 
     gc = GoogleConnector()
     fake_detail = {
