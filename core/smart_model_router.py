@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import json
 import logging
+import os
 import re
 import statistics
 import subprocess
@@ -526,15 +527,15 @@ class SmartModelRouter:
         return 0.0
 
     def recommended_keep_alive(self) -> str:
-        """Adaptive Ollama keep_alive TTL balancing warm reuse against 16 GB host RAM pressure."""
+        """Long configurable Ollama keep_alive (default 2h) balancing warm reuse against host RAM pressure."""
         ram = read_system_memory_pressure()
         pct = float(ram.get("ram_pct") or 0)
         avail = float(ram.get("avail_gb") or 4.0)
         if pct >= 90 or (avail > 0 and avail < 2.0):
-            return "5m"
+            return "10m"
         if pct >= 82 or (avail > 0 and avail < 3.5):
-            return "12m"
-        return "25m"
+            return "30m"
+        return os.environ.get("OLLAMA_KEEP_ALIVE", "2h")
 
     def maybe_evict_idle_under_pressure(self, idle_seconds: float = 300.0) -> List[str]:
         """Evict idle loaded Ollama models when host RAM pressure is high and models sat unused."""
@@ -749,7 +750,8 @@ class SmartModelRouter:
                 chosen = has_llama
                 reason = "auto_fast_llama_fallback"
         else:
-            # general_reasoning: prefer llama3.1:8b; stay sticky on gemma3:4b for short non-deep queries to avoid 11.2s swap
+            # Owner decision (rc.8): Auto general_reasoning prefers llama3.1:8b (12.09s cold vs 14.69s gemma3:4b).
+            # Stay sticky on gemma3:4b only when gemma3:4b is already resident and the query is short/non-deep.
             words = len((prompt or "").split())
             deep_trigger = bool(_DEEP_REASONING_RE.search(prompt or "")) or words > 24
             if primary_loaded == "gemma3:4b" and has_gemma and not deep_trigger:
@@ -789,7 +791,7 @@ class SmartModelRouter:
         }
 
     def get_preferred_prewarm_model(self, installed_models: Optional[List[str]] = None) -> Optional[str]:
-        """Prewarm ONLY 1 lightweight primary model (gemma3:4b in Auto, or pinned model) to save VRAM."""
+        """Prewarm ONLY 1 primary model: pinned choice if pinned, else llama3.1:8b in Auto (faster cold load)."""
         if installed_models is None:
             from core.ollama_provider import get_available_ollama_models
             installed_models = get_available_ollama_models(self.base_url)
@@ -801,8 +803,8 @@ class SmartModelRouter:
             if pinned:
                 return pinned
         return (
-            resolve_installed_tag("gemma3:4b", installed_models)
-            or resolve_installed_tag("llama3.1:8b", installed_models)
+            resolve_installed_tag("llama3.1:8b", installed_models)
+            or resolve_installed_tag("gemma3:4b", installed_models)
             or installed_models[0]
         )
 

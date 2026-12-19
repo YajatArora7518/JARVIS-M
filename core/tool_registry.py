@@ -316,14 +316,18 @@ class ToolRegistry:
             self._ensure_initialized()
         return name in self._tools
 
-    def list_tools(self) -> List[str]:
+    def list_tools(self, *, include_lifecycle: bool = False) -> List[str]:
         if not self._tools:
             self._ensure_initialized()
-        return list(self._tools.keys())
+        if include_lifecycle:
+            return list(self._tools.keys())
+        return [name for name, tool in self._tools.items() if getattr(tool, "category", "general") != "lifecycle"]
 
-    def list_tool_names(self) -> List[str]:
+    def list_tool_names(self, *, include_lifecycle: bool = False) -> List[str]:
         """Explicit alias — returns tool name strings."""
-        return list(self._tools.keys())
+        if include_lifecycle:
+            return list(self._tools.keys())
+        return [name for name, tool in self._tools.items() if getattr(tool, "category", "general") != "lifecycle"]
 
     def validate_parameters(self, tool: Tool, args: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
         # Use cached required-params list to avoid repeated dict traversal

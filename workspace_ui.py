@@ -1285,6 +1285,8 @@ class WorkspaceWindow(QMainWindow):
 
     runtime_log = pyqtSignal(str)
     runtime_state = pyqtSignal(str)
+    runtime_warmup = pyqtSignal(str, str)
+    runtime_quit = pyqtSignal(str)
     runtime_mute = pyqtSignal(bool)
     runtime_camera = pyqtSignal(bool)
     runtime_dictation = pyqtSignal(str)
@@ -1384,6 +1386,8 @@ class WorkspaceWindow(QMainWindow):
         self._build_ui()
         self.runtime_log.connect(self._display_runtime_log)
         self.runtime_state.connect(self._display_runtime_state)
+        self.runtime_warmup.connect(self._display_warmup_state)
+        self.runtime_quit.connect(self._on_runtime_quit)
         self.runtime_mute.connect(self._display_mute)
         self.runtime_camera.connect(self._display_camera)
         self.runtime_dictation.connect(self.chat_input.insert)
@@ -1506,6 +1510,16 @@ class WorkspaceWindow(QMainWindow):
         self.voice_pill.clicked.connect(lambda: self.switch_section(13, defer_refresh=True))
         h_lay.addWidget(self.voice_pill)
 
+        self.model_warmup_lbl = QLabel("")
+        self.model_warmup_lbl.setObjectName("ModelWarmupBadge")
+        self.model_warmup_lbl.setToolTip("Local AI model warmup status (Auto prewarm and first request use llama3.1:8b)")
+        self.model_warmup_lbl.setStyleSheet(
+            "color: #92400E; font-size: 8.5pt; font-weight: 600; "
+            "padding: 3px 8px; border: 1px solid #FCD34D; border-radius: 10px; background: #FFFBEB;"
+        )
+        self.model_warmup_lbl.setVisible(False)
+        h_lay.addWidget(self.model_warmup_lbl)
+
         self.privacy_indicator_lbl = QLabel("● MIC/CAM/SCR: OFF")
         self.privacy_indicator_lbl.setObjectName("PrivacyIndicator")
         self.privacy_indicator_lbl.setToolTip("Live hardware & capture indicator (Microphone / Camera / Screen)")
@@ -1579,7 +1593,7 @@ class WorkspaceWindow(QMainWindow):
         self.quit_workspace_btn = QPushButton("Quit JARVIS")
         self.quit_workspace_btn.setAccessibleName("Quit JARVIS")
         self.quit_workspace_btn.setToolTip("Exit JARVIS and stop background tasks (Ctrl+Q)")
-        self.quit_workspace_btn.clicked.connect(self._request_workspace_quit)
+        self.quit_workspace_btn.clicked.connect(lambda: self._request_workspace_quit(trigger="button"))
         rail_lay.addWidget(self.quit_workspace_btn)
         rail_lay.addStretch(1)
         new_frm_rail_btn = QPushButton("+ New Frame")
@@ -3124,7 +3138,7 @@ class WorkspaceWindow(QMainWindow):
     # SHORTCUTS, TRAY, LAYOUT PERSISTENCE & NAVIGATION
     # ═══════════════════════════════════════════════════════════════════════════
     def _bind_shortcuts(self) -> None:
-        QShortcut(QKeySequence("Ctrl+Q"), self, self._request_workspace_quit)
+        QShortcut(QKeySequence("Ctrl+Q"), self, lambda: self._request_workspace_quit(trigger="shortcut"))
         QShortcut(QKeySequence("Ctrl+K"), self, self.search_input.setFocus)
         QShortcut(QKeySequence("Ctrl+Return"), self, self.send_chat_command)
         QShortcut(QKeySequence("Esc"), self, self._handle_escape)
@@ -3165,7 +3179,7 @@ class WorkspaceWindow(QMainWindow):
             a3 = QAction("Outbox Approvals", self)
             a3.triggered.connect(lambda: (self.raise_workspace(), self.switch_section(12)))
             a_quit = QAction("Quit J.A.R.V.I.S", self)
-            a_quit.triggered.connect(self._quit_application)
+            a_quit.triggered.connect(lambda: self._request_workspace_quit(trigger="tray"))
             menu.addAction(a1)
             menu.addAction(a3)
             menu.addSeparator()
@@ -3605,7 +3619,15 @@ class WorkspaceWindow(QMainWindow):
             except Exception:
                 setattr(self, job_attr, None)
 
-    def _request_workspace_quit(self) -> None:
+    def request_exit(self, trigger: str = "voice_phrase") -> None:
+        """Thread-safe queued main-thread quit entrypoint (no os._exit)."""
+        if not sip.isdeleted(self):
+            self.runtime_quit.emit(str(trigger or "voice_phrase"))
+
+    def _on_runtime_quit(self, trigger: str) -> None:
+        self._quit_application(trigger=trigger or "voice_phrase")
+
+    def _request_workspace_quit(self, trigger: str = "button") -> None:
         answer = QMessageBox.question(
             self, "Quit JARVIS?",
             "Exit the app and stop reminders and scheduled messages until the next launch?",
@@ -3620,9 +3642,16 @@ class WorkspaceWindow(QMainWindow):
             return
         if hasattr(self, "_scheduled_timer"):
             self._scheduled_timer.stop()
-        self._quit_application()
+        self._quit_application(trigger=trigger)
 
-    def _quit_application(self) -> None:
+    def _quit_application(self, trigger: str = "unknown") -> None:
+        if not getattr(self, "_exit_logged", False):
+            self._exit_logged = True
+            try:
+                from core.exit_audit import log_exit_event
+                log_exit_event(trigger or "unknown", reason="workspace_quit_application")
+            except Exception:
+                pass
         self._explicit_quit = True
         self._shutting_down = True
         try:
@@ -3647,7 +3676,7 @@ class WorkspaceWindow(QMainWindow):
                 attempts = getattr(self, "_quit_wait_attempts", 0) + 1
                 self._quit_wait_attempts = attempts
                 if attempts < 6:
-                    QTimer.singleShot(300, self._quit_application)
+                    QTimer.singleShot(300, lambda tr=trigger: self._quit_application(trigger=tr))
                     return
         self._stop_background_jobs(1200)
         self._release_web_views()
@@ -3709,6 +3738,13 @@ class WorkspaceWindow(QMainWindow):
                     pass
             event.ignore()
             return
+        if not getattr(self, "_exit_logged", False):
+            self._exit_logged = True
+            try:
+                from core.exit_audit import log_exit_event
+                log_exit_event("window_close", reason="closeEvent_exit")
+            except Exception:
+                pass
         if self._tray_icon:
             self._tray_icon.hide()
         self._shutting_down = True
@@ -3783,6 +3819,41 @@ class WorkspaceWindow(QMainWindow):
 
     def set_state(self, state: str) -> None:
         self.runtime_state.emit(state)
+
+    def set_model_warmup_state(self, state: str, model: str = "") -> None:
+        """Thread-safe entrypoint for background Ollama warmup status updates."""
+        if not sip.isdeleted(self):
+            self.runtime_warmup.emit(str(state or "IDLE"), str(model or ""))
+
+    def _display_warmup_state(self, state: str, model: str = "") -> None:
+        lbl = getattr(self, "model_warmup_lbl", None)
+        if lbl is None or sip.isdeleted(lbl):
+            return
+        st = str(state or "IDLE").upper()
+        name = f" ({model})" if model else ""
+        if st == "WARMING":
+            lbl.setText(f"Warming up{name}…")
+            lbl.setStyleSheet(
+                "color: #92400E; font-size: 8.5pt; font-weight: 600; "
+                "padding: 3px 8px; border: 1px solid #FCD34D; border-radius: 10px; background: #FFFBEB;"
+            )
+            lbl.setVisible(True)
+        elif st == "READY":
+            lbl.setText(f"Model ready{name}")
+            lbl.setStyleSheet(
+                "color: #065F46; font-size: 8.5pt; font-weight: 600; "
+                "padding: 3px 8px; border: 1px solid #6EE7B7; border-radius: 10px; background: #ECFDF5;"
+            )
+            lbl.setVisible(True)
+        elif st in ("DEFERRED", "OFFLINE", "UNAVAILABLE"):
+            lbl.setText(f"Model {st.lower()}{name}")
+            lbl.setStyleSheet(
+                f"color: {PALETTE['text_secondary']}; font-size: 8.5pt; font-weight: 600; "
+                f"padding: 3px 8px; border: 1px solid {PALETTE['border']}; border-radius: 10px; background: #F8FAFC;"
+            )
+            lbl.setVisible(True)
+        else:
+            lbl.setVisible(False)
 
     def set_camera_active(self, active: bool) -> None:
         self.runtime_camera.emit(bool(active))

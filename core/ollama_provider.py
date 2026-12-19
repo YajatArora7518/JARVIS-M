@@ -23,7 +23,7 @@ DEFAULT_STARK_MODEL = "llama3.1:8b"
 DEFAULT_FAST_MODEL = "gemma3:4b"
 DEFAULT_CODING_MODEL = "qwen2.5:7b"
 DEFAULT_TOOL_MODEL = "llama3.1:8b"
-DEFAULT_KEEP_ALIVE = os.environ.get("OLLAMA_KEEP_ALIVE", "30m")
+DEFAULT_KEEP_ALIVE = os.environ.get("OLLAMA_KEEP_ALIVE", "2h")
 
 
 def unload_idle_models(

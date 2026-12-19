@@ -106,11 +106,35 @@ class MultiTierAIEngine:
         self._prewarmed = False
         self._warmed_models: set[str] = set()
         self._prewarm_lock = threading.Lock()
+        self._warmup_state: str = "IDLE"
+        self._warmup_model: Optional[str] = None
+        self._warmup_listener = None
 
         # Conversational Sliding Window (Max 6 meaningful turns)
         self._history_lock = threading.Lock()
         self._conversation_history: List[Dict[str, Any]] = []
         self._max_history_turns = 6
+
+    def set_warmup_listener(self, callback) -> None:
+        self._warmup_listener = callback
+        if callable(callback) and self._warmup_state != "IDLE":
+            try:
+                callback(self._warmup_state, self._warmup_model or "")
+            except Exception:
+                pass
+
+    def get_warmup_state(self) -> Dict[str, Any]:
+        return {"state": self._warmup_state, "model": self._warmup_model or ""}
+
+    def _emit_warmup(self, state: str, model: str = "") -> None:
+        self._warmup_state = state
+        self._warmup_model = model or None
+        cb = self._warmup_listener
+        if callable(cb):
+            try:
+                cb(state, model)
+            except Exception:
+                pass
 
     def redact_sensitive_content(self, text: str) -> str:
         """Redacts API keys, tokens, passwords, and credentials from context and logs."""
@@ -217,27 +241,28 @@ class MultiTierAIEngine:
         t.start()
 
     def _prewarm_worker(self):
-        """Pre-warm only the single preferred primary model (general model in Auto, or pinned choice) respecting RAM pressure."""
+        """Pre-warm the single preferred primary model (llama3.1:8b in Auto, or pinned choice) respecting RAM pressure."""
         try:
             from core.ollama_provider import is_ollama_available, generate_ollama_response, get_available_ollama_models
             from core.smart_model_router import get_smart_model_router, read_system_memory_pressure, defer_background_load
             if not is_ollama_available():
                 logger.info("[AIBrain] Ollama server offline during prewarm; skipping.")
+                self._emit_warmup("OFFLINE", "")
                 return
             mem = read_system_memory_pressure()
             if defer_background_load(mem):
                 logger.info("Prewarm deferred: RAM usage %s%%, commit headroom %s bytes",
                             mem.get("ram_pct"), mem.get("commit_free_bytes"))
+                self._emit_warmup("DEFERRED", "")
                 return
             router = get_smart_model_router()
             installed = get_available_ollama_models()
-            from core.smart_model_router import MODE_AUTO, resolve_installed_tag
             selected_model = router.get_preferred_prewarm_model(installed)
-            if router.get_mode() == MODE_AUTO:
-                selected_model = resolve_installed_tag("llama3.1:8b", installed) or selected_model
             if not selected_model:
+                self._emit_warmup("UNAVAILABLE", "")
                 return
-            logger.info(f"[AIBrain] 🚀 Pre-warming Tier 1 primary model '{selected_model or 'auto'}' into memory...")
+            self._emit_warmup("WARMING", selected_model)
+            logger.info(f"[AIBrain] 🚀 Pre-warming Tier 1 primary model '{selected_model}' into memory...")
             t0 = time.monotonic()
             res = generate_ollama_response(
                 prompt="Ready?",
@@ -251,10 +276,13 @@ class MultiTierAIEngine:
                 self._prewarmed = True
                 used = str(res.get("model_used") or selected_model or "")
                 self._warmed_models.add(used)
+                self._emit_warmup("READY", used)
                 logger.info(f"[AIBrain] ✅ Tier 1 model '{used}' pre-warmed in {elapsed}s")
             else:
+                self._emit_warmup("UNAVAILABLE", selected_model)
                 logger.warning(f"[AIBrain] ⚠️ Pre-warm did not complete: {res.get('error')}")
         except Exception as ex:
+            self._emit_warmup("UNAVAILABLE", "")
             logger.debug(f"[AIBrain] Pre-warm exception (non-fatal): {ex}")
         finally:
             self._prewarm_lock.release()

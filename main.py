@@ -515,14 +515,16 @@ TOOL_DECLARATIONS = [
     {
     "name": "shutdown_jarvis",
     "description": (
-        "Shuts down the assistant completely. "
-        "Call this when the user expresses intent to end the conversation, "
-        "close the assistant, say goodbye, or stop Jarvis. "
-        "The user can say this in ANY language."
+        "Shuts down JARVIS completely ONLY when the user explicitly commands you to shut down, "
+        "quit, or close JARVIS itself (for example: 'shut down JARVIS', 'quit JARVIS', 'JARVIS band karo'). "
+        "NEVER call this for casual 'bye', 'goodbye', 'goodnight', 'thanks', 'stop talking', or background chatter. "
+        "Always routed through SecurityManager confirmation."
     ),
     "parameters": {
         "type": "OBJECT",
-        "properties": {},
+        "properties": {
+            "phrase": {"type": "STRING", "description": "Exact phrase spoken by the user"},
+        },
     }
     },
     {
@@ -1468,34 +1470,6 @@ class JarvisLive:
                 priority = priority_map.get(args.get("priority", "normal").lower(), TaskPriority.NORMAL)
                 task_id  = get_queue().submit(goal=args.get("goal", ""), priority=priority, speak=self.speak)
                 result   = f"Task started (ID: {task_id})."
-            elif name == "shutdown_jarvis":
-                self.ui.write_log("SYS: Shutdown requested.")
-                self.speak("Goodbye, sir.")
-
-                def _shutdown():
-                    import time
-                    time.sleep(1.5)  # Allow TTS to finish "Goodbye"
-                    try:
-                        # Stop TTS cleanly
-                        if hasattr(self, 'tts_engine') and self.tts_engine:
-                            self.tts_engine.shutdown()
-                        # Stop watchdog
-                        self._watchdog_running = False
-                    except Exception:
-                        pass
-                    try:
-                        from PyQt6.QtWidgets import QApplication
-                        app = QApplication.instance()
-                        if app:
-                            app.quit()
-                        else:
-                            import os
-                            os._exit(0)
-                    except Exception:
-                        import os
-                        os._exit(0)
-
-                threading.Thread(target=_shutdown, daemon=True).start()
             else:
                 result = f"Unknown tool: {name}"
                 success = False
@@ -2746,11 +2720,14 @@ def acquire_single_instance_lock() -> bool:
         return True
 
 
-def _launch_model_warmup():
+def _launch_model_warmup(ui=None):
     def warm():
         try:
             from core.ai_multitier_engine import get_ai_engine
-            get_ai_engine().prewarm_background()
+            eng = get_ai_engine()
+            if ui is not None and hasattr(ui, "set_model_warmup_state"):
+                eng.set_warmup_listener(ui.set_model_warmup_state)
+            eng.prewarm_background()
         except Exception as exc:
             logger.warning("Local prewarm unavailable (%s)", type(exc).__name__)
     threading.Thread(target=warm, name="LaunchModelWarmup", daemon=True).start()
@@ -2761,23 +2738,32 @@ def main():
 
     if "--verify-workspace" in sys.argv:
         from tools.verify_workspace import run_offscreen
-        sys.exit(run_offscreen(_launch_model_warmup))
+        from core.exit_audit import log_exit_event
+        rc = run_offscreen(_launch_model_warmup)
+        log_exit_event("cli", f"--verify-workspace rc={rc}")
+        sys.exit(rc)
 
     if "--demo" in sys.argv:
         run_demo_mode()
 
     if "--test-web-live" in sys.argv:
         from actions.web_search_diagnostic import run_web_search_live_test
+        from core.exit_audit import log_exit_event
         success = run_web_search_live_test()
+        log_exit_event("cli", f"--test-web-live success={success}")
         sys.exit(0 if success else 1)
 
     if "--test-web" in sys.argv:
         from actions.web_search_diagnostic import run_web_search_diagnostic
+        from core.exit_audit import log_exit_event
         success = run_web_search_diagnostic()
+        log_exit_event("cli", f"--test-web success={success}")
         sys.exit(0 if success else 1)
 
     # Enforce Single Active Instance Protection
     if not acquire_single_instance_lock():
+        from core.exit_audit import log_exit_event
+        log_exit_event("cli", "single_instance_already_running")
         sys.exit(0)
 
     # pywinauto.base_wrapper imports the native MFC extension. Its first load
@@ -2798,7 +2784,7 @@ def main():
     _STARTUP_METRICS["workspace_create_ms"] = round((time.monotonic() - _t_ui0) * 1000.0, 2)
     print(f"[BOOT] PyQt6 White Workspace Created ({_STARTUP_METRICS['ui_visible_ms']}ms)", flush=True)
 
-    _launch_model_warmup()
+    _launch_model_warmup(ui)
 
     # Activate Proactive Engine (non-blocking background daemon)
     try:

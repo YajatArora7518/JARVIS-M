@@ -69,12 +69,12 @@ def test_manual_pinning_persistence_and_unavailable_guard(tmp_path, monkeypatch)
     assert dec_missing["model"] is None
     assert dec_missing["error"] == "PINNED_MODEL_UNAVAILABLE"
 
-    # Prewarm chooses ONLY 1 model: pinned in pinned mode, gemma3:4b in auto mode
+    # Prewarm chooses ONLY 1 model: pinned in pinned mode, llama3.1:8b in auto mode (owner rc.8 decision)
     assert r2.get_preferred_prewarm_model(["gemma3:4b", "llama3.1:8b", "qwen2.5:7b"]) == "qwen2.5:7b"
     r2.set_mode(MODE_GEMMA, persist=True)
     assert r2.get_preferred_prewarm_model(["gemma3:4b", "llama3.1:8b", "qwen2.5:7b"]) == "gemma3:4b"
     r2.set_mode(MODE_AUTO, persist=True)
-    assert r2.get_preferred_prewarm_model(["gemma3:4b", "llama3.1:8b", "qwen2.5:7b"]) == "gemma3:4b"
+    assert r2.get_preferred_prewarm_model(["gemma3:4b", "llama3.1:8b", "qwen2.5:7b"]) == "llama3.1:8b"
 
 
 def test_local_only_cloud_policy_never_overridden(tmp_path, monkeypatch):

@@ -46,6 +46,7 @@ CANONICAL_TOOL_NAMES = (
     "personal_profile",
 )
 EXPECTED_TOOL_COUNT = len(CANONICAL_TOOL_NAMES)
+LIFECYCLE_TOOL_NAMES = ("shutdown_jarvis",)
 
 _LOADED_FUNCS: Dict[str, Callable] = {}
 _INIT_TOOLS_LOCK = threading.RLock()
@@ -662,6 +663,26 @@ def _register_all_tools_unlocked() -> None:
         },
         execute_func=_lazy_tool("memory.personal_profile", "personal_profile_tool"),
         risk_level=RiskLevel.LOW,
+    ))
+
+    # Lifecycle control tool (HIGH-risk, SecurityManager-gated; excluded from 31 capability count)
+    default_tool_registry.register(Tool(
+        name="shutdown_jarvis",
+        description=(
+            "Shuts down JARVIS ONLY on explicit user command to quit/shut down JARVIS itself "
+            "(never on casual bye/goodbye/background chatter). Always requires explicit confirmation."
+        ),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "trigger": {"type": "STRING", "description": "Exit trigger label (voice_phrase, tray, button, shortcut, cli)"},
+                "phrase": {"type": "STRING", "description": "Exact spoken or typed shutdown command"},
+            },
+            "required": [],
+        },
+        execute_func=_lazy_tool("core.exit_audit", "shutdown_jarvis_tool"),
+        risk_level=RiskLevel.HIGH,
+        category="lifecycle",
     ))
 
     logger.info(f"Initialized {len(default_tool_registry.list_tools())} canonical tools into ToolRegistry.")

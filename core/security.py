@@ -138,6 +138,9 @@ class SecurityManager:
             from actions.file_controller import _resolve_path
             target = _resolve_path(parameters.get("source") or parameters.get("path") or parameters.get("directory") or parameters.get("target") or "desktop") / (parameters.get("name") or "")
             return f"Move this exact item to the Recycle Bin? {target.resolve()}"
+        if tool_name == "shutdown_jarvis":
+            trigger = parameters.get("trigger") or "voice_phrase"
+            return f"Shut down JARVIS completely (trigger: {trigger})? Reminders and scheduled messages will stop until next launch."
         action = parameters.get("action", tool_name)
         target = (parameters.get("path") or parameters.get("app_name") or parameters.get("value")
                   or parameters.get("target") or parameters.get("description") or parameters.get("process_name") or "")
