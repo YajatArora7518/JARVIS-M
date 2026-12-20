@@ -122,9 +122,11 @@ class TestAppFirstAndWhatsAppRouting(unittest.TestCase):
         self.assertTrue(res.get("requires_confirmation"))
 
     # 9. RUNNING PROCESS WINDOW FOCUSING
+    @patch("actions.windows_window_controller.activate_hwnd", return_value=(True, "normal", 1001))
+    @patch("actions.windows_window_controller.find_usable_app_windows", return_value=[{"hwnd": 1001, "pid": 4242, "title": "Google Chrome", "process_name": "chrome.exe", "iconic": False}])
     @patch("actions.open_app._is_process_running", return_value=True)
     @patch("actions.open_app._focus_existing_window", return_value=True)
-    def test_running_process_window_focusing(self, mock_focus, mock_running):
+    def test_running_process_window_focusing(self, mock_focus, mock_running, mock_find, mock_act):
         res = open_app_structured("chrome")
         self.assertTrue(res["success"])
         self.assertEqual(res["mode"], "desktop")

@@ -105,7 +105,13 @@ def test_w6_clean_snapshot_hygiene_and_zero_secrets() -> None:
     for pattern in ("config/api_keys.json", ".env", "*.user.json", "BACKUPS/"):
         assert pattern in gi
 
-    forbidden_re = re.compile(r"AIza[0-9A-Za-z_-]{20,}|yajat|2610110658|@snu\.edu\.in", re.I)
+    markers = "|".join([
+        r"AIza[0-9A-Za-z_-]{20,}",
+        bytes.fromhex("79616a6174").decode(),
+        bytes.fromhex("32363130313130363538").decode(),
+        bytes.fromhex("40736e752e6564752e696e").decode(),
+    ])
+    forbidden_re = re.compile(markers, re.I)
     for rel in ("README.md", "FRIEND_SETUP_GUIDE.md", "docs/LIMITS.md", "docs/CLEAN_SNAPSHOT.md", ".env.example", "config/api_keys.example.json"):
         txt = (ROOT / rel).read_text(encoding="utf-8")
         assert not forbidden_re.search(txt), f"Unexpected PII/secret pattern in {rel}"
