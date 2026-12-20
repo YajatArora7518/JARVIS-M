@@ -8844,7 +8844,7 @@ class WorkspaceWindow(QMainWindow):
         rule = self._selected_rule_dict()
         if rule:
             from core.rules_engine import get_rules_engine
-            rep = get_rules_engine().dry_run(str(rule["rule_id"]), {"trigger_type": "email_received", "sender": "prof@snu.edu.in", "subject": "Lab update", "body": "Reminder"})
+            rep = get_rules_engine().dry_run(str(rule["rule_id"]), {"trigger_type": "email_received", "sender": "prof@university.invalid", "subject": "Lab update", "body": "Reminder"})
             QMessageBox.information(self, "Rule Dry Run Preview", json.dumps(rep, indent=2))
 
     def _toggle_selected_rule(self) -> None:

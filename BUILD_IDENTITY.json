@@ -1,5 +1,5 @@
 {
-  "label": "jarvis-0.12.3-rc.12",
+  "label": "jarvis-0.12.3-rc.13",
   "scope": "Development candidate source only",
   "files": {
     ".env.example": "557417bfd5c709b688240da2105307d7ba62b118c4c26146d182a207354d04c3",
@@ -240,7 +240,7 @@
     "core/proactive_event_bus.py": "68a963ab248688547793bc863cf38fb2dbfbd763c115739e6054605e6d2b6fc6",
     "core/proactive_intelligence.py": "6d1d965c67dcbef044d6b377b051463270a3c8bf475718072e694f66fdb1a72d",
     "core/profile_manager.py": "9e1bd83cc0cf987d0c83c3ead81da7bada05725905a009f75f1ee415fa36ceee",
-    "core/prompt.txt": "6e4d1132370096f3d6aa604fd1989501896d03f67419798745e458b426918ead",
+    "core/prompt.txt": "2ede35f6f31f18cddfb2072d59b04a8f1b2e9efd64144e938732f513ab0ac535",
     "core/python_runtime.py": "f8328adec59c4cebeea46fbe0777f1bfee7e6b2f09af3cafbcfab0a07e5e6330",
     "core/receipts_ledger.py": "42d449c12423e302c584d5d40720b4b72f00c37d3d497f2fa6fa508f74cdd93d",
     "core/register_tools.py": "8c87976443d003c0b5b6a0cb5f7e2271bd6f032696d2298db67302ee965dab88",
@@ -559,6 +559,6 @@
     "tools/stage7_1_2_voice_acceptance.py": "5c43d7d7bca7e1801ccdd25354dbae99f17c43826705dd8e4497e6e64bcb1bbd",
     "tools/verify_workspace.py": "ddc01696969ae12806475453c43f965835d32b5d70beb15c998254353be339b9",
     "ui.py": "f553f56112ab7acb041f14dbcb80434c2df5ec5fe17a56ed755340eccd0fb4d6",
-    "workspace_ui.py": "df20fd8e0ea82a964d5631aa4356e38bbe3eb45d2a8d8e85f8a518a3236da5e2"
+    "workspace_ui.py": "c3c32b5d988c79fcc61fa80f89ac102ba59e09fe32d5bd38fceb375e7c04892b"
   }
 }
