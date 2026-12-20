@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import html
+import json
 import re
 import threading
 import time
@@ -10,8 +11,9 @@ from email.utils import parseaddr
 from zoneinfo import ZoneInfo
 
 from agent.awareness.college_google import load_secret, save_secret, CollegeError
-from core.academic_documents import identity, scan, LIMIT
-from core.user_storage import academic_root
+from core.academic_documents import identity, scan, extract_text, LIMIT
+from core.storage_security import atomic_write_json, safe_read_json
+from core.user_storage import academic_root, profile_root
 
 IST = ZoneInfo('Asia/Kolkata')
 LOCK = threading.RLock()
@@ -78,6 +80,65 @@ def deadline(text, received):
     return day, clock
 
 
+def extract_mail_details(text, received=None):
+    """Extract structured facts (dates, times, rooms, seats, deadlines, amounts, instructions) from mail/attachment text."""
+    src = str(text or "")
+    def _uniq(vals, limit=12):
+        out = []
+        for v in vals:
+            s = re.sub(r"\s+", " ", str(v)).strip(" .,;:")
+            if s and s not in out:
+                out.append(s)
+            if len(out) >= limit:
+                break
+        return out
+
+    dates = _uniq(
+        re.findall(r"\b\d{4}-\d{2}-\d{2}\b", src)
+        + re.findall(r"\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?\b", src, re.I)
+    )
+    if received:
+        d0, _c0 = deadline(src, received)
+        if d0 and d0 not in dates:
+            dates.insert(0, d0)
+    times = _uniq(
+        re.findall(r"\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*(?:am|pm|AM|PM|IST))?(?:\s*[-–]\s*(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*(?:am|pm|AM|PM|IST))?)?\b", src)
+        + re.findall(r"\b(?:1[0-2]|[1-9])\s*(?:am|pm|AM|PM)\b", src)
+    )
+    rooms = _uniq([
+        m.group(0) for m in re.finditer(
+            r"\b(?:Room|Hall|Lab|Classroom|Venue|Block)\s*(?:No\.?|:)?\s*[A-Za-z0-9][A-Za-z0-9-]{0,16}\b",
+            src, re.I,
+        )
+    ])
+    seats = _uniq([
+        m.group(0) for m in re.finditer(
+            r"\b(?:Seat|Desk|Bench|Row)\s*(?:No\.?|:)?\s*[A-Za-z0-9][A-Za-z0-9-]{0,12}\b",
+            src, re.I,
+        )
+    ])
+    deadlines = _uniq(
+        ln.strip() for ln in src.splitlines()
+        if re.search(r"\b(?:deadline|due(?:\s+by|\s+on|\s+date)?|last\s+date|submit\s+(?:before|by)|closing\s+date)\b", ln, re.I)
+    )
+    amounts = _uniq(
+        re.findall(r"(?:INR|Rs\.?|₹|\$|USD)\s*\d[\d,]*(?:\.\d{1,2})?", src, re.I)
+    )
+    instructions = _uniq(
+        ln.strip() for ln in src.splitlines()
+        if re.search(r"\b(?:instruction|bring|carry|report|submit|upload|must|mandatory|note:|admit card|id card)\b", ln, re.I)
+    )
+    return {
+        "dates": dates,
+        "times": times,
+        "rooms": rooms,
+        "seats": seats,
+        "deadlines": deadlines,
+        "amounts": amounts,
+        "instructions": instructions,
+    }
+
+
 def decode(value):
     return base64.urlsafe_b64decode(value+'='*(-len(value)%4))
 
@@ -124,24 +185,30 @@ def analyze(msg, account, email, profile, courses, cfg, get):
     if re.search(r"\b(?:tuition|fees?)\s+(?:payment|deadline|due)|\bpay\s+(?:the\s+)?fees?\b",text,re.I):
         kind = "fee payment"
     match = identity(text, profile) if trusted else ''
-    evidence, issues = [], []
-    if trusted and profile and (event or re.search('allocation|roster|result|list|batch|schedule|group', text+' '.join(n for n,_ in docs), re.I)):
+    evidence, issues, doc_texts = [], [], []
+    if trusted and docs:
         for name, blob in docs[:3]:
             if not 0 < blob.get('size', 0) <= LIMIT:
                 issues.append('size limit')
                 continue
             try:
                 value = blob.get('data') or get('messages/'+msg['id']+'/attachments/'+blob['attachmentId'])['data']
-                for hit, where, fields in scan(name, decode(value), profile):
-                    evidence.append([hit, name[:150], where, fields])
-                    if hit=='conflict' or (match != 'conflict' and (hit=='roll' or not match)):
-                        match = hit
+                raw_bytes = decode(value)
+                txt_part = extract_text(name, raw_bytes)
+                if txt_part:
+                    doc_texts.append(txt_part)
+                if profile and (event or re.search('allocation|roster|result|list|batch|schedule|group', text+' '+name, re.I)):
+                    for hit, where, fields in scan(name, raw_bytes, profile):
+                        evidence.append([hit, name[:150], where, fields])
+                        if hit=='conflict' or (match != 'conflict' and (hit=='roll' or not match)):
+                            match = hit
             except (InterruptedError, CollegeError):
                 raise
             except Exception as exc:
                 issues.append(type(exc).__name__)
     if len(docs)>3:
         issues.append('attachment count limit')
+    details = extract_mail_details(text + ('\n' + '\n'.join(doc_texts) if doc_texts else ''), received)
     personal = match in ('roll', 'name')
     targeted = (email.lower() in headers.get('to','').lower().split() and ',' not in headers.get('to',''))
     applies = trusted and (personal or bool(course) or (not codes and (targeted or bool(re.search(
@@ -187,13 +254,15 @@ def analyze(msg, account, email, profile, courses, cfg, get):
     if match == 'conflict':
         applies = False
     return dict(account=account, mid=msg['id'], thread=msg.get('threadId') or msg['id'],
-                subject=title, sender=sender, course=', '.join(course), match=match, evidence=evidence,
+                subject=title, sender=sender, course=', '.join(course), match=match,
+                matched_roll=(profile.get('roll', '') if (profile and match == 'roll') else ''),
+                evidence=evidence,
                 priority=priority, kind=kind, issues=issues, received=received.isoformat() if received else '',
                 day=day, clock=clock, method=method[0] if method else '', link=link[0][:400] if link else '',
                 suggested=bool(applies and event and priority in ('P0','P1')),
                 correction=bool(changed and applies), fingerprint=digest(sender+text+str(evidence)+day+(received.strftime('%Y-%m-%d') if received and not event else '')),
                 reason=match or ', '.join(course) or ('addressed audience' if applies else 'Gmail labels / review'),
-                docs=[n[:150] for n,_ in docs[:3]])
+                docs=[n[:150] for n,_ in docs[:3]], details=details)
 
 
 def merge(box, item):
@@ -375,6 +444,13 @@ def command(text):
         if 'applications' in q:
             msg = '\n'.join(f"{name} • {sizes(n) if n else 'unknown'}" for n,name,_ in data['apps'][:8])
         return result('BOUNDED_SCAN',msg+'\nSettings > Smart Storage for details.',True)
+    if re.fullmatch(r'(?:mere |meri |mera )?(?:kisi list mein mera naam hai kya|roll number wali notices dikhao|check my (?:exam )?(?:seat|room)|find my (?:roll number|room|seat)|where is my (?:exam|seat|room))', q):
+        from actions.college_intelligence import get_college_intelligence
+        get_college_intelligence().permitted()
+        if not allowed('academic_monitor'):
+            return result('DENIED', 'Academic access disabled.')
+        res = lookup_student_allocation(text)
+        return result('PROFILE_LOOKUP', res['message'], True)
     if not re.fullmatch(r'(?:mere |meri |mera )?(?:important emails check karo|aaj snu se kya important mail aaya|kisi list mein mera naam hai kya|roll number wali notices dikhao|quiz aur assignment ke updates batao|kal koi submission hai kya|daily college briefing do|next class batao)',q):
         return None
     from actions.college_intelligence import get_college_intelligence
@@ -401,4 +477,131 @@ def command(text):
     lines = [f"{x['priority']} {x['account']} {x['course']} {x['kind']} {x['day']} {x['clock']}" for x in rows[:6]]
     return result('ACADEMIC_CACHE', status+'\n'+('\n'.join(lines) or 'No matching cached notice.')+
                   '\nCollege > My Academic Intelligence for evidence.',True)
+
+
+def lookup_student_allocation(query="", *, data=None, student=None):
+    """Look up room/seat/schedule allocation from scanned mails/attachments using the saved Settings -> Profile identity."""
+    if student is None:
+        from core.profile_manager import get_student_profile
+        student = get_student_profile()
+    roll = str(student.get("roll_number") or student.get("roll") or "").strip()
+    name = str(student.get("name") or "").strip()
+    courses = {str(c).strip().upper() for c in (student.get("course_codes") or []) if str(c).strip()}
+    if not roll and not name:
+        return {"found": False, "status": "NOT_FOUND", "message": "I did not find it"}
+
+    inbox_data = data if isinstance(data, dict) else state()
+    candidates = []
+    for box in inbox_data.values():
+        if not isinstance(box, dict):
+            continue
+        for item in box.get("items", []) or []:
+            if not isinstance(item, dict) or item.get("dismissed") or item.get("superseded"):
+                continue
+            item_courses = {c.strip().upper() for c in str(item.get("course") or "").split(",") if c.strip()}
+            if courses and item_courses and not (courses & item_courses):
+                continue
+            item_roll = str(item.get("matched_roll") or "").strip()
+            if roll and item_roll and item_roll != roll:
+                continue
+            if roll and not item_roll and roll not in json.dumps(item):
+                continue
+            for ev in item.get("evidence") or []:
+                if len(ev) >= 4 and isinstance(ev[3], dict) and ev[0] == "roll":
+                    fields = ev[3]
+                    room = str(fields.get("room") or "").strip()
+                    seat = str(fields.get("seat") or "").strip()
+                    candidates.append((item, ev[1], ev[2], room, seat))
+            if item.get("match") == "roll" and not any(c[0] is item for c in candidates):
+                det = item.get("details") or {}
+                r0 = re.sub(r"^(?:Room|Hall|Lab)\s*(?:No\.?|:)?\s*", "", (det.get("rooms") or [""])[0], flags=re.I).strip()
+                s0 = re.sub(r"^(?:Seat|Desk|Bench)\s*(?:No\.?|:)?\s*", "", (det.get("seats") or [""])[0], flags=re.I).strip()
+                if r0 or s0:
+                    candidates.append((item, (item.get("docs") or ["mail"])[0], "mail body", r0, s0))
+
+    if not candidates:
+        return {"found": False, "status": "NOT_FOUND", "message": "I did not find it"}
+
+    item, src_name, where, room, seat = candidates[0]
+    if room and seat:
+        msg = f"I found your roll number: Room {room}, Seat {seat}"
+    elif room:
+        msg = f"I found your roll number: Room {room}"
+    elif seat:
+        msg = f"I found your roll number: Seat {seat}"
+    else:
+        return {"found": False, "status": "NOT_FOUND", "message": "I did not find it"}
+    return {
+        "found": True,
+        "status": "FOUND",
+        "message": f"{msg} ({src_name}, {where})",
+        "room": room,
+        "seat": seat,
+        "course": item.get("course", ""),
+        "source": src_name,
+    }
+
+
+def build_plan_proposal(item):
+    """Build one concise Unconfirmed plan/follow-up summary from a mail item and ask before saving."""
+    det = item.get("details") or {}
+    parts = [f"{item.get('course') or 'Academic'} {item.get('kind') or 'notice'}"]
+    if item.get("subject"):
+        parts.append(str(item["subject"])[:80])
+    when = " ".join(filter(None, [item.get("day") or (det.get("dates") or [""])[0], item.get("clock") or (det.get("times") or [""])[0]])).strip()
+    if when:
+        parts.append(f"When: {when}")
+    if det.get("rooms"):
+        parts.append(f"Where: {det['rooms'][0]}")
+    if det.get("deadlines"):
+        parts.append(f"Deadline: {det['deadlines'][0][:70]}")
+    if det.get("amounts"):
+        parts.append(f"Amount: {det['amounts'][0]}")
+    if det.get("instructions"):
+        parts.append(f"Note: {det['instructions'][0][:70]}")
+    summary_text = " · ".join(parts)
+    return {
+        "proposal_id": f"prop_{digest(str(item.get('mid', '')) + summary_text)[:10]}",
+        "source_mid": item.get("mid", ""),
+        "title": f"{item.get('course') or ''} {item.get('kind') or 'Follow-up'}".strip(),
+        "when": when,
+        "summary": summary_text,
+        "ask": "Should I create this plan/follow-up?",
+        "confirmed": False,
+        "status": "Unconfirmed",
+        "verified_readback": False,
+    }
+
+
+def confirm_plan_proposal(proposal, *, confirmed=False):
+    """Create a follow-up plan ONLY after explicit confirmation, verified by read-back."""
+    if confirmed is not True:
+        return {**proposal, "confirmed": False, "status": "Unconfirmed", "verified_readback": False}
+    plan_file = profile_root() / "planning" / "followups.json"
+    plan_file.parent.mkdir(parents=True, exist_ok=True)
+    current = safe_read_json(plan_file, default={"schema_version": 1, "items": []}, required_fields=("items",))
+    items = list(current.get("items") or [])
+    entry = {
+        "proposal_id": proposal["proposal_id"],
+        "source_mid": proposal.get("source_mid", ""),
+        "title": proposal.get("title", ""),
+        "when": proposal.get("when", ""),
+        "summary": proposal.get("summary", ""),
+        "status": "Confirmed",
+        "confirmed": True,
+        "created_at": time.time(),
+    }
+    if not any(it.get("proposal_id") == entry["proposal_id"] for it in items):
+        items.append(entry)
+    payload = {"schema_version": 1, "items": items}
+    if not atomic_write_json(plan_file, payload, create_backup=True):
+        return {**proposal, "confirmed": False, "status": "Unconfirmed", "verified_readback": False}
+    readback = safe_read_json(plan_file, default={"items": []})
+    ok = any(it.get("proposal_id") == entry["proposal_id"] and it.get("status") == "Confirmed" for it in (readback.get("items") or []))
+    return {
+        **entry,
+        "status": "Confirmed" if ok else "Unconfirmed",
+        "confirmed": ok,
+        "verified_readback": ok,
+    }
 

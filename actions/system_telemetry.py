@@ -532,6 +532,9 @@ def execute_system_telemetry(action: str, **kwargs) -> Dict[str, Any]:
             msg = f"Files in {folder} ({data['total_files']} total): {', '.join(f_names[:7])}"
         return {"success": True, "message": msg, "data": data, "verified": True}
 
+    if act not in {"", "all", "full", "quick", "system_info"}:
+        return {"success": False, "verified": True, "message": f"Unknown system telemetry metric: {act}", "data": {}}
+
     # Complete system snapshot fallback
     cpu = get_cpu_info()
     mem = get_memory_info()

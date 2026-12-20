@@ -247,7 +247,21 @@ class Tool:
             if isinstance(raw_output, dict) and "success" in raw_output:
                 success = raw_output["success"] is True and (not self.verify_func or verif_res.get("verified") is True)
             else:
-                success = verif_res.get("verified") is True or (not self.verify_func and isinstance(raw_output, str) and bool(raw_output.strip()))
+                str_ok = False
+                if isinstance(raw_output, str) and raw_output.strip():
+                    low_str = raw_output.strip().casefold()
+                    str_err = (
+                        low_str.startswith((
+                            "unknown action", "file not found", "directory not found",
+                            "error:", "failed", "cannot ", "permission denied", "invalid ",
+                            "file controller error:",
+                        ))
+                        or "does not exist" in low_str
+                        or "access denied" in low_str
+                        or "path is outside jarvis allowed" in low_str
+                    )
+                    str_ok = not str_err
+                success = verif_res.get("verified") is True or (not self.verify_func and str_ok)
             status = result_status({"success": success, "verification": verif_res, "status": raw_output.get("status", "") if isinstance(raw_output, dict) else ""})
             if raw_output is None or not isinstance(raw_output, (dict, str)):
                 status, success = "UNKNOWN", False

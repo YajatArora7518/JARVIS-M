@@ -292,10 +292,10 @@ class TaskPlanner:
 
         # Pattern: "Open Notepad and write my notes"
         if "notepad" in lower and any(w in lower for w in ["write", "notes", "likho", "note"]):
-            # Extract notes content if provided
+            # Extract notes content if provided (case-insensitive)
             content = "Notes: Meeting and tasks"
-            if "write" in lower:
-                parts = raw_text.split("write", 1)
+            if re.search(r"\bwrite\b", lower):
+                parts = re.split(r"\bwrite\b", raw_text, maxsplit=1, flags=re.IGNORECASE)
                 if len(parts) > 1 and parts[1].strip():
                     content = parts[1].strip()
             return [
@@ -320,14 +320,14 @@ class TaskPlanner:
                 PlanStep(
                     step_number=4,
                     action_type=ActionType.SAFE_WRITE_FILE.value,
-                    description="Safely write notes file",
-                    parameters={"path": "jarvis_notes.txt", "content": content}
+                    description="Write text into active Notepad window",
+                    parameters={"path": "jarvis_notes.txt", "content": content, "target_app": "notepad"}
                 ),
                 PlanStep(
                     step_number=5,
                     action_type=ActionType.REPORT.value,
-                    description="Report notes written successfully",
-                    parameters={"summary": "Notepad opened and notes saved"}
+                    description="Report text written into Notepad",
+                    parameters={"summary": "Notepad opened and text inserted"}
                 )
             ]
 
@@ -666,9 +666,16 @@ RULES:
             elif act == ActionType.SAFE_WRITE_FILE.value:
                 file_path = params.get("path", "notes.txt")
                 content = params.get("content", "")
-                # Resolve to safe absolute path
+                if str(params.get("target_app") or "").lower() == "notepad":
+                    from actions.windows_window_controller import write_text_in_notepad
+                    np_res = write_text_in_notepad(content, normalized_intent="NOTEPAD_WRITE")
+                    if np_res.get("success") and np_res.get("verified"):
+                        return True, np_res, ""
+                    return False, np_res, np_res.get("message") or "Notepad text could not be verified"
+                # Resolve to safe absolute path and ensure parent directory exists
                 if not os.path.isabs(file_path):
                     file_path = os.path.join(str(Path.home() / "Desktop"), file_path)
+                Path(file_path).parent.mkdir(parents=True, exist_ok=True)
                 with open(file_path, "w", encoding="utf-8") as f:
                     f.write(content)
                 return True, {"path": file_path, "bytes_written": len(content.encode("utf-8"))}, ""

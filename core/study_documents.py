@@ -283,10 +283,14 @@ def attachment_request(text):
     refer = bool(re.search(r'\b(?:is|iss|ye|yeh|attached|this|my)\s+(?:pdf|pptx?|file|document|attachment)\b|\b(?:iske|isme|issme)\b|(?:इस|ये|यह)\s+(?:pdf|pptx?|फ़ाइल|फाइल|डॉक्यूमेंट)|इसके|इसमें|इसका', low))
     if not _attachment and not re.search(r'\b(?:pdf|pptx?|file|document|attachment)\b|फ़ाइल|फाइल|डॉक्यूमेंट', low):
         return None
-    request = bool(re.search(r'\b(?:topics?|plan|samjha|samjhao|explain|analysis|analy[sz]e|summary|summarize|video|videos|sources?|padh|bata|padho)\b|टॉपिक|प्लान|समझा|विश्लेषण|वीडियो|सोर्स|पढ़|बताओ', low))
+    request = bool(re.search(r'\b(?:topics?|plan|samjha|samjhao|explain|analysis|analy[sz]e|summary|summari[sz]e|video|videos|sources?|padh|bata|padho)\b|टॉपिक|प्लान|समझा|विश्लेषण|वीडियो|सोर्स|पढ़|बताओ|सारांश', low))
     if refer and request:
         action = 'resources' if re.search(r'\b(?:videos?|sources?|resources?)\b|वीडियो|सोर्स', low) else 'plan' if re.search(r'\bplan\b|प्लान', low) else 'analyze'
-        return {'query': text, 'action': action}
+        inline_path = re.search(r'([A-Za-z]:\\[^\s"\'<>|]+\.(?:pdf|pptx?|docx?|txt))', text, re.I)
+        out = {'query': text, 'action': action}
+        if inline_path:
+            out['file_path'] = inline_path.group(1)
+        return out
     return None
 
 

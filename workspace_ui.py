@@ -1459,8 +1459,8 @@ class WorkspaceWindow(QMainWindow):
         header.setFixedHeight(54)
         h_lay = QHBoxLayout(header)
         self._header_layout = h_lay
-        h_lay.setContentsMargins(12, 8, 14, 8)
-        h_lay.setSpacing(10)
+        h_lay.setContentsMargins(10, 6, 10, 6)
+        h_lay.setSpacing(6)
 
         self.toggle_chat_btn = QPushButton("≡")
         self.toggle_chat_btn.setObjectName("GhostBtn")
@@ -1489,7 +1489,7 @@ class WorkspaceWindow(QMainWindow):
         h_lay.addWidget(brand)
 
         self.board_combo = QComboBox()
-        self.board_combo.setMinimumWidth(128)
+        self.board_combo.setMinimumWidth(104)
         self.board_combo.setToolTip("Switch Workspace Board")
         self.board_combo.currentIndexChanged.connect(self._on_board_combo_changed)
         h_lay.addWidget(self.board_combo)
@@ -1497,7 +1497,7 @@ class WorkspaceWindow(QMainWindow):
         self.search_input = QLineEdit()
         self.search_input.setObjectName("GlobalSearchInput")
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setMinimumWidth(160)
+        self.search_input.setMinimumWidth(110)
         self.search_input.setPlaceholderText("Search frames, docs, mail, calendar  (Ctrl+K)")
         self.search_input.returnPressed.connect(self.run_unified_search)
         h_lay.addWidget(self.search_input, 1)
@@ -1512,7 +1512,8 @@ class WorkspaceWindow(QMainWindow):
         h_lay.addWidget(self.activity_strip)
 
         self.voice_pill = QPushButton(self._voice_display_label("Idle"))
-        self.voice_pill.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        self.voice_pill.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        self.voice_pill.setMaximumWidth(230)
         self.voice_pill.setToolTip("Gemini Live Charon Native Audio & EN/HI/Hinglish Active — Click for Voice & Mic Settings")
         self.voice_pill.clicked.connect(lambda: self.switch_section(13, defer_refresh=True))
         h_lay.addWidget(self.voice_pill)
@@ -1774,9 +1775,12 @@ class WorkspaceWindow(QMainWindow):
         wrap.setSpacing(2)
         t = QLabel(title_text)
         t.setObjectName("PageTitle")
+        t.setWordWrap(True)
+        t.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         s = QLabel(subtitle_text)
         s.setObjectName("SectionSubtitle")
         s.setWordWrap(True)
+        s.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         wrap.addWidget(t)
         wrap.addWidget(s)
         return wrap
@@ -2114,9 +2118,14 @@ class WorkspaceWindow(QMainWindow):
 
     # Page 7: Web Pages & SNU Links
     def _build_web_page(self) -> None:
+        self.web_scroll = QScrollArea()
+        self.web_scroll.setWidgetResizable(True)
+        self.web_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.web_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         w = QWidget()
+        w.setMinimumWidth(0)
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(24, 18, 24, 18)
+        lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(12)
         lay.addLayout(
             self._make_page_header(
@@ -2135,56 +2144,73 @@ class WorkspaceWindow(QMainWindow):
         row.addWidget(pin_web)
         lay.addLayout(row)
 
-        quick = QHBoxLayout()
-        for key, label in [
-            ("links", "Open SNU Links (snulinks.snu.edu.in)"),
-            ("attendance", "Open Course-Wise Attendance"),
+        from PyQt6.QtWidgets import QGridLayout
+        quick = QGridLayout()
+        quick.setSpacing(6)
+        for q_idx, (key, label) in enumerate([
+            ("links", "Open SNU Links"),
+            ("attendance", "Course-Wise Attendance"),
             ("peoplesoft", "Open SNU PeopleSoft"),
-        ]:
+        ]):
             b = QPushButton(label)
+            b.setMinimumWidth(0)
+            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             b.clicked.connect(lambda _=False, k=key: self._open_snu_portal_btn(k))
-            quick.addWidget(b)
+            quick.addWidget(b, q_idx // 2, q_idx % 2)
         lay.addLayout(quick)
 
-        # Card A: Screen & Active Window Vision (full width, clean margins)
+        # Card A: Screen & Active Window Vision (full width, compact responsive rows)
         scr_card = QFrame()
         scr_card.setObjectName("WhiteCard")
+        scr_card.setMinimumWidth(0)
+        scr_card.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         _apply_soft_shadow(scr_card, blur=12, alpha=8)
         scr_lay = QVBoxLayout(scr_card)
-        scr_lay.setContentsMargins(16, 12, 16, 12)
+        scr_lay.setContentsMargins(14, 10, 14, 10)
         scr_lay.setSpacing(8)
         scr_hdr = QHBoxLayout()
-        scr_hdr.addWidget(QLabel("<b>Screen & Active Document Vision</b>"), 1)
+        scr_title_lbl = QLabel("<b>Screen & Active Document Vision</b>")
+        scr_title_lbl.setWordWrap(True)
+        scr_title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        scr_hdr.addWidget(scr_title_lbl, 1)
         self.screen_status_badge = QLabel("Active Window: Ready")
         self.screen_status_badge.setObjectName("StatusBadge")
         scr_hdr.addWidget(self.screen_status_badge)
         scr_lay.addLayout(scr_hdr)
 
-        scr_input_row = QHBoxLayout()
-        scr_input_row.setSpacing(8)
         self.screen_query_input = QLineEdit()
+        self.screen_query_input.setMinimumWidth(0)
         self.screen_query_input.setPlaceholderText("Ask about visible window, PDF, browser, or error...")
         self.screen_query_input.returnPressed.connect(self._analyze_current_screen_action)
+        scr_lay.addWidget(self.screen_query_input)
+        scr_btn_row = QHBoxLayout()
+        scr_btn_row.setSpacing(8)
         self.studio_screen_btn = QPushButton("Analyze Current Screen")
         self.studio_screen_btn.setObjectName("PrimaryBtn")
         self.studio_screen_btn.clicked.connect(self._analyze_current_screen_action)
         inspect_win_btn = QPushButton("Inspect Active Window")
         inspect_win_btn.clicked.connect(self._inspect_active_context_action)
-        scr_input_row.addWidget(self.screen_query_input, 1)
-        scr_input_row.addWidget(self.studio_screen_btn)
-        scr_input_row.addWidget(inspect_win_btn)
-        scr_lay.addLayout(scr_input_row)
+        scr_btn_row.addWidget(self.studio_screen_btn)
+        scr_btn_row.addWidget(inspect_win_btn)
+        scr_btn_row.addStretch(1)
+        scr_lay.addLayout(scr_btn_row)
         lay.addWidget(scr_card)
 
-        # Card B: Approval-Gated WhatsApp Workflow (full width, 2 clean rows)
+        # Card B: Approval-Gated WhatsApp Workflow (responsive grid at 1280x720)
         wa_card = QFrame()
         wa_card.setObjectName("WhiteCard")
+        wa_card.setMinimumWidth(0)
+        wa_card.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.wa_card = wa_card
         _apply_soft_shadow(wa_card, blur=12, alpha=8)
         wa_lay = QVBoxLayout(wa_card)
-        wa_lay.setContentsMargins(16, 12, 16, 12)
+        wa_lay.setContentsMargins(14, 10, 14, 10)
         wa_lay.setSpacing(8)
         wa_hdr = QHBoxLayout()
-        wa_hdr.addWidget(QLabel("<b>WhatsApp Hub (Approval-Gated)</b>"), 1)
+        wa_title_lbl = QLabel("<b>WhatsApp Hub (Approval-Gated)</b>")
+        wa_title_lbl.setWordWrap(True)
+        wa_title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        wa_hdr.addWidget(wa_title_lbl, 1)
         self.wa_status_badge = QLabel("WhatsApp: Ready")
         self.wa_status_badge.setObjectName("StatusBadge")
         wa_hdr.addWidget(self.wa_status_badge)
@@ -2194,59 +2220,60 @@ class WorkspaceWindow(QMainWindow):
             "the last message. Open the chat and review it before replying manually."
         )
         self.wa_auto_reply_notice.setWordWrap(True)
+        self.wa_auto_reply_notice.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         wa_lay.addWidget(self.wa_auto_reply_notice)
 
         wa_inputs = QHBoxLayout()
-        wa_inputs.setSpacing(8)
+        wa_inputs.setSpacing(6)
         self.wa_contact_input = QLineEdit()
+        self.wa_contact_input.setMinimumWidth(80)
         self.wa_contact_input.setPlaceholderText("Contact name or number")
         self.wa_message_input = QLineEdit()
+        self.wa_message_input.setMinimumWidth(100)
         self.wa_message_input.setPlaceholderText("Message text (confirms before sending)...")
         wa_inputs.addWidget(self.wa_contact_input, 1)
         wa_inputs.addWidget(self.wa_message_input, 2)
         wa_lay.addLayout(wa_inputs)
 
-        for btn_group in (
-            (
-                ("Open App", lambda: self._whatsapp_action("open")),
-                ("Open Chat", lambda: self._whatsapp_action("open_chat")),
-                ("Send (Approve)", self._whatsapp_send_action),
-                ("Send File (Approve)", self._whatsapp_send_file_action),
-            ),
-            (
-                ("Voice Call", lambda: self._whatsapp_call_action("voice")),
-                ("Video Call", lambda: self._whatsapp_call_action("video")),
-                ("Read Recent", lambda: self._whatsapp_action("read")),
-            ),
-        ):
-            wa_btns = QHBoxLayout()
-            wa_btns.setSpacing(8)
-            for label, cb in btn_group:
-                btn = QPushButton(label)
-                btn.setObjectName("ChipBtn")
-                btn.clicked.connect(cb)
-                wa_btns.addWidget(btn)
-            wa_btns.addStretch(1)
-            wa_lay.addLayout(wa_btns)
+        wa_actions_grid = QGridLayout()
+        wa_actions_grid.setSpacing(6)
+        for idx_btn, (label, cb) in enumerate((
+            ("Open App", lambda: self._whatsapp_action("open")),
+            ("Open Chat", lambda: self._whatsapp_action("open_chat")),
+            ("Send (Approve)", self._whatsapp_send_action),
+            ("Send File (Approve)", self._whatsapp_send_file_action),
+            ("Voice Call", lambda: self._whatsapp_call_action("voice")),
+            ("Video Call", lambda: self._whatsapp_call_action("video")),
+            ("Read Recent", lambda: self._whatsapp_action("read")),
+        )):
+            btn = QPushButton(label)
+            btn.setObjectName("ChipBtn")
+            btn.setMinimumWidth(0)
+            btn.clicked.connect(cb)
+            wa_actions_grid.addWidget(btn, idx_btn // 2, idx_btn % 2)
+        wa_lay.addLayout(wa_actions_grid)
         call_row = QHBoxLayout()
         call_row.setSpacing(6)
         check_calls = QPushButton("Check calls")
         check_calls.setObjectName("ChipBtn")
         check_calls.clicked.connect(lambda: self._workspace_whatsapp_call("inspect"))
         call_row.addWidget(check_calls)
-        self.wa_call_state = QLabel("Check WhatsApp for available call controls.")
-        self.wa_call_state.setTextFormat(Qt.TextFormat.PlainText)
-        self.wa_call_state.setWordWrap(True)
-        call_row.addWidget(self.wa_call_state, 1)
         self.wa_incoming_alerts_chk = QCheckBox("Incoming alerts")
         self.wa_incoming_alerts_chk.setChecked(False)
         self.wa_incoming_alerts_chk.setToolTip("Opt-in check for visible incoming WhatsApp Desktop call windows when enabled.")
         self.wa_incoming_alerts_chk.toggled.connect(self._toggle_wa_incoming_alerts)
         call_row.addWidget(self.wa_incoming_alerts_chk)
+        call_row.addStretch(1)
+        self.wa_call_state = QLabel("Check WhatsApp for available call controls.")
+        self.wa_call_state.setTextFormat(Qt.TextFormat.PlainText)
+        self.wa_call_state.setWordWrap(True)
+        self.wa_call_state.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._wa_incoming_timer: Optional[QTimer] = None
         self._wa_call_target = None
         self._wa_call_buttons = {}
-        for action, label in (
+        call_btns_grid = QGridLayout()
+        call_btns_grid.setSpacing(6)
+        for c_idx, (action, label) in enumerate((
             ("answer", "Answer"),
             ("decline", "Decline"),
             ("end_call", "End call"),
@@ -2255,14 +2282,17 @@ class WorkspaceWindow(QMainWindow):
             ("camera_off", "Cam Off"),
             ("camera_on", "Cam On"),
             ("focus_call", "Focus Call"),
-        ):
+        )):
             button = QPushButton(label)
             button.setObjectName("ChipBtn")
+            button.setMinimumWidth(0)
             button.hide()
             button.clicked.connect(lambda _checked=False, action=action: self._workspace_whatsapp_call(action))
             self._wa_call_buttons[action] = button
-            call_row.addWidget(button)
+            call_btns_grid.addWidget(button, c_idx // 4, c_idx % 4)
         wa_lay.addLayout(call_row)
+        wa_lay.addWidget(self.wa_call_state)
+        wa_lay.addLayout(call_btns_grid)
         lay.addWidget(wa_card)
 
         self.web_log = QTextEdit()
@@ -2283,7 +2313,10 @@ class WorkspaceWindow(QMainWindow):
         self.coding_branch_badge.setObjectName("StatusBadge")
         c_hdr.addWidget(self.coding_branch_badge)
         c_hdr.addStretch(1)
-        for lbl, cmd in [
+        c_lay.addLayout(c_hdr)
+        c_btns_grid = QGridLayout()
+        c_btns_grid.setSpacing(6)
+        for cb_idx, (lbl, cmd) in enumerate([
             ("Inspect Repo", "inspect"),
             ("Git Diff", "diff"),
             ("Run Pytest", "pytest -q tests/test_final_hardening_repairs.py"),
@@ -2292,9 +2325,10 @@ class WorkspaceWindow(QMainWindow):
             ("Rollback", "rollback"),
             ("History", "history"),
             ("Cancel", "cancel"),
-        ]:
+        ]):
             b = QPushButton(lbl)
             b.setObjectName("ChipBtn")
+            b.setMinimumWidth(0)
             if cmd == "inspect":
                 b.clicked.connect(self._coding_inspect_repo)
             elif cmd == "diff":
@@ -2311,8 +2345,8 @@ class WorkspaceWindow(QMainWindow):
                 b.clicked.connect(self._coding_cancel_run)
             else:
                 b.clicked.connect(lambda _=False, c=cmd: self._coding_run_cmd(c))
-            c_hdr.addWidget(b)
-        c_lay.addLayout(c_hdr)
+            c_btns_grid.addWidget(b, cb_idx // 4, cb_idx % 4)
+        c_lay.addLayout(c_btns_grid)
 
         cmd_row = QHBoxLayout()
         self.coding_cmd_input = QLineEdit()
@@ -2348,7 +2382,8 @@ class WorkspaceWindow(QMainWindow):
         sw_lay = QVBoxLayout(studio_wrap)
         sw_lay.setContentsMargins(12, 8, 12, 8)
         self.studio_tabs = QTabWidget()
-        self.studio_tabs.addTab(w, "Web, WhatsApp && Vision")
+        self.web_scroll.setWidget(w)
+        self.studio_tabs.addTab(self.web_scroll, "Web, WhatsApp && Vision")
         self.studio_tabs.addTab(coding_tab, "Coding Workspace && Terminal")
         sw_lay.addWidget(self.studio_tabs)
         self.center_stack.addWidget(studio_wrap)
@@ -3105,6 +3140,51 @@ class WorkspaceWindow(QMainWindow):
         self.mcp_tokens_list = QListWidget()
         self.mcp_tokens_list.setMinimumHeight(96)
         lay.addWidget(self.mcp_tokens_list, 1)
+
+        # Profile Card (Name, Roll Number, Course Codes — persisted atomically for lookup)
+        prof_card = QFrame()
+        prof_card.setObjectName("WhiteCard")
+        _apply_soft_shadow(prof_card, blur=10, alpha=10)
+        p_lay = QVBoxLayout(prof_card)
+        p_lay.setContentsMargins(14, 12, 14, 12)
+        p_lay.setSpacing(8)
+        p_hdr = QHBoxLayout()
+        p_badge = QLabel("Profile (Student & Lookup)")
+        p_badge.setObjectName("StatusBadge")
+        p_hdr.addWidget(p_badge)
+        p_hdr.addStretch(1)
+        self.profile_save_btn = QPushButton("Save Profile")
+        self.profile_save_btn.setObjectName("PrimaryBtn")
+        self.profile_save_btn.clicked.connect(self._save_student_profile_ui)
+        p_hdr.addWidget(self.profile_save_btn)
+        p_lay.addLayout(p_hdr)
+
+        p_fields = QHBoxLayout()
+        p_fields.setSpacing(8)
+        self.profile_name_edit = QLineEdit()
+        self.profile_name_edit.setPlaceholderText("Full name")
+        self.profile_roll_edit = QLineEdit()
+        self.profile_roll_edit.setPlaceholderText("Roll number")
+        self.profile_courses_edit = QLineEdit()
+        self.profile_courses_edit.setPlaceholderText("Course codes (e.g. CS101, MA102)")
+        p_fields.addWidget(self.profile_name_edit, 1)
+        p_fields.addWidget(self.profile_roll_edit, 1)
+        p_fields.addWidget(self.profile_courses_edit, 1)
+        p_lay.addLayout(p_fields)
+
+        self.profile_status_lbl = QLabel("Saved locally in settings/profile.json for mail & roster lookups.")
+        self.profile_status_lbl.setWordWrap(True)
+        self.profile_status_lbl.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 9pt; border: none;")
+        p_lay.addWidget(self.profile_status_lbl)
+        try:
+            from core.profile_manager import get_student_profile
+            _sp = get_student_profile()
+            self.profile_name_edit.setText(_sp.get("name", ""))
+            self.profile_roll_edit.setText(_sp.get("roll_number", ""))
+            self.profile_courses_edit.setText(", ".join(_sp.get("course_codes") or []))
+        except Exception:
+            pass
+        lay.addWidget(prof_card)
 
         self.settings_scroll.setWidget(w)
         outer_lay.addWidget(self.settings_scroll, 1)
@@ -8852,6 +8932,23 @@ class WorkspaceWindow(QMainWindow):
             from jarvis_api.mcp_server import get_mcp_server
             get_mcp_server().revoke_token(str(tid))
             self.refresh_mcp_ui()
+
+    def _save_student_profile_ui(self) -> None:
+        try:
+            from core.profile_manager import save_student_profile
+            saved = save_student_profile(
+                self.profile_name_edit.text(),
+                self.profile_roll_edit.text(),
+                self.profile_courses_edit.text(),
+            )
+            self.profile_name_edit.setText(saved.get("name", ""))
+            self.profile_roll_edit.setText(saved.get("roll_number", ""))
+            self.profile_courses_edit.setText(", ".join(saved.get("course_codes") or []))
+            self.profile_status_lbl.setText(
+                f"Profile saved ({saved.get('roll_number') or 'no roll'}, {len(saved.get('course_codes') or [])} courses)."
+            )
+        except Exception as exc:
+            self.profile_status_lbl.setText(f"Could not save profile: {type(exc).__name__}")
 
     def _push_notification(self, title: str, msg: str) -> None:
         self._notifications.insert(0, {"title": title, "msg": msg, "ts": time.time()})

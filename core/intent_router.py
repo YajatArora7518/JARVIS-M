@@ -717,6 +717,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
         "laptop screen analyze", "abhi screen", "screen par jo", "screen pe jo",
         "is error ko explain", "ye code mein kya error", "jo pdf khuli hai", "pdf khuli hai uska summary",
         "jo file khuli hai", "jo window khuli hai", "active window analyze",
+        "explain the error on my screen", "explain this error on my screen", "error on my screen", "error on the screen",
         "webcam dekh", "camera dekh", "cam dekh", "camera check", "look at camera", "what do you see in camera"
     ]
     if (

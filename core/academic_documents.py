@@ -185,3 +185,62 @@ def scan(name, data, profile):
     if len(hits) > 1 and any(h[0]=='conflict' or h[2] != hits[0][2] for h in hits):
         return [('conflict', 'check original rows', {})]
     return hits[:1]
+
+
+def extract_text(name, data):
+    """Return bounded plain text across PDF, DOCX, XLSX, CSV, TXT, and image attachments."""
+    if not data or len(data) > LIMIT:
+        return ''
+    lower_name = str(name or '').lower()
+    chunks = []
+    if lower_name.endswith('.docx'):
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if len(z.infolist()) > 400 or sum(x.file_size for x in z.infolist()) > 12000000:
+                return ''
+            raw = z.read('word/document.xml')
+            if b'<!' in raw:
+                return ''
+            root = ET.fromstring(raw)
+            for row in root.iterfind('.//{*}tr'):
+                vals = [''.join(c.itertext()).strip() for c in row.findall('{*}tc')]
+                if any(vals):
+                    chunks.append(' | '.join(vals))
+            for tbl in root.iterfind('.//{*}tbl'):
+                tbl.clear()
+            for p in root.iterfind('.//{*}p'):
+                txt = ''.join(p.itertext()).strip()
+                if txt:
+                    chunks.append(txt)
+    elif lower_name.endswith('.xlsx'):
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if len(z.infolist()) > 400 or sum(x.file_size for x in z.infolist()) > 12000000:
+                return ''
+            strings = []
+            if 'xl/sharedStrings.xml' in z.namelist():
+                sraw = z.read('xl/sharedStrings.xml')
+                if b'<!' not in sraw:
+                    strings = [''.join(s.itertext()) for s in ET.fromstring(sraw).iterfind('.//{*}si')]
+            for path in z.namelist():
+                if not re.fullmatch(r'xl/worksheets/sheet\d+\.xml', path):
+                    continue
+                wraw = z.read(path)
+                if b'<!' in wraw:
+                    continue
+                for row in ET.fromstring(wraw).iterfind('.//{*}row'):
+                    vals = []
+                    for cell in row.findall('{*}c'):
+                        if cell.find('{*}f') is not None:
+                            continue
+                        val = ''.join(cell.itertext())
+                        if cell.get('t') == 's' and val.isdigit() and int(val) < len(strings):
+                            val = strings[int(val)]
+                        vals.append(val)
+                    if any(vals):
+                        chunks.append(' | '.join(vals))
+    elif lower_name.endswith('.csv'):
+        chunks.append(data.decode('utf-8-sig', 'replace'))
+    else:
+        for _, text in pages(lower_name, data):
+            if text:
+                chunks.append(text)
+    return '\n'.join(chunks)[:50000]

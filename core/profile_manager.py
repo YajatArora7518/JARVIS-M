@@ -181,3 +181,71 @@ def delete_profile(profile_id: str) -> bool:
     except Exception as e:
         logger.error(f"Failed to delete profile directory {root}: {e}")
         return False
+
+
+def _normalize_course_codes(raw_codes: Any) -> List[str]:
+    if isinstance(raw_codes, str):
+        parts = [c.strip().upper().replace(" ", "").replace("-", "") for c in raw_codes.split(",")]
+    elif isinstance(raw_codes, (list, tuple, set)):
+        parts = [str(c).strip().upper().replace(" ", "").replace("-", "") for c in raw_codes]
+    else:
+        parts = []
+    seen: List[str] = []
+    for code in parts:
+        if code and code not in seen:
+            seen.append(code)
+    return seen
+
+
+def get_student_profile(profile_id: Optional[str] = None) -> Dict[str, Any]:
+    """Read student identity fields (`name`, `roll_number`, `course_codes`) saved in Settings -> Profile."""
+    meta = get_profile_metadata(profile_id)
+    student = meta.get("student_profile") if isinstance(meta.get("student_profile"), dict) else {}
+    name = str(student.get("name") or meta.get("student_name") or "").strip()
+    roll_number = str(student.get("roll_number") or "").strip()
+    course_codes = _normalize_course_codes(student.get("course_codes") or [])
+    return {
+        "name": name,
+        "roll_number": roll_number,
+        "course_codes": course_codes,
+    }
+
+
+def save_student_profile(
+    name: str,
+    roll_number: str,
+    course_codes: Any,
+    profile_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Persist Settings -> Profile student lookup fields atomically with read-back verification."""
+    root = profile_root(profile_id)
+    ensure_profile_structure(root)
+    meta_file = root / "settings" / "profile.json"
+    meta = get_profile_metadata(profile_id)
+    clean_student = {
+        "name": str(name or "").strip(),
+        "roll_number": str(roll_number or "").strip(),
+        "course_codes": _normalize_course_codes(course_codes),
+    }
+    meta["student_profile"] = clean_student
+    if clean_student["name"]:
+        meta["display_name"] = clean_student["name"]
+    if not atomic_write_json(meta_file, meta, create_backup=True):
+        raise OSError("Failed to write student profile atomically")
+    verified = json.loads(meta_file.read_text(encoding="utf-8-sig"))
+    if verified.get("student_profile") != clean_student:
+        raise OSError("Student profile read-back verification mismatch")
+    # Also keep encrypted academic identity mirror synchronized when DPAPI is available.
+    try:
+        from agent.awareness.college_google import save_secret
+        save_secret(
+            root / "academic" / "identity.dpapi.json",
+            {
+                "name": clean_student["name"],
+                "roll": clean_student["roll_number"],
+                "courses": clean_student["course_codes"],
+            },
+        )
+    except Exception:
+        pass
+    return clean_student
