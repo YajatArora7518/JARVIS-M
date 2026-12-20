@@ -1,5 +1,5 @@
 # actions/whatsapp_automation.py
-# Dedicated WhatsApp Web Automation Service for JARVIS (Chrome Profile "Yajat")
+# Dedicated WhatsApp Web Automation Service for JARVIS (Configured Chrome Profile)
 
 import os
 import re
@@ -12,7 +12,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Set
 
-from actions.chrome_profile import open_url_in_yajat_chrome, resolve_chrome_profile
+from actions.chrome_profile import open_url_in_configured_chrome, resolve_chrome_profile
 from actions.browser_automation import browser_automation_engine, is_cdp_active, ensure_cdp_chrome, check_cdp_health
 
 logger = logging.getLogger("JARVIS.WhatsApp")
@@ -327,8 +327,8 @@ def resolve_contact(query: str) -> Dict[str, Any]:
 
 
 def whatsapp_open() -> Dict[str, Any]:
-    """Opens or brings WhatsApp Web to front in Yajat Chrome profile."""
-    return open_url_in_yajat_chrome(WHATSAPP_URL)
+    """Opens or brings WhatsApp Web to front in configured Chrome profile."""
+    return open_url_in_configured_chrome(WHATSAPP_URL)
 
 
 # ════════════════════════════════════════════
@@ -676,13 +676,13 @@ def whatsapp_read_messages(recipient: Optional[str] = None, limit: int = 5, unre
     except Exception as e:
         logger.warning(f"CDP WhatsApp read failed: {e}")
 
-    open_url_in_yajat_chrome(WHATSAPP_URL)
+    open_url_in_configured_chrome(WHATSAPP_URL)
     return {
         "success": False,
         "action": "whatsapp_read",
         "platform": "whatsapp",
         "status": "CDP_UNAVAILABLE",
-        "message": "WhatsApp Web opened in Yajat Chrome. Message reading requires active CDP session.",
+        "message": "WhatsApp Web opened in configured Chrome profile. Message reading requires active CDP session.",
         "verified": False,
         "error": "CDP unavailable — cannot read DOM"
     }

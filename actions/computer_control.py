@@ -155,8 +155,41 @@ def _type(text: str, interval: float = 0.03) -> str:
     return f"Typed: {text[:60]}{'…' if len(text) > 60 else ''}"
 
 
+_UIA_EXECUTOR = None
+_UIA_EXECUTOR_LOCK = None
+
+
+def _run_on_uia_thread(fn):
+    """Run UIA COM automation on a single persistent STA thread so worker-thread teardown never invalidates IUIA."""
+    import ctypes
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    global _UIA_EXECUTOR, _UIA_EXECUTOR_LOCK
+    if _UIA_EXECUTOR_LOCK is None:
+        _UIA_EXECUTOR_LOCK = threading.Lock()
+    with _UIA_EXECUTOR_LOCK:
+        if _UIA_EXECUTOR is None:
+            def _init_sta():
+                try:
+                    ctypes.windll.ole32.CoInitializeEx(None, 2)  # COINIT_APARTMENTTHREADED
+                except Exception:
+                    pass
+            _UIA_EXECUTOR = ThreadPoolExecutor(
+                max_workers=1,
+                thread_name_prefix="JarvisUIAWorker",
+                initializer=_init_sta,
+            )
+    return _UIA_EXECUTOR.submit(fn).result(timeout=30)
+
+
 def _verified_windows_type(text, expected_app):
     """Target a Windows editor and confirm its content changed as requested."""
+    return _run_on_uia_thread(lambda: _verified_windows_type_impl(text, expected_app))
+
+
+def _verified_windows_type_impl(text, expected_app):
+    """Implementation executed on the persistent UIA STA worker thread."""
     from ctypes import windll
     from pywinauto import Desktop
     from pywinauto.controls.uiawrapper import UIAWrapper
@@ -172,14 +205,33 @@ def _verified_windows_type(text, expected_app):
     foreground = windll.user32.GetForegroundWindow
     try:
         if expected_app:
-            windows = [window for window in Desktop(backend="uia").windows()
-                       if expected_app.casefold() in window.window_text().casefold()]
-            active = [window for window in windows if window.handle == foreground()]
+            expected_cf = expected_app.casefold()
+            windows = []
+            active = []
+            for attempt_w in range(6):
+                all_uia = Desktop(backend="uia").windows()
+                if expected_cf == "notepad":
+                    windows = [
+                        w for w in all_uia
+                        if (getattr(w, "class_name", lambda: "")() == "Notepad")
+                        or ("notepad" in w.window_text().casefold() and "chrome" not in w.window_text().casefold() and "edge" not in w.window_text().casefold())
+                    ]
+                else:
+                    windows = [w for w in all_uia if expected_cf in w.window_text().casefold()]
+                active = [w for w in windows if w.handle == foreground()]
+                if active or len(windows) >= 1:
+                    break
+                if attempt_w < 5:
+                    time.sleep(0.15)
             if not active:
                 if len(windows) != 1:
                     return result("TARGET_NOT_VERIFIED", "Select the intended editor window and try again.")
-                windows[0].set_focus()
-                for _ in range(10):
+                try:
+                    from actions.windows_window_controller import activate_hwnd
+                    activate_hwnd(windows[0].handle)
+                except Exception:
+                    windows[0].set_focus()
+                for _ in range(12):
                     if foreground() == windows[0].handle:
                         break
                     time.sleep(0.05)
@@ -188,6 +240,23 @@ def _verified_windows_type(text, expected_app):
         hwnd = foreground()
         focus = IUIA().iuia.GetFocusedElement()
         editor = UIAWrapper(UIAElementInfo(focus))
+        if (not hwnd or focus.CurrentIsPassword or editor.element_info.control_type not in ("Edit", "Document")
+                or not focus.CurrentIsKeyboardFocusable) and (
+                    (expected_app and "notepad" in expected_app.casefold())
+                    or (hwnd and any("notepad" in w.window_text().casefold() for w in Desktop(backend="uia").windows() if w.handle == hwnd))
+                ):
+            try:
+                from actions.windows_window_controller import _focus_notepad_editor_control
+                for _ in range(12):
+                    if hwnd:
+                        _focus_notepad_editor_control(hwnd)
+                    time.sleep(0.1)
+                    focus = IUIA().iuia.GetFocusedElement()
+                    editor = UIAWrapper(UIAElementInfo(focus))
+                    if hwnd and not focus.CurrentIsPassword and editor.element_info.control_type in ("Edit", "Document") and focus.CurrentIsKeyboardFocusable:
+                        break
+            except Exception:
+                pass
         if (not hwnd or focus.CurrentIsPassword or editor.element_info.control_type not in ("Edit", "Document")
                 or not focus.CurrentIsKeyboardFocusable):
             return result("EDITOR_NOT_VERIFIED", "Select a supported text editor before typing.")

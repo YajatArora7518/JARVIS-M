@@ -268,8 +268,9 @@ class MultiTierAIEngine:
                 prompt="Ready?",
                 system_prompt="Reply OK.",
                 model=selected_model,
-                num_predict=4,
-                timeout=30.0
+                num_predict=1,
+                timeout=30.0,
+                is_prewarm=True,
             )
             elapsed = round(time.monotonic() - t0, 1)
             if res.get("success"):
@@ -287,7 +288,7 @@ class MultiTierAIEngine:
         finally:
             self._prewarm_lock.release()
 
-    def _build_contextual_prompt(self, user_prompt: str) -> str:
+    def _build_contextual_prompt(self, user_prompt: str, *, include_history: bool = True) -> str:
         """Injects dynamic context (current time, memory facts, user preferences)."""
         now = time.strftime("%A, %d %B %Y, %I:%M %p")
         memory_snippets = []
@@ -310,7 +311,7 @@ class MultiTierAIEngine:
                 pass
 
         mem_text = " | ".join(memory_snippets) if memory_snippets else "None"
-        history_str = self.get_history_formatted()
+        history_str = self.get_history_formatted() if include_history else ""
         history_block = f"\nRecent Dialogue History:\n{history_str}\n" if history_str else ""
 
         from core.user_storage import get_user_display_name
@@ -353,6 +354,7 @@ class MultiTierAIEngine:
         _local_fallback: bool = False,
         response_tokens: int = 896,
         record_history: bool = True,
+        include_history: bool = True,
         temperature: float = 0.7
     ) -> Dict[str, Any]:
         """
@@ -365,7 +367,7 @@ class MultiTierAIEngine:
         if record_history and not _local_fallback:
             self.add_turn("user", prompt)
 
-        system_prompt = system_override or self._build_contextual_prompt(prompt)
+        system_prompt = system_override or self._build_contextual_prompt(prompt, include_history=include_history)
         is_sensitive = self._contains_sensitive_content(prompt)
         import core.ai_policy as ai_policy
         if prefer_cloud is None:

@@ -10,7 +10,8 @@ import io
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
 
-JARVIS_DIR = r"C:\Users\yajat\OneDrive\Desktop\JARVIS M\JARVIS MAIN"
+from pathlib import Path
+JARVIS_DIR = str(Path(__file__).resolve().parent.parent)
 RESULTS = []
 
 for cycle in range(1, 4):

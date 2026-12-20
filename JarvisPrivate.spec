@@ -18,6 +18,8 @@ for package in ("actions", "agent", "core", "jarvis_api", "memory"):
 # Only product assets and non-secret defaults belong in the private build.
 assets = root / "assets"
 datas = [(str(assets / "icons"), "assets/icons")]
+import os
+rc_hooks = [str(root / "packaging_hooks" / "rc11_smoke.py")] if os.environ.get("JARVIS_RC_PACKAGE")=="11" else []
 datas.append((str(assets / "whatsapp_voice_call.png"), "assets"))
 datas += [(str(root / "config" / name), "config") for name in ("runtime.json", "search_preferences.json")]
 datas.append((str(root / "core/hermes_worker.py"), "core"))
@@ -38,7 +40,7 @@ a = Analysis(
     hiddenimports=hiddenimports,
     hookspath=[str(root / "packaging_hooks")],
     hooksconfig={},
-    runtime_hooks=[],
+    runtime_hooks=rc_hooks,
     excludes=['pytest', 'torch', 'tensorflow', 'ui'],
     noarchive=False,
     optimize=0,

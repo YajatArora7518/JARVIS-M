@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import sys
+from core import smoke_isolation
+if __name__ == "__main__":
+    smoke_isolation.boot()
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -720,9 +723,14 @@ class JarvisLive:
             pass
 
     def _deliver_check_in(self, message, *, source="proactive"):
+        from core import mail_announcements
+        if mail_announcements.busy() or smoke_isolation.active():
+            return False
         if (getattr(self.ui, 'muted', False) or getattr(self, '_command_in_progress', False) or self._is_speaking
                 or time.time() - getattr(self, '_mic_stats', {}).get('last_transcript_ts', 0) < 20
                 or not self.tts_engine or self.tts_engine.is_speaking()):
+            return False
+        if source=="proactive" and not mail_announcements.reserve_voice():
             return False
         self._check_in_followup_pending = True
         self.ui.write_log('JARVIS: ' + message)
@@ -1011,6 +1019,9 @@ class JarvisLive:
         if self.ui.muted or not get_jarvis_mic_enabled():
             self.ui.write_log('SYS: Pehle Mic ON karo, phir Talk to Jarvis dabao.')
             return
+        if not hasattr(self, '_conversation_state'):
+            from core.voice_foundation import ConversationState
+            self._conversation_state = ConversationState()
         self._voice_conversation_active = True
         self._conversation_state.activate()
         self.ui.set_state('LISTENING')
@@ -1188,6 +1199,7 @@ class JarvisLive:
             logger.debug('Recent dialogue could not be recorded', exc_info=True)
 
     def set_speaking(self, value: bool, force: bool = False):
+        from core import mail_announcements
         if not value and not force:
             tts = getattr(self, 'tts_engine', None)
             audio = getattr(self, 'audio_in_queue', None)
@@ -1198,6 +1210,7 @@ class JarvisLive:
             if self._is_speaking == value:
                 return
             self._is_speaking = value
+            mail_announcements.speaking = bool(value)
             if value:
                 self._last_speaking_time = time.time()
                 self._last_audio_chunk_time = time.time()
@@ -1320,7 +1333,14 @@ class JarvisLive:
         self._live_context_revision = getattr(self, '_typed_context_revision', 0)
         parts.append('[USER-REPORTED DAILY CONTEXT]\n' + get_daily_planner().prompt_context())
 
+        from core.turn_taking import silence_ms
         return types.LiveConnectConfig(
+            realtime_input_config=types.RealtimeInputConfig(
+                automatic_activity_detection=types.AutomaticActivityDetection(
+                    disabled=False, prefix_padding_ms=250, silence_duration_ms=silence_ms(),
+                    start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW,
+                    end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW),
+                activity_handling=types.ActivityHandling.START_OF_ACTIVITY_INTERRUPTS),
             response_modalities=["AUDIO"],
             output_audio_transcription={},
             input_audio_transcription={},
@@ -2335,8 +2355,9 @@ class JarvisLive:
         silence_frames = 0
         speaking = False
         SILENCE_THRESHOLD = 500       # RMS amplitude threshold
-        SILENCE_FRAMES_LIMIT = 8      # ~0.51s of trailing silence at 64ms/frame
-        SILENCE_FRAMES_BARGE = 5      # ~0.32s fast interruption window for "Jarvis ruk"
+        from core import turn_taking, mail_announcements
+        turn = turn_taking.Turn()
+        pause_ms = turn_taking.silence_ms()
         was_speaking_window = False
 
         print("[JARVIS] [LocalSTT] 🎙️ Local faster-whisper voice listener active.", flush=True)
@@ -2347,7 +2368,12 @@ class JarvisLive:
                     item = await asyncio.wait_for(self.out_queue.get(), timeout=0.25)
                 except asyncio.TimeoutError:
                     item = {}
-                if self.ui.muted or not item:
+                if not item and not self.ui.muted:
+                    continue
+                if self.ui.muted:
+                    turn.reset()
+                    if self.tts_engine:
+                        self.tts_engine.ducked = False
                     audio_chunks.clear()
                     silence_frames = 0
                     speaking = False
@@ -2357,6 +2383,9 @@ class JarvisLive:
                     continue
                 mode = self._dictation
                 if mode != last_dictation:
+                    turn.reset()
+                    if self.tts_engine:
+                        self.tts_engine.ducked = False
                     audio_chunks.clear()
                     speaking = False
                     silence_frames = 0
@@ -2368,7 +2397,8 @@ class JarvisLive:
                 if mode[0] == "paused":
                     continue
                 speaking_now = bool(self._is_speaking or (self.tts_engine and getattr(self.tts_engine, "is_playing", lambda: False)()) or (time.monotonic() - self._last_speech_end < self._echo_guard_seconds))
-                if was_speaking_window and not speaking_now:
+                if was_speaking_window and not speaking_now and not turn.interrupted:
+                    turn.reset()
                     audio_chunks.clear()
                     speaking = False
                     silence_frames = 0
@@ -2384,7 +2414,19 @@ class JarvisLive:
                 samples = np.frombuffer(data, dtype=np.int16).astype(np.float32)
                 rms = np.sqrt(np.mean(samples ** 2)) if len(samples) > 0 else 0
 
+                if not speaking and rms > SILENCE_THRESHOLD:
+                    pause_ms = turn_taking.silence_ms()
+                if self.tts_engine:
+                    interrupted = turn.sample(rms,len(data)/32000,barge_only_window,self.tts_engine)
+                    if interrupted:
+                        self.set_speaking(False, force=True)
+                    if turn.interrupted:
+                        barge_only_window = False
+                        was_speaking_window = False
+                else:
+                    turn.quiet = 0 if rms > SILENCE_THRESHOLD else turn.quiet + len(data)/32000
                 if rms > SILENCE_THRESHOLD:
+                    mail_announcements.interaction()
                     speaking = True
                     silence_frames = 0
                     audio_chunks.append(data)
@@ -2404,21 +2446,25 @@ class JarvisLive:
                                 logger.debug("Partial local transcription unavailable")
                         partial = asyncio.create_task(preview(b"".join(audio_chunks), revision, audio_chunks))
                     if len(audio_chunks) >= self._max_local_audio_chunks:
+                        turn.reset()
                         audio_chunks.clear()
                         speaking = False
                         self.ui.write_log("SYS: Long/noisy audio discarded. Please speak a shorter command.")
                 elif speaking:
                     audio_chunks.append(data)
                     silence_frames += 1
-                    cur_silence_limit = SILENCE_FRAMES_BARGE if barge_only_window else SILENCE_FRAMES_LIMIT
+                    # Silence is measured from PCM duration, independent of callback cadence.
                     min_pcm_bytes = int(16000 * 2 * (0.24 if barge_only_window else 0.4))
-                    if silence_frames > cur_silence_limit:
-                        # Utterance boundary detected
+                    if turn.ready(pause_ms):
+                        # Keep queued speech with this turn, including during a slow local decode.
+                        original_chunks = audio_chunks
                         pcm_data = b"".join(audio_chunks)
                         audio_chunks = []
                         speaking = False
                         silence_frames = 0
 
+                        if len(pcm_data) < min_pcm_bytes:
+                            turn.reset()
                         if len(pcm_data) >= min_pcm_bytes:
                             self._pending_voice_turn_ts = time.monotonic()
                             self.ui.set_state("THINKING")
@@ -2428,6 +2474,15 @@ class JarvisLive:
                             stt_meta = stt_engine.get_last_meta() if hasattr(stt_engine, "get_last_meta") else {}
                             if self.ui.muted or mode != self._dictation or revision != getattr(self.ui,"mic_revision",0):
                                 continue
+                            if (mode[0]=="off" and transcript and not turn.extended
+                                    and turn_taking.unfinished(transcript)):
+                                audio_chunks = original_chunks
+                                speaking = True
+                                turn.extended = True
+                                self.ui.set_state("LISTENING")
+                                continue
+                            turn.reset()
+                            turn.state = "THINKING"
                             if mode[0] == "recording":
                                 if transcript and not self.ui.muted:
                                     self.ui.append_dictation(transcript.strip())
@@ -2437,13 +2492,19 @@ class JarvisLive:
                                     self._last_unclear_voice_note = now_m
                                     self.ui.write_log("SYS: Audio unclear (low recognition confidence). Please repeat in English, Hindi, or Hinglish.")
                             elif transcript and len(transcript.strip()) > 1:
+                                if turn_taking.unclear(transcript,stt_meta):
+                                    if self._voice_is_addressed(transcript):
+                                        self.ui.write_log("JARVIS: I could not understand that. Please repeat." if transcript.isascii()
+                                                          else "JARVIS: ठीक से सुनाई नहीं दिया। कृपया फिर बोलें।")
+                                    self.ui.set_state("LISTENING")
+                                    continue
                                 clean_transcript = transcript.strip()
                                 _t_norm0 = time.monotonic()
                                 from core.multilingual_normalizer import normalize_multilingual_command
                                 _norm_res = normalize_multilingual_command(clean_transcript)
                                 _norm_ms = round((time.monotonic() - _t_norm0) * 1000.0, 2)
                                 logger.info(
-                                    "[VOICE] STT lang=%s prob=%s script=%s total_ms=%.0f pass1_ms=%s rescore_ms=%s passes=%s norm_ms=%.2f changed=%s raw_len=%d norm=%r",
+                                    "[VOICE] STT lang=%s prob=%s script=%s total_ms=%.0f pass1_ms=%s rescore_ms=%s passes=%s norm_ms=%.2f changed=%s raw_len=%d",
                                     stt_meta.get("language", ""),
                                     stt_meta.get("language_probability", ""),
                                     _norm_res.script,
@@ -2454,7 +2515,6 @@ class JarvisLive:
                                     _norm_ms,
                                     _norm_res.changed,
                                     len(clean_transcript),
-                                    _norm_res.normalized[:120],
                                 )
                                 if barge_only_window:
                                     # While JARVIS speaks locally, only explicit interruption phrases stop speech; speaker echoes never trigger tools.
@@ -2493,20 +2553,15 @@ class JarvisLive:
         from core.anika_voice import ANIKA_UNAVAILABLE, active_voice
         self._echo_guard_seconds = max(0.85, float(get_runtime_config().get("local_echo_guard_seconds", 0.85)))
         voice = active_voice()
-        if voice != "original" or not ai_policy.is_cloud_ai_allowed() or not _get_api_key():
+        if smoke_isolation.active() or voice != "original" or not ai_policy.is_cloud_ai_allowed() or not _get_api_key():
             self._loop = asyncio.get_running_loop()
             self._local_voice_active = True
-            if voice == "anika":
-                print(f"[VOICE] {ANIKA_UNAVAILABLE}. Local recognition and shared text replies active.", flush=True)
-                self.ui.write_log(f"SYS: {ANIKA_UNAVAILABLE}. Anika selected. Replies are shown as text.")
-            elif voice == "hinglish":
-                self.ui.write_log("SYS: Hinglish Neural Voice selected. Microphone recognition is local.")
-            elif ai_policy.charon_reply_selected():
+            if ai_policy.charon_reply_selected():
                 print("[JARVIS] Local recognition + Ollama. Charon reply audio selected.", flush=True)
                 self.ui.write_log("SYS: Local mic & Ollama. Reply text goes to Google for Charon audio.")
             else:
-                print("[JARVIS] [LocalMode] 🚀 Running in 100% LOCAL AI MODE (Ollama + faster-whisper + SAPI TTS)", flush=True)
-                self.ui.write_log("SYS: JARVIS 100% Local AI Online (Ollama + faster-whisper).")
+                print("[JARVIS] [LocalMode] 🚀 Running in 100% LOCAL AI MODE (Ollama + faster-whisper; Charon voice silent)", flush=True)
+                self.ui.write_log("SYS: JARVIS 100% Local AI Online (Ollama + faster-whisper; Charon voice silent).")
             self.set_speaking(False)
             self._show_ready_voice_state()
             self.out_queue = asyncio.Queue(maxsize=50)
@@ -2699,16 +2754,21 @@ def run_demo_mode():
 
 
 _MUTEX_HANDLE = None
+_PROFILE_MUTEX_HANDLE = None
 
 def acquire_single_instance_lock() -> bool:
-    """Enforces single-instance execution via a Windows Named Mutex."""
-    global _MUTEX_HANDLE
+    """Enforces single-instance execution via Global and per-profile Windows Named Mutexes."""
+    global _MUTEX_HANDLE, _PROFILE_MUTEX_HANDLE
     try:
         import ctypes
         ERROR_ALREADY_EXISTS = 183
         kernel32 = ctypes.windll.kernel32
         _MUTEX_HANDLE = kernel32.CreateMutexW(None, False, "Global\\JARVIS_SINGLE_INSTANCE_MUTEX")
+        if not _MUTEX_HANDLE and smoke_isolation.active():
+            return False
         if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+            if smoke_isolation.active():
+                return False
             print("[BOOT] ⚠️ An active instance of J.A.R.V.I.S is already running! Only one instance is permitted.", flush=True)
             try:
                 from core.window_utils import raise_existing_workspace_window
@@ -2716,8 +2776,18 @@ def acquire_single_instance_lock() -> bool:
             except Exception:
                 pass
             return False
+        try:
+            from actions.reminder import profile_mutex_name
+            _PROFILE_MUTEX_HANDLE = kernel32.CreateMutexW(None, False, profile_mutex_name())
+            if _PROFILE_MUTEX_HANDLE and kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+                print("[BOOT] ⚠️ Another JARVIS window is already running on this profile.", flush=True)
+                return False
+        except Exception:
+            pass
         return True
     except Exception as me:
+        if smoke_isolation.active():
+            return False
         print(f"[BOOT] Mutex check note: {me}", flush=True)
         return True
 
@@ -2787,13 +2857,23 @@ def main():
     print(f"[BOOT] PyQt6 White Workspace Created ({_STARTUP_METRICS['ui_visible_ms']}ms)", flush=True)
 
     _launch_model_warmup(ui)
+    try:
+        if not smoke_isolation.active():
+            threading.Thread(
+                target=lambda: __import__("actions.reminder", fromlist=["cleanup_orphan_scheduled_tasks"]).cleanup_orphan_scheduled_tasks(),
+                name="ReminderOrphanCleanup",
+                daemon=True,
+            ).start()
+    except Exception:
+        pass
 
     # Activate Proactive Engine (non-blocking background daemon)
     try:
         from agent.ambient_orchestrator import ambient_orchestrator
         app.aboutToQuit.connect(ambient_orchestrator.stop)
-        ambient_orchestrator.start()
-        print("[BOOT] Proactive Engine (AmbientOrchestrator) activated in background.", flush=True)
+        if not smoke_isolation.active():
+            ambient_orchestrator.start()
+            print("[BOOT] Proactive Engine (AmbientOrchestrator) activated in background.", flush=True)
     except Exception as ae:
         print(f"[BOOT] ⚠️ Proactive Engine activation note: {ae}", flush=True)
 
@@ -2834,12 +2914,13 @@ def main():
                     print(f"[BOOT] ⚠️ Web Search init warning: {e}", flush=True)
 
 
-            threading.Thread(target=_deferred_boot_probes, daemon=True, name="DeferredBootProbes").start()
+            if not smoke_isolation.active():
+                threading.Thread(target=_deferred_boot_probes, daemon=True, name="DeferredBootProbes").start()
 
             startup_greeting = None
             try:
                 from core.greeting_engine import generate_startup_greeting
-                startup_greeting = generate_startup_greeting()
+                startup_greeting = None if smoke_isolation.active() else generate_startup_greeting()
             except Exception as ge:
                 print(f"[BOOT] ⚠️ Greeting generation note: {ge}")
 
@@ -2849,10 +2930,10 @@ def main():
                     print("[BOOT] Gemini credential found. Starting the configured voice route.", flush=True)
                 else:
                     print("[BOOT] Gemini credential missing. Starting local voice and commands.", flush=True)
-            elif ai_policy.charon_reply_selected():
+            if ai_policy.charon_reply_selected():
                 print("[BOOT] Local LLM (Ollama) + Local STT Mode — Cloud Charon Reply Audio Selected.", flush=True)
             else:
-                print("[BOOT] Offline Local Mode Enforced (Ollama + faster-whisper + Windows Speech) — Bypassing Cloud API Key Check.", flush=True)
+                print("[BOOT] Offline Local Mode Enforced (Ollama + faster-whisper; Charon voice silent) — Bypassing Cloud API Key Check.", flush=True)
             if getattr(ui, "_shutting_down", False):
                 return
             jarvis = JarvisLive(ui)

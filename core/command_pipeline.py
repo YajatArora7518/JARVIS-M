@@ -820,8 +820,40 @@ def process_user_command(text: str, source: str = "voice", stream_callback: Opti
         _CONVERSATION_RECORDER_DEPTH.task_key = prev_task_key
 
 
+def _wants_dialogue_history(raw_text: str, intent: str) -> bool:
+    if intent in {"CASUAL_CONVERSATION", "CONTEXTUAL_FOLLOWUP"}:
+        return True
+    low = (raw_text or "").casefold().strip()
+    if len(low.split()) <= 2:
+        return True
+    return bool(re.search(
+        r"\b(?:explain\s+(?:that|more|again|simply|in\s+english|in\s+hindi)|"
+        r"(?:iske|is\s+ke|uske|wahi|pichle|last|previous|it|that|this)\b|aur\s+(?:detail|simply))\b",
+        low,
+    ))
+
+
 def _process_user_command_impl(text: str, source: str = "voice", stream_callback: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
     """Core unified command & conversation pipeline."""
+    from core import turn_taking, smoke_isolation
+    if source=="voice" and turn_taking.unclear(text,{}):
+        return {"success":False,"status":"CLARIFICATION_REQUIRED","verified":False,
+                "message":"Please repeat." if text.isascii() else "कृपया फिर बोलें।","source":source}
+    if turn_taking.time_question(text):
+        from datetime import datetime as _clock
+        clock = _clock.now().strftime("%I:%M %p").lstrip("0")
+        msg = (f"अभी {clock} बजे हैं।" if not text.isascii() else
+               f"Abhi {clock} ho rahe hain." if "kya" in text.lower() else f"Sir, the current time is {clock}.")
+        return {"success":True,"intent":"CURRENT_TIME","action":"current_time","message":msg,
+                "source":source,"verified":True,"status":"COMPLETED","execution_metrics":{}}
+    if smoke_isolation.active():
+        import re as _rx
+        if _rx.search(r"\b(?:whats\s*app|mail|send|calendar|call|publish|delete|pay|gmail|discord|message|outbox|telegram)\b|भेज|कॉल",text,_rx.I):
+            return {"success":False,"verified":False,"status":"BLOCKED","message":"External actions disabled in smoke mode."}
+        match = _rx.fullmatch(r"(?:jarvis[, ]+)?(?:search|google)(?: google)?(?: in chrome)?(?: for)?\s+(.{1,300})",text.strip(),_rx.I)
+        if match:
+            from actions.browser_search import disposable_search
+            return disposable_search(match[1])
     # File paths are data and must never enter the multi-action parser.
     if text.startswith('[FILE_UPLOADED] '):
         from core.study_documents import handle_attachment_command
@@ -1758,6 +1790,7 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
                 }
 
         ai_prompt = raw_text
+        is_followup_explain = False
         if intent == "INFORMATIONAL_QUESTION":
             is_followup_explain = bool(re.search(
                 r"\b(?:explain\s+(?:that|more|again|simply|in\s+english|in\s+hindi)|"
@@ -1771,6 +1804,8 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
                     _CONVERSATION_CONTEXT["last_topic"] = raw_text
             if is_followup_explain and prev_topic:
                 ai_prompt = f"{raw_text} (Follow-up on previous topic: {prev_topic})"
+            else:
+                ai_prompt += "\n[Answer this standalone question directly without referencing prior unrelated tasks, filenames, or errors.]"
             ai_prompt += "\n[Directly and clearly answer/explain the concept with a concrete example; do not merely restate the question or refuse with a counter-question.]"
             if re.search(r"\b(?:in\s+english|english\s+mein)\b", low_info):
                 ai_prompt += "\n[Respond ONLY in clear natural English.]"
@@ -1780,7 +1815,11 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
         execution_metrics["llm"] = 1
         _t_llm0 = time.monotonic()
         budget = 280 if intent == "CASUAL_CONVERSATION" else 896
-        ai_res = ai_brain.generate_response(ai_prompt, response_tokens=budget)
+        ai_res = ai_brain.generate_response(
+            ai_prompt,
+            response_tokens=budget,
+            include_history=(_wants_dialogue_history(raw_text, intent) if intent != "INFORMATIONAL_QUESTION" else is_followup_explain),
+        )
         execution_metrics["llm_ms"] = round((time.monotonic() - _t_llm0) * 1000.0, 2)
         execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
         reply_txt = str(ai_res.get("text") or "").strip() if ai_res.get("success") else ""
@@ -2854,7 +2893,7 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
         ai_already_invoked = True
         execution_metrics["llm"] = 1
         _t_llm1 = time.monotonic()
-        ai_res = ai_brain.generate_response(raw_text)
+        ai_res = ai_brain.generate_response(raw_text, include_history=_wants_dialogue_history(raw_text, intent))
         execution_metrics["llm_ms"] = round(execution_metrics.get("llm_ms", 0.0) + (time.monotonic() - _t_llm1) * 1000.0, 2)
         execution_metrics["total_ms"] = round((time.monotonic() - _t_pipeline_start) * 1000.0, 2)
         logger.info(
@@ -2892,7 +2931,7 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
         try:
             from core.ai_multitier_engine import get_ai_engine
             ai_brain = get_ai_engine()
-            ai_res = ai_brain.generate_response(raw_text)
+            ai_res = ai_brain.generate_response(raw_text, include_history=_wants_dialogue_history(raw_text, intent))
             logger.info(
                 f"[AI_TELEMETRY] request_id={command_id} provider={ai_res.get('tier', 'UNKNOWN')} "
                 f"model={ai_res.get('model', 'UNKNOWN')} reason=FALLBACK_CHAT latency_ms={ai_res.get('duration_ms', 0)}"

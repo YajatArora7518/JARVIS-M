@@ -1,5 +1,5 @@
 # actions/browser_automation.py
-# Production Playwright CDP Browser Automation Engine for JARVIS (Chrome Profile "Yajat")
+# Production Playwright CDP Browser Automation Engine for JARVIS (Configured Chrome Profile)
 
 import os
 import sys
@@ -16,7 +16,7 @@ from typing import Dict, Any, List, Optional, Tuple
 from pathlib import Path
 
 from playwright.async_api import async_playwright, Page, BrowserContext, ElementHandle
-from actions.chrome_profile import resolve_chrome_profile, get_chrome_executable, is_chrome_running, open_url_in_yajat_chrome
+from actions.chrome_profile import resolve_chrome_profile, get_chrome_executable, is_chrome_running, open_url_in_configured_chrome
 
 
 logger = logging.getLogger("JARVIS.BrowserCDP")
@@ -54,7 +54,7 @@ JARVIS_CDP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", "C:\\"), "Google", 
 
 def ensure_cdp_chrome(target_url: str = "https://web.whatsapp.com/") -> Dict[str, Any]:
     """
-    Ensures Chrome is running with Remote Debugging (port 9222) under profile 'Yajat'.
+    Ensures Chrome is running with Remote Debugging (port 9222) under configured profile.
     If Chrome is running without remote debugging, safely launches controlled Chrome with --remote-debugging-port=9222.
     """
     _log_cdp("Checking controlled Chrome session...")
@@ -67,7 +67,7 @@ def ensure_cdp_chrome(target_url: str = "https://web.whatsapp.com/") -> Dict[str
         _log_cdp("Controlled browser startup failed: Chrome binary not found")
         return {"success": False, "message": "Google Chrome executable not found.", "status": "BROWSER_START_FAILED"}
 
-    res = resolve_chrome_profile("Yajat")
+    res = resolve_chrome_profile("")
     target_dir = res.get("dir_name", "Default") if res.get("verified") else "Default"
 
     # In unit test runners, avoid killing/launching real Chrome processes

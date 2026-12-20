@@ -447,6 +447,14 @@ def activate_hwnd(hwnd: int, *, wait_s: float = 0.45) -> Tuple[bool, str, Option
     return False, observe_window_state(hwnd), fg_now
 
 
+def _external_app_env() -> Dict[str, str]:
+    try:
+        from core.smoke_isolation import external_app_env
+        return external_app_env()
+    except Exception:
+        return dict(os.environ)
+
+
 def _launch_target(target: str, *, new_window: bool = False, url: str = "") -> Tuple[bool, str, str]:
     display, _procs, _hints, descriptor = _resolve_target_specs(target)
     key = (target or "").strip().lower()
@@ -456,18 +464,18 @@ def _launch_target(target: str, *, new_window: bool = False, url: str = "") -> T
         chrome_bin = get_chrome_executable()
         if not chrome_bin:
             return False, display, "Google Chrome executable Windows par nahi mila."
-        prof = resolve_chrome_profile("Yajat")
+        prof = resolve_chrome_profile("")
         prof_dir = prof.get("dir_name") or "Default"
         cmd = [chrome_bin, f"--profile-directory={prof_dir}"]
         if new_window:
             cmd.append("--new-window")
         if url:
             cmd.append(url)
-        subprocess.Popen(cmd, shell=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(cmd, shell=False, env=_external_app_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True, "Google Chrome", ""
 
     if key in {"notepad", "note pad"}:
-        subprocess.Popen(["notepad.exe"], shell=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(["notepad.exe"], shell=False, env=_external_app_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True, "Notepad", ""
 
     if key in {"explorer", "file explorer", "downloads", "documents"}:
@@ -475,7 +483,7 @@ def _launch_target(target: str, *, new_window: bool = False, url: str = "") -> T
             folder = os.path.join(os.path.expanduser("~"), "Downloads" if key == "downloads" else "Documents")
         else:
             folder = os.path.expanduser("~")
-        subprocess.Popen(["explorer.exe", folder], shell=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(["explorer.exe", folder], shell=False, env=_external_app_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True, "File Explorer", ""
 
     if key in {"calculator", "calc"}:
@@ -1044,21 +1052,24 @@ def write_text_in_notepad(
             return False
         head_ok = bool(first_line and (" ".join(first_line.split()) in rb_norm))
         body_ok = bool((not body_probe) or (" ".join(body_probe.split()) in rb_norm))
+        if not body_probe and len(text_to_write) <= 60:
+            return head_ok
         len_ok = len(rb.strip()) >= min(40, int(len(text_to_write) * 0.7))
         return bool((head_ok and body_ok) or len_ok)
 
     try:
         if _write_clipboard_text(text_to_write):
             import pyautogui
-            for attempt in range(2):
-                if attempt > 0:
-                    activate_hwnd(hwnd)
-                    _focus_notepad_editor_control(hwnd)
-                time.sleep(0.12)
-                if int(_u32().GetForegroundWindow() or 0) == hwnd:
-                    pyautogui.hotkey("ctrl", "v")
-                    inserted = True
-                    time.sleep(0.35)
+            activate_hwnd(hwnd)
+            _focus_notepad_editor_control(hwnd)
+            time.sleep(0.12)
+            if int(_u32().GetForegroundWindow() or 0) == hwnd:
+                pyautogui.hotkey("ctrl", "v")
+                inserted = True
+                # Retry readback verification ONLY; never send Ctrl+V a second time (prevents duplicate copy).
+                verify_deadline = time.monotonic() + 1.5
+                while time.monotonic() < verify_deadline:
+                    time.sleep(0.25)
                     readable_after, readback = _read_notepad_editor_text(hwnd)
                     if readable_after and _matches_written(readback):
                         break

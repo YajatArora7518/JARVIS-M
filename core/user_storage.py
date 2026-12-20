@@ -11,7 +11,8 @@ def profile_root(profile_id=None):
     if profile != DEFAULT_PROFILE and str(UUID(profile)) != profile:
         raise ValueError("Profile ID must be a canonical UUID")
     local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    return local / "JARVIS" / "profiles" / profile
+    from core.smoke_isolation import validate_profile
+    return validate_profile(local / "JARVIS" / "profiles" / profile)
 
 
 def academic_root():
@@ -42,4 +43,22 @@ def get_user_display_name() -> str:
 
 def is_default_profile() -> bool:
     return profile_root().name == DEFAULT_PROFILE
+
+
+def default_personal_email() -> str:
+    try:
+        import json
+        role_map = profile_root() / "integrations" / "chrome_role_map.json"
+        if role_map.is_file():
+            data = json.loads(role_map.read_text(encoding="utf-8-sig"))
+            em = str((data.get("personal") or {}).get("account_email") or "").strip().casefold()
+            if em:
+                return em
+    except Exception:
+        pass
+    return ""
+
+
+def default_college_email() -> str:
+    return academic_email() or ""
 

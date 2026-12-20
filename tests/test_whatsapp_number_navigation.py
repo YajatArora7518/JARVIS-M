@@ -11,7 +11,7 @@ def panel(*values):
         {"text": text, "words": [{"x": 710, "y": y}]} for text, y in values])
 
 
-@pytest.mark.parametrize("text,expected", [("+91 81695 52516", "+918169552516"), ("Vedant", None),
+@pytest.mark.parametrize("text,expected", [("+91 90000 12345", "+919000012345"), ("Vedant", None),
                         ("+91/?msg=hy", None), ("+000000000", None)])
 def test_number(text, expected):
     assert nav.international_number(text) == expected
@@ -19,16 +19,16 @@ def test_number(text, expected):
 
 def test_only_independent_panel_number_matches():
     heading = ("Contact info", 70)
-    number = ("+91 81695 52516", 155)
+    number = ("+91 90000 12345", 155)
     for values, expected in [([heading, number], True), ([number], False),
-                             ([heading, ("+91 81695 52517", 155)], False),
+                             ([heading, ("+91 90000 12346", 155)], False),
                              ([heading, number, number], False)]:
-        assert nav.panel_matches(panel(*values), "+918169552516") is expected
+        assert nav.panel_matches(panel(*values), "+919000012345") is expected
 
 
 def test_numeric_action_requires_the_panel_to_stay_visible():
-    expected = "+918169552516"
-    observation = panel(("Contact info", 70), ("+91 81695 52516", 155))
+    expected = "+919000012345"
+    observation = panel(("Contact info", 70), ("+91 90000 12345", 155))
     observation.chat_header_matches = lambda _: True
     assert nav.recipient_matches(observation, expected, current_only=True)
     observation.lines.pop(0)
@@ -84,7 +84,7 @@ def test_numeric_call_receipt_uses_only_a_new_unique_outbound_popup(existing, po
     from itertools import chain, repeat
     from actions.whatsapp_desktop_icons import _execute_icon_call
 
-    state = panel(("Contact info", 70), ("+91 81695 52516", 155))
+    state = panel(("Contact info", 70), ("+91 90000 12345", 155))
     state.rect = (0, 0, 1000, 900)
     with patch("actions.whatsapp_desktop_visual.execute_visual", return_value={"success": True, "verified": True}), \
          patch("actions.whatsapp_desktop_visual.WhatsAppObservation", return_value=state), \
@@ -95,7 +95,7 @@ def test_numeric_call_receipt_uses_only_a_new_unique_outbound_popup(existing, po
          patch("win32gui.GetForegroundWindow", side_effect=chain([42], repeat(84))), \
          patch("win32gui.GetWindowRect", return_value=state.rect), \
          patch("actions.whatsapp_desktop_icons.time.sleep"), patch("pyautogui.click") as click:
-        result = _execute_icon_call("voice_call", "+918169552516", current_only=True)
+        result = _execute_icon_call("voice_call", "+919000012345", current_only=True)
     assert result["status"] == expected
     if existing:
         click.assert_not_called()
@@ -114,17 +114,17 @@ def test_unverified_outgoing_call_remains_unverified_in_status():
                return_value={"success": False, "verified": False, "status": "CALL_UNVERIFIED"}) as action, \
          patch("actions.windows_whatsapp_desktop_executor.resolve_contact_ambiguity", return_value={}), \
          patch("actions.windows_whatsapp_desktop_executor.call_state_machine", WhatsAppCallStateMachine()):
-        result = executor.execute_voice_call("+918169552516")
+        result = executor.execute_voice_call("+919000012345")
         assert result["call_state"]["phase"] == "UNVERIFIED"
-        assert executor.execute_voice_call("+918169552516")["status"] == "CALL_OUTCOME_PENDING"
-        action.assert_called_once_with("voice_call", "+918169552516")
+        assert executor.execute_voice_call("+919000012345")["status"] == "CALL_OUTCOME_PENDING"
+        action.assert_called_once_with("voice_call", "+919000012345")
 
 
 @pytest.mark.parametrize("action", ["send", "voice_call"])
 def test_unverified_number_blocks_transport(action):
     with patch.object(nav, "verify_number", return_value={"verified": False}) as check:
-        assert desktop_action(action, "+91 81695 52516", "hy") == {"verified": False}
-        check.assert_called_once_with("+918169552516", action, "hy", 5)
+        assert desktop_action(action, "+91 90000 12345", "hy") == {"verified": False}
+        check.assert_called_once_with("+919000012345", action, "hy", 5)
 
 
 def test_no_cdp_and_no_ocr_still_navigates_without_message():
@@ -134,8 +134,8 @@ def test_no_cdp_and_no_ocr_still_navigates_without_message():
          patch("core.execution_control.execution_cancelled", return_value=False), \
          patch.dict(nav.os.environ, {"JARVIS_WHATSAPP_DEDICATED_PROFILE":"0"}), \
          patch.object(nav.time,"sleep"), patch.object(nav.webbrowser, "open") as navigate:
-        assert nav.verify_number("+918169552516")["status"] == "CONTACT_INFO_REQUIRED"
-        navigate.assert_called_once_with("https://wa.me/918169552516")
+        assert nav.verify_number("+919000012345")["status"] == "CONTACT_INFO_REQUIRED"
+        navigate.assert_called_once_with("https://wa.me/919000012345")
 
 def test_shortcut_requires_focused_named_edit():
     from unittest.mock import MagicMock
@@ -170,5 +170,5 @@ def test_visual_search_accepts_focused_edit_only_at_observed_point():
 
 def test_cancel_before_click_to_chat():
     with patch("core.execution_control.execution_cancelled", return_value=True), patch.object(nav.webbrowser, "open") as browser:
-        assert nav.verify_number("+918169552516")["status"] == "CANCELLED"
+        assert nav.verify_number("+919000012345")["status"] == "CANCELLED"
         browser.assert_not_called()

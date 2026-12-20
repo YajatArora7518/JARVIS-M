@@ -34,7 +34,7 @@ def test_memory_redacts_tokens_secrets_and_key_names(tmp_path, monkeypatch):
 
     save_memory(
         {
-            "identity": {"name": {"value": "Yajat"}, "api_key": {"value": "AIzaSyD12345678901234567890123"}},
+            "identity": {"name": {"value": "TestUser"}, "api_key": {"value": "AIzaSyD12345678901234567890123"}},
             "preferences": {"note": {"value": "Bearer super_secret_token_987654"}},
             "projects": {},
             "relationships": {},
@@ -44,7 +44,7 @@ def test_memory_redacts_tokens_secrets_and_key_names(tmp_path, monkeypatch):
     )
 
     mems = list_user_memories()
-    assert mems["identity"]["name"]["value"] == "Yajat"
+    assert mems["identity"]["name"]["value"] == "TestUser"
     assert mems["identity"]["api_key"]["value"] == "[REDACTED_SECRET]"
     assert "[REDACTED" in mems["preferences"]["note"]["value"]
     assert mems["notes"]["wifi_password"]["value"] == "[REDACTED_SECRET]"
@@ -124,7 +124,7 @@ def test_ollama_keep_alive_and_google_reconnect_plan():
 
     gc = GoogleConnector()
     fake_detail = {
-        "email": "yajatarora75@gmail.com",
+        "email": "personal@example.invalid",
         "status": "PARTIALLY_AVAILABLE",
         "services": {
             "Gmail": "READ_VERIFIED",

@@ -128,8 +128,8 @@ def test_diagnostics_card_auth_required_and_secret_redaction(monkeypatch, tmp_pa
 
     win = WorkspaceWindow()
     win._cached_google_details = (
-        {"status": "RECONNECT_REQUIRED", "email": "yajat@gmail.com"},
-        {"status": "CONNECTED", "email": "yajat@snu.edu.in"},
+        {"status": "RECONNECT_REQUIRED", "email": "testuser@gmail.com"},
+        {"status": "CONNECTED", "email": "testuser@snu.edu.in"},
         "UNCONFIGURED",
         time.monotonic(),
     )

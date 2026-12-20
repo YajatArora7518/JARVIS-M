@@ -1,0 +1,146 @@
+"""RC-only boundary installed before application logging or profile imports."""
+import ipaddress
+import os
+from pathlib import Path
+import sys
+from uuid import UUID
+
+_root = None
+_profile = None
+_voice = False
+_ephemeral_key = ""
+
+
+def active():
+    return _root is not None
+
+
+def check(env):
+    uid = env["JARVIS_SMOKE_ID"]
+    root = Path(env["JARVIS_SMOKE_ROOT"])
+    profile = root / "JARVIS" / "profiles" / uid
+    if (not root.is_absolute() or str(UUID(uid, version=4)) != uid
+            or root.name != "jarvis-smoke-" + uid or root.resolve(strict=True) != root
+            or any(Path(env[k]) != root for k in ("HOME","USERPROFILE","APPDATA","LOCALAPPDATA","TEMP","TMP"))
+            or env["JARVIS_PROFILE_ID"] != uid or Path(env["JARVIS_PROFILE_DIR"]) != profile
+            or not profile.is_dir() or profile.resolve() != profile
+            or env["PYTHON_KEYRING_BACKEND"] != "keyring.backends.null.Keyring"):
+        raise PermissionError("Invalid disposable profile")
+    for node in (root / "JARVIS").rglob("*"):
+        if (node.is_symlink() or node.is_junction() or (node.is_file() and node.stat().st_nlink != 1)
+                or node.name.lower() in {"mail_index.json","tokens","credentials.json","default","api_keys.json"}
+                or node.parent == profile.parent and node != profile):
+            raise PermissionError("Unexpected profile data")
+    marker = root / ".isolated-rc11"
+    if marker.exists():
+        if marker.is_symlink() or marker.read_text() != uid:
+            raise PermissionError("Invalid marker")
+    elif any(x.is_file() and x not in (profile/"settings"/"profile.json",profile/"settings"/"ai_routing.json")
+             for x in (root/"JARVIS").rglob("*")):
+        raise PermissionError("Existing data without RC11 marker")
+    return root, profile
+
+
+def guard(event, args):
+    if event in ("socket.getaddrinfo", "socket.connect"):
+        addr = args[1] if event == "socket.connect" else args
+        host, port = addr[:2]
+        if event=="socket.connect" and host in ("127.0.0.1","::1"):
+            caller = sys._getframe(1)
+            if caller.f_globals.get("__name__")=="socket" and caller.f_code.co_name=="_fallback_socketpair":
+                return
+        if host in ("127.0.0.1","localhost","::1") and port == 11434:
+            return
+        if _voice and port == 443:
+            if event == "socket.getaddrinfo" and host == "generativelanguage.googleapis.com":
+                return
+            if event == "socket.connect" and ipaddress.ip_address(host).is_global:
+                return
+        raise PermissionError("External service disabled in smoke mode")
+    if event in ("os.startfile","os.system","socket.sendto"):
+        raise PermissionError("External action disabled")
+    if event == "subprocess.Popen":
+        cmd = str(args[1])
+        app = args[0] or (cmd.split('"')[1] if cmd.startswith('"') else cmd.split(" ")[0])
+        exe = Path(str(app)).name.lower()
+        if exe not in ("notepad.exe","chrome.exe","notepad"):
+            raise PermissionError("External program disabled")
+        if exe == "chrome.exe" and (str(_root/"blank-chrome") not in cmd or "--dump-dom" not in cmd):
+            raise PermissionError("Unisolated Chrome")
+    if event in ("open","os.listdir","os.scandir") and args and isinstance(args[0],str):
+        name = os.path.normcase(os.path.abspath(args[0])).replace("\\","/")
+        if name.endswith(("/api_keys.json","/mail_index.json","/.env")):
+            raise PermissionError("Inactive account")
+        if any(v in name for v in ("/jarvis/profiles/","/appdata/roaming/jarvis/","/appdata/local/jarvis/","/google/chrome/user data/","/onedrive/")):
+            if not name.startswith(str(_root).lower().replace("\\","/")+"/"):
+                raise PermissionError("External storage disabled")
+
+
+def boot():
+    global _root, _profile, _voice
+    env = os.environ
+    if "--verify-workspace" in sys.argv and not env.get("JARVIS_SMOKE_ID"):
+        uid = env.get("JARVIS_PROFILE_ID","")
+        if not uid or str(UUID(uid))!=uid or Path.cwd().name!="jarvis-proof-"+uid or any(
+                env.get(k)!=str(Path.cwd()) for k in ("HOME","USERPROFILE","APPDATA","LOCALAPPDATA","TEMP","TMP")):
+            raise SystemExit("Isolated verification required")
+        return  # independently guarded by tools.verify_workspace
+    if not env.get("JARVIS_SMOKE_ID") and not getattr(sys,"jarvis_rc_smoke_required",False) and "--rc-smoke" not in sys.argv:
+        return
+    try:
+        if "--rc-smoke" not in sys.argv:
+            raise PermissionError()
+        _root, _profile = check(env)
+        _voice = "--charon-only" in sys.argv and env.get("JARVIS_CHARON_VOICE_ONLY") == "1"
+        for name in list(env):
+            if _voice and name == "GEMINI_API_KEY":
+                continue
+            if any(t in name.upper() for t in ("TOKEN","PASSWORD","API_KEY","CREDENTIAL","SECRET","PROXY","CHROME","ONEDRIVE","OLLAMA_HOST")):
+                env.pop(name,None)
+        if _voice and env.get("GEMINI_API_KEY"):
+            global _ephemeral_key
+            _ephemeral_key = env.pop("GEMINI_API_KEY")
+        if not _voice:
+            env["JARVIS_CLOUD_AI"] = "false"
+            env.pop("JARVIS_CHARON_VOICE_ONLY",None)
+        sys.addaudithook(guard)
+        marker = _root / ".isolated-rc11"
+        if not marker.exists():
+            with marker.open("x") as f:
+                f.write(env["JARVIS_SMOKE_ID"])
+        if getattr(sys,"frozen",False):
+            probe = env.get("JARVIS_RC_PROBE","")
+            if str(UUID(probe)) != probe:
+                raise PermissionError()
+            with (_root/("ready-"+probe)).open("x") as proof:
+                proof.write("ISOLATED: no external profile data found")
+        print("ISOLATED: no external profile data found",flush=True)
+    except Exception:
+        raise SystemExit("Isolation check failed. Use the RC11 launcher.") from None
+
+
+def validate_profile(path):
+    if active() and path != _profile:
+        raise PermissionError("Profile switching disabled")
+    return path
+
+
+def external_app_env(base_env=None):
+    """Return a clean child environment for OS/Store apps while keeping JARVIS isolation active."""
+    env = dict(os.environ if base_env is None else base_env)
+    for key in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP"):
+        real_val = env.pop(f"JARVIS_REAL_{key}", None) or os.environ.get(f"JARVIS_REAL_{key}")
+        if real_val:
+            env[key] = real_val
+    for key in (
+        "JARVIS_SMOKE_ID",
+        "JARVIS_SMOKE_ROOT",
+        "JARVIS_RC_PROBE",
+        "JARVIS_PROFILE_ID",
+        "JARVIS_PROFILE_DIR",
+        "JARVIS_CLOUD_AI",
+        "JARVIS_CHARON_VOICE_ONLY",
+        "PYTHON_KEYRING_BACKEND",
+    ):
+        env.pop(key, None)
+    return env

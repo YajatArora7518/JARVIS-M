@@ -128,6 +128,9 @@ class MailIntelligenceEngine:
             return (str(path), 0, -1)
 
     def _load(self) -> Dict[str, MailMessage]:
+        from core.smoke_isolation import active
+        if active():
+            return {}
         path = self.storage_path
         sig = self._file_sig(path)
         if self._cache_rows is not None and self._cache_sig == sig:
@@ -173,6 +176,9 @@ class MailIntelligenceEngine:
                 )
 
     def sync_live_accounts(self, account_filter: Optional[str] = None) -> Dict[str, Any]:
+        from core.smoke_isolation import active
+        if active():
+            return {"ok": False, "success": False, "error": "Mail disabled in smoke mode"}
         """Pulls authenticated Personal Gmail, College Gmail, and Outlook headers cleanly separated."""
         report: Dict[str, Any] = {
             "personal": "NOT_REQUESTED",

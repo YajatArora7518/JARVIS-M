@@ -101,7 +101,8 @@ def bounded_call(function, timeout, cancel_event=None):
             raise ExecutionStopped('CANCELLED', True)
         if time.monotonic() >= deadline:
             cancelled.set()
-            raise ExecutionStopped('TIMED_OUT', True)
+            worker.join(timeout=.10)
+            raise ExecutionStopped('TIMED_OUT', worker.is_alive())
     if cancelled.is_set():
         raise ExecutionStopped('CANCELLED')
     if time.monotonic() >= deadline:

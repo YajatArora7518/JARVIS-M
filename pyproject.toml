@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
-    { name = "Yajat Arora" }
+    { name = "JARVIS Maintainers" }
 ]
 keywords = ["jarvis", "ai", "voice-assistant", "automation", "win32", "playwright", "gemini-live", "agent"]
 classifiers = [

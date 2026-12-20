@@ -78,7 +78,7 @@ class TestWhatsAppUpgrade(unittest.TestCase):
     @patch("actions.whatsapp_automation.check_cdp_health", return_value={"ready": False, "status": "CDP_UNAVAILABLE", "message": "CDP port 9222 unavailable."})
     @patch("actions.whatsapp_automation.ensure_cdp_chrome")
     @patch("actions.whatsapp_automation.is_cdp_active", return_value=False)
-    @patch("actions.whatsapp_automation.open_url_in_yajat_chrome", return_value={"success": True})
+    @patch("actions.whatsapp_automation.open_url_in_configured_chrome", return_value={"success": True})
     def test_whatsapp_send_cdp_unavailable_fallback(self, mock_open, mock_cdp, mock_ensure, mock_health):
         """Verify honest fallback report when CDP is unavailable (success=False, verified=False)."""
         unavailable = {'success': False, 'verified': False, 'status': 'DESKTOP_UNAVAILABLE',
@@ -94,7 +94,7 @@ class TestWhatsAppUpgrade(unittest.TestCase):
 
     @patch("actions.whatsapp_automation.ensure_cdp_chrome")
     @patch("actions.whatsapp_automation.is_cdp_active", return_value=False)
-    @patch("actions.whatsapp_automation.open_url_in_yajat_chrome", return_value={"success": True})
+    @patch("actions.whatsapp_automation.open_url_in_configured_chrome", return_value={"success": True})
 
     def test_whatsapp_read_cdp_unavailable_fallback(self, mock_open, mock_cdp, mock_ensure):
         """Verify honest fallback report when reading messages without CDP."""
@@ -135,7 +135,7 @@ class TestWhatsAppUpgrade(unittest.TestCase):
         self.assertTrue(cfg2["enabled"])
         self.assertIn("Rahul Sharma", cfg2["allowed_contacts"])
 
-    @patch("actions.whatsapp_automation.open_url_in_yajat_chrome", return_value={"success": True})
+    @patch("actions.whatsapp_automation.open_url_in_configured_chrome", return_value={"success": True})
     @patch("actions.whatsapp_automation.whatsapp_read_messages")
     @patch("actions.whatsapp_automation.whatsapp_reply")
     def test_auto_reply_loop_protection(self, mock_reply, mock_read, mock_open):

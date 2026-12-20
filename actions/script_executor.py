@@ -27,11 +27,8 @@ def resolve_interpreter(script_type: str) -> Optional[str]:
     stype = script_type.lower().replace(".", "").strip()
     
     if stype == "py" or stype == "python":
-        # Prefer current running Python executable
-        if sys.executable and os.path.exists(sys.executable):
-            return sys.executable
-        py_path = shutil.which("python") or shutil.which("py")
-        return py_path
+        from core.python_runtime import resolve_python_interpreter
+        return resolve_python_interpreter()
 
     elif stype == "ps1" or stype == "powershell":
         pwsh = shutil.which("pwsh") or shutil.which("powershell")
@@ -159,7 +156,10 @@ def run_script(
             exec_cmd = interp or "powershell.exe"
             exec_args = f'-NoProfile -ExecutionPolicy Bypass -File "{abs_path}" {args}'
         elif ext == "py":
-            exec_cmd = interp or sys.executable
+            if not interp:
+                return {"success": False, "action": "run_script", "target": abs_path, "elevated": True, "exit_code": -1,
+                        "stdout": "", "stderr": "Python interpreter not detected on system.", "verification": "FAILED (Python missing)", "correlation_id": cid}
+            exec_cmd = interp
             exec_args = f'"{abs_path}" {args}'
         elif ext == "js":
             exec_cmd = interp or "node.exe"
@@ -195,7 +195,19 @@ def run_script(
         if args:
             cmd_list.extend(args.split())
     elif ext == "py":
-        interp = resolve_interpreter("py") or sys.executable
+        interp = resolve_interpreter("py")
+        if not interp:
+            return {
+                "success": False,
+                "action": "run_script",
+                "target": abs_path,
+                "elevated": False,
+                "exit_code": -1,
+                "stdout": "",
+                "stderr": "Python interpreter not detected on system.",
+                "verification": "FAILED (Python missing)",
+                "correlation_id": cid
+            }
         cmd_list = [interp, abs_path]
         if args:
             cmd_list.extend(args.split())

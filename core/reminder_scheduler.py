@@ -10,17 +10,18 @@ Provides:
 - Zero unauthorized external messaging/calling
 """
 
+import hashlib
 import os
 import sys
+import threading
 import time
 import uuid
-import logging
-import threading
-from core.user_storage import profile_root
-from pathlib import Path
 from datetime import datetime, timedelta
-from typing import Dict, Any, List, Optional, Callable
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
+from core.user_storage import profile_root
+import logging
 from core.storage_security import atomic_write_json, safe_read_json
 from core.runtime_supervisor import get_runtime_supervisor
 
@@ -73,7 +74,11 @@ class ReminderItem:
         status: str = ReminderStatus.PENDING,
         created_at: float = 0.0,
         triggered_at: Optional[float] = None,
-        missed: bool = False
+        missed: bool = False,
+        alert_count: int = 0,
+        due_time: Optional[str] = None,
+        alert_time: Optional[str] = None,
+        task_name: str = "",
     ):
         self.reminder_id = reminder_id or f"rem_{uuid.uuid4().hex[:8]}"
         self.message = str(message).strip()
@@ -85,6 +90,10 @@ class ReminderItem:
         self.created_at = created_at or time.time()
         self.triggered_at = triggered_at
         self.missed = missed
+        self.alert_count = int(alert_count or 0)
+        self.due_time = due_time
+        self.alert_time = alert_time
+        self.task_name = str(task_name or "")
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -98,6 +107,10 @@ class ReminderItem:
             "created_at": self.created_at,
             "triggered_at": self.triggered_at,
             "missed": self.missed,
+            "alert_count": self.alert_count,
+            "due_time": self.due_time,
+            "alert_time": self.alert_time,
+            "task_name": self.task_name,
         }
 
     @staticmethod
@@ -113,6 +126,10 @@ class ReminderItem:
             created_at=data.get("created_at", 0.0),
             triggered_at=data.get("triggered_at"),
             missed=data.get("missed", False),
+            alert_count=data.get("alert_count", 0),
+            due_time=data.get("due_time"),
+            alert_time=data.get("alert_time"),
+            task_name=data.get("task_name", ""),
         )
 
 
@@ -239,9 +256,27 @@ class ReminderScheduler:
                 return list(self._reminders.values())
             return [r for r in self._reminders.values() if r.status == status]
 
+    def set_task_name(self, reminder_id: str, task_name: str) -> None:
+        with self._lock:
+            item = self._reminders.get(reminder_id)
+            if item is not None:
+                item.task_name = str(task_name or "")
+                self._save()
+
+    @staticmethod
+    def _cleanup_os_task(task_name: str) -> None:
+        if not task_name:
+            return
+        try:
+            from actions.reminder import remove_scheduled_task
+            remove_scheduled_task(task_name)
+        except Exception:
+            pass
+
     def cancel_reminder(self, reminder_id_or_keyword: str) -> Optional[ReminderItem]:
         """Cancels a reminder by exact ID, matching message keyword, or cancels the latest pending reminder if generic."""
         query = str(reminder_id_or_keyword or "").strip().lower()
+        cancelled_item = None
         with self._lock:
             # 1. Generic cancel request without specific keyword -> cancel most recent pending reminder
             if not query or query in ("wo", "yeh", "the", "last", "latest", "recent", "wo reminder cancel kar", "cancel reminder"):
@@ -250,25 +285,28 @@ class ReminderScheduler:
                     latest = sorted(pending, key=lambda r: r.created_at)[-1]
                     latest.status = ReminderStatus.CANCELLED
                     self._save()
-                    return latest
-                return None
+                    cancelled_item = latest
 
             # 2. Exact ID match
-            if reminder_id_or_keyword in self._reminders:
+            elif reminder_id_or_keyword in self._reminders:
                 item = self._reminders[reminder_id_or_keyword]
                 item.status = ReminderStatus.CANCELLED
                 self._save()
-                return item
+                cancelled_item = item
 
             # 3. Fuzzy match on pending reminders
-            for item in self._reminders.values():
-                if item.status == ReminderStatus.PENDING and (
-                    query in item.reminder_id.lower() or query in item.message.lower()
-                ):
-                    item.status = ReminderStatus.CANCELLED
-                    self._save()
-                    return item
-        return None
+            else:
+                for item in self._reminders.values():
+                    if item.status == ReminderStatus.PENDING and (
+                        query in item.reminder_id.lower() or query in item.message.lower()
+                    ):
+                        item.status = ReminderStatus.CANCELLED
+                        self._save()
+                        cancelled_item = item
+                        break
+        if cancelled_item is not None and cancelled_item.task_name:
+            self._cleanup_os_task(cancelled_item.task_name)
+        return cancelled_item
 
     def edit_reminder(
         self,
@@ -333,6 +371,18 @@ class ReminderScheduler:
                 item.status = ReminderStatus.MISSED if is_missed else ReminderStatus.TRIGGERED
                 item.missed = is_missed
                 item.triggered_at = time.time()
+                item.due_time = item.scheduled_time
+                item.alert_time = datetime.now().astimezone().isoformat()
+                item.alert_count += 1
+                logger.info(
+                    "[REMINDER_ALERT] id=%s count=%d due=%s alert=%s missed=%s msg=%s",
+                    item.reminder_id,
+                    item.alert_count,
+                    item.due_time,
+                    item.alert_time,
+                    is_missed,
+                    item.message[:120],
+                )
                 ready.append(item)
                 if item.recurrence in ("daily", "weekly"):
                     step = timedelta(days=1 if item.recurrence == "daily" else 7)
@@ -351,6 +401,8 @@ class ReminderScheduler:
                 self._save()
 
         for item in ready:
+            if item.task_name:
+                self._cleanup_os_task(item.task_name)
             self._dispatch_notification(item, is_missed=is_missed)
         return ready
 

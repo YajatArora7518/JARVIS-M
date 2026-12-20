@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 
-REM JARVIS Private Beta - Disposable CHARON VOICE Test Launcher (RC10)
+REM JARVIS Private Beta - Disposable CHARON VOICE Test Launcher (RC11)
 REM Starts JarvisPrivate.exe with a fresh disposable UUID profile, null keyring,
 REM NO real accounts / NO WhatsApp / NO calendar / NO email, and ONLY cloud voice
 REM enabled for Gemini Charon synthesis.
@@ -36,6 +36,13 @@ REM Seed disposable profile: local LLM (Ollama) + Charon reply audio ONLY, no ac
 > "%JARVIS_SETTINGS_DIR%\ai_routing.json" (
     echo {"cloud_policy": "hybrid"}
 )
+
+set "JARVIS_REAL_HOME=%HOME%"
+set "JARVIS_REAL_USERPROFILE=%USERPROFILE%"
+set "JARVIS_REAL_LOCALAPPDATA=%LOCALAPPDATA%"
+set "JARVIS_REAL_APPDATA=%APPDATA%"
+set "JARVIS_REAL_TEMP=%TEMP%"
+set "JARVIS_REAL_TMP=%TMP%"
 
 set "HOME=%JARVIS_SMOKE_ROOT%"
 set "USERPROFILE=%JARVIS_SMOKE_ROOT%"
@@ -72,5 +79,15 @@ echo.
 echo   *** WARNING: Do NOT run cleanup until SM-08 is finished. ***
 echo ========================================================================
 
-start "" /d "%~dp0" "%TARGET_EXE%"
+powershell -NoProfile -Command "if (Get-Process JarvisPrivate -ErrorAction SilentlyContinue) {exit 1}"
+if errorlevel 1 (
+    echo Close other JARVIS sessions first. Test refused.
+    exit /b 1
+)
+for /f "usebackq delims=" %%G in (`powershell -NoProfile -Command "[guid]::NewGuid().ToString()"`) do set "JARVIS_RC_PROBE=%%G"
+if not defined JARVIS_RC_PROBE exit /b 1
+start "" /d "%~dp0" "%TARGET_EXE%" --rc-smoke --charon-only
+powershell -NoProfile -Command "1..60 | ForEach-Object { if (Test-Path -LiteralPath (Join-Path $env:JARVIS_SMOKE_ROOT ('ready-'+$env:JARVIS_RC_PROBE))) {exit 0}; Start-Sleep -Milliseconds 250 }; exit 1"
+if errorlevel 1 exit /b 1
+echo ISOLATED: no external profile data found
 endlocal

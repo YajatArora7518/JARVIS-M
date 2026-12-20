@@ -401,7 +401,7 @@ def _register_all_tools_unlocked() -> None:
     # 16. Chrome Profile Controller
     default_tool_registry.register(Tool(
         name="chrome_profile",
-        description="Controls Google Chrome profile discovery and Yajat profile launching.",
+        description="Controls Google Chrome profile discovery and configured browser profile launching.",
         parameters={
             "type": "OBJECT",
             "properties": {"action": {"type": "STRING"}, "profile_name": {"type": "STRING"}, "url": {"type": "STRING"}},

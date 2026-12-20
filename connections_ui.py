@@ -3,8 +3,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog,
-    QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTextEdit, QVBoxLayout,
+    QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QInputDialog,
+    QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QSpinBox, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from college_ui import CollegeOperation
@@ -15,9 +15,15 @@ class ConnectionsDialog(QDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.setWindowTitle("Connections")
-        self.resize(540, 290)
+        self.resize(560, 560)
         self.job = None
-        layout = QVBoxLayout(self)
+        outer_layout = QVBoxLayout(self)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        content = QWidget(scroll)
+        layout = QVBoxLayout(content)
+        scroll.setWidget(content)
+        outer_layout.addWidget(scroll)
         form = QFormLayout()
         self.google = self._label()
         self.whatsapp = self._label()
@@ -417,8 +423,7 @@ class ConnectionsDialog(QDialog):
         from core.ai_policy import is_cloud_ai_allowed
         from config import get_api_key
         meta = get_profile_metadata()
-        anika = active_voice() != "original"
-        hybrid = "Hybrid Gemini text + local microphone" if anika else "Hybrid Gemini Live (Charon Voice)"
+        hybrid = "Hybrid Gemini Live (Charon Voice)"
         current = hybrid if is_cloud_ai_allowed() else ("Basic offline" if meta.get("basic_mode") else "Local Ollama + Whisper")
         choices = [
             "Local Ollama + faster-whisper (100% Local)",
@@ -443,8 +448,7 @@ class ConnectionsDialog(QDialog):
             if QMessageBox.question(
                 self,
                 "Confirm Cloud Voice & AI",
-                "Enable Gemini text fallback for this profile? Speech recognition will remain local."
-                if anika else "Enable Gemini Live (Charon voice) and cloud fallback for this profile?"
+                "Enable Gemini Live (Charon voice) and cloud fallback for this profile?"
             ) != QMessageBox.StandardButton.Yes:
                 return
             meta["ai_provider"] = "gemini"
@@ -623,24 +627,15 @@ class ConnectionsDialog(QDialog):
             self.voice_volume = QSpinBox()
             self.voice_volume.setRange(0, 100)
             self.voice_volume.setSuffix("%")
-            self.voice_reference = self._label()
-            form.addRow("Voice for next launch", self.voice_selection)
-            form.addRow("Neural voice and preview volume", self.voice_volume)
-            form.addRow("Local reference", self.voice_reference)
+            form.addRow("Voice (fixed)", self.voice_selection)
+            form.addRow("Charon output volume", self.voice_volume)
             layout.addLayout(form)
             self.voice_change_status = self._label()
             layout.addWidget(self.voice_change_status)
             controls = QHBoxLayout()
-            for label, action in (
-                ("Choose reference…", self._choose_voice_preview),
-                ("Play reference", self._play_voice_preview),
-                ("Save", self._save_voice),
-            ):
-                button = QPushButton(label)
-                button.clicked.connect(action)
-                controls.addWidget(button)
-                if label == "Play reference":
-                    self.voice_preview_button = button
+            save_btn = QPushButton("Save")
+            save_btn.clicked.connect(self._save_voice)
+            controls.addWidget(save_btn)
             layout.addLayout(controls)
             self.voice_summary = QTextEdit()
             self.voice_summary.setReadOnly(True)
@@ -657,9 +652,9 @@ class ConnectionsDialog(QDialog):
             layout.addLayout(diagnostics)
             self.voice_job = None
         settings = saved_voice_settings()
-        self.voice_selection.setCurrentIndex(self.voice_selection.findData(settings.voice))
+        self.voice_selection.setCurrentIndex(max(0, self.voice_selection.findData(settings.voice)))
         self.voice_volume.setValue(settings.volume)
-        self._set_voice_preview(settings.preview)
+        self.voice_preview_path = ""
         from config import get_api_key
         from core.ai_policy import is_cloud_ai_allowed, is_explicit_local_only
         if is_explicit_local_only():
@@ -675,39 +670,14 @@ class ConnectionsDialog(QDialog):
         self.voice_dialog.raise_()
         self._refresh_voice()
 
-    def _set_voice_preview(self, path):
-        self.voice_preview_path = path
-        self.voice_reference.setText(Path(path).name if path else "No local file selected")
-        self.voice_preview_button.setEnabled(bool(path) and active_voice() == "anika")
-
-    def _choose_voice_preview(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self.voice_dialog, "Choose the local Anika reference", str(Path.home() / "Downloads"),
-            "Audio references (*.wav *.mp3);;All files (*)",
-        )
-        if path:
-            self._set_voice_preview(path)
-
     def _save_voice(self):
-        settings = VoiceSettings(
-            self.voice_selection.currentData(), self.voice_preview_path, self.voice_volume.value(),
-        )
+        settings = VoiceSettings("original", "", self.voice_volume.value())
         try:
             saved = save_voice_settings(settings)
         except (OSError, ValueError):
             saved = False
         self.voice_change_status.setText(
-            ("Settings saved. Restart JARVIS to apply the voice." if settings.voice != active_voice() else
-             "Voice settings saved.") if saved else "Voice settings could not be saved."
-        )
-
-    def _play_voice_preview(self):
-        from core.tts_engine import get_tts_engine
-        queued = bool(self.voice_preview_path) and get_tts_engine().play_local_voice_test(
-            preview=self.voice_preview_path, volume=self.voice_volume.value(),
-        )
-        self.voice_summary.setPlainText(
-            "Reference playback queued. Refresh for the result." if queued else "Reference playback is unavailable."
+            "Charon voice settings saved." if saved else "Voice settings could not be saved."
         )
 
     def _stop_voice(self):
@@ -735,7 +705,7 @@ class ConnectionsDialog(QDialog):
     def _voice_status():
         import sounddevice as sd
         from config import get_api_key, get_runtime_config
-        from core.ai_policy import is_cloud_ai_allowed
+        from core.ai_policy import charon_reply_selected, is_cloud_ai_allowed, is_explicit_local_only
         from core.tts_engine import get_tts_engine
         settings = get_runtime_config()
         route = get_tts_engine().diagnostics()
@@ -747,22 +717,18 @@ class ConnectionsDialog(QDialog):
 
         microphones = ", ".join(dict.fromkeys(d["name"] for d in devices if d["max_input_channels"])) or "None"
         outputs = ", ".join(dict.fromkeys(d["name"] for d in devices if d["max_output_channels"])) or "None"
-        mode = ("Local/Basic Mode active (Windows local speech — NOT Charon)" if not is_cloud_ai_allowed() else
-                "Gemini Live Charon Active" if get_api_key() else "Gemini key missing (Charon unavailable)")
-        if active_voice() == "anika":
-            voice_status = [
-                f"Selected voice: {ANIKA_NAME}",
-                "Online Anika: unavailable for this installation",
-                f"Offline Anika: {ANIKA_UNAVAILABLE} · replies shown as text",
-                "Microphone: local recognition · Gemini native audio disabled",
-            ]
-        elif active_voice() == "hinglish":
-            voice_status = [f"Selected voice: {VOICE_LABEL}", "Local synthesis · Gemini native audio disabled"]
+        if is_explicit_local_only():
+            mode = "Charon silent — Local Only blocks outbound voice (no fallback voice)"
+        elif not is_cloud_ai_allowed() and not charon_reply_selected():
+            mode = "Charon silent — Cloud AI off (no fallback voice)"
+        elif get_api_key():
+            mode = "Gemini Live Charon Active (EN/HI/Hinglish matching)"
         else:
-            voice_status = [
-                f"Configured voice: {settings.get('voice_name', 'Charon')} ({settings.get('live_model', 'models/gemini-2.5-flash-native-audio-latest')})",
-                f"Voice route status: {mode}",
-            ]
+            mode = "Charon silent — Gemini API key missing (no fallback voice)"
+        voice_status = [
+            f"Configured voice: {settings.get('voice_name', 'Charon')} ({settings.get('live_model', 'models/gemini-2.5-flash-native-audio-latest')})",
+            f"Voice route status: {mode}",
+        ]
         return "\n".join([
             *voice_status,
             f"Default microphone: {name(default_input)}",
@@ -847,7 +813,7 @@ class ConnectionsDialog(QDialog):
             else:
                 android = "No authorized phone detected"
         health = check_ollama_health()
-        ollama = f"Ollama · {', '.join(health['models'][:3])}" if health['ready'] else f"Ollama · {health['status']}"
+        ollama = f"Ollama · {', '.join(health['models'])}" if health['ready'] else f"Ollama · {health['status']}"
         try:
             installed_python()
             hermes = "Hermes · runtime detected"

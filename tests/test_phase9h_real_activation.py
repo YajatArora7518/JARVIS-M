@@ -40,7 +40,7 @@ class TestPhase9HRealProfileAndSessionDetection:
     """Verifies student profile resolution, browser launching, and CDP vs login discrimination."""
 
     def test_04_student_profile_resolution(self, college_account):
-        # Must resolve to Profile 5 (ya927@snu.edu.in)
+        # Must resolve to Profile 5 (student@example.invalid)
         prof = resolve_chrome_profile(college_account)
         assert prof["verified"] is True
         assert prof["dir_name"] == "Profile 5"

@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch, MagicMock
 
-from actions.chrome_profile import resolve_chrome_profile, sanitize_web_url, open_url_in_yajat_chrome
+from actions.chrome_profile import resolve_chrome_profile, sanitize_web_url, open_url_in_configured_chrome
 from actions.whatsapp_automation import resolve_contact, whatsapp_send_message, whatsapp_read_messages, whatsapp_make_call
 from actions.instagram_automation import instagram_create_post, instagram_open
 from actions.college_schedule import ScheduleParser, ScheduleStore, ScheduleQueryEngine
@@ -15,10 +15,10 @@ from actions.web_search import detect_web_search_intent
 
 class TestWebAutomationEngine(unittest.TestCase):
 
-    def test_chrome_yajat_profile_resolution(self):
-        res = resolve_chrome_profile("Yajat")
+    def test_chrome_testuser_profile_resolution(self):
+        res = resolve_chrome_profile("TestUser")
         self.assertTrue(res["verified"])
-        self.assertEqual(res["display_name"], "Yajat")
+        self.assertEqual(res["display_name"], "TestUser")
         self.assertEqual(res["dir_name"], "Default")
 
     def test_prohibited_url_schemes_rejection(self):
@@ -56,7 +56,7 @@ class TestWebAutomationEngine(unittest.TestCase):
         self.assertFalse(res["success"])
         self.assertTrue(res.get("requires_confirmation"))
 
-    @patch("actions.whatsapp_automation.open_url_in_yajat_chrome")
+    @patch("actions.whatsapp_automation.open_url_in_configured_chrome")
     def test_whatsapp_force_send_without_cdp(self, mock_open):
         """When CDP is unavailable, force_send opens WhatsApp Web but reports verified=False honestly."""
         mock_open.return_value = {"success": True}
@@ -73,7 +73,7 @@ class TestWebAutomationEngine(unittest.TestCase):
         self.assertEqual(res["status"], "DESKTOP_UNAVAILABLE")
 
     @patch("actions.whatsapp_automation.is_cdp_active", return_value=False)
-    @patch("actions.whatsapp_automation.open_url_in_yajat_chrome")
+    @patch("actions.whatsapp_automation.open_url_in_configured_chrome")
     def test_whatsapp_read_messages_without_cdp(self, mock_open, mock_cdp):
         """Without CDP, WhatsApp read honestly reports it cannot read messages."""
         mock_open.return_value = {"success": True}

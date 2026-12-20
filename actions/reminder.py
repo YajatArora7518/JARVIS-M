@@ -1,5 +1,10 @@
 # actions/reminder.py
 
+import csv
+import hashlib
+import io
+import logging
+import shutil
 import subprocess
 import os
 import sys
@@ -8,8 +13,84 @@ from xml.sax.saxutils import escape
 import uuid
 from typing import Dict, Any, Optional
 
+from core.python_runtime import resolve_python_interpreter
 from core.reminder_scheduler import get_reminder_scheduler, ReminderItem, ReminderStatus
 from core.user_storage import profile_root
+
+logger = logging.getLogger("JARVIS.Reminder")
+
+
+def _profile_tag() -> str:
+    return hashlib.sha256(str(profile_root()).encode("utf-8")).hexdigest()[:6]
+
+
+def profile_mutex_name() -> str:
+    return f"Local\\JARVIS_PROFILE_{_profile_tag()}"
+
+
+def remove_scheduled_task(task_name: str) -> bool:
+    if not task_name:
+        return False
+    try:
+        res = subprocess.run(
+            ["schtasks", "/Delete", "/TN", task_name, "/F"],
+            capture_output=True, text=True, timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return res.returncode == 0
+    except Exception:
+        return False
+
+
+def cleanup_orphan_scheduled_tasks() -> Dict[str, Any]:
+    """List JARVISReminder_* tasks and remove orphans belonging to this profile."""
+    try:
+        from core.smoke_isolation import active as _smoke_active
+        if _smoke_active():
+            return {"checked": 0, "removed": 0, "skipped": "smoke_isolation"}
+    except Exception:
+        pass
+    tag = _profile_tag()
+    prefix = f"_{tag}_"
+    scheduler = get_reminder_scheduler()
+    pending_ids = {
+        r.reminder_id.replace("rem_", "")
+        for r in scheduler.list_reminders(status=ReminderStatus.PENDING)
+    }
+    checked = 0
+    removed = 0
+    try:
+        res = subprocess.run(
+            ["schtasks", "/Query", "/FO", "CSV", "/NH"],
+            capture_output=True, text=True, timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if res.returncode != 0:
+            return {"checked": 0, "removed": 0}
+        for row in csv.reader(io.StringIO(res.stdout)):
+            if not row:
+                continue
+            tn = row[0].strip().lstrip("\\")
+            if not tn.startswith("JARVISReminder_") or prefix not in tn:
+                continue
+            checked += 1
+            tail = tn.split(prefix, 1)[1]
+            if tail not in pending_ids:
+                if remove_scheduled_task(tn):
+                    removed += 1
+        logger.info("[ReminderCleanup] profile_tag=%s checked=%d removed=%d", tag, checked, removed)
+    except Exception as exc:
+        logger.warning("[ReminderCleanup] scan error: %s", type(exc).__name__)
+    return {"checked": checked, "removed": removed}
+
+
+def _resolve_reminder_runner() -> tuple[Optional[str], bool]:
+    """Return (interpreter_path, is_python_interpreter) safe for frozen and source builds."""
+    py = resolve_python_interpreter(windowless=True)
+    if py:
+        return py, True
+    ps = shutil.which("powershell.exe") or os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    return ps, False
 
 
 def _schedule_reminder(
@@ -43,28 +124,54 @@ def _schedule_reminder(
         if target_dt <= datetime.now():
             return "That time is already in the past."
 
-        task_name    = f"JARVISReminder_{target_dt.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+        rem_id = str(parameters.get("reminder_id") or uuid.uuid4().hex[:8]).replace("rem_", "")
+        tag = _profile_tag()
+        task_name    = f"JARVISReminder_{target_dt.strftime('%Y%m%d_%H%M%S')}_{tag}_{rem_id}"
         safe_message = str(message).strip()[:1000]
+        mutex_name   = profile_mutex_name()
 
-        python_exe = sys.executable
-        if python_exe.lower().endswith("python.exe"):
-            pythonw = python_exe.replace("python.exe", "pythonw.exe")
-            if os.path.exists(pythonw):
-                python_exe = pythonw
+        runner_exe, uses_python = _resolve_reminder_runner()
+        if not runner_exe:
+            return "I couldn't schedule the reminder because no script runner was found."
 
         temp_dir      = os.environ.get("TEMP", "C:\\Temp")
         notify_script = os.path.join(temp_dir, f"{task_name}.pyw")
         project_root  = os.path.abspath(
             os.path.join(os.path.dirname(__file__), "..")
         )
-        voice_settings = str(profile_root() / "settings" / "voice.json")
 
-        script_code = f'''import sys, os, time, json
+        script_code = f'''import ctypes, sys, os, subprocess, time
 sys.path.insert(0, {project_root!r})
 message = {safe_message!r}
+task_name = {task_name!r}
+profile_mutex = {mutex_name!r}
+
+def _app_is_running():
+    try:
+        k32 = ctypes.windll.kernel32
+        for mname in (profile_mutex, "Global\\\\JARVIS_SINGLE_INSTANCE_MUTEX"):
+            h = k32.OpenMutexW(0x00100000, False, mname)
+            if h:
+                k32.CloseHandle(h)
+                return True
+    except Exception:
+        pass
+    return False
+
+try:
+    subprocess.run(["schtasks", "/Delete", "/TN", task_name, "/F"], capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+except Exception:
+    pass
+
+if _app_is_running():
+    try:
+        os.remove(__file__)
+    except Exception:
+        pass
+    raise SystemExit(0)
 
 # Non-Charon SAPI voice output removed (rc.10 Charon-only voice policy).
-# Reminder still alerts visibly (popup) and via system chime.
+# Reminder still alerts visibly (popup) and via system chime when JARVIS is closed.
 try:
     import winsound
     for freq in [800, 1000, 1200]:
@@ -85,8 +192,34 @@ try:
 except Exception:
     pass
 '''
-        with open(notify_script, "w", encoding="utf-8") as f:
-            f.write(script_code)
+        if uses_python:
+            with open(notify_script, "w", encoding="utf-8") as f:
+                f.write(script_code)
+            exec_args = f'"{notify_script}"'
+        else:
+            ps_script = os.path.join(temp_dir, f"{task_name}.ps1")
+            ps_msg = safe_message.replace("'", "''")
+            ps_code = (
+                f"$msg = '{ps_msg}'\n"
+                f"$tn = '{task_name}'\n"
+                f"$mname = '{mutex_name}'\n"
+                "try { schtasks /Delete /TN $tn /F | Out-Null } catch {}\n"
+                "$running = $false\n"
+                "foreach ($m in @($mname, 'Global\\JARVIS_SINGLE_INSTANCE_MUTEX')) {\n"
+                "  try { $mx = [System.Threading.Mutex]::OpenExisting($m); if ($mx) { $mx.Dispose(); $running = $true; break } } catch {}\n"
+                "}\n"
+                "if (-not $running) {\n"
+                "  try { [console]::Beep(800, 200); Start-Sleep -Milliseconds 100; "
+                "[console]::Beep(1000, 200); Start-Sleep -Milliseconds 100; "
+                "[console]::Beep(1200, 200) } catch {}\n"
+                "  try { (New-Object -ComObject WScript.Shell).Popup($msg, 15, 'JARVIS Reminder', 0x40) | Out-Null } catch {}\n"
+                "}\n"
+                "Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue\n"
+            )
+            with open(ps_script, "w", encoding="utf-8") as f:
+                f.write(ps_code)
+            notify_script = ps_script
+            exec_args = f'-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{ps_script}"'
 
         xml_content = f'''<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -101,8 +234,8 @@ except Exception:
   </Triggers>
   <Actions>
     <Exec>
-      <Command>{escape(python_exe)}</Command>
-      <Arguments>"{escape(notify_script)}"</Arguments>
+      <Command>{escape(runner_exe)}</Command>
+      <Arguments>{escape(exec_args)}</Arguments>
     </Exec>
   </Actions>
   <Settings>
@@ -215,9 +348,15 @@ def reminder(parameters: dict, response=None, player=None, session_memory=None, 
             recurrence=recurrence,
             day_of_week=p.get("day_of_week")
         )
-        # Attempt OS Task Scheduler registration (graceful fallback if restricted)
+        # Register OS Task Scheduler fallback ONLY for when app is closed (skipped in isolated smoke mode)
         try:
-            _schedule_reminder(p, response=response, player=player, session_memory=session_memory)
+            from core.smoke_isolation import active as _smoke_active
+            if not _smoke_active():
+                sched_msg = _schedule_reminder({**p, "reminder_id": durable_item.reminder_id}, response=response, player=player, session_memory=session_memory)
+                if "Reminder set for" in str(sched_msg):
+                    tag = _profile_tag()
+                    tn = f"JARVISReminder_{target_dt.strftime('%Y%m%d_%H%M%S')}_{tag}_{durable_item.reminder_id.replace('rem_', '')}"
+                    scheduler.set_task_name(durable_item.reminder_id, tn)
         except Exception:
             pass
 

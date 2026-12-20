@@ -18,162 +18,64 @@
       ]
     }
   },
-  "web_search": {
+  "windows_system_controller": {
     "signature": "(*args, **kwargs)",
     "targets": [
-      "actions.web_search.web_search_tool"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING",
-          "description": "Search query string"
-        },
-        "num_results": {
-          "type": "INTEGER",
-          "description": "Number of results to retrieve (1-10)"
-        },
-        "fetch_page": {
-          "type": "BOOLEAN",
-          "description": "Set to true to extract top webpage text content"
-        },
-        "browser": {
-          "type": "STRING",
-          "description": "Optional browser preference scope: chrome, edge, firefox, or brave"
-        },
-        "search_engine": {
-          "type": "STRING",
-          "description": "Optional engine or custom search engine identifier"
-        },
-        "action": {
-          "type": "STRING",
-          "description": "Optional: search, show_search_preferences, set_search_preference, reset_browser_search, add_search_engine, update_search_engine, remove_search_engine"
-        },
-        "scope": {
-          "type": "STRING",
-          "description": "global or browser, for preference changes"
-        },
-        "search_url": {
-          "type": "STRING",
-          "description": "HTTPS template URL containing exactly one {query} placeholder"
-        },
-        "display_name": {
-          "type": "STRING",
-          "description": "Display name for a custom search engine"
-        },
-        "enabled": {
-          "type": "BOOLEAN",
-          "description": "Enable or disable a custom search engine"
-        },
-        "browsers": {
-          "type": "ARRAY",
-          "items": {
-            "type": "STRING"
-          },
-          "description": "Optional browser restrictions for a custom engine"
-        },
-        "preferred_provider": {
-          "type": "STRING",
-          "description": "Optional preferred provider: any, google, serper, brave, duckduckgo, or bing"
-        },
-        "enabled_providers": {
-          "type": "ARRAY",
-          "items": {
-            "type": "STRING"
-          },
-          "description": "Optional browser-specific provider allowlist"
-        },
-        "fallback": {
-          "type": "BOOLEAN",
-          "description": "Enable provider and browser fallback"
-        },
-        "result_limit": {
-          "type": "INTEGER",
-          "description": "Default result count from 1 to 10"
-        }
-      },
-      "required": [
-        "query"
-      ]
-    }
-  },
-  "fetch_webpage": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.fetch_webpage.fetch_webpage"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "url": {
-          "type": "STRING",
-          "description": "Full webpage URL to fetch"
-        },
-        "max_chars": {
-          "type": "INTEGER",
-          "description": "Maximum characters to extract (default 4000)"
-        }
-      },
-      "required": [
-        "url"
-      ]
-    }
-  },
-  "weather_report": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.weather_report.weather_action"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "city": {
-          "type": "STRING",
-          "description": "City name"
-        }
-      },
-      "required": [
-        "city"
-      ]
-    }
-  },
-  "computer_settings": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.computer_settings.computer_settings"
+      "actions.windows_system_controller.windows_system_controller"
     ],
     "risk": "MEDIUM",
     "schema": {
       "type": "OBJECT",
       "properties": {
         "action": {
-          "type": "STRING"
+          "type": "STRING",
+          "description": "Action name (volume_set, brightness_set, close_app, minimize_window, screenshot, wallpaper, startup_status, etc.)"
+        },
+        "capability": {
+          "type": "STRING",
+          "description": "Optional explicit capability key"
         },
         "description": {
-          "type": "STRING"
+          "type": "STRING",
+          "description": "Natural-language action description"
         },
         "value": {
-          "type": "STRING"
+          "type": "STRING",
+          "description": "Action value or target"
+        },
+        "target": {
+          "type": "STRING",
+          "description": "Target window or application"
+        },
+        "args": {
+          "type": "OBJECT",
+          "description": "Structured arguments for capability"
         }
       },
       "required": []
     }
   },
-  "computer_control": {
-    "signature": "(*args, **kwargs)",
+  "windows_service_control": {
+    "signature": "(params=None)",
     "targets": [
-      "actions.computer_control.computer_control"
+      "actions.windows_services.list_services",
+      "actions.windows_services.get_service_status",
+      "actions.windows_services.start_service",
+      "actions.windows_services.stop_service",
+      "actions.windows_services.restart_service"
     ],
-    "risk": "MEDIUM",
+    "risk": "HIGH",
     "schema": {
       "type": "OBJECT",
       "properties": {
         "action": {
           "type": "STRING"
+        },
+        "service_name": {
+          "type": "STRING"
+        },
+        "elevated": {
+          "type": "BOOLEAN"
         }
       },
       "required": [
@@ -192,10 +94,305 @@
       "properties": {
         "action": {
           "type": "STRING"
+        },
+        "path": {
+          "type": "STRING"
+        },
+        "name": {
+          "type": "STRING"
+        },
+        "destination": {
+          "type": "STRING"
+        },
+        "new_name": {
+          "type": "STRING"
+        },
+        "content": {
+          "type": "STRING"
+        },
+        "query": {
+          "type": "STRING"
         }
       },
       "required": [
         "action"
+      ]
+    }
+  },
+  "file_processor": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.file_processor.file_processor"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "file_path": {
+          "type": "STRING"
+        },
+        "action": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "study_document": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "core.study_documents.study_document"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "file_path": {
+          "type": "STRING"
+        },
+        "query": {
+          "type": "STRING"
+        },
+        "action": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "create_script": {
+    "signature": "(params=None)",
+    "targets": [
+      "actions.script_executor.create_script"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "content": {
+          "type": "STRING"
+        },
+        "script_type": {
+          "type": "STRING"
+        },
+        "filename": {
+          "type": "STRING"
+        },
+        "directory": {
+          "type": "STRING"
+        }
+      },
+      "required": [
+        "content",
+        "script_type"
+      ]
+    }
+  },
+  "run_script": {
+    "signature": "(params=None)",
+    "targets": [
+      "actions.script_executor.run_script"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "file_path": {
+          "type": "STRING"
+        },
+        "args": {
+          "type": "STRING"
+        },
+        "timeout": {
+          "type": "INTEGER"
+        },
+        "elevated": {
+          "type": "BOOLEAN"
+        }
+      },
+      "required": [
+        "file_path"
+      ]
+    }
+  },
+  "system_info": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.system_telemetry.system_info_tool"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "metric": {
+          "type": "STRING",
+          "description": "all | cpu | memory | gpu | battery | disk | network | processes | installed_apps | active_windows | audio_devices | filesystem | capabilities"
+        },
+        "action": {
+          "type": "STRING"
+        },
+        "query": {
+          "type": "STRING"
+        },
+        "app_name": {
+          "type": "STRING"
+        },
+        "folder": {
+          "type": "STRING"
+        },
+        "include_capabilities": {
+          "type": "BOOLEAN"
+        }
+      },
+      "required": []
+    }
+  },
+  "mic_control": {
+    "signature": "(parameters=None, **kw)",
+    "targets": [
+      "actions.mic_control.handle_mic_command"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "query": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "camera_control": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.camera_control.camera_control"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "action": {
+          "type": "STRING",
+          "description": "on | off | status | analyze"
+        },
+        "query": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "visual_agent": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.visual_agent.visual_agent"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "instruction": {
+          "type": "STRING"
+        },
+        "action": {
+          "type": "STRING"
+        },
+        "target": {
+          "type": "STRING"
+        },
+        "text": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "web_search": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.web_search.web_search_tool"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "query": {
+          "type": "STRING",
+          "description": "Search query string"
+        },
+        "num_results": {
+          "type": "INTEGER"
+        },
+        "fetch_page": {
+          "type": "BOOLEAN"
+        },
+        "browser": {
+          "type": "STRING"
+        },
+        "search_engine": {
+          "type": "STRING"
+        },
+        "action": {
+          "type": "STRING"
+        },
+        "scope": {
+          "type": "STRING"
+        },
+        "search_url": {
+          "type": "STRING"
+        },
+        "display_name": {
+          "type": "STRING"
+        },
+        "enabled": {
+          "type": "BOOLEAN"
+        },
+        "browsers": {
+          "type": "ARRAY",
+          "items": {
+            "type": "STRING"
+          }
+        },
+        "preferred_provider": {
+          "type": "STRING"
+        },
+        "enabled_providers": {
+          "type": "ARRAY",
+          "items": {
+            "type": "STRING"
+          }
+        },
+        "fallback": {
+          "type": "BOOLEAN"
+        },
+        "result_limit": {
+          "type": "INTEGER"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  "fetch_webpage": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.fetch_webpage.fetch_webpage"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "url": {
+          "type": "STRING"
+        },
+        "max_chars": {
+          "type": "INTEGER"
+        }
+      },
+      "required": [
+        "url"
       ]
     }
   },
@@ -215,6 +412,241 @@
       "required": [
         "action"
       ]
+    }
+  },
+  "chrome_profile": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.chrome_profile.chrome_profile"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "action": {
+          "type": "STRING"
+        },
+        "profile_name": {
+          "type": "STRING"
+        },
+        "url": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "youtube_video": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.youtube_video.youtube_video"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "action": {
+          "type": "STRING"
+        },
+        "query": {
+          "type": "STRING"
+        },
+        "url": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "whatsapp": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.whatsapp.whatsapp"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "action": {
+          "type": "STRING"
+        },
+        "contact": {
+          "type": "STRING"
+        },
+        "message": {
+          "type": "STRING"
+        },
+        "recipient": {
+          "type": "STRING"
+        },
+        "receiver": {
+          "type": "STRING"
+        },
+        "message_text": {
+          "type": "STRING"
+        },
+        "file_path": {
+          "type": "STRING"
+        },
+        "query": {
+          "type": "STRING"
+        },
+        "call_type": {
+          "type": "STRING"
+        },
+        "force_send": {
+          "type": "BOOLEAN"
+        },
+        "confirm_call": {
+          "type": "BOOLEAN"
+        },
+        "unread_only": {
+          "type": "BOOLEAN"
+        },
+        "enabled": {
+          "type": "BOOLEAN"
+        },
+        "template": {
+          "type": "STRING"
+        },
+        "mode": {
+          "type": "STRING"
+        },
+        "job_id": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "discord": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.discord.discord"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "action": {
+          "type": "STRING"
+        },
+        "target": {
+          "type": "STRING"
+        },
+        "channel": {
+          "type": "STRING"
+        },
+        "message": {
+          "type": "STRING"
+        },
+        "confirm_call": {
+          "type": "BOOLEAN"
+        }
+      },
+      "required": []
+    }
+  },
+  "social_chat": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.social_chat.social_chat"
+    ],
+    "risk": "MEDIUM",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "query": {
+          "type": "STRING"
+        },
+        "platform": {
+          "type": "STRING"
+        },
+        "action": {
+          "type": "STRING"
+        },
+        "recipient": {
+          "type": "STRING"
+        },
+        "receiver": {
+          "type": "STRING"
+        },
+        "target": {
+          "type": "STRING"
+        },
+        "message_text": {
+          "type": "STRING"
+        },
+        "content": {
+          "type": "STRING"
+        },
+        "force_send": {
+          "type": "BOOLEAN"
+        }
+      },
+      "required": [
+        "platform",
+        "action"
+      ]
+    }
+  },
+  "contact_directory": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.contact_directory.contact_directory"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "action": {
+          "type": "STRING"
+        },
+        "file_path": {
+          "type": "STRING"
+        }
+      },
+      "required": []
+    }
+  },
+  "read_notifications": {
+    "signature": "(params=None)",
+    "targets": [
+      "actions.notification_engine.read_aggregated_notifications"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {
+        "only_important": {
+          "type": "BOOLEAN"
+        }
+      },
+      "required": []
+    }
+  },
+  "unified_connection_status": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.mobile_pc_gateway.unified_connection_status_tool"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {},
+      "required": []
+    }
+  },
+  "assistant_access": {
+    "signature": "(*args, **kwargs)",
+    "targets": [
+      "actions.assistant_access.assistant_access"
+    ],
+    "risk": "LOW",
+    "schema": {
+      "type": "OBJECT",
+      "properties": {},
+      "required": []
     }
   },
   "code_helper": {
@@ -278,490 +710,6 @@
       "required": []
     }
   },
-  "social_chat": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.social_chat.social_chat"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "platform": {
-          "type": "STRING"
-        },
-        "action": {
-          "type": "STRING"
-        },
-        "recipient": {
-          "type": "STRING"
-        },
-        "message_text": {
-          "type": "STRING"
-        }
-      },
-      "required": [
-        "platform",
-        "action"
-      ]
-    }
-  },
-  "file_processor": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.file_processor.file_processor"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "file_path": {
-          "type": "STRING"
-        },
-        "action": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "study_document": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "core.study_documents.study_document"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "file_path": {
-          "type": "STRING"
-        },
-        "query": {
-          "type": "STRING"
-        },
-        "action": {
-          "type": "STRING"
-        }
-      }
-    }
-  },
-  "contact_directory": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.contact_directory.contact_directory"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        },
-        "file_path": {
-          "type": "STRING"
-        }
-      }
-    }
-  },
-  "youtube_video": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.youtube_video.youtube_video"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        },
-        "query": {
-          "type": "STRING"
-        },
-        "url": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "desktop_control": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.desktop.desktop_control"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        }
-      },
-      "required": [
-        "action"
-      ]
-    }
-  },
-  "game_updater": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.game_updater.game_updater"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "flight_finder": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.flight_finder.flight_finder"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "origin": {
-          "type": "STRING"
-        },
-        "destination": {
-          "type": "STRING"
-        },
-        "date": {
-          "type": "STRING"
-        }
-      },
-      "required": [
-        "origin",
-        "destination",
-        "date"
-      ]
-    }
-  },
-  "chrome_profile": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.chrome_profile.chrome_profile"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        },
-        "profile_name": {
-          "type": "STRING"
-        },
-        "url": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "whatsapp": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.whatsapp.whatsapp"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        },
-        "contact": {
-          "type": "STRING"
-        },
-        "message": {
-          "type": "STRING"
-        },
-        "recipient": {
-          "type": "STRING"
-        },
-        "receiver": {
-          "type": "STRING"
-        },
-        "message_text": {
-          "type": "STRING"
-        },
-        "call_type": {
-          "type": "STRING"
-        },
-        "mode": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "whatsapp_open": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.whatsapp.whatsapp_open_tool"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "whatsapp_search_contact": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.whatsapp.whatsapp_search_contact_tool"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "contact": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "whatsapp_open_chat": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.whatsapp.whatsapp_open_chat_tool"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "contact": {
-          "type": "STRING"
-        },
-        "recipient": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "whatsapp_send_message": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.whatsapp.whatsapp_send_message_tool",
-      "actions.whatsapp_automation.parse_whatsapp_command"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "contact": {
-          "type": "STRING"
-        },
-        "message": {
-          "type": "STRING"
-        },
-        "force_send": {
-          "type": "BOOLEAN",
-          "description": "True only after the user authorizes this exact message"
-        }
-      },
-      "required": [
-        "contact",
-        "message"
-      ]
-    }
-  },
-  "whatsapp_reply": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.whatsapp.whatsapp_reply_tool"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "contact": {
-          "type": "STRING"
-        },
-        "message": {
-          "type": "STRING"
-        },
-        "force_send": {
-          "type": "BOOLEAN",
-          "description": "True only after the user authorizes this exact reply"
-        }
-      },
-      "required": [
-        "contact",
-        "message"
-      ]
-    }
-  },
-  "whatsapp_voice_call": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.whatsapp.whatsapp_voice_call_tool",
-      "actions.whatsapp_automation.parse_whatsapp_command"
-    ],
-    "risk": "HIGH",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "contact": {
-          "type": "STRING"
-        },
-        "confirm_call": {
-          "type": "BOOLEAN",
-          "description": "True only after user authorization; the security gate still applies"
-        }
-      },
-      "required": [
-        "contact"
-      ]
-    }
-  },
-  "whatsapp_video_call": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.whatsapp.whatsapp_video_call_tool",
-      "actions.whatsapp_automation.parse_whatsapp_command"
-    ],
-    "risk": "HIGH",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "contact": {
-          "type": "STRING"
-        },
-        "confirm_call": {
-          "type": "BOOLEAN",
-          "description": "True only after user authorization; the security gate still applies"
-        }
-      },
-      "required": [
-        "contact"
-      ]
-    }
-  },
-  "whatsapp_read_messages": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.whatsapp.whatsapp_read_messages_tool"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "contact": {
-          "type": "STRING"
-        },
-        "unread_only": {
-          "type": "BOOLEAN"
-        }
-      },
-      "required": []
-    }
-  },
-  "send_message": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.send_message.send_message"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "receiver": {
-          "type": "STRING",
-          "description": "Recipient contact name"
-        },
-        "message_text": {
-          "type": "STRING",
-          "description": "The message to send"
-        },
-        "platform": {
-          "type": "STRING",
-          "description": "Platform: WhatsApp, Telegram, etc."
-        }
-      },
-      "required": [
-        "receiver",
-        "message_text"
-      ]
-    }
-  },
-  "telegram": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.telegram.telegram"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        },
-        "message": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "discord": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.discord.discord"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        },
-        "target": {
-          "type": "STRING"
-        },
-        "message": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "windows_startup": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.windows_startup.windows_startup"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING",
-          "description": "'enable' | 'disable' | 'status'"
-        }
-      },
-      "required": []
-    }
-  },
   "college_mode": {
     "signature": "(*args, **kwargs)",
     "targets": [
@@ -772,699 +720,13 @@
       "type": "OBJECT",
       "properties": {
         "action": {
-          "type": "STRING",
-          "description": "schedule | assignments | add_assignment | summarize_notes | generate_flashcards"
+          "type": "STRING"
         },
         "day": {
           "type": "STRING"
         },
         "query": {
           "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "camera_control": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.camera_control.camera_control"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING",
-          "description": "on | off | status | analyze"
-        },
-        "query": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "assistant_access": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.assistant_access.assistant_access"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "discord_connect_voice": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.discord_automation.discord_provider"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "channel": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "discord_disconnect_voice": {
-    "signature": "(*a, **kw)",
-    "targets": [
-      "actions.discord_automation.discord_provider"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "discord_mute": {
-    "signature": "(*a, **kw)",
-    "targets": [
-      "actions.discord_automation.discord_provider"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "discord_unmute": {
-    "signature": "(*a, **kw)",
-    "targets": [
-      "actions.discord_automation.discord_provider"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "mic_control": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.mic_control.handle_mic_command"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "system_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "cpu_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "memory_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "gpu_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "battery_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "disk_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "network_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "process_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "installed_apps_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "active_windows_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "audio_devices_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "filesystem_info": {
-    "signature": "(parameters=None, **kw)",
-    "targets": [
-      "actions.system_telemetry.execute_system_telemetry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "query": {
-          "type": "STRING"
-        },
-        "app_name": {
-          "type": "STRING"
-        },
-        "folder": {
-          "type": "STRING"
-        }
-      },
-      "required": []
-    }
-  },
-  "create_script": {
-    "signature": "(params)",
-    "targets": [
-      "actions.script_executor.create_script"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "content": {
-          "type": "STRING"
-        },
-        "script_type": {
-          "type": "STRING"
-        },
-        "filename": {
-          "type": "STRING"
-        },
-        "directory": {
-          "type": "STRING"
-        }
-      },
-      "required": [
-        "content",
-        "script_type"
-      ]
-    }
-  },
-  "run_script": {
-    "signature": "(params)",
-    "targets": [
-      "actions.script_executor.run_script"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "file_path": {
-          "type": "STRING"
-        },
-        "args": {
-          "type": "STRING"
-        },
-        "timeout": {
-          "type": "INTEGER"
-        },
-        "elevated": {
-          "type": "BOOLEAN"
-        }
-      },
-      "required": [
-        "file_path"
-      ]
-    }
-  },
-  "windows_service_control": {
-    "signature": "(params)",
-    "targets": [
-      "actions.windows_services.list_services",
-      "actions.windows_services.get_service_status",
-      "actions.windows_services.start_service",
-      "actions.windows_services.stop_service",
-      "actions.windows_services.restart_service"
-    ],
-    "risk": "HIGH",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING"
-        },
-        "service_name": {
-          "type": "STRING"
-        },
-        "elevated": {
-          "type": "BOOLEAN"
-        }
-      },
-      "required": [
-        "action"
-      ]
-    }
-  },
-  "windows_system_controller": {
-    "signature": "(params)",
-    "targets": [
-      "actions.windows_system_controller.execute_system_capability"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "capability": {
-          "type": "STRING"
-        },
-        "args": {
-          "type": "OBJECT"
-        }
-      },
-      "required": [
-        "capability"
-      ]
-    }
-  },
-  "capability_info": {
-    "signature": "(params)",
-    "targets": [
-      "core.capability_discovery.capability_registry"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "service_discovery": {
-    "signature": "(params=None)",
-    "targets": [
-      "actions.service_discovery.discover_communication_services"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "read_notifications": {
-    "signature": "(params=None)",
-    "targets": [
-      "actions.notification_engine.read_aggregated_notifications"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "only_important": {
-          "type": "BOOLEAN",
-          "description": "Filter high and medium priority notifications only"
-        }
-      },
-      "required": []
-    }
-  },
-  "make_call": {
-    "signature": "(params)",
-    "targets": [
-      "actions.universal_calls_sms.make_call"
-    ],
-    "risk": "HIGH",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "recipient": {
-          "type": "STRING",
-          "description": "Contact name or phone number"
-        },
-        "call_type": {
-          "type": "STRING",
-          "description": "voice or video"
-        },
-        "confirm_call": {
-          "type": "BOOLEAN",
-          "description": "Set to true after user confirmation"
-        }
-      },
-      "required": [
-        "recipient"
-      ]
-    }
-  },
-  "read_call_log": {
-    "signature": "(params=None)",
-    "targets": [
-      "actions.universal_calls_sms.read_call_log"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "send_sms": {
-    "signature": "(params)",
-    "targets": [
-      "actions.universal_calls_sms.send_sms_message"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "recipient": {
-          "type": "STRING",
-          "description": "Contact name or phone number"
-        },
-        "message_text": {
-          "type": "STRING",
-          "description": "SMS text content"
-        }
-      },
-      "required": [
-        "recipient",
-        "message_text"
-      ]
-    }
-  },
-  "read_sms": {
-    "signature": "(params=None)",
-    "targets": [
-      "actions.universal_calls_sms.read_sms_messages"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "social_action": {
-    "signature": "(params)",
-    "targets": [
-      "actions.social_actions.execute_social_action"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "platform": {
-          "type": "STRING",
-          "description": "Target social platform"
-        },
-        "action": {
-          "type": "STRING",
-          "description": "like, comment, share, follow, play_media, pause_media"
-        },
-        "target": {
-          "type": "STRING",
-          "description": "Target profile, post, or media"
-        },
-        "content": {
-          "type": "STRING",
-          "description": "Optional comment or text content"
-        }
-      },
-      "required": [
-        "platform",
-        "action"
-      ]
-    }
-  },
-  "mobile_gateway": {
-    "signature": "(params)",
-    "targets": [
-      "actions.mobile_pc_gateway.handle_mobile_gateway_command"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "target_device": {
-          "type": "STRING",
-          "description": "android or pc"
-        },
-        "action": {
-          "type": "STRING",
-          "description": "Action name"
-        },
-        "payload": {
-          "type": "OBJECT",
-          "description": "Action parameters"
-        }
-      },
-      "required": [
-        "target_device",
-        "action"
-      ]
-    }
-  },
-  "unified_connection_status": {
-    "signature": "(params=None)",
-    "targets": [
-      "actions.mobile_pc_gateway.get_unified_connection_status"
-    ],
-    "risk": "LOW",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {},
-      "required": []
-    }
-  },
-  "visual_agent": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.visual_agent.visual_agent"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "instruction": {
-          "type": "STRING",
-          "description": "Natural language visual task or inspection instruction"
-        },
-        "action": {
-          "type": "STRING",
-          "description": "Action type: click | double_click | right_click | type | hotkey | press | scroll | focus"
-        },
-        "target": {
-          "type": "STRING",
-          "description": "Target UI element name or description to interact with"
-        },
-        "text": {
-          "type": "STRING",
-          "description": "Text to type or key name to press"
         }
       },
       "required": []
@@ -1480,57 +742,25 @@
       "type": "OBJECT",
       "properties": {
         "action": {
-          "type": "STRING",
-          "description": "Action: create | run | list | delete | cancel"
+          "type": "STRING"
         },
         "name": {
-          "type": "STRING",
-          "description": "Workflow name"
+          "type": "STRING"
         },
         "description": {
-          "type": "STRING",
-          "description": "Workflow description"
+          "type": "STRING"
         },
         "steps": {
-          "type": "ARRAY",
-          "description": "List of step dicts with tool, description, parameters"
+          "type": "ARRAY"
         },
         "tags": {
-          "type": "ARRAY",
-          "description": "Tags for categorization"
-        }
-      },
-      "required": []
-    }
-  },
-  "macro_executor": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "agent.macros.macro_executor"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING",
-          "description": "Action: run | create | list | delete"
+          "type": "ARRAY"
         },
-        "name": {
-          "type": "STRING",
-          "description": "Macro name (e.g. study_mode, coding_setup, morning_routine)"
+        "goal": {
+          "type": "STRING"
         },
-        "description": {
-          "type": "STRING",
-          "description": "Macro description"
-        },
-        "steps": {
-          "type": "ARRAY",
-          "description": "List of step dicts with tool, params, description"
-        },
-        "tags": {
-          "type": "ARRAY",
-          "description": "Tags for categorization"
+        "macro_name": {
+          "type": "STRING"
         }
       },
       "required": []
@@ -1546,32 +776,25 @@
       "type": "OBJECT",
       "properties": {
         "action": {
-          "type": "STRING",
-          "description": "Action: create | search | list | get | update | delete | recent"
+          "type": "STRING"
         },
         "title": {
-          "type": "STRING",
-          "description": "Note title"
+          "type": "STRING"
         },
         "content": {
-          "type": "STRING",
-          "description": "Note content / text"
+          "type": "STRING"
         },
         "category": {
-          "type": "STRING",
-          "description": "Category: general | project | study | personal"
+          "type": "STRING"
         },
         "query": {
-          "type": "STRING",
-          "description": "Search query"
+          "type": "STRING"
         },
         "note_id": {
-          "type": "STRING",
-          "description": "Note ID for get/update/delete"
+          "type": "STRING"
         },
         "tags": {
-          "type": "ARRAY",
-          "description": "Tags for the note"
+          "type": "ARRAY"
         }
       },
       "required": []
@@ -1587,46 +810,16 @@
       "type": "OBJECT",
       "properties": {
         "action": {
-          "type": "STRING",
-          "description": "Action: set | get | summary | delete | clear"
+          "type": "STRING"
         },
         "key": {
-          "type": "STRING",
-          "description": "Profile field name (e.g. name, nickname, hobbies, coding_preferences)"
+          "type": "STRING"
         },
         "value": {
-          "type": "STRING",
-          "description": "Value to set for the field"
+          "type": "STRING"
         }
       },
       "required": []
-    }
-  },
-  "model_3d": {
-    "signature": "(*args, **kwargs)",
-    "targets": [
-      "actions.model_3d.model_3d"
-    ],
-    "risk": "MEDIUM",
-    "schema": {
-      "type": "OBJECT",
-      "properties": {
-        "action": {
-          "type": "STRING",
-          "description": "prepare | open | import"
-        },
-        "subject": {
-          "type": "STRING",
-          "description": "Exact object/person for model preparation"
-        },
-        "file_path": {
-          "type": "STRING",
-          "description": "User-specified local .glb path to import"
-        }
-      },
-      "required": [
-        "action"
-      ]
     }
   }
 }

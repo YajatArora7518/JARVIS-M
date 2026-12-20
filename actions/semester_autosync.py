@@ -88,8 +88,8 @@ SPRING_2027_DRAFT = {
 }
 
 DEFAULT_STUDENT_PROFILE = {
-    "name": "Yajat Arora",
-    "roll": "2610110658",
+    "name": "",
+    "roll": "",
     "institution": "Shiv Nadar University, Delhi NCR",
     "program": "B.Tech Computer Science and Engineering",
     "year": "First Year",

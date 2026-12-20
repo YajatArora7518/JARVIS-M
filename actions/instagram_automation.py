@@ -1,5 +1,5 @@
 # actions/instagram_automation.py
-# Dedicated Instagram Web Automation Service for JARVIS (Chrome Profile "Yajat")
+# Dedicated Instagram Web Automation Service for JARVIS (Configured Chrome Profile)
 # Note: instagram_create_post is a non-registry helper (reachability tested cleanly without
 # exposing it as a canonical 31-tool registry action).
 
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from actions.browser_automation import browser_automation_engine, is_cdp_active
-from actions.chrome_profile import open_url_in_yajat_chrome
+from actions.chrome_profile import open_url_in_configured_chrome
 from core.storage_security import atomic_write_json, safe_read_json
 from core.user_storage import profile_root
 
@@ -101,8 +101,8 @@ def _find_new_matching_post(
 
 
 def instagram_open() -> Dict[str, Any]:
-    """Opens or brings Instagram Web to front in Yajat Chrome profile."""
-    return open_url_in_yajat_chrome(INSTAGRAM_URL)
+    """Opens or brings Instagram Web to front in configured Chrome profile."""
+    return open_url_in_configured_chrome(INSTAGRAM_URL)
 
 
 async def _reconcile_uncertain_attempt(page: Any, prior: Dict[str, Any], media_path: str, caption: str) -> Dict[str, Any]:
@@ -336,7 +336,7 @@ def instagram_create_post(media_path: str, caption: str = "", force_publish: boo
             "error": type(exc).__name__,
         }
 
-    open_url_in_yajat_chrome(INSTAGRAM_URL)
+    open_url_in_configured_chrome(INSTAGRAM_URL)
     return {
         "success": False,
         "action": "instagram_post",
@@ -344,7 +344,7 @@ def instagram_create_post(media_path: str, caption: str = "", force_publish: boo
         "status": "CDP_UNAVAILABLE",
         "media_path": media_path,
         "caption": caption,
-        "message": f"Instagram opened in Yajat Chrome, but post was NOT published automatically (CDP unavailable). Please upload '{os.path.basename(media_path)}' manually.",
+        "message": f"Instagram opened in configured Chrome profile, but post was NOT published automatically (CDP unavailable). Please upload '{os.path.basename(media_path)}' manually.",
         "verified": False,
         "error": "CDP unavailable — manual post required",
     }

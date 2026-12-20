@@ -4,6 +4,7 @@
 import unittest
 import time
 from typing import Dict, Any
+from unittest.mock import patch
 
 from actions.mic_control import (
     get_jarvis_mic_enabled,
@@ -124,8 +125,10 @@ class TestUniversalDesktopControl(unittest.TestCase):
         self.assertTrue(text_res.get("success"))
 
     def test_11_typed_application_launch(self):
-        res = process_user_command("Open Notepad", source="chat")
+        with patch("actions.open_app.open_app_structured", return_value={"success": True, "verified": True, "app": "Notepad", "mode": "desktop", "message": "Opened Notepad."}) as m_open:
+            res = process_user_command("Open Notepad", source="chat")
         self.assertTrue(res.get("success"))
+        m_open.assert_called_once()
 
     def test_12_native_application_detection(self):
         res = resolve_app("notepad")
@@ -196,8 +199,10 @@ class TestUniversalDesktopControl(unittest.TestCase):
     def test_26_typed_command_while_mic_off(self):
         set_jarvis_mic_enabled(False, ui_instance=self.mock_ui)
         self.assertFalse(get_jarvis_mic_enabled())
-        res = process_user_command("Open Notepad", source="chat")
+        with patch("actions.open_app.open_app_structured", return_value={"success": True, "verified": True, "app": "Notepad", "mode": "desktop", "message": "Opened Notepad."}) as m_open:
+            res = process_user_command("Open Notepad", source="chat")
         self.assertTrue(res.get("success"))
+        m_open.assert_called_once()
 
     def test_27_typed_mic_on_restores_mic(self):
         set_jarvis_mic_enabled(False, ui_instance=self.mock_ui)

@@ -150,7 +150,8 @@ class ModelRuntimeStats:
         p50 = round(lats[n // 2], 2) if n else None
         p95 = round(lats[min(n - 1, int(n * 0.95))], 2) if n else None
         p99 = round(lats[min(n - 1, int(n * 0.99))], 2) if n else None
-        avail = "READY" if self.installed and not self.last_error else ("MISSING" if not self.installed else "DEGRADED")
+        healthy_or_cancelled = not self.last_error or (self.loaded and str(self.last_error).strip().upper() in {"CANCELLED", "PREEMPTED", "INTERRUPTED"})
+        avail = "READY" if (self.installed and healthy_or_cancelled) else ("MISSING" if not self.installed else "DEGRADED")
         return {
             "name": self.canonical_name,
             "role": self.role,
@@ -870,8 +871,11 @@ class SmartModelRouter:
                         st.last_tok_per_sec = round(float(tok_per_sec), 2)
                     st.last_error = ""
                 else:
-                    st.request_state = "ERROR" if st.active_requests == 0 else "GENERATING"
-                    st.last_error = str(error or "Inference failed")[:140]
+                    if str(error or "").strip().upper() in {"CANCELLED", "PREEMPTED", "INTERRUPTED"}:
+                        st.request_state = "GENERATING" if st.active_requests > 0 else "IDLE"
+                    else:
+                        st.request_state = "ERROR" if st.active_requests == 0 else "GENERATING"
+                        st.last_error = str(error or "Inference failed")[:140]
 
     def reset_failed_models(self) -> None:
         with self._lock:

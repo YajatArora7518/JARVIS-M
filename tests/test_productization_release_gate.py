@@ -72,8 +72,8 @@ class TestSection3MultiUserIsolation:
         assert b_dir.exists()
 
         # Deep scan all profile files for developer email or personal name
-        dev_email = "ya927@snu.edu.in"
-        dev_personal = "yajatarora75@gmail.com"
+        dev_email = "student@example.invalid"
+        dev_personal = "personal@example.invalid"
         for root, _, files in os.walk(b_dir):
             for file in files:
                 fpath = os.path.join(root, file)

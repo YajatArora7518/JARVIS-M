@@ -85,7 +85,7 @@ OAUTH_ERROR_CATALOG = {
     "PERSONAL_GOOGLE_EMAIL_REQUIRED": (
         "Personal Chrome Role Email Missing",
         "No distinct personal @gmail.com account is mapped under Chrome Profiles.",
-        "Open Chrome Profiles -> map Personal Role to your Default Chrome profile (yajatarora75@gmail.com) cleanly separate from College.",
+        "Open Chrome Profiles -> map Personal Role to your personal Chrome profile cleanly separate from College.",
     ),
     "COLLEGE_EMAIL_REQUIRED": (
         "College Email Missing",
@@ -223,7 +223,7 @@ def _resolve_chrome_opener(role: str, expected_email: str):
                 if mapped_email and exp_cf and mapped_email != exp_cf:
                     return False
                 launch_res = open_url_in_chrome_profile(
-                    str(resolved.get("display_name") or "Yajat"),
+                    str(resolved.get("display_name") or "Default"),
                     url,
                     profile_dir=str(resolved["dir_name"]),
                     account_email=expected_email,
@@ -408,6 +408,9 @@ class GoogleCollegeAccount:
         self._clear_oauth_diagnostic()
 
     def request(self, method, url, *, token=None, **kwargs):
+        from core.smoke_isolation import active
+        if active():
+            raise PermissionError("Account access disabled in smoke mode")
         import random
         headers = kwargs.pop('headers', {})
         if token:

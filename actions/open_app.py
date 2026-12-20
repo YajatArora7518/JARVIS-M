@@ -21,8 +21,8 @@ except ImportError:
 
 from actions.app_registry import resolve_app, find_app_path_in_registry, normalize_app_name, APP_REGISTRY
 from core.verification import verify_app_launched
-from actions.web_registry import resolve_website_url, open_website_in_yajat_profile
-from actions.chrome_profile import chrome_profile, open_url_in_yajat_chrome
+from actions.web_registry import resolve_website_url, open_website_in_configured_profile
+from actions.chrome_profile import chrome_profile, open_url_in_configured_chrome
 
 
 def _is_process_running(process_names: list[str]) -> bool:
@@ -160,13 +160,20 @@ def _launch_desktop_windows(entry: Dict[str, Any]) -> Tuple[bool, str, str]:
                 print(f"[open_app] Protocol '{proto}' error: {e}")
 
     # STEP 2: PATH Executable Discovery (shutil.which)
+    def _external_app_env_safe():
+        try:
+            from core.smoke_isolation import external_app_env
+            return external_app_env()
+        except Exception:
+            return dict(os.environ)
+
     for exe in executables:
         if exe:
             bin_path = shutil.which(exe) or shutil.which(f"{exe}.exe")
             if bin_path:
                 try:
                     print(f"[open_app] STEP 2: Found binary on PATH: '{bin_path}'")
-                    subprocess.Popen([bin_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.Popen([bin_path], env=_external_app_env_safe(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     res = verify_app_launched(app_name, timeout=2.5)
                     if res["verified"] or _is_process_running(process_names):
                         return True, "desktop", f"{app_name} Desktop launched ({bin_path})"
@@ -180,7 +187,7 @@ def _launch_desktop_windows(entry: Dict[str, Any]) -> Tuple[bool, str, str]:
             if reg_path:
                 try:
                     print(f"[open_app] STEP 3: Found executable in Registry: '{reg_path}'")
-                    subprocess.Popen([reg_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.Popen([reg_path], env=_external_app_env_safe(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     res = verify_app_launched(app_name, timeout=2.5)
                     if res["verified"] or _is_process_running(process_names):
                         return True, "desktop", f"{app_name} Desktop launched ({reg_path})"
@@ -222,7 +229,7 @@ def _launch_desktop_windows(entry: Dict[str, Any]) -> Tuple[bool, str, str]:
                     if os.path.exists(cand) and os.path.isfile(cand):
                         try:
                             print(f"[open_app] STEP 4: Found candidate in install dir: '{cand}'")
-                            subprocess.Popen([cand], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            subprocess.Popen([cand], env=_external_app_env_safe(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                             res = verify_app_launched(app_name, timeout=3.0)
                             if res["verified"] or _is_process_running(process_names):
                                 return True, "desktop", f"{app_name} Desktop launched ({cand})"
@@ -302,21 +309,21 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
     if is_explicit_web:
         resolved_web = resolve_website_url(input_name)
         if resolved_web:
-            web_res = open_website_in_yajat_profile(input_name)
+            web_res = open_website_in_configured_profile(input_name)
             if web_res.get("success"):
                 return {
                     "success": True,
                     "app": resolved_web["name"],
                     "mode": "web_fallback",
                     "verified": bool(web_res.get("verified", False)),
-                    "message": web_res.get("message", f"Opening {resolved_web['name']} in your Yajat Chrome profile.")
+                    "message": web_res.get("message", f"Opening {resolved_web['name']} in your configured Chrome profile.")
                 }
             else:
                 return {
                     "success": False,
                     "app": input_name,
                     "mode": "none",
-                    "message": web_res.get("message", "Yajat Chrome profile was not found.")
+                    "message": web_res.get("message", "Configured Chrome profile was not found.")
                 }
 
     # APP-FIRST POLICY: Universal Application Resolver
@@ -363,8 +370,8 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
         if not descriptor or descriptor.normalized_name not in [raw_clean, raw_clean.replace(" ", "")]:
             entry = resolve_app(input_name)
             url_to_open = (entry.get("web_url") if (entry and entry.get("web_url")) else known_web["url"])
-            from actions.chrome_profile import open_url_in_yajat_chrome
-            web_res = open_url_in_yajat_chrome(url_to_open)
+            from actions.chrome_profile import open_url_in_configured_chrome
+            web_res = open_url_in_configured_chrome(url_to_open)
             return {
                 "success": bool(web_res.get("success")),
                 "verified": bool(web_res.get("verified", False)),
@@ -384,7 +391,7 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
             tool_dispatched="open_app",
         )
 
-    # Special handling for Google Chrome or explicit generic browser requests: restore/focus or launch Yajat profile & verify foreground
+    # Special handling for Google Chrome or explicit generic browser requests: restore/focus or launch configured profile & verify foreground
     # MUST run before shutil.which/registry fallbacks so an existing Chrome window is focused via activate_hwnd instead of spawning a duplicate process.
     _generic_browser_terms = {"chrome", "google chrome", "browser", "default browser", "web browser", "internet browser"}
     if (descriptor and descriptor.normalized_name == "chrome") or raw_clean in _generic_browser_terms:
@@ -402,9 +409,13 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
     which_path = None if needs_editor_window else shutil.which(input_name)
     if which_path:
         try:
-            subprocess.Popen([which_path], close_fds=True)
+            from core.smoke_isolation import external_app_env as _ext_env
+            subprocess.Popen([which_path], env=_ext_env(), close_fds=True)
         except Exception:
-            pass
+            try:
+                subprocess.Popen([which_path], close_fds=True)
+            except Exception:
+                pass
         v = verify_app_launched(input_name, timeout=1.5)
         if v.get("verified"):
             return {
@@ -418,12 +429,16 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
         reg_path = find_app_path_in_registry(input_name)
         if reg_path:
             try:
-                subprocess.Popen([reg_path], close_fds=True)
+                from core.smoke_isolation import external_app_env as _ext_env
+                subprocess.Popen([reg_path], env=_ext_env(), close_fds=True)
             except Exception:
                 try:
-                    os.startfile(reg_path)
+                    subprocess.Popen([reg_path], close_fds=True)
                 except Exception:
-                    pass
+                    try:
+                        os.startfile(reg_path)
+                    except Exception:
+                        pass
             v = verify_app_launched(input_name, timeout=2.0)
             if v.get("verified"):
                 return {
@@ -485,8 +500,8 @@ def open_app_structured(input_name: str, *, action: str = "OPEN", new_window: bo
         entry = {**(entry or {}), 'name': known_web['name'], 'web_url': known_web['url']}
     explicit_desktop = bool(re.search(r"\b(desktop|native|installed)\b", raw_clean))
     if entry and entry.get("web_url") and not explicit_desktop:
-        from actions.chrome_profile import open_url_in_yajat_chrome
-        web_res = open_url_in_yajat_chrome(entry["web_url"])
+        from actions.chrome_profile import open_url_in_configured_chrome
+        web_res = open_url_in_configured_chrome(entry["web_url"])
         w_ok = bool(web_res.get("success") and web_res.get("verified", False))
         return {
             "success": w_ok,

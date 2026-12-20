@@ -157,9 +157,9 @@ class TestPhase9DAutonomousCollege:
     def test_12_cybersecurity_account_breach_lookup(self):
         """Breach checks analyze authorized email exposure and assess severity without false compromise claims."""
         from actions.cybersecurity_monitor import check_account_breaches
-        res = check_account_breaches("ya927@snu.edu.in")
+        res = check_account_breaches("student@example.invalid")
         assert res["success"] is True
-        assert res["account"] == "ya927@snu.edu.in"
+        assert res["account"] == "student@example.invalid"
         assert "severity" in res
         assert "message" in res
 

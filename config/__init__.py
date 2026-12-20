@@ -43,6 +43,9 @@ def get_config() -> dict:
     return data
 
 def get_api_key(key_name: str = "gemini_api_key") -> str:
+    from core import smoke_isolation
+    if smoke_isolation.active():
+        return smoke_isolation._ephemeral_key if smoke_isolation._voice and key_name.lower()=="gemini_api_key" else ""
     import logging as _logging
     env_name = key_name.upper()
     try:

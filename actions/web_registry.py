@@ -1,5 +1,5 @@
 # actions/web_registry.py
-# Scalable Web & Social Media Registry for JARVIS (Strict Yajat Chrome Profile)
+# Scalable Web & Social Media Registry for JARVIS (Configured Chrome Profile)
 
 import re
 import urllib.parse
@@ -84,9 +84,9 @@ def resolve_website_url(raw_input: str) -> Optional[Dict[str, str]]:
     return None
 
 
-def open_website_in_yajat_profile(target_query_or_url: str) -> Dict[str, Any]:
+def open_website_in_configured_profile(target_query_or_url: str) -> Dict[str, Any]:
     """
-    Opens any requested website or social media platform strictly inside Chrome profile 'Yajat'.
+    Opens any requested website or social media platform strictly inside the configured Chrome profile.
     Enforces normal mode, no incognito, no guest mode, no Edge, no desktop fallbacks.
     """
     resolved = resolve_website_url(target_query_or_url)
@@ -100,13 +100,13 @@ def open_website_in_yajat_profile(target_query_or_url: str) -> Dict[str, Any]:
     target_url = resolved["url"]
     display_name = resolved["name"]
 
-    res = open_url_in_chrome_profile(profile_name="Yajat", url=target_url)
+    res = open_url_in_chrome_profile(profile_name="", url=target_url)
     if not res.get("success"):
         return {
             "success": False,
             "action": "open_website",
             "service": display_name,
-            "message": res.get("message", "Yajat Chrome profile was not found."),
+            "message": res.get("message", "Configured Chrome profile was not found."),
             "verified": False
         }
 
@@ -116,6 +116,6 @@ def open_website_in_yajat_profile(target_query_or_url: str) -> Dict[str, Any]:
         "service": display_name,
         "url": target_url,
         "category": resolved.get("category", "website"),
-        "message": f"Opening {display_name} in your Yajat Chrome profile.",
+        "message": f"Opening {display_name} in your configured Chrome profile.",
         "verified": True
     }

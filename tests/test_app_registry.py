@@ -131,7 +131,7 @@ class TestAppRegistryAndLauncher(unittest.TestCase):
         self.assertFalse(result["verified"])
 
     # 14. Web Fallback (Mocked)
-    @patch("actions.chrome_profile.open_url_in_yajat_chrome")
+    @patch("actions.chrome_profile.open_url_in_configured_chrome")
     @patch("actions.open_app._is_process_running", return_value=False)
     @patch("actions.open_app.shutil.which", return_value=None)
     @patch("actions.open_app.find_app_path_in_registry", return_value=None)
@@ -151,9 +151,9 @@ class TestAppRegistryAndLauncher(unittest.TestCase):
         self.assertEqual(risk_delete, RiskLevel.HIGH)
 
     # 16. Structured Results
-    @patch("actions.chrome_profile.open_url_in_yajat_chrome")
+    @patch("actions.chrome_profile.open_url_in_configured_chrome")
     def test_structured_results(self, mock_chrome):
-        mock_chrome.return_value = {"success": True, "message": "Opened Gmail in Yajat Chrome"}
+        mock_chrome.return_value = {"success": True, "message": "Opened Gmail in TestUser Chrome"}
         res = open_app_structured("gmail")
         self.assertIn("success", res)
         self.assertIn("app", res)

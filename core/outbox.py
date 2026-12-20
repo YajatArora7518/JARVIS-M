@@ -425,6 +425,9 @@ class OutboxQueue:
         Verifies content-bound single-use approval token, marks token consumed BEFORE
         calling executor_fn (preventing replay), executes delivery, and stores receipt.
         """
+        from core.smoke_isolation import active
+        if active():
+            raise PermissionError("External delivery disabled in smoke mode")
         with self._lock:
             items = self._load()
             item = items.get(item_id)

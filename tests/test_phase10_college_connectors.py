@@ -195,7 +195,7 @@ def test_google_calendar_read_timezone_slots_and_duplicate_guard(tmp_path):
     from actions.college_intelligence import CollegeIntelligence
 
     service = CollegeIntelligence(tmp_path)
-    service.configure({"email": "ya927@snu.edu.in", "timezone": "Asia/Kolkata"})
+    service.configure({"email": "student@example.invalid", "timezone": "Asia/Kolkata"})
     tz = ZoneInfo("Asia/Kolkata")
     future_start = (datetime.now(tz) + timedelta(hours=3)).isoformat()
     future_end = (datetime.now(tz) + timedelta(hours=4)).isoformat()
@@ -260,7 +260,7 @@ def test_email_and_calendar_providers_use_authorized_college_oauth(tmp_path):
     permission_manager.set_permission("CALENDAR_READ", True)
 
     fake_college = CollegeIntelligence(tmp_path)
-    fake_college.configure({"email": "ya927@snu.edu.in", "trusted_domains": ["snu.edu.in"]})
+    fake_college.configure({"email": "student@example.invalid", "trusted_domains": ["snu.edu.in"]})
 
     with patch("actions.college_intelligence.get_college_intelligence", return_value=fake_college):
         with patch.object(fake_college.gmail, "authorization_status", return_value="AUTHORIZATION_SAVED"), patch.object(
@@ -357,7 +357,7 @@ def test_chrome_profile_duplicate_display_names_require_stable_id_or_selection(m
         set_selected_chrome_profile,
         get_selected_chrome_profile,
         clear_selected_chrome_profile,
-        open_url_in_yajat_chrome,
+        open_url_in_configured_chrome,
     )
 
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
@@ -368,15 +368,15 @@ def test_chrome_profile_duplicate_display_names_require_stable_id_or_selection(m
         "profile": {
             "info_cache": {
                 "Default": {
-                    "name": "Yajat",
-                    "gaia_name": "Yajat Arora",
+                    "name": "TestUser",
+                    "gaia_name": "Test Student",
                     "user_name": "personal@example.com",
                     "gaia_id": "gaia-111",
                 },
                 "Profile 5": {
-                    "name": "YAJAT",
-                    "gaia_name": "Yajat Arora",
-                    "user_name": "ya927@snu.edu.in",
+                    "name": "TESTUSER",
+                    "gaia_name": "Test Student",
+                    "user_name": "student@example.invalid",
                     "gaia_id": "gaia-222",
                 },
             }
@@ -385,18 +385,18 @@ def test_chrome_profile_duplicate_display_names_require_stable_id_or_selection(m
     (user_data / "Local State").write_text(json.dumps(local_state), encoding="utf-8")
 
     # Display name alone must reject ambiguity without silently opening a private profile
-    ambig = resolve_chrome_profile("Yajat")
+    ambig = resolve_chrome_profile("TestUser")
     assert ambig["verified"] is False
     assert ambig["status"] == "AMBIGUOUS_PROFILE"
     assert len(ambig["candidates"]) == 2
     with patch("subprocess.Popen") as popen:
-        denied = open_url_in_yajat_chrome("https://example.com")
+        denied = open_url_in_configured_chrome("https://example.com")
         assert denied["success"] is False
         assert denied["verified"] is False
         popen.assert_not_called()
 
     # Stable identifiers resolve deterministically
-    by_email = resolve_chrome_profile("ya927@snu.edu.in")
+    by_email = resolve_chrome_profile("student@example.invalid")
     assert by_email["verified"] is True and by_email["dir_name"] == "Profile 5"
     by_dir = resolve_chrome_profile("Default")
     assert by_dir["verified"] is True and by_dir["account_email"] == "personal@example.com"
@@ -413,13 +413,13 @@ def test_chrome_profile_duplicate_display_names_require_stable_id_or_selection(m
         jarvis_profile_id=user_alpha,
     )
     assert saved["success"] is True
-    assert resolve_chrome_profile("Yajat", jarvis_profile_id=user_alpha)["dir_name"] == "Default"
-    assert resolve_chrome_profile("Yajat", jarvis_profile_id=user_beta)["verified"] is False
+    assert resolve_chrome_profile("TestUser", jarvis_profile_id=user_alpha)["dir_name"] == "Default"
+    assert resolve_chrome_profile("TestUser", jarvis_profile_id=user_beta)["verified"] is False
 
     # Reassigned profile directory with a different gaia_id must not hijack selection
     local_state["profile"]["info_cache"]["Default"]["gaia_id"] = "gaia-999"
     (user_data / "Local State").write_text(json.dumps(local_state), encoding="utf-8")
-    assert resolve_chrome_profile("Yajat", jarvis_profile_id=user_alpha)["verified"] is False
+    assert resolve_chrome_profile("TestUser", jarvis_profile_id=user_alpha)["verified"] is False
     clear_selected_chrome_profile(user_alpha)
     assert get_selected_chrome_profile(user_alpha) == {}
 

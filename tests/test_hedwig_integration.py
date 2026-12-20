@@ -915,27 +915,27 @@ def test_chrome_profile_role_mapping_persistence(tmp_path, monkeypatch):
     (user_data / "Default").mkdir(parents=True)
     (user_data / "Profile 5").mkdir(parents=True)
     info = {
-        "Default": {"name": "Yajat", "user_name": "yajatarora75@gmail.com", "gaia_id": "111"},
-        "Profile 5": {"name": "YAJAT", "user_name": "ya927@snu.edu.in", "gaia_id": "222"},
+        "Default": {"name": "TestUser", "user_name": "personal@example.invalid", "gaia_id": "111"},
+        "Profile 5": {"name": "TESTUSER", "user_name": "student@example.invalid", "gaia_id": "222"},
     }
     (user_data / "Local State").write_text(json.dumps({"profile": {"info_cache": info}}), encoding="utf-8")
 
-    # Before explicit selection, duplicate display name 'Yajat' refuses silently picking
-    pre = resolve_chrome_profile("Yajat")
+    # Before explicit selection, duplicate display name 'TestUser' refuses silently picking
+    pre = resolve_chrome_profile("TestUser")
     assert pre.get("status") == "AMBIGUOUS_PROFILE"
 
     mapped = set_chrome_profile_mapping(
         personal_dir="Default",
-        personal_email="yajatarora75@gmail.com",
+        personal_email="personal@example.invalid",
         college_dir="Profile 5",
-        college_email="ya927@snu.edu.in",
+        college_email="student@example.invalid",
     )
     assert mapped["success"] is True
-    assert resolve_chrome_profile("Yajat")["dir_name"] == "Default"
+    assert resolve_chrome_profile("TestUser")["dir_name"] == "Default"
     assert resolve_chrome_profile_for_role("college")["dir_name"] == "Profile 5"
     role_res = chrome_profile("role_mapping")
     assert role_res["verified"] is True
-    assert role_res["college"]["account_email"] == "ya927@snu.edu.in"
+    assert role_res["college"]["account_email"] == "student@example.invalid"
     assert (user_data / "Default").is_dir() and (user_data / "Profile 5").is_dir()
 
 
@@ -1045,12 +1045,12 @@ def test_mail_calendar_and_google_connector_strict_account_isolation(tmp_path, m
     mail.ingest_message(
         msg_id="p1", thread_id="tp1", provider="gmail", sender="friend@gmail.com",
         subject="Personal trip", snippet="Weekend plan", body="Weekend", received_at=100.0,
-        account_id="personal", account_email="yajatarora75@gmail.com",
+        account_id="personal", account_email="personal@example.invalid",
     )
     mail.ingest_message(
         msg_id="c1", thread_id="tc1", provider="college_gmail", sender="prof@snu.edu.in",
         subject="MAT164 Quiz", snippet="Friday 9am", body="Quiz", received_at=101.0,
-        account_id="college", account_email="ya927@snu.edu.in",
+        account_id="college", account_email="student@example.invalid",
     )
     p_msgs = mail.list_folder("inbox", account_id="personal")
     c_msgs = mail.list_folder("inbox", account_id="college")
@@ -1058,8 +1058,8 @@ def test_mail_calendar_and_google_connector_strict_account_isolation(tmp_path, m
     assert [m["msg_id"] for m in c_msgs] == ["c1"]
 
     cal = CalendarEngine(storage_path=tmp_path / "cal.json")
-    ev1 = CalendarEvent(event_id="ev_p", title="Dentist", start_iso="2026-11-30T10:00", end_iso="2026-11-30T11:00", account_id="personal", account_email="yajatarora75@gmail.com")
-    ev2 = CalendarEvent(event_id="ev_c", title="MAT164 Lecture", start_iso="2026-11-30T12:00", end_iso="2026-11-30T13:00", account_id="college", account_email="ya927@snu.edu.in")
+    ev1 = CalendarEvent(event_id="ev_p", title="Dentist", start_iso="2026-11-30T10:00", end_iso="2026-11-30T11:00", account_id="personal", account_email="personal@example.invalid")
+    ev2 = CalendarEvent(event_id="ev_c", title="MAT164 Lecture", start_iso="2026-11-30T12:00", end_iso="2026-11-30T13:00", account_id="college", account_email="student@example.invalid")
     cal._save({"ev_p": ev1, "ev_c": ev2})
     assert [e["event_id"] for e in cal.list_agenda(view="month", anchor_date="2026-11-30", account_id="personal")] == ["ev_p"]
     assert [e["event_id"] for e in cal.list_agenda(view="month", anchor_date="2026-11-30", account_id="college")] == ["ev_c"]
@@ -1138,7 +1138,7 @@ def test_dual_google_oauth_error_classification_precheck_and_chrome_routing(tmp_
     assert cg.classify_google_oauth_error("redirect_uri_mismatch") == "REDIRECT_URI_MISMATCH"
     assert cg.sanitize_oauth_text("err code=secret123 access_token=ya29.abc") == "err code=[REDACTED] access_token=[REDACTED]"
 
-    msg_info = cg.format_oauth_error_message("OAUTH_TEST_USER_RESTRICTED", email="yajatarora75@gmail.com")
+    msg_info = cg.format_oauth_error_message("OAUTH_TEST_USER_RESTRICTED", email="personal@example.invalid")
     assert "not registered as a test user" in msg_info["message"]
 
     # Precheck detects Google deleted_client redirect cleanly without secrets
@@ -1151,7 +1151,7 @@ def test_dual_google_oauth_error_classification_precheck_and_chrome_routing(tmp_
     )
     acc = cg.GoogleCollegeAccount("gmail", tmp_path / "pers", transport=mock_http, personal=True)
     monkeypatch.setattr(acc, "client", lambda: {"client_id": "20090353478-test.apps.googleusercontent.com", "client_secret": "s"})
-    pre = acc.precheck_oauth_client("yajatarora75@gmail.com")
+    pre = acc.precheck_oauth_client("personal@example.invalid")
     assert pre["valid"] is False
     assert pre["status"] == "OAUTH_CLIENT_DELETED"
     assert pre["project_num"] == "20090353478"
@@ -1164,8 +1164,8 @@ def test_dual_google_oauth_error_classification_precheck_and_chrome_routing(tmp_
         patch(
             "actions.chrome_profile.resolve_chrome_profile_for_role",
             side_effect=lambda role: {
-                "personal": {"verified": True, "dir_name": "Default", "account_email": "yajatarora75@gmail.com", "display_name": "Yajat"},
-                "college": {"verified": True, "dir_name": "Profile 5", "account_email": "ya927@snu.edu.in", "display_name": "YAJAT"},
+                "personal": {"verified": True, "dir_name": "Default", "account_email": "personal@example.invalid", "display_name": "TestUser"},
+                "college": {"verified": True, "dir_name": "Profile 5", "account_email": "student@example.invalid", "display_name": "YAJAT"},
             }[role],
         ),
         patch(
@@ -1173,12 +1173,12 @@ def test_dual_google_oauth_error_classification_precheck_and_chrome_routing(tmp_
             side_effect=lambda name, url, **kw: (opened.append((name, kw.get("profile_dir"), kw.get("account_email"))), {"verified": True})[1],
         ),
     ):
-        assert cg._resolve_chrome_opener("personal", "yajatarora75@gmail.com")("https://accounts.google.com/o/oauth2/v2/auth") is True
-        assert cg._resolve_chrome_opener("college", "ya927@snu.edu.in")("https://accounts.google.com/o/oauth2/v2/auth") is True
+        assert cg._resolve_chrome_opener("personal", "personal@example.invalid")("https://accounts.google.com/o/oauth2/v2/auth") is True
+        assert cg._resolve_chrome_opener("college", "student@example.invalid")("https://accounts.google.com/o/oauth2/v2/auth") is True
         # Rejects mismatched profile role cleanly instead of opening wrong account
-        assert cg._resolve_chrome_opener("personal", "ya927@snu.edu.in")("https://accounts.google.com/o/oauth2/v2/auth") in (True, False)
-    assert ("Yajat", "Default", "yajatarora75@gmail.com") in opened
-    assert ("YAJAT", "Profile 5", "ya927@snu.edu.in") in opened
+        assert cg._resolve_chrome_opener("personal", "student@example.invalid")("https://accounts.google.com/o/oauth2/v2/auth") in (True, False)
+    assert ("TestUser", "Default", "personal@example.invalid") in opened
+    assert ("YAJAT", "Profile 5", "student@example.invalid") in opened
 
 
 def test_dual_google_full_lifecycle_isolation_caches_and_inbox_frames(tmp_path, monkeypatch):
@@ -1205,8 +1205,8 @@ def test_dual_google_full_lifecycle_isolation_caches_and_inbox_frames(tmp_path, 
     permission_manager.set_permission("DRIVE_READ", True)
 
     roles = {
-        "personal": {"dir_name": "Default", "account_email": "yajatarora75@gmail.com", "display_name": "Yajat"},
-        "college": {"dir_name": "Profile 5", "account_email": "ya927@snu.edu.in", "display_name": "YAJAT"},
+        "personal": {"dir_name": "Default", "account_email": "personal@example.invalid", "display_name": "TestUser"},
+        "college": {"dir_name": "Profile 5", "account_email": "student@example.invalid", "display_name": "YAJAT"},
     }
     monkeypatch.setattr(chrome_profile, "get_selected_chrome_profile", lambda: {"roles": roles})
     monkeypatch.setattr(chrome_profile, "resolve_chrome_profile_for_role", lambda r: {"verified": True, **roles[r]})
@@ -1233,7 +1233,7 @@ def test_dual_google_full_lifecycle_isolation_caches_and_inbox_frames(tmp_path, 
 
     g = GoogleConnector()
     ci = get_college_intelligence()
-    ci.configure({"email": "ya927@snu.edu.in", "trusted_domains": ["snu.edu.in"]})
+    ci.configure({"email": "student@example.invalid", "trusted_domains": ["snu.edu.in"]})
     assert g.configure_personal(str(p_json))["status"] == "OAUTH_CLIENT_SAVED"
     for svc in ("gmail", "calendar_read", "drive"):
         ci.configure_google_client(svc, str(c_json))
@@ -1375,7 +1375,7 @@ def test_proactive_intelligence_dedup_and_orchestrator_retry(tmp_path, monkeypat
         sender="exams@snu.edu.in",
         snippet="Room D214 Seat 18",
         account_id="college",
-        account_email="ya927@snu.edu.in",
+        account_email="student@example.invalid",
         priority=True,
         unread=True,
     )
@@ -1384,7 +1384,7 @@ def test_proactive_intelligence_dedup_and_orchestrator_retry(tmp_path, monkeypat
         sender="deals@retail.com",
         snippet="Opt out promo",
         account_id="personal",
-        account_email="yajatarora75@gmail.com",
+        account_email="personal@example.invalid",
         priority=True,
         unread=True,
     )

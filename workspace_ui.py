@@ -1079,10 +1079,10 @@ def _summarize_frame_payload(frame: Dict[str, Any]) -> str:
         if "events" in payload and isinstance(payload["events"], list):
             return f"{len(payload['events'])} upcoming calendar event(s)"
         if "message" in payload:
-            return str(payload["message"])[:110]
+            return str(payload["message"])
         if "summary" in payload:
-            return str(payload["summary"])[:110]
-    return str(frame.get("subtitle") or "Interactive frame ready.")[:110]
+            return str(payload["summary"])
+    return str(frame.get("subtitle") or "Interactive frame ready.")
 
 
 class _AsyncCallableWorker(QThread):
@@ -1417,7 +1417,13 @@ class WorkspaceWindow(QMainWindow):
         self._sync_boards_ui()
         self._load_layout_state()
         self.refresh_all_lightweight()
-        if os.environ.get("QT_QPA_PLATFORM", "").lower() != "offscreen":
+        from core.smoke_isolation import active
+        if active():
+            self.setWindowTitle("ISOLATED: no external profile data found")
+            self._proactive_enabled = False
+            if self._wa_incoming_timer is not None:
+                self._wa_incoming_timer.stop()
+        elif os.environ.get("QT_QPA_PLATFORM", "").lower() != "offscreen":
             if self._proactive_enabled:
                 self._proactive_timer.start()
             QTimer.singleShot(4000, self._trigger_startup_proactive_sync)
@@ -1491,7 +1497,7 @@ class WorkspaceWindow(QMainWindow):
         self.search_input = QLineEdit()
         self.search_input.setObjectName("GlobalSearchInput")
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setMinimumWidth(210)
+        self.search_input.setMinimumWidth(160)
         self.search_input.setPlaceholderText("Search frames, docs, mail, calendar  (Ctrl+K)")
         self.search_input.returnPressed.connect(self.run_unified_search)
         h_lay.addWidget(self.search_input, 1)
@@ -1506,6 +1512,7 @@ class WorkspaceWindow(QMainWindow):
         h_lay.addWidget(self.activity_strip)
 
         self.voice_pill = QPushButton(self._voice_display_label("Idle"))
+        self.voice_pill.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         self.voice_pill.setToolTip("Gemini Live Charon Native Audio & EN/HI/Hinglish Active — Click for Voice & Mic Settings")
         self.voice_pill.clicked.connect(lambda: self.switch_section(13, defer_refresh=True))
         h_lay.addWidget(self.voice_pill)
@@ -1813,6 +1820,12 @@ class WorkspaceWindow(QMainWindow):
         self.chat_input.setFrame(False)
         self.chat_input.setStyleSheet(f"border: none; background: transparent; font-size: 10.5pt; color: {PALETTE['text_primary']};")
         self.chat_input.setPlaceholderText("Ask J.A.R.V.I.S anything in English, Hindi, or Hinglish — or try /mail, /attendance, /stock, /outbox...")
+        from core import mail_announcements
+        def editing(value):
+            mail_announcements.typing = bool(value.strip())
+            if value:
+                mail_announcements.interaction()
+        self.chat_input.textChanged.connect(editing)
         self.chat_input.returnPressed.connect(self.send_chat_command)
         c_lay.addWidget(self.chat_input)
 
@@ -1885,10 +1898,13 @@ class WorkspaceWindow(QMainWindow):
         lay.setSpacing(10)
         lay.addLayout(self._make_page_header("Mail Intelligence & Reply Studio", "Separated Personal Google, College Google, and Outlook accounts with Outbox-staged drafts."))
         hdr = QHBoxLayout()
+        from core.user_storage import default_college_email, default_personal_email
+        _p_disp = default_personal_email()
+        _c_disp = default_college_email()
         self.mail_account_combo = QComboBox()
         self.mail_account_combo.addItem("All Accounts", "all")
-        self.mail_account_combo.addItem("Personal Google (yajatarora75@gmail.com)", "personal")
-        self.mail_account_combo.addItem("College Google (ya927@snu.edu.in)", "college")
+        self.mail_account_combo.addItem(f"Personal Google ({_p_disp or 'Not configured'})", "personal")
+        self.mail_account_combo.addItem(f"College Google ({_c_disp or 'Not configured'})", "college")
         self.mail_account_combo.addItem("Outlook", "outlook")
         self.mail_account_combo.currentIndexChanged.connect(self._refresh_mail_ui)
         hdr.addWidget(self.mail_account_combo)
@@ -2343,9 +2359,11 @@ class WorkspaceWindow(QMainWindow):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(24, 18, 24, 18)
         lay.setSpacing(10)
+        from core.user_storage import default_college_email
+        _c_hdr = default_college_email()
         lay.addLayout(
             self._make_page_header(
-                "SNU College & Proactive Intelligence (ya927@snu.edu.in)",
+                f"SNU College & Proactive Intelligence ({_c_hdr or 'Not configured'})",
                 "Filtered academic & personal mail alerts, quizzes, sitting arrangements, deadlines, timetable, and verified attendance.",
             )
         )
@@ -2754,6 +2772,9 @@ class WorkspaceWindow(QMainWindow):
             c_lay.addLayout(btns)
             return card, email_lbl, badge, det, err_lbl, b_conn, b_pause
 
+        from core.user_storage import default_college_email, default_personal_email
+        _p_card_email = default_personal_email() or "Not configured"
+        _c_card_email = default_college_email() or "Not configured"
         (
             p_card,
             self.personal_email_lbl,
@@ -2762,7 +2783,7 @@ class WorkspaceWindow(QMainWindow):
             self.personal_error_lbl,
             self.personal_connect_btn,
             self.personal_pause_btn,
-        ) = _make_google_card("personal", "Personal Google", "yajatarora75@gmail.com")
+        ) = _make_google_card("personal", "Personal Google", _p_card_email)
         (
             c_card,
             self.college_email_lbl,
@@ -2771,7 +2792,7 @@ class WorkspaceWindow(QMainWindow):
             self.college_error_lbl,
             self.college_connect_btn,
             self.college_pause_btn,
-        ) = _make_google_card("college", "SNU College Google", "ya927@snu.edu.in")
+        ) = _make_google_card("college", "SNU College Google", _c_card_email)
         g_row.addWidget(p_card, 1)
         g_row.addWidget(c_card, 1)
         lay.addLayout(g_row)
@@ -2867,6 +2888,14 @@ class WorkspaceWindow(QMainWindow):
         vol_lbl = QLabel("Volume:")
         vol_lbl.setStyleSheet("border: none;")
         v_top.addWidget(vol_lbl)
+        from core.turn_taking import silence_ms, save_silence
+        self.pause_spin = QSpinBox()
+        self.pause_spin.setRange(800,3000)
+        self.pause_spin.setSingleStep(100)
+        self.pause_spin.setSuffix(" ms pause")
+        self.pause_spin.setValue(silence_ms())
+        self.pause_spin.valueChanged.connect(save_silence)
+        v_top.addWidget(self.pause_spin)
         self.voice_vol_spin = QSpinBox()
         self.voice_vol_spin.setRange(10, 100)
         self.voice_vol_spin.setSuffix("%")
@@ -3510,6 +3539,8 @@ class WorkspaceWindow(QMainWindow):
 
     def _prepare_app_shutdown(self) -> None:
         self._shutting_down = True
+        if hasattr(self, "_queued_prompts"):
+            self._queued_prompts.clear()
         worker = getattr(self, "_worker", None)
         if worker is not None and hasattr(worker, "control"):
             worker.control.cancelled.set()
@@ -4907,6 +4938,9 @@ class WorkspaceWindow(QMainWindow):
     ) -> None:
         sessions = self._chat_data.get("sessions", {})
         if thread_id is None:
+            if self._current_thread_id == "agent_mail":
+                # Unsolicited runtime logs must never masquerade as mail posts.
+                self.new_chat_session()
             if self._current_thread_id not in sessions:
                 if hasattr(self, "chat_search_input") and self.chat_search_input.text().strip():
                     self.chat_search_input.blockSignals(True)
@@ -4973,11 +5007,24 @@ class WorkspaceWindow(QMainWindow):
         text = self.chat_input.text().strip()
         if not text:
             return
+        q = getattr(self, "_queued_prompts", None)
+        if q is None:
+            q = []
+            self._queued_prompts = q
         if self._worker and self._worker.isRunning():
-            self.voice_pill.setToolTip("A command is still running.")
+            q.append(text)
+            self.chat_input.clear()
+            self._append_chat_turn("You", text)
+            self.voice_pill.setToolTip(f"Queued ({len(q)} pending) — waiting for active command.")
+            self.write_log(f"SYS: Queued command ({len(q)} pending).")
             return
         self.chat_input.clear()
         self._append_chat_turn("You", text)
+        self._start_chat_prompt(text)
+
+    def _start_chat_prompt(self, text: str) -> None:
+        if getattr(self, "_shutting_down", False):
+            return
         if getattr(self, "companion", None):
             self.companion.begin(text)
         self.loading_bar.show()
@@ -5009,6 +5056,10 @@ class WorkspaceWindow(QMainWindow):
     def _clear_command_worker(self) -> None:
         if self.sender() is self._worker:
             self._worker = None
+        q = getattr(self, "_queued_prompts", None)
+        if q and not getattr(self, "_shutting_down", False):
+            next_text = q.pop(0)
+            QTimer.singleShot(0, lambda t=next_text: self._start_chat_prompt(t))
 
     def _on_command_finished(self, prompt_text: str, res: Dict[str, Any], thread_id: Optional[str] = None) -> None:
         if self._shutting_down:
@@ -5345,17 +5396,20 @@ class WorkspaceWindow(QMainWindow):
         from core.mail_intelligence import get_mail_engine
         acc = str(self.mail_account_combo.currentData() or "all") if hasattr(self, "mail_account_combo") else "all"
         cached = self._cached_google_details
+        from core.user_storage import default_college_email, default_personal_email
+        _p_fb = default_personal_email() or "Not configured"
+        _c_fb = default_college_email() or "Not configured"
         if QApplication.platformName() != "offscreen" and (cached is None or (time.monotonic() - cached[3]) >= 60.0):
             # Show non-blocking cached/placeholder banner immediately; hydrate Google details off GUI thread if cold
             if cached is not None:
                 p_det, c_det, o_st, _ = cached
                 self.mail_auth_banner.setText(
-                    f"Personal ({p_det.get('email', 'yajatarora75@gmail.com')}): {p_det.get('status', 'UNCONFIGURED')}  ·  "
-                    f"College ({c_det.get('email', 'ya927@snu.edu.in')}): {c_det.get('status', 'UNCONFIGURED')}  ·  "
+                    f"Personal ({p_det.get('email') or _p_fb}): {p_det.get('status', 'UNCONFIGURED')}  ·  "
+                    f"College ({c_det.get('email') or _c_fb}): {c_det.get('status', 'UNCONFIGURED')}  ·  "
                     f"Outlook: {o_st}"
                 )
             else:
-                self.mail_auth_banner.setText("Personal (yajatarora75@gmail.com): Checking...  ·  College (ya927@snu.edu.in): Checking...  ·  Outlook: Checking...")
+                self.mail_auth_banner.setText(f"Personal ({_p_fb}): Checking...  ·  College ({_c_fb}): Checking...  ·  Outlook: Checking...")
             if not (getattr(self, "_mail_banner_job", None) and self._mail_banner_job.isRunning()):
                 from college_ui import CollegeOperation
                 self._mail_banner_job = CollegeOperation(WorkspaceWindow._fetch_google_details_snapshot, self)
@@ -5366,8 +5420,8 @@ class WorkspaceWindow(QMainWindow):
                         pd, cd, os_v, ts = vals
                         self._cached_google_details = (pd, cd, os_v, float(ts))
                         self.mail_auth_banner.setText(
-                            f"Personal ({pd.get('email', 'yajatarora75@gmail.com')}): {pd.get('status', 'UNCONFIGURED')}  ·  "
-                            f"College ({cd.get('email', 'ya927@snu.edu.in')}): {cd.get('status', 'UNCONFIGURED')}  ·  "
+                            f"Personal ({pd.get('email') or _p_fb}): {pd.get('status', 'UNCONFIGURED')}  ·  "
+                            f"College ({cd.get('email') or _c_fb}): {cd.get('status', 'UNCONFIGURED')}  ·  "
                             f"Outlook: {os_v}"
                         )
 
@@ -5376,8 +5430,8 @@ class WorkspaceWindow(QMainWindow):
         else:
             p_det, c_det, o_st = self._get_google_details_fast(force_refresh=(QApplication.platformName() == "offscreen"))
             self.mail_auth_banner.setText(
-                f"Personal ({p_det.get('email', 'yajatarora75@gmail.com')}): {p_det.get('status', 'UNCONFIGURED')}  ·  "
-                f"College ({c_det.get('email', 'ya927@snu.edu.in')}): {c_det.get('status', 'UNCONFIGURED')}  ·  "
+                f"Personal ({p_det.get('email') or _p_fb}): {p_det.get('status', 'UNCONFIGURED')}  ·  "
+                f"College ({c_det.get('email') or _c_fb}): {c_det.get('status', 'UNCONFIGURED')}  ·  "
                 f"Outlook: {o_st}"
             )
         self._render_mail_list(get_mail_engine().list_folder("inbox", account_id=None if acc == "all" else acc))
@@ -5429,7 +5483,8 @@ class WorkspaceWindow(QMainWindow):
         g = default_connector_registry.get("google")
         det = g.get_account_detail(acct) if g else {"email": "", "status": "UNCONFIGURED"}
         msgs = get_mail_engine().list_folder("inbox", account_id=acct, limit=30)
-        email_addr = det.get("email") or ("ya927@snu.edu.in" if acct == "college" else "yajatarora75@gmail.com")
+        from core.user_storage import default_college_email, default_personal_email
+        email_addr = det.get("email") or (default_college_email() if acct == "college" else default_personal_email()) or "Not configured"
         st = str(det.get("status") or "AUTHORIZATION_REQUIRED")
         gmail_st = str((det.get("services") or {}).get("Gmail") or st)
         prov = "OFFICIAL_VERIFIED" if gmail_st in ("READ_VERIFIED", "AUTHORIZATION_SAVED") and msgs else gmail_st
@@ -5537,7 +5592,7 @@ class WorkspaceWindow(QMainWindow):
                 if cal_st in ("RECONNECT_ACCOUNT_REQUIRED", "AUTHORIZATION_REQUIRED", "OAUTH_INVALID_SCOPE"):
                     extra = " Tick the Calendar permission box on Google's sign-in screen." if cal_st == "OAUTH_INVALID_SCOPE" else ""
                     self.cal_reconnect_lbl.setText(
-                        f"Personal Calendar ({p_det.get('email') or 'yajatarora75@gmail.com'}) reports {cal_st}.{extra} "
+                        f"Personal Calendar ({p_det.get('email') or 'Not configured'}) reports {cal_st}.{extra} "
                         "Reconnect via Google OAuth to restore Calendar reads (Gmail and College remain untouched)."
                     )
                     self.cal_reconnect_banner.show()
@@ -5945,6 +6000,9 @@ class WorkspaceWindow(QMainWindow):
         self._studio_job.start()
 
     def _run_wa_operation(self, label: str, fn: Callable[[], Dict[str, Any]]) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         from college_ui import CollegeOperation
         if self._safe_job_running("_studio_job"):
             self._push_notification("Studio Busy", "Another screen or WhatsApp task is still running.")
@@ -5975,6 +6033,9 @@ class WorkspaceWindow(QMainWindow):
         op.start()
 
     def _workspace_whatsapp_call(self, action: str) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         from actions.whatsapp_desktop_icons import workspace_call_control
         from college_ui import CollegeOperation
         from core.execution_control import bounded_call, ExecutionStopped
@@ -6026,6 +6087,9 @@ class WorkspaceWindow(QMainWindow):
         self._studio_job.start()
 
     def _toggle_wa_incoming_alerts(self, enabled: bool) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         if enabled:
             if getattr(self, "_wa_incoming_timer", None) is None:
                 self._wa_incoming_timer = QTimer(self)
@@ -6038,6 +6102,9 @@ class WorkspaceWindow(QMainWindow):
                 self._wa_incoming_timer.stop()
 
     def _poll_wa_incoming_opt_in(self) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         if not getattr(self, "wa_incoming_alerts_chk", None) or not self.wa_incoming_alerts_chk.isChecked():
             return
         if getattr(self, "_studio_job", None) and self._studio_job.isRunning():
@@ -6063,6 +6130,9 @@ class WorkspaceWindow(QMainWindow):
             self._studio_job = None
 
     def _whatsapp_action(self, action: str) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         from actions.whatsapp import whatsapp
         contact = self.wa_contact_input.text().strip() if hasattr(self, "wa_contact_input") else ""
         if action == "open_chat" and not contact:
@@ -6072,6 +6142,9 @@ class WorkspaceWindow(QMainWindow):
         self._run_wa_operation(action.title(), lambda: whatsapp(action=effective_action, contact=contact))
 
     def _whatsapp_send_action(self) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         from actions.whatsapp import whatsapp
         contact = self.wa_contact_input.text().strip() if hasattr(self, "wa_contact_input") else ""
         message = self.wa_message_input.text().strip() if hasattr(self, "wa_message_input") else ""
@@ -6093,6 +6166,9 @@ class WorkspaceWindow(QMainWindow):
         )
 
     def _whatsapp_send_file_action(self) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         from actions.whatsapp import whatsapp
         contact = self.wa_contact_input.text().strip() if hasattr(self, "wa_contact_input") else ""
         if not contact:
@@ -6115,6 +6191,9 @@ class WorkspaceWindow(QMainWindow):
         )
 
     def _whatsapp_call_action(self, call_type: str) -> None:
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         from actions.whatsapp import whatsapp
         contact = self.wa_contact_input.text().strip() if hasattr(self, "wa_contact_input") else ""
         if not contact:
@@ -6190,14 +6269,14 @@ class WorkspaceWindow(QMainWindow):
             parts.append(f"Important filtered mails mein {col_cnt} college aur {per_cnt} personal alerts hain.")
         exams = snap.get("upcoming_exams_quizzes") or []
         if exams:
-            parts.append(f"Sabse pehla exam ya quiz update hai: {exams[0].get('title', '')[:70]}.")
+            parts.append(f"Sabse pehla exam ya quiz update hai: {exams[0].get('title', '')}.")
         deadlines = snap.get("upcoming_deadlines") or []
         if deadlines:
-            parts.append(f"Assignment deadline notice: {deadlines[0].get('title', '')[:60]}.")
+            parts.append(f"Deadline notice: {deadlines[0].get('title', '')}.")
         summary = " ".join(parts)
         if hasattr(self, "web_log"):
             self.web_log.append(f"[Daily Briefing] {summary}")
-        self._push_notification("Daily Briefing", summary[:130])
+        self._push_notification("Daily Briefing", summary)
         if not self.muted and os.environ.get("QT_QPA_PLATFORM", "").lower() != "offscreen":
             try:
                 from core.tts_engine import get_tts_engine
@@ -6248,6 +6327,9 @@ class WorkspaceWindow(QMainWindow):
             self._poll_proactive_alerts_tick()
 
     def _start_academic_sync(self, manual=False):
+        from core.smoke_isolation import active as isolated
+        if isolated():
+            return
         from core import academic_inbox
         from core.academic_ui import enabled
         from college_ui import CollegeOperation
@@ -6356,6 +6438,9 @@ class WorkspaceWindow(QMainWindow):
                 return None
             if key:
                 seen_quiet.add(key)
+        from core import mail_announcements
+        if not manual and mail_announcements.busy():
+            return None
         allow_speech = manual or (not quiet_now)
         tts_busy = False
         eng = None
@@ -6383,13 +6468,22 @@ class WorkspaceWindow(QMainWindow):
                     with in_flight_lock:
                         in_flight.add(key)
 
+                reservation = None if manual else mail_announcements.reserve_voice()
                 def _on_spoken(played_ok: bool, _k: str = key, _m: str = msg) -> None:
+                    if not played_ok:
+                        mail_announcements.release_unplayed(reservation)
                     with in_flight_lock:
                         in_flight.discard(_k)
                     if played_ok and _k:
                         mark_alert_delivered(_k, summary=_m)
 
+                if not manual and not reservation:
+                    with in_flight_lock:
+                        in_flight.discard(key)
+                    return alert
                 queued = bool(eng.speak(msg, source="proactive", on_complete=_on_spoken))
+                if not queued:
+                    mail_announcements.release_unplayed(reservation)
                 if not queued and key:
                     with in_flight_lock:
                         in_flight.discard(key)
@@ -7202,7 +7296,7 @@ class WorkspaceWindow(QMainWindow):
                         r = self.accounts_table.rowCount()
                         self.accounts_table.insertRow(r)
                         det = g_details.get(account) or (c.get_account_detail(account) if hasattr(c, "get_account_detail") else {})
-                        self.accounts_table.setItem(r, 0, QTableWidgetItem(f"{label} ({det.get('email', '')})"))
+                        self.accounts_table.setItem(r, 0, QTableWidgetItem(f"{label} ({det.get('email') or 'Not configured'})"))
                         self.accounts_table.setItem(r, 1, QTableWidgetItem(str(det.get("status") or c.get_status(account).value)))
                         det_msg = "Client Ready" if (det.get("client_configured") and det.get("client_valid", True)) else (
                             det.get("last_error") or "Import Desktop OAuth JSON"
@@ -7559,9 +7653,12 @@ class WorkspaceWindow(QMainWindow):
         p0 = QWidget()
         l0 = QVBoxLayout(p0)
         l0.addWidget(QLabel("<b>Step 1 · Choose Personal or College Google Account</b>"))
+        from core.user_storage import default_college_email, default_personal_email
+        _p_w = default_personal_email() or "Personal Mail, Calendar, Drive"
+        _c_w = default_college_email() or "University Mail, Lectures, Drive"
         role_combo = QComboBox()
-        role_combo.addItem("Personal Google — yajatarora75@gmail.com (Personal Mail, Calendar, Drive)", "personal")
-        role_combo.addItem("SNU College Google — ya927@snu.edu.in (University Mail, Lectures, Drive)", "college")
+        role_combo.addItem(f"Personal Google — {_p_w}", "personal")
+        role_combo.addItem(f"SNU College Google — {_c_w}", "college")
         if initial_account_id == "college":
             role_combo.setCurrentIndex(1)
         l0.addWidget(role_combo)
@@ -7669,7 +7766,7 @@ class WorkspaceWindow(QMainWindow):
                     f"Account: {det.get('email')} · Chrome Profile: {det.get('chrome_profile')}\n"
                     "Status: OAUTH_CONFIGURATION_REQUIRED — Import a Google Cloud Desktop App OAuth JSON (`client_secret_*.json`).\n\n"
                     "Google Cloud Checklist:\n"
-                    "1) Audience = External (Testing mode) and BOTH yajatarora75@gmail.com and ya927@snu.edu.in added under Test users.\n"
+                    "1) Audience = External (Testing mode) and BOTH your personal and college accounts added under Test users.\n"
                     "2) Gmail API, Calendar API & Drive API enabled.\n"
                     "3) OAuth Client ID type = Desktop app."
                 )
@@ -7713,7 +7810,7 @@ class WorkspaceWindow(QMainWindow):
                         f"• DRIVE_READ={'ON' if permission_manager.is_granted('DRIVE_READ') else 'will enable if checked'}"
                     )
                 else:
-                    college_perm_note.setText("Personal Google uses isolated Personal tokens in Default Chrome (yajatarora75@gmail.com).")
+                    college_perm_note.setText("Personal Google uses isolated Personal tokens in your mapped Chrome profile.")
                 b_next.setText("Next → Check OAuth Client")
                 b_next.setEnabled(True)
             elif idx == 2:
@@ -7727,7 +7824,7 @@ class WorkspaceWindow(QMainWindow):
             aid = role_combo.currentData()
             rp = resolve_chrome_profile_for_role(aid)
             open_url_in_chrome_profile(
-                str(rp.get("display_name") or "Yajat"),
+                str(rp.get("display_name") or "Default"),
                 "https://console.cloud.google.com/apis/credentials",
                 profile_dir=str(rp.get("dir_name") or ("Default" if aid == "personal" else "Profile 5")),
             )
@@ -8615,7 +8712,7 @@ class WorkspaceWindow(QMainWindow):
     def _test_voice_speaker_ui(self) -> None:
         from core.tts_engine import get_tts_engine
         queued = get_tts_engine().speak(
-            "Namaste Yajat! Charon voice pipeline connected hai, aur natural Hinglish audio active hai.",
+            "Namaste! Charon voice pipeline connected hai, aur natural Hinglish audio active hai.",
             source="diagnostics",
         )
         self.voice_status_label.setText(
@@ -9108,8 +9205,9 @@ def create_production_workspace():
     _WORKSPACE_SINGLETON = window
     window._production = True
     app.aboutToQuit.connect(window._prepare_app_shutdown)
+    from core.smoke_isolation import active as isolated
     metadata = get_profile_metadata()
-    if metadata.get("microphone_enabled") is not True or not (profile_root() / "settings" / "profile.json").is_file():
+    if isolated() or metadata.get("microphone_enabled") is not True or not (profile_root() / "settings" / "profile.json").is_file():
         window.muted = True
     else:
         window._display_mute(window.muted)
@@ -9123,10 +9221,13 @@ def create_production_workspace():
     from core.scheduled_whatsapp import poll
     window._scheduled_timer = QTimer(window)
     window._scheduled_timer.timeout.connect(poll)
-    window._scheduled_timer.start(5000)
+    if not isolated():
+        window._scheduled_timer.start(5000)
     app.aboutToQuit.connect(window._scheduled_timer.stop)
 
     def _start_college_deferred() -> None:
+        if isolated():
+            return
         if getattr(window, "_shutting_down", False) or getattr(window, "_explicit_quit", False):
             return
         try:

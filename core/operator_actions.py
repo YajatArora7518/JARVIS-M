@@ -28,6 +28,10 @@ GROUPS = {
 
 
 def allowed(tool):
+    from core.smoke_isolation import active
+    if active() and (str(tool).startswith("whatsapp") or tool in (
+            "scheduled_whatsapp","email_write","calendar_write","academic_monitor","social_chat")):
+        return False
     # These are additional owner restrictions. Existing authorization still applies.
     from core.storage_security import safe_read_json
     path = profile_root()/"settings"/"operator-access.json"

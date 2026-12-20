@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 
-REM JARVIS Private Beta - Disposable Smoke-Test Launcher (RC10, Cloud AI OFF)
+REM JARVIS Private Beta - Disposable Smoke-Test Launcher (RC11, Cloud AI OFF)
 REM Starts JarvisPrivate.exe with a fresh disposable UUID profile, null keyring,
 REM cloud AI disabled, and NO access to your real Windows AppData/profile/accounts.
 
@@ -20,6 +20,13 @@ if errorlevel 1 (
     echo [ERROR] Could not create disposable profile folder: %JARVIS_PROFILE_DIR%
     exit /b 1
 )
+
+set "JARVIS_REAL_HOME=%HOME%"
+set "JARVIS_REAL_USERPROFILE=%USERPROFILE%"
+set "JARVIS_REAL_LOCALAPPDATA=%LOCALAPPDATA%"
+set "JARVIS_REAL_APPDATA=%APPDATA%"
+set "JARVIS_REAL_TEMP=%TEMP%"
+set "JARVIS_REAL_TMP=%TMP%"
 
 set "HOME=%JARVIS_SMOKE_ROOT%"
 set "USERPROFILE=%JARVIS_SMOKE_ROOT%"
@@ -50,5 +57,15 @@ echo   For SM-07 restart with the SAME profile, run:
 echo     relaunch_same_profile.bat %JARVIS_SMOKE_ID%
 echo ========================================================================
 
-start "" /d "%~dp0" "%TARGET_EXE%"
+powershell -NoProfile -Command "if (Get-Process JarvisPrivate -ErrorAction SilentlyContinue) {exit 1}"
+if errorlevel 1 (
+    echo Close other JARVIS sessions first. Test refused.
+    exit /b 1
+)
+for /f "usebackq delims=" %%G in (`powershell -NoProfile -Command "[guid]::NewGuid().ToString()"`) do set "JARVIS_RC_PROBE=%%G"
+if not defined JARVIS_RC_PROBE exit /b 1
+start "" /d "%~dp0" "%TARGET_EXE%" --rc-smoke
+powershell -NoProfile -Command "1..60 | ForEach-Object { if (Test-Path -LiteralPath (Join-Path $env:JARVIS_SMOKE_ROOT ('ready-'+$env:JARVIS_RC_PROBE))) {exit 0}; Start-Sleep -Milliseconds 250 }; exit 1"
+if errorlevel 1 exit /b 1
+echo ISOLATED: no external profile data found
 endlocal

@@ -107,7 +107,7 @@ def analyze(msg, account, email, profile, courses, cfg, get):
         if name and re.search(DOC, name, re.I):
             docs.append((name, body))
         elif not name and part.get('mimeType') in ('text/plain', 'text/html'):
-            raw = decode(body.get('data', '')[:180000]).decode('utf8', 'replace')
+            raw = decode(body.get('data', '')).decode('utf8', 'replace')
             if part['mimeType']=='text/html':
                 raw = re.split(r'<blockquote|class=["\x27]gmail_quote', raw, flags=re.I)[0]
                 raw = re.sub(r'(?is)<(script|style|head)\b[^>]*>.*?</\1>', ' ', raw)
@@ -116,11 +116,13 @@ def analyze(msg, account, email, profile, courses, cfg, get):
                 plain.append(raw)
     body = '\n'.join(plain or rich) or msg.get('snippet', '')
     body = re.split(r'(?im)^\s*(?:>|On .+wrote:|From:|--+.*original message)', body)[0]
-    text = subject+'\n'+body[:40000]
+    text = subject+'\n'+body
     codes = {re.sub('[- ]', '', x.upper()) for x in re.findall(CODE, text, re.I)}
     course = sorted(codes.intersection(courses))
     event = re.search(EVENT, text, re.I)
     kind = event[0].lower() if event else 'notice'
+    if re.search(r"\b(?:tuition|fees?)\s+(?:payment|deadline|due)|\bpay\s+(?:the\s+)?fees?\b",text,re.I):
+        kind = "fee payment"
     match = identity(text, profile) if trusted else ''
     evidence, issues = [], []
     if trusted and profile and (event or re.search('allocation|roster|result|list|batch|schedule|group', text+' '.join(n for n,_ in docs), re.I)):
@@ -276,6 +278,9 @@ def poll(account, email, api, profile, courses, cfg, now, enabled):
 
 
 def accounts():
+    from core.smoke_isolation import active
+    if active():
+        return
     from actions.college_intelligence import get_college_intelligence
     from core.connectors import default_connector_registry
     ci = get_college_intelligence()
@@ -290,6 +295,9 @@ def accounts():
 
 
 def sync(enabled=lambda: True):
+    from core.smoke_isolation import active as isolated
+    if isolated():
+        return {"status":"DISABLED"}
     from actions.college_intelligence import get_college_intelligence
     if not BUSY.acquire(False):
         return {'status':'BUSY'}

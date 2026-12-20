@@ -97,7 +97,7 @@ def is_spam_or_promo(subject: str, sender: str = "", body: str = "") -> bool:
     s_low = str(sender or "").lower()
     if any(tok in s_low for tok in ("newsletter", "marketing", "promo", "noreply@deals")):
         return True
-    blob = f"{subject}\n{body[:1200]}"
+    blob = f"{subject}\n{body}"
     return bool(SPAM_RE.search(blob))
 
 
@@ -144,7 +144,7 @@ def analyze_important_mails(account_filter: str = "all", limit: int = 25) -> Lis
             from actions.college_intelligence import get_college_intelligence
             ci = get_college_intelligence()
             cfg = ci.config()
-            c_email = str(cfg.get("email") or "ya927@snu.edu.in")
+            c_email = str(cfg.get("email") or "")
             st = ci.state()
 
             for n in sorted((st.get("notices") or {}).values(), key=lambda x: str(x.get("published") or ""), reverse=True):
@@ -165,7 +165,7 @@ def analyze_important_mails(account_filter: str = "all", limit: int = 25) -> Lis
                     cat, prio = "important_mail", "LOW"
                 else:
                     for rule_cat, rx, r_prio in ACADEMIC_RULES:
-                        if rx.search(f"{subj}\n{body[:1200]}"):
+                        if rx.search(f"{subj}\n{body}"):
                             cat, prio = rule_cat, r_prio
                             break
                 items.append({
@@ -241,7 +241,7 @@ def analyze_important_mails(account_filter: str = "all", limit: int = 25) -> Lis
                 continue
             subj = str(msg.get("subject") or "").strip()
             sender = str(msg.get("sender") or "").strip()
-            body = str(msg.get("snippet") or msg.get("body") or "")
+            body = str(msg.get("body") or msg.get("snippet") or "")
             if not subj or subj.lower() in {"general", "(no subject)"} or is_spam_or_promo(subj, sender, body):
                 continue
             dedup = _norm_subject_key("col" if acct == "college" else acct, subj)
@@ -252,7 +252,7 @@ def analyze_important_mails(account_filter: str = "all", limit: int = 25) -> Lis
                 cat, prio = "important_mail", "LOW"
             else:
                 for rule_cat, rx, r_prio in ACADEMIC_RULES:
-                    if rx.search(f"{subj}\n{body[:800]}"):
+                    if rx.search(f"{subj}\n{body}"):
                         cat, prio = rule_cat, r_prio
                         break
             # Keep unread, explicit priority, academic-matched, or synced messages
@@ -269,7 +269,7 @@ def analyze_important_mails(account_filter: str = "all", limit: int = 25) -> Lis
                 "id": str(msg.get("msg_id") or dedup),
                 "dedup_key": f"mail_{dedup}",
                 "account_id": acct,
-                "account_email": str(msg.get("account_email") or ("ya927@snu.edu.in" if acct == "college" else "yajatarora75@gmail.com")),
+                "account_email": str(msg.get("account_email") or ""),
                 "subject": subj,
                 "sender": sender,
                 "category": cat,
@@ -450,7 +450,7 @@ def evaluate_proactive_alerts(
     phrases = {
         "quiz_exam": lambda m: f"Boss, aaj ek quiz ya exam announcement aayi hai: {m['subject']}.",
         "seating": lambda m: f"Boss, sitting arrangement ka mail aaya hai: {m['subject']}.",
-        "deadline": lambda m: f"Boss, assignment submission deadline check kar lijiye: {m['subject']}.",
+        "deadline": lambda m: f"Boss, deadline check kar lijiye: {m['subject']}.",
         "schedule": lambda m: f"Boss, schedule aur extra class update aaya hai: {m['subject']}.",
         "notes": lambda m: f"Boss, naye lecture notes share hue hain: {m['subject']}.",
     }

@@ -56,7 +56,7 @@ def _assert_honest_failure(res: dict, user_text: str) -> None:
 def test_5a_wrong_browser_never_falls_back_to_chrome(monkeypatch):
     initialize_all_tools()
     chrome_called = []
-    monkeypatch.setattr("actions.chrome_profile.open_url_in_yajat_chrome", lambda url: chrome_called.append(url) or {"success": True, "verified": True})
+    monkeypatch.setattr("actions.chrome_profile.open_url_in_configured_chrome", lambda url: chrome_called.append(url) or {"success": True, "verified": True})
     monkeypatch.setattr("actions.windows_window_controller.control_application_window", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("Chrome must not be launched")))
 
     reg_entry = resolve_app("ZebraQuantumBrowser999")

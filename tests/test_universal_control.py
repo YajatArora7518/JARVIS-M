@@ -34,9 +34,11 @@ class TestUniversalMasterControl(unittest.TestCase):
 
     # 1. UNIFIED COMMAND PIPELINE PARITY (VOICE & CHAT)
     def test_unified_command_pipeline_parity(self):
-        res_voice = process_user_command("Chrome kholo", source="voice")
-        reset_conversation_context()
-        res_chat = process_user_command("Chrome kholo", source="chat")
+        fake_chrome = {"success": True, "verified": True, "app": "Google Chrome", "mode": "desktop", "message": "Opened Google Chrome."}
+        with patch("actions.open_app.open_app_structured", return_value=fake_chrome):
+            res_voice = process_user_command("Chrome kholo", source="voice")
+            reset_conversation_context()
+            res_chat = process_user_command("Chrome kholo", source="chat")
 
         self.assertTrue(res_voice["success"])
         self.assertTrue(res_chat["success"])
@@ -99,15 +101,19 @@ class TestUniversalMasterControl(unittest.TestCase):
     # 8. DISAMBIGUATION CONVERSATIONAL ANSWER HANDLING
     def test_disambiguation_user_answer_desktop(self):
         set_pending_disambiguation("discord", {})
-        res = process_user_command("Desktop", source="chat")
+        with patch("actions.open_app.open_app_structured", return_value={"success": True, "verified": True, "app": "Discord", "mode": "desktop", "message": "Opened Discord."}) as m_open:
+            res = process_user_command("Desktop", source="chat")
         self.assertTrue(res["success"])
         self.assertEqual(res["status"], "NATIVE_APP_LAUNCHED")
+        m_open.assert_called_once()
 
     def test_disambiguation_user_answer_web(self):
         set_pending_disambiguation("discord", {})
-        res = process_user_command("Web", source="chat")
+        with patch("actions.open_app.open_app_structured", return_value={"success": True, "verified": True, "app": "Discord", "mode": "web", "message": "Opened Discord Web."}) as m_web:
+            res = process_user_command("Web", source="chat")
         self.assertTrue(res["success"])
         self.assertEqual(res["status"], "WEB_APP_LAUNCHED")
+        m_web.assert_called_once()
 
     # 9. SOCIAL PLATFORM RESOLVER - WHATSAPP
     def test_social_platform_resolver_whatsapp(self):

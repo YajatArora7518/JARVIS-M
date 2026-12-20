@@ -748,7 +748,7 @@ def browser_control(
     Tiers:
       Tier A: Active Chrome Remote Debugging (port 9222) if running.
       Tier B: Official Playwright-controlled browser (automated, reliable, isolated).
-      Tier C: Dedicated persistent automation profile (Yajat Chrome).
+      Tier C: Dedicated persistent automation profile (Configured Chrome).
       Tier D: Safe visual interaction fallback.
     """
     if parameters is None:
@@ -935,11 +935,11 @@ def browser_control(
             target_url = parameters.get("url", "")
             # If explicit Chrome profile requested
             if parameters.get("adapter") == "profile" or parameters.get("use_chrome_profile"):
-                from actions.chrome_profile import open_url_in_yajat_chrome, sanitize_web_url
+                from actions.chrome_profile import open_url_in_configured_chrome, sanitize_web_url
                 sanitized = sanitize_web_url(target_url)
                 if not sanitized:
                     return {"success": False, "status": "INVALID_URL", "message": "Invalid or unsafe URL rejected."}
-                c_res = open_url_in_yajat_chrome(url=sanitized)
+                c_res = open_url_in_configured_chrome(url=sanitized)
                 return {
                     "success": c_res.get("success", False),
                     "message": c_res.get("message", ""),

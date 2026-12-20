@@ -201,7 +201,7 @@ def test_college_google_retry_401_and_calendar_engine(tmp_path, monkeypatch):
     }
     fake_google = MagicMock()
     fake_google.is_paused.return_value = False
-    fake_google._personal_account.return_value = ("yajat@gmail.com", cal_acc)
+    fake_google._personal_account.return_value = ("testuser@gmail.com", cal_acc)
     fake_ci = MagicMock()
     fake_ci.config.return_value = {"email": "ya123@snu.edu.in"}
     fake_ci.fetch_calendar_events.return_value = {
@@ -292,7 +292,7 @@ def test_whatsapp_desktop_check_status_and_send_file_dom_delta(tmp_path):
     ), patch(
         "actions.browser_automation.browser_automation_engine.run", side_effect=offline
     ):
-        send_res = windows_whatsapp_desktop_executor.execute_send_file("Yajat", str(dummy_file), force_send=True)
+        send_res = windows_whatsapp_desktop_executor.execute_send_file("TestUser", str(dummy_file), force_send=True)
         assert send_res["verified"] is False
         assert send_res["success"] is False
 

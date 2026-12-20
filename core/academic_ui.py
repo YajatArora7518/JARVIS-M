@@ -49,7 +49,7 @@ class Academic(QDialog):
         box.addLayout(row)
         for title, action in [('Open email',self.original),('Attachments in Gmail',self.original),
                               ('Add / update task',self.task),('Snooze 1h',lambda:self.change(until=time.time()+3600,shown=False)),
-                              ('Dismiss',lambda:self.change(dismissed=True))]:
+                              ("Don't remind me about this",lambda:self.change(dismissed=True))]:
             button(row,title,action)
 
     def open_inbox(self):
@@ -140,7 +140,20 @@ class Academic(QDialog):
             pending = [(k,x) for k,_,x in high if not x.get('shown') and (not data.get('priority') or x['priority']=='P0')
                        and x['received'] and (now-datetime.fromisoformat(x['received'])).total_seconds() <= 86400]
             if pending:
-                msg = f'{len(pending)} important updates. Open College for details.'
+                from core import mail_announcements as ledger
+                from core.smoke_isolation import active as isolated
+                if isolated() or ledger.busy():
+                    return
+                batch,voice = ledger.reserve([x for _,x in pending],now,not getattr(w,"muted",True))
+                if not batch:
+                    return
+                msg = ledger.summary(batch)
+                if voice:
+                    from core.tts_engine import get_tts_engine
+                    engine = get_tts_engine()
+                    if ledger.busy() or engine.is_speaking() or not engine.speak(
+                            msg,source="proactive",on_complete=lambda ok: None if ok else ledger.pending(batch)):
+                        ledger.pending(batch)
                 w._push_notification('JARVIS',msg)
                 if getattr(w,'_tray_icon',None):
                     w._tray_icon.showMessage('JARVIS','New private updates available.')
@@ -149,7 +162,7 @@ class Academic(QDialog):
             if data.get('daily') and now.strftime('%H:%M')>=data['daily'] and data.get('briefed')!=str(now.date()):
                 brief = inbox.briefing()
                 self.info.setPlainText(brief)
-                w._push_notification('College briefing',brief[:140])
+                w._push_notification('College briefing',brief)
                 inbox.update(lambda d:d.update(briefed=str(now.date())))
         except Exception as exc:
             self.status.setText('Inbox unavailable • '+type(exc).__name__)
@@ -172,6 +185,9 @@ class Academic(QDialog):
     def change(self,**fields):
         if self.selected():
             k,_,x = self.selected()
+            from core import mail_announcements as ledger
+            if fields.get("dismissed") or fields.get("until"):
+                ledger.change([x],"dismissed" if fields.get("dismissed") else "snoozed",fields.get("until",0))
             inbox.mark(k,x['mid'],**fields)
             self.refresh()
 

@@ -386,7 +386,8 @@ def generate_ollama_response(
     base_url: str = OLLAMA_BASE_URL,
     auto_start: bool = True,
     timeout: float = 15.0,
-    num_predict: int = 128
+    num_predict: int = 128,
+    is_prewarm: bool = False,
 ) -> Dict[str, Any]:
     """
     Generates response from local Ollama model with hardened lifecycle.
@@ -526,7 +527,7 @@ def generate_ollama_response(
                     router.finish_request(selected_model, success=False, total_ms=total_ms, error="EMPTY_RESPONSE")
                 return {"success": False, "text": "", "status": OLLAMA_ERROR,
                         "error": "Local inference returned no complete answer."}
-            if _generation_limit(res_json, num_predict):
+            if (not is_prewarm) and _generation_limit(res_json, num_predict):
                 if router:
                     router.finish_request(selected_model, success=False, total_ms=total_ms, error=OLLAMA_INCOMPLETE)
                 return {"success": False, "text": response_text, "status": OLLAMA_INCOMPLETE,

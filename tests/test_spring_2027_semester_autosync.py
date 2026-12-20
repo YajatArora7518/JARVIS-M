@@ -82,8 +82,8 @@ def test_01_spring_2027_draft_exact_counts_and_tba(isolated_env):
 def test_02_permanent_student_profile_and_dynamic_group(isolated_env):
     eng = isolated_env["engine"]
     prof = eng.ensure_student_profile()
-    assert prof["name"] == "Yajat Arora"
-    assert prof["roll"] == "2610110658"
+    assert prof["name"] == ""
+    assert prof["roll"] == ""
     assert "Shiv Nadar University" in prof["institution"]
     assert "Computer Science" in prof["program"]
 

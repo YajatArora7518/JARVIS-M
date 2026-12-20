@@ -32,7 +32,7 @@ def pytest_configure(config):
         chrome = Path(profile.name) / "Google" / "Chrome" / "User Data"
         (chrome / "Default").mkdir(parents=True)
         (chrome / "Local State").write_text(
-            '{"profile":{"info_cache":{"Default":{"name":"Yajat","user_name":"fixture@example.invalid"}}}}',
+            '{"profile":{"info_cache":{"Default":{"name":"TestUser","user_name":"fixture@example.invalid"}}}}',
             encoding="utf-8",
         )
         guard = pytest.MonkeyPatch()
@@ -325,7 +325,7 @@ def legacy_chrome_account_fixture(request, monkeypatch):
     from actions import chrome_profile
     chrome = request.getfixturevalue("tmp_path") / "User Data"
     (chrome / "Default").mkdir(parents=True)
-    info = {"Default": {"name": "Yajat", "user_name": "fixture@example.invalid"}}
+    info = {"Default": {"name": "TestUser", "user_name": "fixture@example.invalid"}}
     (chrome / "Local State").write_text(json.dumps({"profile": {"info_cache": info}}), encoding="utf-8")
     monkeypatch.setattr(chrome_profile, "_chrome_user_data_path", lambda: chrome)
     monkeypatch.setattr(chrome_profile, "get_selected_chrome_profile", lambda *args: {})

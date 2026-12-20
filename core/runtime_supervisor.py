@@ -217,10 +217,10 @@ class RuntimeSupervisor:
             return
         self._lock = threading.RLock()
         raw_subsystems = {
-            "OLLAMA": SubsystemTelemetry("OLLAMA", "Tier 1: fotiecodes/jarvis:latest"),
-            "CLOUD PROVIDER": SubsystemTelemetry("CLOUD PROVIDER", "Tier 2: Gemini 3.5/3.6 Flash"),
-            "VOICE INPUT": SubsystemTelemetry("VOICE INPUT", "Realtek Microphone Array"),
-            "VOICE OUTPUT": SubsystemTelemetry("VOICE OUTPUT", "UniversalTTSEngine (Windows SAPI)"),
+            "OLLAMA": SubsystemTelemetry("OLLAMA", "Tier 1: Local Ollama (llama3.1:8b)"),
+            "CLOUD PROVIDER": SubsystemTelemetry("CLOUD PROVIDER", "Tier 2: Gemini Flash"),
+            "VOICE INPUT": SubsystemTelemetry("VOICE INPUT", "Local Microphone (faster-whisper)"),
+            "VOICE OUTPUT": SubsystemTelemetry("VOICE OUTPUT", "Gemini Charon (Cloud Only)"),
             "CAMERA": SubsystemTelemetry("CAMERA", "DirectShow OpenCV Presence"),
             "SCREEN ANALYSIS": SubsystemTelemetry("SCREEN ANALYSIS", "Windows Desktop Active Frame"),
             "MEMORY": SubsystemTelemetry("MEMORY", "Long-Term Persistent JSON"),

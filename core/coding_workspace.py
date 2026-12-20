@@ -102,10 +102,15 @@ class CodingWorkspaceService:
         if any(not (self.root / arg.split("::", 1)[0]).resolve().is_relative_to(self.root.resolve())
                for arg in tail if not arg.startswith("-")):
             return {"success": False, "blocked": True, "output": "Command path outside workspace blocked."}
-        if args[0] == "pytest":
-            args[:1] = [sys.executable, "-m", "pytest"]
-        elif args[0] == "python":
-            args[0] = sys.executable
+        if args[0] in ("pytest", "python"):
+            from core.python_runtime import python_missing_error, resolve_python_interpreter
+            py = resolve_python_interpreter()
+            if not py:
+                return {"success": False, "blocked": False, "output": python_missing_error("CodingWorkspace")}
+            if args[0] == "pytest":
+                args[:1] = [py, "-m", "pytest"]
+            else:
+                args[0] = py
         elif args[:2] == ["git", "diff"]:
             args[2:2] = ["--no-ext-diff", "--no-textconv"]
         proc = None

@@ -151,6 +151,9 @@ class AmbientOrchestrator:
             try:
                 from core.proactive_intelligence import evaluate_proactive_alerts, mark_alert_delivered
                 academic_alert = evaluate_proactive_alerts(mark_delivered=False)
+                # Inbox UI owns automatic mail notifications. Do not speak a second copy here.
+                if academic_alert and academic_alert.get("type")=="IMPORTANT_EMAIL" and "evidence" in academic_alert:
+                    academic_alert = None
                 if academic_alert and academic_alert.get('dedup_key') in getattr(self, '_delivered_dedup_cache', set()):
                     academic_alert = None
                 if academic_alert:

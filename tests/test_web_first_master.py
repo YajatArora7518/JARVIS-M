@@ -14,13 +14,13 @@ sys.path.insert(0, str(BASE_DIR))
 from actions.chrome_profile import (
     resolve_chrome_profile,
     open_url_in_chrome_profile,
-    open_url_in_yajat_chrome,
+    open_url_in_configured_chrome,
     sanitize_web_url,
     redact_secrets,
     get_chrome_executable
 )
-from actions.web_registry import KNOWN_WEBSITES, resolve_website_url, open_website_in_yajat_profile
-from actions.whatsapp import open_whatsapp_web_in_yajat_profile
+from actions.web_registry import KNOWN_WEBSITES, resolve_website_url, open_website_in_configured_profile
+from actions.whatsapp import open_whatsapp_web_in_configured_profile
 from actions.web_search import detect_web_search_intent, web_search_structured
 from actions.open_app import open_app_structured
 from core.intent_router import classify_intent
@@ -29,10 +29,10 @@ from core.intent_router import classify_intent
 class TestWebFirstMasterArchitecture(unittest.TestCase):
 
     # 1. CHROME YAJAT PROFILE RESOLUTION
-    def test_chrome_yajat_profile_resolution(self):
-        res = resolve_chrome_profile("Yajat")
+    def test_chrome_testuser_profile_resolution(self):
+        res = resolve_chrome_profile("TestUser")
         self.assertTrue(res.get("verified"), f"Profile resolution failed: {res}")
-        self.assertIn("yajat", res.get("display_name", "").lower())
+        self.assertIn("testuser", res.get("display_name", "").lower())
         self.assertTrue(Path(res["path"]).is_dir())
 
     # 2. ALL KNOWN WEB & SOCIAL PLATFORMS ROUTE TO YAJAT CHROME PROFILE
@@ -67,7 +67,7 @@ class TestWebFirstMasterArchitecture(unittest.TestCase):
     @patch("actions.chrome_profile.get_chrome_executable")
     def test_web_launch_normal_mode_guarantee(self, mock_get_exe, mock_popen):
         mock_get_exe.return_value = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-        res = open_website_in_yajat_profile("instagram")
+        res = open_website_in_configured_profile("instagram")
         self.assertTrue(res.get("success"))
         mock_popen.assert_called_once()
         cmd_args = mock_popen.call_args[0][0]
@@ -147,13 +147,13 @@ class TestWebFirstMasterArchitecture(unittest.TestCase):
         self.assertEqual(sanitize_web_url("https://web.telegram.org/"), "https://web.telegram.org/")
         self.assertEqual(sanitize_web_url("web.whatsapp.com"), "https://web.whatsapp.com")
 
-    # 9. MISSING YAJAT PROFILE FAILS SAFELY
+    # 9. MISSING CHROME PROFILE FAILS SAFELY
     @patch("actions.chrome_profile.resolve_chrome_profile")
-    def test_missing_yajat_profile_safety(self, mock_resolve):
-        mock_resolve.return_value = {"verified": False, "error": "Yajat Chrome profile was not found."}
-        res = open_url_in_yajat_chrome("https://web.whatsapp.com/")
+    def test_missing_testuser_profile_safety(self, mock_resolve):
+        mock_resolve.return_value = {"verified": False, "error": "Configured Chrome profile was not found."}
+        res = open_url_in_configured_chrome("https://web.whatsapp.com/")
         self.assertFalse(res["success"])
-        self.assertIn("Yajat Chrome profile was not found", res["message"])
+        self.assertIn("Configured Chrome profile was not found", res["message"])
 
     # 10. SECRET REDACTION AUDIT
     def test_secret_redaction(self):

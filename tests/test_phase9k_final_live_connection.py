@@ -96,7 +96,7 @@ class TestPhase9KGmailOAuthDiagnosticsAndNoticeClassifier:
             }
         }
         cfg = {
-            "email": "ya927@snu.edu.in",
+            "email": "student@example.invalid",
             "trusted_senders": [],
             "trusted_domains": ["snu.edu.in"],
             "subjects": {"PHY 1011": ["phy 1011", "physics"]},

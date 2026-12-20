@@ -17,14 +17,14 @@ def resolve_whatsapp_contact(query: str) -> Dict[str, Any]:
     return resolve_contact(query)
 
 
-def open_whatsapp_web_in_yajat_profile(target_url: str = "https://web.whatsapp.com/") -> Dict[str, Any]:
-    """Guarantees opening ONLY https://web.whatsapp.com/ inside verified 'Yajat' Chrome profile."""
-    res = open_url_in_chrome_profile(profile_name="Yajat", url=target_url)
+def open_whatsapp_web_in_configured_profile(target_url: str = "https://web.whatsapp.com/") -> Dict[str, Any]:
+    """Guarantees opening ONLY https://web.whatsapp.com/ inside the verified Chrome profile."""
+    res = open_url_in_chrome_profile(profile_name="", url=target_url)
     if not res.get("success"):
         return {
             "success": False,
             "action": "open",
-            "message": res.get("message", "Yajat Chrome profile was not found."),
+            "message": res.get("message", "Configured Chrome profile was not found."),
             "verified": False
         }
     return res
@@ -46,6 +46,9 @@ def whatsapp(
     Dedicated WhatsApp Controller for JARVIS.
     Actions: 'open' | 'send_message' | 'send' | 'read' | 'reply' | 'open_chat' | 'search_contact' | 'auto_reply' | 'call' | 'video_call' | 'end_call' | 'check_status'
     """
+    from core.smoke_isolation import active
+    if active():
+        return {"success":False,"verified":False,"status":"BLOCKED","message":"WhatsApp disabled in smoke mode"}
     # 1. Positional dictionary payload handling
     if isinstance(action, dict):
         kwargs.update(action)
@@ -387,7 +390,7 @@ def whatsapp(
             + (f", process={desktop_proc}" if desktop_proc else "")
         )
         cdp_ready = bool(desktop_connection_ready())
-        yajat_res = resolve_chrome_profile("Yajat")
+        prof_res = resolve_chrome_profile("")
         return {
             "success": desktop_ok,
             "verified": desktop_ok,
@@ -397,7 +400,7 @@ def whatsapp(
             "desktop_installed_or_running": desktop_ok,
             "desktop_detail": desktop_detail,
             "desktop_cdp_ready": cdp_ready,
-            "chrome_yajat_verified": bool(yajat_res.get("verified", False)),
+            "chrome_profile_verified": bool(prof_res.get("verified", False)),
             "message": (
                 f"WhatsApp Desktop {'ready' if desktop_ok else 'not detected'} "
                 f"({desktop_detail}; WebView CDP={'ON' if cdp_ready else 'UIA/Native'})."

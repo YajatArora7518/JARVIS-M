@@ -27,14 +27,14 @@ class TestGoogleChromeSession(unittest.TestCase):
         permission_manager.set_permission("WHATSAPP_READ", True)
 
     def test_chrome_executable_and_profile_discovery(self):
-        """Verify dynamic discovery of installed Chrome binary and Yajat profile."""
+        """Verify dynamic discovery of installed Chrome binary and TestUser profile."""
         chrome_bin = get_chrome_executable()
         self.assertIsNotNone(chrome_bin)
         self.assertTrue(chrome_bin.endswith("chrome.exe"))
 
-        prof_info = resolve_chrome_profile("Yajat")
+        prof_info = resolve_chrome_profile("TestUser")
         self.assertTrue(prof_info.get("verified"))
-        self.assertEqual(prof_info.get("display_name"), "Yajat")
+        self.assertEqual(prof_info.get("display_name"), "TestUser")
 
     @patch("actions.browser_automation.is_cdp_active", return_value=True)
     @patch.object(browser_automation_engine, "check_service_auth_sync")

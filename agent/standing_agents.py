@@ -460,6 +460,9 @@ class StandingAgentManager:
         manual: bool = True,
     ) -> Dict[str, Any]:
         """Executes one bounded standing agent pass while respecting quiet hours & retry caps."""
+        from core.smoke_isolation import active
+        if active():
+            return {"executed":False,"status":"DISABLED"}
         with self._lock:
             agents = self._load()
             agent = agents.get(agent_id)

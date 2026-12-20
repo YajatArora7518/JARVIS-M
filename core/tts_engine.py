@@ -11,6 +11,7 @@ import time
 import queue
 import logging
 import threading
+from core.turn_taking import attenuate
 import math
 import re
 from datetime import datetime, timezone
@@ -292,6 +293,10 @@ class UniversalTTSEngine:
                 request = item if isinstance(item, _SpeechRequest) else None
                 req_cb = getattr(request, "on_complete", None) if request else None
                 user_text = getattr(request, "user_text", "") if request else ""
+                if request and request.source=="proactive":
+                    from core.mail_announcements import busy
+                    if busy():
+                        continue  # finally notifies cancellation exactly once
                 if request and request.profile != profile_root().name:
                     continue
                 if not text or not text.strip():
@@ -457,7 +462,7 @@ class UniversalTTSEngine:
                             self._is_playing = True
                             piece = pcm[offset:offset + step]
                             self._emit_pcm_level(piece)
-                            active_stream.write(piece)
+                            active_stream.write(attenuate(self,piece))
                             self._record_playback(f"Gemini {cache_key[1]} (cached)", f"PCM16 mono at {out_sr} Hz")
                 return cached_played or self._stop_requested.is_set()
             except Exception as error:
@@ -544,7 +549,7 @@ class UniversalTTSEngine:
                                             self._is_playing = True
                                             piece = pcm[offset:offset + step]
                                             self._emit_pcm_level(piece)
-                                            pending_write = asyncio.ensure_future(asyncio.to_thread(active_stream.write, piece))
+                                            pending_write = asyncio.ensure_future(asyncio.to_thread(active_stream.write, attenuate(self,piece)))
                                             await pending_write
                                             pending_write = None
                                             self._record_playback(f"Gemini Live {cache_key[1]}", f"PCM16 mono at {out_sr} Hz")
@@ -648,7 +653,7 @@ class UniversalTTSEngine:
                         self._is_playing = True
                         piece = audio_bytes[offset:offset + chunk_size]
                         self._emit_pcm_level(piece)
-                        stream.write(piece)
+                        stream.write(attenuate(self,piece))
                         self._record_playback(f"Gemini TTS {cache_key[1]}", f"PCM16 mono at {rate} Hz ({model_label})")
                 cache = getattr(self, '_audio_cache', None)
                 if cache is not None and rate == 24000 and len(text) <= 160 and len(audio_bytes) <= 262144:

@@ -205,7 +205,7 @@ def test_outlook_and_college_fixes(tmp_path, monkeypatch):
         account=SimpleNamespace(
             is_configured=lambda: True,
             is_connected=lambda: True,
-            configured_email=lambda: "ya927@snu.edu.in",
+            configured_email=lambda: "student@example.invalid",
             fetch_messages=lambda limit=5: [{"id": "m1", "subject": "Notice"}],
             get_status=lambda: ConnectionState.CONNECTED,
         )

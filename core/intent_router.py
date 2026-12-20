@@ -1406,6 +1406,14 @@ def classify_intent(text: str) -> Dict[str, Any]:
                 typing_extracted = val
 
     if typing_extracted:
+        _te_clean = typing_extracted.strip()
+        if len(_te_clean) >= 2 and _te_clean[0] == _te_clean[-1] and _te_clean[0] in ('"', "'"):
+            _te_clean = _te_clean[1:-1]
+        else:
+            _te_clean = re.sub(r"^exactly\s+", "", _te_clean, flags=re.IGNORECASE).strip()
+            if len(_te_clean) >= 2 and _te_clean[0] == _te_clean[-1] and _te_clean[0] in ('"', "'"):
+                _te_clean = _te_clean[1:-1]
+        typing_extracted = _te_clean
         return {
             "intent": "TYPING",
             "query": raw_text,

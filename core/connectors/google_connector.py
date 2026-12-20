@@ -11,7 +11,7 @@ from typing import Dict, Any, List, Optional
 from pathlib import Path
 
 from core.connectors.base import BaseConnector, ConnectionState, ConnectorCapability
-from core.user_storage import academic_email, profile_root, vault_service, academic_root
+from core.user_storage import academic_email, default_college_email, default_personal_email, profile_root, vault_service, academic_root
 from core.storage_security import atomic_write_json, safe_read_json
 from agent.awareness.college_google import (
     CollegeError,
@@ -106,7 +106,7 @@ class GoogleConnector(BaseConnector):
                 return {**result, "success": True, "verified": True, "status": "CONNECTED"}
             except CollegeError as error:
                 code = str(error)
-                info = format_oauth_error_message(code, email="yajatarora75@gmail.com", account_role="Personal Google")
+                info = format_oauth_error_message(code, email=default_personal_email(), account_role="Personal Google")
                 return {
                     "success": False,
                     "verified": False,
@@ -129,7 +129,7 @@ class GoogleConnector(BaseConnector):
             return {**result, "success": True, "verified": True, "status": "CONNECTED"}
         except CollegeError as error:
             code = str(error)
-            info = format_oauth_error_message(code, email=service.config().get("email", "ya927@snu.edu.in"), account_role="SNU College Google")
+            info = format_oauth_error_message(code, email=service.config().get("email") or default_college_email(), account_role="SNU College Google")
             return {
                 "success": False,
                 "verified": False,
@@ -248,7 +248,7 @@ class GoogleConnector(BaseConnector):
 
     def _drive_cache_path(self, account_id: str, email: str = "") -> Path:
         if account_id == "personal":
-            ident = hashlib.sha256((email or "yajatarora75@gmail.com").strip().casefold().encode()).hexdigest()
+            ident = hashlib.sha256((email or default_personal_email() or "personal").strip().casefold().encode()).hexdigest()
             return profile_root() / "integrations" / "google" / "personal" / ident / "drive_cache.json"
         return academic_root() / "memory" / "college_drive_cache.json"
 
@@ -258,7 +258,7 @@ class GoogleConnector(BaseConnector):
             try:
                 email, _ = self._personal_account("drive")
             except CollegeError:
-                email = "yajatarora75@gmail.com"
+                email = default_personal_email()
         return safe_read_json(self._drive_cache_path(account_id, email), default={}) or {}
 
     def list_drive_files(self, limit: int = 15, query: str = "", *, account_id="personal") -> Dict[str, Any]:
@@ -362,7 +362,7 @@ class GoogleConnector(BaseConnector):
             if account_id == "college":
                 from actions.college_intelligence import get_college_intelligence
                 ci = get_college_intelligence()
-                email = str(ci.config().get("email") or "ya927@snu.edu.in")
+                email = str(ci.config().get("email") or default_college_email())
                 res = ci.gmail.precheck_oauth_client(email)
                 return {**res, "account_id": "college", "email": email}
             raise CollegeError("UNSUPPORTED")
@@ -413,14 +413,14 @@ class GoogleConnector(BaseConnector):
                         results[svc] = {**ver, "success": True, "verified": True}
                     except CollegeError as exc:
                         overall_ok = False
-                        info = format_oauth_error_message(str(exc), email=str(conn_res.get("email") or "yajatarora75@gmail.com"), account_role="Personal Google")
+                        info = format_oauth_error_message(str(exc), email=str(conn_res.get("email") or default_personal_email()), account_role="Personal Google")
                         results[svc] = {"success": False, "verified": False, "status": str(exc), "error_title": info["title"], "message": info["message"], "next_action": info["next_action"]}
                         if first_error is None:
                             first_error = results[svc]
         elif account_id == "college":
             from actions.college_intelligence import get_college_intelligence
             ci = get_college_intelligence()
-            email = str(ci.config().get("email") or "ya927@snu.edu.in")
+            email = str(ci.config().get("email") or default_college_email())
             for svc in selected:
                 conn_res = self.connect("college", kind=svc)
                 if not conn_res.get("success"):
@@ -555,11 +555,12 @@ class GoogleConnector(BaseConnector):
             raw_st = "PAUSED" if paused else self.get_status("personal").value
             if not paused and err_code in ("OAUTH_CLIENT_DELETED", "INVALID_GOOGLE_DESKTOP_OAUTH_CLIENT", "OAUTH_TEST_USER_RESTRICTED", "OAUTH_ORG_INTERNAL") and not verified_services:
                 raw_st = err_code
-            err_info = format_oauth_error_message(err_code, email=email or "yajatarora75@gmail.com", account_role="Personal Google") if err_code else {}
+            fallback_email = email or default_personal_email()
+            err_info = format_oauth_error_message(err_code, email=fallback_email, account_role="Personal Google") if err_code else {}
             return {
                 "account_id": "personal",
                 "label": "Personal Google",
-                "email": email or "yajatarora75@gmail.com",
+                "email": fallback_email,
                 "status": raw_st,
                 "paused": paused,
                 "client_configured": client_ok,
@@ -579,7 +580,7 @@ class GoogleConnector(BaseConnector):
             ci = get_college_intelligence()
             st = ci.status()
             cfg = st.get("configuration") or {}
-            email = cfg.get("email") or "ya927@snu.edu.in"
+            email = cfg.get("email") or default_college_email()
             role_prof = resolve_chrome_profile_for_role("college")
             client_ok = False
             client_project_num = ""

@@ -52,7 +52,7 @@ class TestWhatsAppDeliveryUnit(unittest.TestCase):
 
     @patch("actions.whatsapp_automation.check_cdp_health", return_value={"ready": False, "status": "CDP_UNAVAILABLE", "message": "CDP port 9222 unavailable."})
     @patch("actions.whatsapp_automation.is_cdp_active", return_value=False)
-    @patch("actions.whatsapp_automation.open_url_in_yajat_chrome", return_value={"success": True})
+    @patch("actions.whatsapp_automation.open_url_in_configured_chrome", return_value={"success": True})
     @patch("actions.whatsapp_automation.ensure_cdp_chrome")
     def test_fallback_when_cdp_unavailable(self, mock_ensure, mock_open, mock_is_active, mock_health):
         unavailable = {'success': False, 'verified': False, 'status': 'DESKTOP_UNAVAILABLE',

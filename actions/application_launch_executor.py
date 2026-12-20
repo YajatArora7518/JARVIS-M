@@ -118,7 +118,8 @@ class ApplicationLaunchExecutor:
             ver_res = {}
             focused = False
             focus_attempts = 0
-            for check in range(40):
+            max_checks = 100 if str(getattr(descriptor, "normalized_name", getattr(descriptor, "display_name", "")) or "").strip().casefold() == "notepad" else 40
+            for check in range(max_checks):
                 ver_res = self._verify_application_launched(descriptor)
                 if ver_res.get('verified'):
                     w_tuple = (ver_res['hwnd'], ver_res.get('window_title', ''), ver_res.get('pid', 0)) if ver_res.get('hwnd') else None
@@ -128,7 +129,7 @@ class ApplicationLaunchExecutor:
                     focus_attempts += 1
                     if focus_attempts >= 2:
                         break  # A ready window with persistent OS rejected focus
-                if check < 39:
+                if check < max_checks - 1:
                     time.sleep(0.1)
             if ver_res.get("verified") and focused:
                 ver_res["foreground_verified"] = True
@@ -310,11 +311,19 @@ class ApplicationLaunchExecutor:
         proto = descriptor.protocol
 
         try:
+            try:
+                from core.smoke_isolation import external_app_env, active as _smoke_active
+                child_env = external_app_env()
+                in_smoke = bool(_smoke_active())
+            except Exception:
+                child_env = None
+                in_smoke = False
+
             if strategy_index == 0:
                 # Primary Strategy
                 if l_type == "WIN32_EXECUTABLE" and exe_path and os.path.exists(exe_path):
                     cmd = [exe_path] + descriptor.custom_launch_args
-                    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.Popen(cmd, env=child_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     return True
 
                 elif l_type in ["PACKAGED_APP", "SHELL_APP"] and app_id:
@@ -331,19 +340,25 @@ class ApplicationLaunchExecutor:
                     return True
 
                 elif exe_path and os.path.exists(exe_path):
-                    os.startfile(exe_path)
+                    if in_smoke:
+                        subprocess.Popen([exe_path], env=child_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    else:
+                        os.startfile(exe_path)
                     return True
 
             else:
                 # Secondary Strategy (Retry fallback)
                 if exe_path and os.path.exists(exe_path):
-                    os.startfile(exe_path)
+                    if in_smoke:
+                        subprocess.Popen([exe_path], env=child_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    else:
+                        os.startfile(exe_path)
                     return True
                 elif app_id:
-                    subprocess.Popen(["cmd.exe", "/c", "start", f"shell:AppsFolder\\{app_id}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.Popen(["cmd.exe", "/c", "start", f"shell:AppsFolder\\{app_id}"], env=child_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     return True
                 elif proto:
-                    subprocess.Popen(["cmd.exe", "/c", "start", proto], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.Popen(["cmd.exe", "/c", "start", proto], env=child_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     return True
         except Exception as e:
             logger.warning(f"[ApplicationLaunchExecutor] Launch strategy {strategy_index} exception: {e}")

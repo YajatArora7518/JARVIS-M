@@ -14,7 +14,7 @@
 [Setup]
 AppId={code:InstallIdentity}
 AppName={#JarvisAppName}
-AppVersion=0.12.2
+AppVersion=0.12.3
 CloseApplications=no
 RestartApplications=no
 DefaultDirName={code:InstallDirectory}

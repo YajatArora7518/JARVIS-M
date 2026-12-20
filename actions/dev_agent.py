@@ -279,11 +279,16 @@ def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
     if not dependencies:
         return "No external dependencies."
 
+    from core.python_runtime import python_missing_error, resolve_python_interpreter
+    py = resolve_python_interpreter()
+    if not py:
+        return python_missing_error("DevAgent")
+
     to_install = []
     for dep in dependencies:
         pkg_name = re.split(r"[>=<!]", dep)[0].strip()
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "show", pkg_name],
+            [py, "-m", "pip", "show", pkg_name],
             capture_output=True, text=True
         )
         if result.returncode != 0:
@@ -297,7 +302,7 @@ def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
     print(f"[DevAgent] 📦 Installing: {to_install}")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "install"] + to_install,
+            [py, "-m", "pip", "install"] + to_install,
             capture_output=True, text=True,
             encoding="utf-8", errors="replace",
             timeout=120, cwd=str(project_dir)
@@ -336,7 +341,11 @@ def _run_project(run_command: str, project_dir: Path, timeout: int = 30) -> str:
     try:
         parts = run_command.split()
         if parts[0].lower() == "python":
-            parts[0] = sys.executable
+            from core.python_runtime import python_missing_error, resolve_python_interpreter
+            py = resolve_python_interpreter()
+            if not py:
+                return python_missing_error("DevAgent")
+            parts[0] = py
 
         result = subprocess.run(
             parts,
@@ -373,11 +382,15 @@ def _try_auto_install(error_output: str, project_dir: Path) -> bool:
     if not match:
         return False
 
+    from core.python_runtime import resolve_python_interpreter
+    py = resolve_python_interpreter()
+    if not py:
+        return False
     pkg = match.group(1).replace("_", "-").split(".")[0]
     print(f"[DevAgent] 🔧 Auto-installing missing package: {pkg}")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", pkg],
+            [py, "-m", "pip", "install", pkg],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace",
             timeout=60, cwd=str(project_dir)

@@ -13,7 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 from actions.chrome_profile import resolve_chrome_profile, open_url_in_chrome_profile, redact_secrets, get_chrome_executable
-from actions.whatsapp import open_whatsapp_web_in_yajat_profile, whatsapp
+from actions.whatsapp import open_whatsapp_web_in_configured_profile, whatsapp
 from actions.web_search import detect_web_search_intent, web_search, web_search_structured
 from actions.open_app import open_app_structured
 from core.intent_router import classify_intent
@@ -35,10 +35,10 @@ class TestChromeWhatsAppWebSearch(unittest.TestCase):
 
     # 2. LOCAL STATE CHROME PROFILE RESOLUTION
     def test_chrome_profile_resolution_from_local_state(self):
-        res = resolve_chrome_profile("Yajat")
+        res = resolve_chrome_profile("TestUser")
         self.assertTrue(res.get("verified"), f"Resolution failed: {res}")
         self.assertTrue(res.get("dir_name"), "Profile dir_name should not be empty")
-        self.assertIn("yajat", res.get("display_name", "").lower())
+        self.assertIn("testuser", res.get("display_name", "").lower())
         self.assertTrue(Path(res["path"]).is_dir(), f"Profile path does not exist: {res['path']}")
 
     # 3. REJECT UNKNOWN CHROME PROFILE
@@ -52,7 +52,7 @@ class TestChromeWhatsAppWebSearch(unittest.TestCase):
     @patch("actions.chrome_profile.get_chrome_executable")
     def test_chrome_normal_mode_args(self, mock_get_exe, mock_popen):
         mock_get_exe.return_value = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-        res = open_url_in_chrome_profile("Yajat", "https://web.whatsapp.com/")
+        res = open_url_in_chrome_profile("TestUser", "https://web.whatsapp.com/")
         self.assertTrue(res.get("success"))
         mock_popen.assert_called_once()
         cmd_args = mock_popen.call_args[0][0]
@@ -65,7 +65,7 @@ class TestChromeWhatsAppWebSearch(unittest.TestCase):
     # 5. WHATSAPP WEB URL VALIDATION & NO "NO APP FOUND"
     def test_open_app_structured_whatsapp_no_no_app_found(self):
         # Routing regression is deterministic; never focus the user's app here.
-        with patch('actions.windows_whatsapp_desktop_executor.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop',return_value=(True,'fixture')),patch('core.verification.verify_app_launched',return_value={'verified':True}),patch('actions.open_app.open_website_in_yajat_profile',return_value={'success':True,'verified':True}) as web:
+        with patch('actions.windows_whatsapp_desktop_executor.windows_whatsapp_desktop_executor.focus_installed_whatsapp_desktop',return_value=(True,'fixture')),patch('core.verification.verify_app_launched',return_value={'verified':True}),patch('actions.open_app.open_website_in_configured_profile',return_value={'success':True,'verified':True}) as web:
             res = open_app_structured("whatsapp")
             self.assertEqual(res.get('mode'),'desktop')
             self.assertTrue(res.get('success') and res.get('verified'))
@@ -121,7 +121,7 @@ class TestChromeWhatsAppWebSearch(unittest.TestCase):
     @patch("actions.chrome_profile.get_chrome_executable")
     def test_whatsapp_strict_guarantee(self, mock_get_exe, mock_popen):
         mock_get_exe.return_value = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-        res = open_whatsapp_web_in_yajat_profile()
+        res = open_whatsapp_web_in_configured_profile()
         self.assertTrue(res.get("success"))
         cmd_args = mock_popen.call_args[0][0]
         
@@ -135,16 +135,16 @@ class TestChromeWhatsAppWebSearch(unittest.TestCase):
     # 10. ERROR HANDLING (MISSING EXECUTABLE / MISSING PROFILE)
     @patch("actions.chrome_profile.get_chrome_executable", return_value=None)
     def test_missing_chrome_executable_handling(self, mock_get_exe):
-        res = open_url_in_chrome_profile("Yajat", "https://web.whatsapp.com/")
+        res = open_url_in_chrome_profile("TestUser", "https://web.whatsapp.com/")
         self.assertFalse(res.get("success"))
         self.assertIn("not found", res.get("message", "").lower())
 
     @patch("actions.chrome_profile.resolve_chrome_profile")
-    def test_missing_yajat_profile_handling(self, mock_resolve):
-        mock_resolve.return_value = {"verified": False, "error": "Yajat Chrome profile was not found."}
-        res = open_whatsapp_web_in_yajat_profile()
+    def test_missing_testuser_profile_handling(self, mock_resolve):
+        mock_resolve.return_value = {"verified": False, "error": "Configured Chrome profile was not found."}
+        res = open_whatsapp_web_in_configured_profile()
         self.assertFalse(res.get("success"))
-        self.assertIn("yajat chrome profile was not found", res.get("message", "").lower())
+        self.assertIn("configured chrome profile was not found", res.get("message", "").lower())
 
 
 if __name__ == "__main__":

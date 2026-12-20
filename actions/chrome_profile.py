@@ -251,7 +251,7 @@ def _selection_matches_candidate(selection: Dict[str, Any], candidate: Dict[str,
 
 
 def resolve_chrome_profile(
-    target_profile_name: str = "Yajat",
+    target_profile_name: str = "",
     *,
     profile_dir: str = "",
     account_email: str = "",
@@ -281,7 +281,7 @@ def resolve_chrome_profile(
         "dir_name": "",
         "display_name": "",
         "path": "",
-        "error": f"{target_profile_name or profile_dir or account_email or gaia_id} Chrome profile was not found.",
+        "error": f"{target_profile_name or profile_dir or account_email or gaia_id or 'Configured'} Chrome profile was not found.",
     }
 
     profiles = _read_local_state_profiles()
@@ -308,6 +308,21 @@ def resolve_chrome_profile(
                 "status": "AMBIGUOUS_PROFILE",
                 "candidates": exact,
                 "error": "Multiple Chrome profiles match. Select a unique profile directory, email, or gaia_id.",
+            }
+        return missing
+
+    if not (target_lower or p_dir or p_email or p_gaia):
+        role_prof = resolve_chrome_profile_for_role("personal", jarvis_profile_id=jarvis_profile_id)
+        if role_prof.get("verified"):
+            return role_prof
+        if len(profiles) == 1:
+            return {"verified": True, **profiles[0], "error": None}
+        if len(profiles) > 1:
+            return {
+                **missing,
+                "status": "AMBIGUOUS_PROFILE",
+                "candidates": [{"verified": False, **p, "error": None} for p in profiles],
+                "error": "Multiple Chrome profiles exist. Select or map your personal Chrome profile explicitly.",
             }
         return missing
 
@@ -404,14 +419,14 @@ def sanitize_web_url(url: str) -> Optional[str]:
     return url_str
 
 
-def open_url_in_yajat_chrome(url: str = "https://www.google.com/") -> Dict[str, Any]:
+def open_url_in_configured_chrome(url: str = "https://www.google.com/") -> Dict[str, Any]:
     """
-    Centralized safe launcher for web/social URLs in Google Chrome's Yajat profile.
+    Centralized safe launcher for web/social URLs in Google Chrome's configured personal profile.
     - Validates and sanitizes URL (accepts only http:// and https://).
-    - Resolves Yajat profile directory dynamically from Local State info_cache.
+    - Resolves configured profile directory dynamically from Local State info_cache.
     - Launches Chrome via subprocess.Popen without shell invocation or protocol handlers.
     - Never uses --incognito, --guest, Edge, or default browser fallbacks.
-    - Returns 'Yajat Chrome profile was not found.' if profile resolution fails.
+    - Returns 'Configured Chrome profile was not found.' if profile resolution fails.
     """
     sanitized = sanitize_web_url(url)
     if not sanitized:
@@ -431,14 +446,14 @@ def open_url_in_yajat_chrome(url: str = "https://www.google.com/") -> Dict[str, 
             "verified": False
         }
 
-    res = resolve_chrome_profile("Yajat")
+    res = resolve_chrome_profile("")
     if not res.get("verified"):
         return {
             "success": False,
             "action": "open",
             "status": res.get("status", "PROFILE_NOT_FOUND"),
             "candidates": res.get("candidates", []),
-            "message": res.get("error") if res.get("status") == "AMBIGUOUS_PROFILE" else "Yajat Chrome profile was not found.",
+            "message": res.get("error") if res.get("status") == "AMBIGUOUS_PROFILE" else "Configured Chrome profile was not found.",
             "verified": False
         }
 
@@ -467,7 +482,7 @@ def open_url_in_yajat_chrome(url: str = "https://www.google.com/") -> Dict[str, 
 
 
 def open_url_in_chrome_profile(
-    profile_name: str = "Yajat",
+    profile_name: str = "",
     url: str = "about:blank",
     *,
     profile_dir: str = "",
@@ -478,8 +493,8 @@ def open_url_in_chrome_profile(
     Opens specified URL inside Chrome using the verified profile.
     Strictly forbids Incognito, Guest mode, temporary profile, Edge, or desktop app fallbacks.
     """
-    if profile_name.strip().lower() == "yajat" and not (profile_dir or account_email or gaia_id):
-        return open_url_in_yajat_chrome(url)
+    if not profile_name.strip() and not (profile_dir or account_email or gaia_id):
+        return open_url_in_configured_chrome(url)
 
     sanitized = sanitize_web_url(url)
     if not sanitized:
@@ -539,7 +554,7 @@ def open_url_in_chrome_profile(
         }
 
 
-def check_service_session_health(service_id: str, profile_name: str = "Yajat") -> Dict[str, Any]:
+def check_service_session_health(service_id: str, profile_name: str = "") -> Dict[str, Any]:
     """Report evidence from the existing controlled browser, without opening a tab."""
     s_norm = (service_id or "").lower().strip()
     from actions.browser_automation import browser_automation_engine
@@ -595,7 +610,7 @@ def chrome_profile(action: str = "list", profile_name: Optional[str] = None, url
                 return _chrome_destination_windows(url or "")
             except Exception:
                 return set()
-        receipt = open_url_in_chrome_profile(profile_name or "Yajat", url or "")
+        receipt = open_url_in_chrome_profile(profile_name or "", url or "")
         if not receipt.get("success"):
             return receipt
         deadline = time.monotonic() + 8
@@ -648,7 +663,7 @@ def chrome_profile(action: str = "list", profile_name: Optional[str] = None, url
         res = clear_selected_chrome_profile()
         return {"success": bool(res.get("success")), "action": "clear_selection", **res, "verified": bool(res.get("success"))}
     elif action == "open":
-        p_name = profile_name or "Yajat"
+        p_name = profile_name or ""
         target_url = url or "about:blank"
         return open_url_in_chrome_profile(
             p_name,

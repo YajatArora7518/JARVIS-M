@@ -249,16 +249,23 @@ Fixed code:"""
 
 
 def _run_file(path: Path, args: list, timeout: int) -> str:
-    interpreters = {
-        ".py":  [sys.executable],
-        ".js":  ["node"],
-        ".ts":  ["ts-node"],
-        ".sh":  ["bash"],
-        ".ps1": ["powershell", "-File"],
-        ".rb":  ["ruby"],
-        ".php": ["php"],
-    }
-    interp = interpreters.get(path.suffix.lower())
+    suffix = path.suffix.lower()
+    if suffix == ".py":
+        from core.python_runtime import python_missing_error, resolve_python_interpreter
+        py = resolve_python_interpreter()
+        if not py:
+            return python_missing_error("code_helper")
+        interp = [py]
+    else:
+        interpreters = {
+            ".js":  ["node"],
+            ".ts":  ["ts-node"],
+            ".sh":  ["bash"],
+            ".ps1": ["powershell", "-File"],
+            ".rb":  ["ruby"],
+            ".php": ["php"],
+        }
+        interp = interpreters.get(suffix)
     if not interp:
         return f"No interpreter for {path.suffix}."
 
@@ -417,7 +424,11 @@ Explanation:"""
 def _run_action(file_path, args, timeout, player, code: str = "", language: str = "python") -> str:
     if not file_path:
         if code and str(language or "python").lower() == "python":
-            import subprocess, sys, tempfile
+            import subprocess, tempfile
+            from core.python_runtime import python_missing_error, resolve_python_interpreter
+            py = resolve_python_interpreter()
+            if not py:
+                raise RuntimeError(python_missing_error("code_helper"))
             tmp_path = None
             try:
                 with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False, encoding="utf-8") as tf:
@@ -425,7 +436,7 @@ def _run_action(file_path, args, timeout, player, code: str = "", language: str 
                     tmp_path = tf.name
                 if player:
                     player.write_log("[Code] Running recovery script...")
-                res = subprocess.run([sys.executable, tmp_path], capture_output=True, text=True, timeout=min(max(int(timeout or 30), 5), 120))
+                res = subprocess.run([py, tmp_path], capture_output=True, text=True, timeout=min(max(int(timeout or 30), 5), 120))
                 if res.returncode != 0:
                     err = (res.stderr or res.stdout or f"exit {res.returncode}").strip()
                     raise RuntimeError(f"Recovery script failed: {err[:400]}")

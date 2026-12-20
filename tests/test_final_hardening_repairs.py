@@ -188,7 +188,7 @@ def test_02_tts_per_model_429_cooldown_falls_back_to_second_charon_model(monkeyp
     monkeypatch.setattr("google.genai.Client", FakeGenAIClient)
     monkeypatch.setattr("sounddevice.RawOutputStream", lambda **k: FakeStream())
 
-    ok = eng._speak_generated("Namaste Yajat", "fake-key", ("gemini-3.8-flash-lite-tts", "Charon", "Namaste Yajat"))
+    ok = eng._speak_generated("Namaste TestUser", "fake-key", ("gemini-3.8-flash-lite-tts", "Charon", "Namaste TestUser"))
     assert ok is True
     assert called_models == [("rest", "gemini-3.8-flash-lite-tts"), ("genai", "gemini-3.8-flash-tts")]
     assert eng._tts_model_cooldowns.get("gemini-3.8-flash-lite-tts", 0.0) > 0.0
@@ -311,7 +311,7 @@ def test_04_college_quiet_hours_ist_and_false_quiz_suppression(isolated_user_env
     assert spoken == []
 
     notice_cfg = {
-        "email": "ya927@snu.edu.in",
+        "email": "student@example.invalid",
         "trusted_senders": [],
         "trusted_domains": ["snu.edu.in"],
         "subjects": {"PHY 1011": ["phy 1011", "physics"]},
@@ -578,7 +578,7 @@ def test_10_proactive_dedup_tags_noise_and_stale_mail_suppression(isolated_user_
         sender="faculty@snu.edu.in",
         body="Old quiz from 5 days ago.",
         account_id="college",
-        account_email="ya927@snu.edu.in",
+        account_email="student@example.invalid",
         received_at=(now_ist - timedelta(days=5)).timestamp(),
     )
     # Neither stale notice must fire automatically on restart
@@ -591,7 +591,7 @@ def test_10_proactive_dedup_tags_noise_and_stale_mail_suppression(isolated_user_
         sender="faculty@snu.edu.in",
         body="Quiz 3 tomorrow morning.",
         account_id="college",
-        account_email="ya927@snu.edu.in",
+        account_email="student@example.invalid",
         received_at=datetime.fromisoformat(fresh_iso).timestamp(),
     )
     alert = evaluate_proactive_alerts(now=now_ist, mark_delivered=False)
@@ -720,16 +720,16 @@ def test_13_whatsapp_tool_wrappers_dict_and_confirmation_gates():
     )
     from actions.windows_whatsapp_desktop_executor import is_whatsapp_user_action_requested, set_whatsapp_user_action_requested
 
-    s_res = whatsapp_send_message_tool({"contact": "Yajat Arora", "message": "Hello test"})
+    s_res = whatsapp_send_message_tool({"contact": "Test Student", "message": "Hello test"})
     assert s_res["status"] == "CONFIRMATION_REQUIRED" and s_res["verified"] is False
-    v_res = whatsapp_voice_call_tool({"contact": "Yajat Arora"})
+    v_res = whatsapp_voice_call_tool({"contact": "Test Student"})
     assert v_res["status"] == "CONFIRMATION_REQUIRED" and v_res["verified"] is False
-    vid_res = whatsapp_video_call_tool({"contact": "Yajat Arora"})
+    vid_res = whatsapp_video_call_tool({"contact": "Test Student"})
     assert vid_res["status"] == "CONFIRMATION_REQUIRED" and vid_res["verified"] is False
 
     set_whatsapp_user_action_requested(False)
     with patch("actions.whatsapp_desktop_dom.desktop_action", return_value={"success": True, "verified": True}):
-        oc_res = whatsapp_open_chat_tool({"contact": "Yajat Arora"})
+        oc_res = whatsapp_open_chat_tool({"contact": "Test Student"})
         assert oc_res["verified"] is True
         assert is_whatsapp_user_action_requested() is True
     set_whatsapp_user_action_requested(False)
@@ -858,7 +858,7 @@ def test_16_backend_caching_and_session_health_single_probe(isolated_user_env, m
     assert any(x["frame_id"] == created.frame_id for x in r1)
     assert len(r1) == len(r2)
 
-    monkeypatch.setattr(ic_mod, "academic_email", lambda: "ya927@snu.edu.in")
+    monkeypatch.setattr(ic_mod, "academic_email", lambda: "student@example.invalid")
     ic = ic_mod.UniversityConnector()
     fake_adapter = SimpleNamespace(
         get_institution_name=lambda: "SNU Test",
@@ -882,7 +882,7 @@ def test_16_backend_caching_and_session_health_single_probe(isolated_user_env, m
         sender="prof@snu.edu.in",
         body="Homework notice.",
         account_id="college",
-        account_email="ya927@snu.edu.in",
+        account_email="student@example.invalid",
     )
     snap3 = get_academic_snapshot()
     assert len(snap3["important_mails"]) > len(snap1["important_mails"]) or snap3["mail_count"] >= snap1["mail_count"]

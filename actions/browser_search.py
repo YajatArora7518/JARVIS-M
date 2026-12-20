@@ -191,3 +191,71 @@ def search_in_browser(query, limit=3, browser="chrome", engine=None, *, report_v
     except Exception as exc:
         logging.getLogger(__name__).warning('Browser search unavailable (%s)', type(exc).__name__)
         return []  # Source-based answering will explicitly report unavailable evidence.
+
+
+# Search in an RC never attaches to a pre-existing debugging port or signed-in Chrome.
+import threading as _threading
+import time as _time
+_search_guard = _threading.Lock()
+_search_history = {}
+
+
+def _blank_google(query,root,headless):
+    """Use one installed Chrome process. No debugging endpoint or provider retry."""
+    import os
+    from pathlib import Path
+    import subprocess
+    from uuid import uuid4
+    from bs4 import BeautifulSoup
+    exe = next((p for k in ("ProgramFiles","ProgramFiles(x86)") if os.getenv(k)
+                and (p:=Path(os.environ[k])/"Google"/"Chrome"/"Application"/"chrome.exe").is_file()),None)
+    if exe is None:
+        return False,"Chrome is missing from the standard installation folders.","FAILED"
+    profile = root/"blank-chrome"/str(uuid4())
+    profile.mkdir(parents=True)
+    if profile.resolve()!=profile:
+        raise PermissionError("Untrusted browser profile")
+    url = "https://www.google.com/search?q="+quote_plus(query)
+    from core import smoke_isolation as iso
+    proc = subprocess.run([str(exe),"--user-data-dir="+str(profile),"--no-first-run",
+            "--no-default-browser-check","--disable-sync","--disable-extensions",
+            "--disable-background-networking","--headless=new","--disable-gpu","--dump-dom",url],
+            capture_output=True,timeout=20,env=iso.external_app_env(),creationflags=subprocess.CREATE_NO_WINDOW)
+    if proc.returncode:
+        return False,f"Chrome exited with code {proc.returncode}.","FAILED"
+    doc = BeautifulSoup(proc.stdout,"html.parser")
+    if (doc.select_one("#captcha-form, .g-recaptcha, form[action*='consent.google'], iframe[src*='recaptcha']")
+            or any(s in doc.get_text(" ",strip=True).lower() for s in ("unusual traffic","before you continue to google"))):
+        return False,"Google requires verification or consent. Use another provider?", "BLOCKED"
+    for heading in doc.select("a[href] h3"):
+        host = urlsplit(heading.find_parent("a")["href"]).hostname or ""
+        title = heading.get_text(" ",strip=True)
+        if host and title and host!="google.com" and not host.endswith(".google.com"):
+            return True,title[:130]+" — "+host,"COMPLETED"
+    return False,"No external organic result could be verified. Try another provider?","UNKNOWN"
+
+
+def disposable_search(query,*,headless=False):
+    from core import smoke_isolation as iso
+    if not iso.active():
+        raise PermissionError("Disposable profile required")
+    key = (iso._root," ".join(query.casefold().split()))
+    with _search_guard:
+        record = _search_history.get(key)
+        if record and record[0] is None:
+            return dict(success=False,verified=False,status="UNKNOWN",message="Unknown — the original search is active. Wait for its result.")
+        if record and _time.monotonic()-record[0]<10:
+            return record[1].copy()
+        _search_history[key] = (None,None)
+    try:
+        ok,detail,status = _blank_google(query,iso._root,headless)
+    except Exception as exc:
+        ok = False
+        status = "UNKNOWN"
+        detail = ("Search timed out" if type(exc).__name__ in ("TimeoutError","TimeoutExpired") else
+                  "Chrome session unavailable ("+type(exc).__name__+")")+". Check Chrome before trying again. Use another provider?"
+    prefix = "Verified success" if ok else "Unknown" if status=="UNKNOWN" else "Verified failure"
+    result = dict(success=ok,verified=ok,status=status,message=prefix+" — "+detail)
+    with _search_guard:
+        _search_history[key] = (_time.monotonic(),result)
+    return result.copy()
