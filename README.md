@@ -1,6 +1,8 @@
-# J.A.R.V.I.S Private Beta (`jarvis-0.12.3-rc.12`)
+# J.A.R.V.I.S Private Beta (`jarvis-0.12.3-rc.14`)
 
 Local-first Windows 11 desktop AI assistant built with Python 3.14, PyQt6, `faster-whisper`, Ollama (`gemma3:4b`, `llama3.1:8b`, `qwen2.5:7b`), and Gemini **Charon** reply audio.
+
+> **Build Identity Reconciliation:** Active repair work lives on branch `fix/rc7-followup` (`rc.14`, continuing from `rc.13` commits `3324972` and `191af23`, atop `rc.12` `aa22e54`). The frozen pre-repair OneDrive mirror remains untouched at `5bbe2b9`. See [`BUILD_IDENTITY.json`](BUILD_IDENTITY.json) for exact source/binary hashes of the built candidate.
 
 ## Architecture & Key Modules
 - **Workspace UI (`workspace_ui.py`, `core/orb_widget.py`):** Pure-White Workspace, Golden Reactive Orb, Top Header Bar responsive at `1280x720`–`1920x1080`, Boards & Frame Cards, Web/WhatsApp/Vision Studio, Coding Workspace, Settings → Profile (`name`, `roll_number`, `course_codes`), and Smart Storage preview.
@@ -14,3 +16,4 @@ Local-first Windows 11 desktop AI assistant built with Python 3.14, PyQt6, `fast
 - [Limits & Privacy Boundary](docs/LIMITS.md) — Supported features, deliberately unsupported features, internet/Google boundaries, Windows 11 Store Notepad note, and unproven live gates.
 - [Friend Setup & Testing Guide](FRIEND_SETUP_GUIDE.md) — Installer vs source setup, Ollama setup, and isolated disposable smoke launchers.
 - [Clean Snapshot Recipe](docs/CLEAN_SNAPSHOT.md) — Reproducible script for exporting a history-free, PII-free snapshot.
+

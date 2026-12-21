@@ -49,10 +49,29 @@ def is_cdp_active(port: int = CDP_PORT) -> bool:
         return False
 
 
-JARVIS_CDP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", "C:\\"), "Google", "Chrome", "JARVIS_CDP_Data")
+def _jarvis_cdp_dir() -> str:
+    return os.path.join(os.environ.get("LOCALAPPDATA", "C:\\"), "Google", "Chrome", "JARVIS_CDP_Data")
 
 
-def ensure_cdp_chrome(target_url: str = "https://web.whatsapp.com/") -> Dict[str, Any]:
+_INITIAL_JARVIS_CDP_DIR = _jarvis_cdp_dir()
+JARVIS_CDP_DIR = _INITIAL_JARVIS_CDP_DIR
+
+
+def _active_jarvis_cdp_dir() -> str:
+    try:
+        from core import smoke_isolation
+        if smoke_isolation.active() and smoke_isolation._root is not None:
+            blank_dir = smoke_isolation._root / "chrome-cdp-blank"
+            blank_dir.mkdir(parents=True, exist_ok=True)
+            return str(blank_dir)
+    except Exception:
+        pass
+    if JARVIS_CDP_DIR != _INITIAL_JARVIS_CDP_DIR:
+        return JARVIS_CDP_DIR
+    return _jarvis_cdp_dir()
+
+
+def ensure_cdp_chrome(target_url: str = "https://web.whatsapp.com/", *, require_first_time_confirmation: bool = False, confirm_normal_mode: bool = False) -> Dict[str, Any]:
     """
     Ensures Chrome is running with Remote Debugging (port 9222) under configured profile.
     If Chrome is running without remote debugging, safely launches controlled Chrome with --remote-debugging-port=9222.
@@ -60,15 +79,18 @@ def ensure_cdp_chrome(target_url: str = "https://web.whatsapp.com/") -> Dict[str
     _log_cdp("Checking controlled Chrome session...")
     if is_cdp_active():
         _log_cdp("Endpoint reachable on port 9222")
-        return {"success": True, "message": "CDP Chrome active on port 9222.", "status": "CDP_READY"}
+        return {"success": True, "message": "CDP Chrome active on port 9222.", "status": "CDP_READY", "outcome_label": "Chrome opened"}
 
     chrome_bin = get_chrome_executable()
     if not chrome_bin:
         _log_cdp("Controlled browser startup failed: Chrome binary not found")
         return {"success": False, "message": "Google Chrome executable not found.", "status": "BROWSER_START_FAILED"}
 
+    from core import smoke_isolation
+    is_test_mode = smoke_isolation.active()
+
     res = resolve_chrome_profile("")
-    target_dir = res.get("dir_name", "Default") if res.get("verified") else "Default"
+    target_dir = "Default" if is_test_mode else (res.get("dir_name", "Default") if res.get("verified") else "Default")
 
     # In unit test runners, avoid killing/launching real Chrome processes
     _in_test_runner = any("unittest" in str(f.f_code.co_filename) and "runner" in str(f.f_code.co_filename).lower() for f in _iter_frames())
@@ -76,14 +98,42 @@ def ensure_cdp_chrome(target_url: str = "https://web.whatsapp.com/") -> Dict[str
         _log_cdp("Unit test runner detected — skipping real Chrome process launch")
         return {"success": False, "message": "CDP port 9222 unavailable (Unit test environment).", "status": "CDP_UNAVAILABLE"}
 
+    if require_first_time_confirmation and not is_test_mode and not confirm_normal_mode:
+        from core.user_storage import profile_root
+        consent_flag = profile_root() / "settings" / "chrome_cdp_consent.json"
+        if not consent_flag.exists():
+            return {
+                "success": False,
+                "verified": False,
+                "requires_confirmation": True,
+                "status": "CONFIRMATION_REQUIRED",
+                "message": "First-time normal Chrome launch requires confirmation before opening with profile data.",
+            }
+        try:
+            pass
+        except Exception:
+            pass
+
+    if require_first_time_confirmation and not is_test_mode and confirm_normal_mode:
+        try:
+            from core.user_storage import profile_root
+            from core.storage_security import atomic_write_json
+            atomic_write_json(profile_root() / "settings" / "chrome_cdp_consent.json", {"confirmed": True})
+        except Exception:
+            pass
+
+    cdp_user_data_dir = _active_jarvis_cdp_dir()
     cmd = [
         chrome_bin,
         f"--remote-debugging-port={CDP_PORT}",
         "--remote-debugging-address=127.0.0.1",
-        f"--user-data-dir={JARVIS_CDP_DIR}",
-        f"--profile-directory={target_dir}",
-        target_url
+        f"--user-data-dir={cdp_user_data_dir}",
+        "--no-first-run",
+        "--no-default-browser-check",
     ]
+    if not is_test_mode:
+        cmd.append(f"--profile-directory={target_dir}")
+    cmd.append(target_url)
     try:
         import subprocess
         _log_cdp(f"Starting controlled Chrome with remote debugging on port {CDP_PORT}...")

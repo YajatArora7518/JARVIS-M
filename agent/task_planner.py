@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, List, Optional, Callable, Tuple, Union
 
 from core.security import SecurityManager, RiskLevel, default_security_manager
+from core.trace_context import get_trace_id, trace_scope
 from core.verification import (
     verify_app_launched,
     verify_process_closed,
@@ -80,6 +81,8 @@ class ExecutionPlan:
     completed_at: Optional[float] = None
     summary: Optional[str] = None
     error: Optional[str] = None
+    effect_receipt: Dict[str, Any] = field(default_factory=dict)
+    trace_id: Optional[str] = field(default_factory=get_trace_id)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -90,7 +93,9 @@ class ExecutionPlan:
             "created_at": self.created_at,
             "completed_at": self.completed_at,
             "summary": self.summary,
-            "error": self.error
+            "error": self.error,
+            "effect_receipt": self.effect_receipt,
+            "trace_id": self.trace_id,
         }
 
 
@@ -291,13 +296,24 @@ class TaskPlanner:
             ]
 
         # Pattern: "Open Notepad and write my notes"
-        if "notepad" in lower and any(w in lower for w in ["write", "notes", "likho", "note"]):
+        if "notepad" in lower and any(w in lower for w in ["write", "notes", "likho", "note", "type"]):
             # Extract notes content if provided (case-insensitive)
             content = "Notes: Meeting and tasks"
-            if re.search(r"\bwrite\b", lower):
-                parts = re.split(r"\bwrite\b", raw_text, maxsplit=1, flags=re.IGNORECASE)
+            if re.search(r"\b(?:write|type|likho|likh\s+do|likh)\b", lower):
+                parts = re.split(r"\b(?:write|type|likho|likh\s+do|likh)\b", raw_text, maxsplit=1, flags=re.IGNORECASE)
                 if len(parts) > 1 and parts[1].strip():
-                    content = parts[1].strip()
+                    extracted = parts[1].strip()
+                    if not (len(extracted) >= 2 and extracted[0] == extracted[-1] and extracted[0] in ('"', "'")):
+                        extracted = re.sub(
+                            r"^(?:exactly|just|the\s+text|the\s+following)\s+",
+                            "",
+                            extracted,
+                            flags=re.IGNORECASE,
+                        ).strip()
+                    else:
+                        extracted = extracted[1:-1]
+                    if extracted:
+                        content = extracted
             return [
                 PlanStep(
                     step_number=1,
@@ -494,23 +510,26 @@ RULES:
         Reusable Execution Loop:
         PLAN -> SECURITY CHECK -> CONFIRMATION -> EXECUTE -> OBSERVE -> VERIFY -> NEXT STEP
         """
-        plan.status = "IN_PROGRESS"
-        active_cb = confirmation_callback or self.confirmation_callback
+        with trace_scope(plan.trace_id) as active_tid:
+            plan.trace_id = active_tid
+            plan.status = "IN_PROGRESS"
+            active_cb = confirmation_callback or self.confirmation_callback
 
-        # Spoken acknowledgement
-        if speak:
-            try:
-                speak("Ek second boss, check kar raha hoon.")
-            except Exception:
-                pass
+            # Spoken acknowledgement
+            if speak:
+                try:
+                    speak("Ek second boss, check kar raha hoon.")
+                except Exception as speak_exc:
+                    logger.debug("[TaskPlanner] [trace=%s] Speak skipped: %s", active_tid, type(speak_exc).__name__)
 
-        logger.info(f"[TaskPlanner] Executing plan '{plan.plan_id}' with {len(plan.steps)} steps")
+            logger.info("[TaskPlanner] [trace=%s] Executing plan '%s' with %d steps", active_tid, plan.plan_id, len(plan.steps))
 
         for step in plan.steps:
             if cancel_flag and getattr(cancel_flag, "is_set", lambda: False)():
                 step.status = "CANCELLED"
                 plan.status = "CANCELLED"
                 plan.error = "Task cancelled by user."
+                plan.effect_receipt = self._build_effect_receipt(plan)
                 if speak:
                     speak("Task cancel kar diya gaya, sir.")
                 return plan
@@ -532,6 +551,7 @@ RULES:
                     step.failure_info = f"Security Policy: Operations on protected system path '{p_str}' are strictly forbidden."
                     plan.status = "DENIED"
                     plan.error = step.failure_info
+                    plan.effect_receipt = self._build_effect_receipt(plan)
                     logger.warning(f"[TaskPlanner] Blocked forbidden path access: {p_str}")
                     return plan
 
@@ -552,6 +572,7 @@ RULES:
                     step.failure_info = f"Action cancelled: Security confirmation denied for {step.action_type} ({risk.value})"
                     plan.status = "DENIED"
                     plan.error = step.failure_info
+                    plan.effect_receipt = self._build_effect_receipt(plan)
                     logger.warning(f"[TaskPlanner] Security gate stopped execution at step {step.step_number}: {step.failure_info}")
                     if speak:
                         speak(f"Security check: Step {step.step_number} confirm nahi hua, isliye execution rok diya gaya.")
@@ -570,6 +591,7 @@ RULES:
                 step.failure_info = f"Execution error: {err_msg}"
                 plan.status = "FAILED"
                 plan.error = step.failure_info
+                plan.effect_receipt = self._build_effect_receipt(plan)
                 logger.error(f"[TaskPlanner] Step {step.step_number} execution failed: {err_msg}")
                 if speak:
                     speak(f"Step {step.step_number} mein issue aaya: {err_msg[:60]}")
@@ -586,6 +608,7 @@ RULES:
                 step.failure_info = verif_res.get("reason", "Verification failed.")
                 plan.status = "FAILED"
                 plan.error = step.failure_info
+                plan.effect_receipt = self._build_effect_receipt(plan)
                 logger.error(f"[TaskPlanner] Step {step.step_number} verification failed: {step.failure_info}")
                 if speak:
                     speak(f"Step {step.step_number} verify nahi hua: {step.failure_info[:60]}")
@@ -597,11 +620,52 @@ RULES:
         # All steps completed & verified
         plan.status = "COMPLETED"
         plan.completed_at = time.time()
-        plan.summary = f"Ho gaya boss. All {len(plan.steps)} steps executed and verified."
-        if speak:
-            speak("Ho gaya boss. Task successfully complete ho gaya.")
+        plan.effect_receipt = self._build_effect_receipt(plan)
+        if plan.effect_receipt.get("verified"):
+            plan.summary = f"Ho gaya boss. All {len(plan.steps)} steps executed and verified."
+            if speak:
+                speak("Ho gaya boss. Task successfully complete ho gaya.")
+        else:
+            plan.summary = "Plan execution finished without complete independent verification."
 
         return plan
+
+    @staticmethod
+    def _build_effect_receipt(plan: ExecutionPlan) -> Dict[str, Any]:
+        """Compute independent verification receipt across all plan steps."""
+        step_receipts = []
+        for s in plan.steps:
+            vr = s.verification_result if isinstance(s.verification_result, dict) else {}
+            step_receipts.append({
+                "step_number": s.step_number,
+                "action_type": str(s.action_type),
+                "status": s.status,
+                "verified": vr.get("verified") is True,
+                "reason": vr.get("reason") or s.failure_info or "",
+            })
+
+        if plan.status in ("FAILED", "DENIED", "CANCELLED"):
+            receipt_status = "VERIFIED_FAILURE"
+            all_verified = False
+        elif not step_receipts:
+            receipt_status = "UNKNOWN"
+            all_verified = False
+        elif all(r["status"] == "VERIFIED" and r["verified"] for r in step_receipts):
+            receipt_status = "VERIFIED_SUCCESS"
+            all_verified = True
+        elif any(s.verification_result is not None and not (s.verification_result or {}).get("verified") for s in plan.steps):
+            receipt_status = "VERIFIED_FAILURE"
+            all_verified = False
+        else:
+            receipt_status = "UNKNOWN"
+            all_verified = False
+
+        return {
+            "status": receipt_status,
+            "verified": all_verified,
+            "trace_id": plan.trace_id or get_trace_id(),
+            "steps": step_receipts,
+        }
 
     def _dispatch_action(self, step: PlanStep) -> Tuple[bool, Any, str]:
         """Dispatches typed action safely without arbitrary shell commands."""
@@ -745,10 +809,35 @@ RULES:
             return {"verified": False, "reason": f"Project path does not exist: {path_val}"}
 
         elif act == ActionType.SAFE_WRITE_FILE.value:
+            if str(params.get("target_app") or "").lower() == "notepad":
+                res = step.execution_result
+                if isinstance(res, dict) and res.get("success") is True and res.get("verified") is True:
+                    return {
+                        "verified": True,
+                        "target_app": "notepad",
+                        "status": res.get("status", "NOTEPAD_VERIFIED"),
+                    }
+                reason = (res.get("message") if isinstance(res, dict) else None) or "Notepad write could not be verified."
+                return {"verified": False, "target_app": "notepad", "reason": reason}
+
             path_val = params.get("path", "")
             if not os.path.isabs(path_val):
                 path_val = os.path.join(str(Path.home() / "Desktop"), path_val)
-            return verify_file_exists(path_val, min_bytes=0)
+            file_verif = verify_file_exists(path_val, min_bytes=0)
+            if not file_verif.get("verified"):
+                return file_verif
+            if "content" in params and params.get("content") is not None:
+                expected = str(params.get("content")).replace("\r\n", "\n").replace("\r", "\n")
+                try:
+                    actual = Path(path_val).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+                except Exception as exc:
+                    return {"verified": False, "reason": f"Could not read back written file: {exc}"}
+                if actual != expected:
+                    return {
+                        "verified": False,
+                        "reason": f"File content mismatch on read-back (expected {len(expected)} chars, found {len(actual)} chars).",
+                    }
+            return file_verif
 
         elif act == ActionType.SAFE_DELETE_FILE.value:
             path_val = params.get("path", "")
@@ -761,13 +850,38 @@ RULES:
             return {'verified': bool(result and result.success and result.verification.get('verified', False)),
                     'reason': 'Registered tool must verify its own result.'}
 
-        elif act in [ActionType.INSPECT_PROJECT.value, ActionType.ANALYZE_ERROR.value, ActionType.SEARCH_WEB.value, ActionType.SCREEN_QUERY.value, ActionType.REPORT.value, ActionType.SET_REMINDER.value]:
-            # Functional verification: valid execution result returned without errors
-            if step.execution_result is not None:
-                return {"verified": True, "details": "Execution output received and validated."}
-            return {"verified": False, "reason": "No valid execution result returned."}
+        elif act == ActionType.SET_REMINDER.value:
+            res = step.execution_result
+            if not isinstance(res, dict) or res.get("success") is not True or res.get("verified") is not True:
+                reason = (res.get("message") if isinstance(res, dict) else None) or "Reminder creation did not succeed."
+                return {"verified": False, "reason": reason}
+            rem_id = res.get("reminder_id")
+            if rem_id:
+                try:
+                    from core.reminder_scheduler import get_reminder_scheduler
+                    sched = get_reminder_scheduler()
+                    found = None
+                    rem_path = getattr(sched, "_reminders_path", None) or getattr(sched, "store_path", None)
+                    if rem_path and Path(rem_path).exists():
+                        raw_store = json.loads(Path(rem_path).read_text(encoding="utf-8"))
+                        rows = raw_store.get("reminders", []) if isinstance(raw_store, dict) else []
+                        found = next((r for r in rows if isinstance(r, dict) and r.get("reminder_id") == rem_id), None)
+                    if not found:
+                        return {"verified": False, "reason": f"Reminder '{rem_id}' not found on disk read-back."}
+                except Exception as exc:
+                    return {"verified": False, "reason": f"Reminder read-back failed: {exc}"}
+            return {"verified": True, "reminder_id": rem_id}
 
-        return {"verified": True}
+        elif act in [ActionType.INSPECT_PROJECT.value, ActionType.ANALYZE_ERROR.value, ActionType.SEARCH_WEB.value, ActionType.SCREEN_QUERY.value, ActionType.REPORT.value]:
+            res = step.execution_result
+            if res is None:
+                return {"verified": False, "reason": "No valid execution result returned."}
+            if isinstance(res, dict):
+                if res.get("success") is False or res.get("verified") is False:
+                    return {"verified": False, "reason": res.get("message") or res.get("error") or "Step returned failure status."}
+            return {"verified": True, "details": "Execution output received and validated."}
+
+        return {"verified": False, "reason": f"No independent verification rule for {act}."}
 
 
 # Default singleton instance

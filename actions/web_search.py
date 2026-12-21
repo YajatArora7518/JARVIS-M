@@ -721,11 +721,13 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
     if browser:
         question = re.sub(rf"^{browser}\s+(?:mein|me|par|on)\s+", "", question, flags=re.I)
         if browser_engine:
-            question = re.sub(r"^(?:google|bing|duck\s*duck\s*go|duckduckgo|brave(?:\s+search)?|yahoo|youtube)\s+(?:se|par)\s+", "", question, flags=re.I)
-        question = re.sub(r"^(?:please\s+)?search\s+(?:for\s+)?", "", question, flags=re.I)
+            question = re.sub(r"^(?:google|bing|duck\s*duck\s*go|duckduckgo|brave(?:\s+search)?|yahoo|youtube)\s+(?:se|par|in\s+chrome\s+for|for)\s+", "", question, flags=re.I)
+        question = re.sub(r"^(?:please\s+)?search\s+(?:the\s+web\s+|(?:on\s+)?(?:google|bing|duckduckgo|brave|yahoo)\s+)?(?:(?:in|on|via)\s+(?:google\s+)?(?:chrome|browser)\s+)?(?:for\s+)?", "", question, flags=re.I)
         question = re.sub(r"\s+search\s+(?:karo|karke\s+batao|for\s+me)$", "", question, flags=re.I).strip()
         if not question:
             return {"success": False, "message": "Search ke liye query batao.", "data": {"browser": browser}}
+    else:
+        question = re.sub(r"^(?:please\s+)?search\s+(?:(?:on\s+)?(?:google|bing|duckduckgo|brave|yahoo)\s+)(?:in|on|via)\s+(?:google\s+)?(?:chrome|browser)\s+(?:for\s+)?", "", question, flags=re.I).strip()
     if player and hasattr(player, 'write_log'):
         player.write_log('[WEB] Internet par dekh raha hoon')
     query = _prepare_search_query(question)
@@ -776,8 +778,19 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
     data = {**data,'query':question,'evidence_query':query,'results':explicit + data.get('results',[])}
     data['success'] = bool(data['results'])
     if action == "list_results":
+        if str(data.get("error") or "").strip().upper() == "GOOGLE_BLOCKED" or data.get("status") == "GOOGLE_BLOCKED":
+            return {
+                "success": False,
+                "verified": False,
+                "data": data,
+                "status": "GOOGLE_BLOCKED",
+                "outcome_label": "Google blocked",
+                "message": "Google verification or CAPTCHA blocked search extraction in Chrome.",
+                "verification": {"verified": False},
+            }
         return {"success": data["success"], "verified": data["success"], "data": data,
                 "status": "WEB_RESULTS_READY" if data["success"] else "WEB_SEARCH_UNAVAILABLE",
+                "outcome_label": "Links extracted" if data["success"] else "No links",
                 "message": format_search_results_with_sources(query, data),
                 "verification": {"verified": data["success"]}}
     from actions.web_research import answer_from_pages
@@ -786,7 +799,8 @@ def web_search_tool(parameters=None, player=None, **kwargs) -> Dict[str, Any]:
     # A plain Chrome lookup already has verified result links and can finish within the tool deadline.
     if data['success'] and (not chrome_only or current or explicit or asks_for_answer):
         answer = answer_from_pages(question, data, current=current)
-        if answer and answer.get('success'): return answer
+        if answer and answer.get('success'):
+            return {"outcome_label": "Answer sourced", **answer}
     if question and not explicit and not chrome_only:
         # One bounded retry searches for better evidence, never for a guessed answer.
         domain = ('bcci.tv' if re.search(r'\bindia\b.*\b(?:squad|team)\b',query,re.I) else 'icc-cricket.com') if cricket else None

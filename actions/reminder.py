@@ -48,8 +48,8 @@ def cleanup_orphan_scheduled_tasks() -> Dict[str, Any]:
         from core.smoke_isolation import active as _smoke_active
         if _smoke_active():
             return {"checked": 0, "removed": 0, "skipped": "smoke_isolation"}
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger("JARVIS.Reminder").warning("Smoke isolation check failed in cleanup: %s", type(exc).__name__)
     tag = _profile_tag()
     prefix = f"_{tag}_"
     scheduler = get_reminder_scheduler()
@@ -357,8 +357,8 @@ def reminder(parameters: dict, response=None, player=None, session_memory=None, 
                     tag = _profile_tag()
                     tn = f"JARVISReminder_{target_dt.strftime('%Y%m%d_%H%M%S')}_{tag}_{durable_item.reminder_id.replace('rem_', '')}"
                     scheduler.set_task_name(durable_item.reminder_id, tn)
-        except Exception:
-            pass
+        except Exception as os_exc:
+            logging.getLogger("JARVIS.Reminder").warning("OS Task Scheduler fallback failed: %s", type(os_exc).__name__)
 
         recur_info = f" ({recurrence})" if recurrence != "none" else ""
         formatted_msg = f"Reminder set for {target_dt.strftime('%B %d at %I:%M %p')}{recur_info}."

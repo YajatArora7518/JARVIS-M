@@ -106,10 +106,13 @@ class PhoneNotificationGateway:
                 call_res = caller.call(f"{title}: {formatted_message}")
                 return {
                     "success": True,
-                    "status": "CALL_DISPATCHED",
-                    "delivery_status": DeliveryStatus.PROVIDER_ACCEPTED.value,
+                    "verified": False,
+                    "status": "PROVIDER_ACCEPTED",
+                    "delivery_status": "unverified",
+                    "delivered": False,
                     "channel": channel.value,
                     "call_details": call_res,
+                    "message": "Provider accepted request; end-to-end delivery is unverified.",
                     "formatted_text": formatted_message
                 }
             except Exception as e:
@@ -151,11 +154,12 @@ class PhoneNotificationGateway:
                 }
             return {
                 "success": True,
+                "verified": False,
                 "status": "PROVIDER_ACCEPTED",
-                "delivery_status": DeliveryStatus.DELIVERY_UNVERIFIED.value,
+                "delivery_status": "unverified",
                 "channel": NotificationChannel.MOBILE_PUSH.value,
                 "delivered": False,
-                "message": f"Push notification dispatched to {len(devices)} device(s)."
+                "message": f"Provider accepted push request for {len(devices)} device(s); end-to-end delivery is unverified."
             }
         except Exception as e:
             return {

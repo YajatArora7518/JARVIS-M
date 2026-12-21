@@ -536,7 +536,7 @@ def youtube_video(
             return {"success": False, "status": "YOUTUBE_REQUEST_INVALID", "error": str(exc)}
         except Exception as exc:
             return {"success": False, "status": "YOUTUBE_INTELLIGENCE_FAILED", "error": str(exc)}
-    if action in ('play', 'search', 'search_only', 'recommend'):
+    if action in ('play', 'search', 'search_only', 'recommend', 'open_channel'):
         from actions.youtube_browser import youtube_browser
         return youtube_browser({**params, 'action': 'play' if action == 'search' else action}, player=player)
 

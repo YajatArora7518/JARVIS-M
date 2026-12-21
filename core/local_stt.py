@@ -39,6 +39,192 @@ _STT_INITIAL_PROMPT = (
 )
 _DLL_HANDLES = {}
 _DLL_LOCK = threading.Lock()
+_STT_LOADING = False
+
+PUBLIC_STT_MODELS: Dict[str, Dict[str, Any]] = {
+    "tiny": {"repo_id": "Systran/faster-whisper-tiny", "required_files": ("model.bin", "config.json", "tokenizer.json")},
+    "base": {"repo_id": "Systran/faster-whisper-base", "required_files": ("model.bin", "config.json", "tokenizer.json")},
+    "small": {"repo_id": "Systran/faster-whisper-small", "required_files": ("model.bin", "config.json", "tokenizer.json")},
+    "medium": {"repo_id": "Systran/faster-whisper-medium", "required_files": ("model.bin", "config.json", "tokenizer.json")},
+}
+
+
+def _sha256_file(path: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ensure_verified_stt_model(
+    model_size: str = DEFAULT_MODEL,
+    *,
+    cache_dir: Optional[Union[str, Path]] = None,
+    expected_hashes: Optional[Dict[str, str]] = None,
+    allow_download: bool = False,
+) -> Dict[str, Any]:
+    """Verify local Faster-Whisper model cache with SHA-256 checks (never silently faking readiness on empty cache)."""
+    info = PUBLIC_STT_MODELS.get(model_size, {"repo_id": f"Systran/faster-whisper-{model_size}", "required_files": ("model.bin", "config.json")})
+    resolved_dir: Optional[Path] = None
+    if cache_dir is not None:
+        base = Path(cache_dir)
+        direct_bin = base / "model.bin"
+        if direct_bin.is_file():
+            resolved_dir = base
+        elif (base / model_size / "model.bin").is_file():
+            resolved_dir = base / model_size
+    else:
+        env_dir = os.environ.get("JARVIS_STT_MODEL_DIR", "").strip()
+        if env_dir and (Path(env_dir) / "model.bin").is_file():
+            resolved_dir = Path(env_dir)
+        else:
+            try:
+                from faster_whisper.utils import download_model
+                snap = download_model(model_size, local_files_only=True)
+                if snap and Path(snap).is_dir():
+                    resolved_dir = Path(snap)
+            except Exception:
+                resolved_dir = None
+            if resolved_dir is None or not (resolved_dir / "model.bin").is_file():
+                repo_folder = f"models--{info['repo_id'].replace('/', '--')}"
+                for env_k in ("JARVIS_REAL_USERPROFILE", "JARVIS_REAL_HOME"):
+                    real_home = os.environ.get(env_k, "").strip()
+                    if not real_home:
+                        continue
+                    snaps_root = Path(real_home) / ".cache" / "huggingface" / "hub" / repo_folder / "snapshots"
+                    if snaps_root.is_dir():
+                        for cand in sorted(snaps_root.iterdir()):
+                            if cand.is_dir() and (cand / "model.bin").is_file():
+                                resolved_dir = cand
+                                break
+                    if resolved_dir is not None and (resolved_dir / "model.bin").is_file():
+                        break
+
+    if (resolved_dir is None or not (resolved_dir / "model.bin").is_file()) and allow_download:
+        try:
+            from faster_whisper.utils import download_model
+            dl_kw: Dict[str, Any] = {"local_files_only": False}
+            if cache_dir is not None:
+                dl_kw["output_dir"] = str(cache_dir)
+            snap = download_model(model_size, **dl_kw)
+            if snap and Path(snap).is_dir():
+                resolved_dir = Path(snap)
+        except Exception as exc:
+            return {
+                "ready": False,
+                "status": "MODEL_MISSING",
+                "model": model_size,
+                "repo_id": info["repo_id"],
+                "message": f"Speech model missing (download failed: {type(exc).__name__}).",
+            }
+
+    if resolved_dir is None or not (resolved_dir / "model.bin").is_file():
+        return {
+            "ready": False,
+            "status": "MODEL_MISSING",
+            "model": model_size,
+            "repo_id": info["repo_id"],
+            "message": f"Speech model missing for '{model_size}' ({info['repo_id']}).",
+        }
+
+    file_hashes: Dict[str, str] = {}
+    for fname in info["required_files"]:
+        fpath = resolved_dir / fname
+        if not fpath.is_file():
+            return {
+                "ready": False,
+                "status": "MODEL_INCOMPLETE",
+                "model": model_size,
+                "repo_id": info["repo_id"],
+                "missing_file": fname,
+                "message": f"Speech model missing required file '{fname}'.",
+            }
+        digest = _sha256_file(fpath)
+        file_hashes[fname] = digest
+        if expected_hashes and fname in expected_hashes:
+            if digest.lower() != str(expected_hashes[fname]).strip().lower():
+                return {
+                    "ready": False,
+                    "status": "MODEL_HASH_MISMATCH",
+                    "model": model_size,
+                    "file": fname,
+                    "expected_sha256": expected_hashes[fname],
+                    "actual_sha256": digest,
+                    "message": f"Speech model checksum mismatch for '{fname}'.",
+                }
+
+    return {
+        "ready": True,
+        "status": "READY",
+        "model": model_size,
+        "repo_id": info["repo_id"],
+        "model_dir": str(resolved_dir),
+        "hashes": file_hashes,
+        "message": "Speech model verified.",
+    }
+
+
+def _probe_microphone_available() -> Tuple[bool, str]:
+    try:
+        import sounddevice as sd
+        dev = sd.query_devices(kind="input")
+        if not dev or int(dev.get("max_input_channels", 0) or 0) <= 0:
+            return False, "No active input microphone channel detected."
+        return True, str(dev.get("name") or "default input")
+    except Exception as exc:
+        return False, f"Microphone query failed: {type(exc).__name__}"
+
+
+def check_local_speech_readiness(
+    model_size: str = DEFAULT_MODEL,
+    *,
+    probe_mic: bool = True,
+    cache_dir: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Pre-unmute readiness check distinguishing missing model, loading model, and missing microphone."""
+    if _STT_LOADING:
+        return {
+            "ready": False,
+            "status": "MODEL_LOADING",
+            "message": "Speech model loading — please wait until local recognition is ready.",
+        }
+
+    inst = peek_local_stt()
+    if inst is not None and getattr(inst, "_is_ready", False):
+        model_ok = True
+        model_info: Dict[str, Any] = {"ready": True, "status": "READY", "model": inst.model_size}
+    else:
+        model_info = ensure_verified_stt_model(model_size=model_size, cache_dir=cache_dir, allow_download=False)
+        model_ok = bool(model_info.get("ready"))
+
+    if not model_ok:
+        return {
+            "ready": False,
+            "status": model_info.get("status", "MODEL_MISSING"),
+            "message": "Speech model missing — configure or download the local speech model before unmuting."
+            if model_info.get("status") in {"MODEL_MISSING", "MODEL_INCOMPLETE"}
+            else str(model_info.get("message") or "Speech model unavailable."),
+            "details": model_info,
+        }
+
+    if probe_mic:
+        mic_ok, mic_detail = _probe_microphone_available()
+        if not mic_ok:
+            return {
+                "ready": False,
+                "status": "MICROPHONE_UNAVAILABLE",
+                "message": f"Microphone unavailable ({mic_detail}).",
+                "details": {"mic": mic_detail},
+            }
+
+    return {
+        "ready": True,
+        "status": "READY",
+        "message": "Local speech recognition and microphone ready.",
+        "details": model_info,
+    }
 
 
 def _windows_cuda_dirs():
@@ -107,18 +293,26 @@ class LocalSTTEngine:
 
         self._init_model()
 
+    def _resolved_model_arg(self) -> Tuple[str, bool]:
+        info = ensure_verified_stt_model(self.model_size, allow_download=False)
+        if info.get("ready") and info.get("model_dir"):
+            return str(info["model_dir"]), True
+        return self.model_size, False
+
     def _init_model(self) -> None:
         """Initializes the Whisper model on CUDA if available, else CPU."""
         _register_windows_cuda_dirs()
         from faster_whisper import WhisperModel
         import ctranslate2
 
+        model_ref, is_local_dir = self._resolved_model_arg()
+        extra_kw: Dict[str, Any] = {"local_files_only": True} if is_local_dir else {}
         cuda_available = ctranslate2.get_cuda_device_count() > 0
         if cuda_available:
             try:
                 logger.info(f"[LocalSTT] Attempting CUDA load for model '{self.model_size}' (float16)...")
                 t0 = time.time()
-                self._model = WhisperModel(self.model_size, device="cuda", compute_type="float16")
+                self._model = WhisperModel(model_ref, device="cuda", compute_type="float16", **extra_kw)
                 self._device = "cuda"
                 self._compute_type = "float16"
                 self._is_ready = True
@@ -135,7 +329,9 @@ class LocalSTTEngine:
         t0 = time.time()
         self._is_ready = False
         self._model = None
-        self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
+        model_ref, is_local_dir = self._resolved_model_arg()
+        extra_kw: Dict[str, Any] = {"local_files_only": True} if is_local_dir else {}
+        self._model = WhisperModel(model_ref, device="cpu", compute_type="int8", **extra_kw)
         self._device = "cpu"
         self._compute_type = "int8"
         self._is_ready = True
@@ -361,10 +557,14 @@ _STT_INSTANCE: Optional[LocalSTTEngine] = None
 
 def get_local_stt(model_size: str = DEFAULT_MODEL) -> LocalSTTEngine:
     """Thread-safe singleton accessor for LocalSTTEngine."""
-    global _STT_INSTANCE
+    global _STT_INSTANCE, _STT_LOADING
     with _STT_LOCK:
         if _STT_INSTANCE is None:
-            _STT_INSTANCE = LocalSTTEngine(model_size=model_size)
+            _STT_LOADING = True
+            try:
+                _STT_INSTANCE = LocalSTTEngine(model_size=model_size)
+            finally:
+                _STT_LOADING = False
         return _STT_INSTANCE
 
 

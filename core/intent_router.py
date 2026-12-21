@@ -511,9 +511,14 @@ def classify_intent(text: str) -> Dict[str, Any]:
     if lower_text in {"internet pe search karo", "ye website kholo", "is website par jao", "web pe research karo"}:
         return {"intent": "AMBIGUOUS", "query": clean_raw, "clarification":
                 "Kaunsi website kholun?" if "website" in lower_text else "Kya search karun?"}
-    information = re.fullmatch(r"search the web for\s+(.+)", clean_raw, re.I)
+    information = re.fullmatch(
+        r"(?:please\s+)?search(?:\s+the\s+web|\s+(?:on\s+)?(?:google|bing|duckduckgo|brave|yahoo)(?:\s+(?:in|on|via)\s+(?:google\s+)?(?:chrome|browser))?)\s+(?:for\s+)?(.+)",
+        clean_raw,
+        re.I,
+    )
     if information:
-        return {"intent": "WEB_SEARCH", "tool": "web_search", "action": "list_results", "query": information[1]}
+        clean_q = re.sub(r"^(?:google|chrome)\s+(?:in\s+chrome\s+)?(?:for\s+)?", "", information[1], flags=re.I).strip()
+        return {"intent": "WEB_SEARCH", "tool": "web_search", "action": "list_results", "query": clean_q or information[1]}
 
     if re.fullmatch(r"(?:mera|mere) code (?:ko )?dekh(?:o)? aur (?:bata|batao) (?:ki )?error kya hai", lower_text):
         return {"intent": "AMBIGUOUS", "target": "code", "query": raw_text,
@@ -727,7 +732,9 @@ def classify_intent(text: str) -> Dict[str, Any]:
         or re.search(r"\b(screen|camera|webcam|cam)\b.*\b(?:me|mein|par|pe)\s+(?:kya|jo)\b", lower_text)
         or re.search(r"\b(dekh|dekho|analyze|look at|inspect)\b.*\b(screen|camera|webcam|cam)\b", lower_text)
         or re.search(r"\b(?:pdf|document|file|window|code)\b.*\bkhul[ai]\b.*(?:summary|explain|bata|padh|read)", lower_text)
-        or re.search(r"\b(?:is|ye|screen)\b.*\b(?:error|traceback|exception)\b.*\b(?:explain|bata|samjha|fix|dekh)", lower_text)
+        or re.search(r"\b(?:is|ye|screen)\b.*\b(?:error|traceback|exception|problem|issue|wrong)\b.*\b(?:explain|bata|samjha|fix|dekh)", lower_text)
+        or re.search(r"\b(?:explain|what(?:'s|\s+is))\b.*\b(?:error|problem|issue|wrong)\b.*\bscreen\b", lower_text)
+        or re.search(r"\b(?:error|problem|issue|wrong)\b.*\b(?:on|in)\s+(?:my\s+|the\s+)?screen\b", lower_text)
     ):
         angle = "camera" if re.search(r'\b(?:camera|webcam|cam)\b|कैमरा', lower_text) else "screen"
         return {
@@ -985,7 +992,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
     if re.search(r"\b(?:set|create|make|add)(?:\s+(?:a|an))?\s+(?:reminder|timer|alarm)\b", lower_text) or any(k in lower_text for k in [
         "remind me", "set reminder", "reminder set", "reminder laga", "create reminder",
         "reminder bana", "ek reminder", "reminder rakh", "reminder daal", "reminder create",
-        "mujhe yaad dilana", "yaad dilana", "yaad dila", "remind kar", "timer laga", "set timer", "timer set",
+        "mujhe yaad dilana", "yaad dilana", "yaad dila", "yad dila", "remind kar", "timer laga", "set timer", "timer set",
         "alarm laga", "set alarm", "alarm set"
     ]):
         return {"intent": "REMINDER", "query": raw_text, "tool": "reminder"}
@@ -1408,10 +1415,25 @@ def classify_intent(text: str) -> Dict[str, Any]:
 
     if typing_extracted:
         _te_clean = typing_extracted.strip()
-        if len(_te_clean) >= 2 and _te_clean[0] == _te_clean[-1] and _te_clean[0] in ('"', "'"):
+        _is_wrapped_quote = (
+            len(_te_clean) >= 2
+            and _te_clean[0] == _te_clean[-1]
+            and _te_clean[0] in ('"', "'")
+        )
+        if _is_wrapped_quote:
             _te_clean = _te_clean[1:-1]
         else:
-            _te_clean = re.sub(r"^exactly\s+", "", _te_clean, flags=re.IGNORECASE).strip()
+            for _ in range(3):
+                _stripped = re.sub(
+                    r"^(?:exactly|just|the\s+text|the\s+following|write|type)\s+",
+                    "",
+                    _te_clean,
+                    count=1,
+                    flags=re.IGNORECASE,
+                ).strip()
+                if _stripped == _te_clean:
+                    break
+                _te_clean = _stripped
             if len(_te_clean) >= 2 and _te_clean[0] == _te_clean[-1] and _te_clean[0] in ('"', "'"):
                 _te_clean = _te_clean[1:-1]
         typing_extracted = _te_clean

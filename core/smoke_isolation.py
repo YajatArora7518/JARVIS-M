@@ -41,6 +41,28 @@ def check(env):
     return root, profile
 
 
+def _norm_audit_path(raw):
+    try:
+        text = os.fspath(raw) if isinstance(raw, (str, bytes, os.PathLike)) else None
+        if isinstance(text, bytes):
+            text = text.decode("utf-8", errors="replace")
+        if not text:
+            return None
+        return Path(os.path.abspath(text))
+    except Exception:
+        return None
+
+
+def _is_within_root(target: Path, root: Path) -> bool:
+    try:
+        rt = Path(os.path.abspath(os.fspath(root)))
+        res_t = Path(os.path.normcase(os.path.abspath(os.fspath(target))))
+        res_r = Path(os.path.normcase(os.path.abspath(os.fspath(rt))))
+        return res_t == res_r or res_t.is_relative_to(res_r)
+    except Exception:
+        return False
+
+
 def guard(event, args):
     if event in ("socket.getaddrinfo", "socket.connect"):
         addr = args[1] if event == "socket.connect" else args
@@ -67,13 +89,29 @@ def guard(event, args):
             raise PermissionError("External program disabled")
         if exe == "chrome.exe" and (str(_root/"blank-chrome") not in cmd or "--dump-dom" not in cmd):
             raise PermissionError("Unisolated Chrome")
-    if event in ("open","os.listdir","os.scandir") and args and isinstance(args[0],str):
-        name = os.path.normcase(os.path.abspath(args[0])).replace("\\","/")
-        if name.endswith(("/api_keys.json","/mail_index.json","/.env")):
-            raise PermissionError("Inactive account")
-        if any(v in name for v in ("/jarvis/profiles/","/appdata/roaming/jarvis/","/appdata/local/jarvis/","/google/chrome/user data/","/onedrive/")):
-            if not name.startswith(str(_root).lower().replace("\\","/")+"/"):
-                raise PermissionError("External storage disabled")
+    if event in ("open", "os.listdir", "os.scandir", "os.mkdir", "os.remove", "os.unlink", "os.rename", "os.replace", "shutil.copyfile", "sqlite3.connect") and args:
+        p0 = _norm_audit_path(args[0])
+        p1 = _norm_audit_path(args[1]) if event in ("os.rename", "os.replace", "shutil.copyfile") and len(args) > 1 else None
+        for target in (p0, p1):
+            if target is None:
+                continue
+            name = os.path.normcase(os.fspath(target)).replace("\\", "/")
+            name_dir = name if name.endswith("/") else (name + "/")
+            if name.endswith(("/api_keys.json", "/mail_index.json", "/.env")):
+                raise PermissionError("Inactive account")
+            if any(v in name_dir for v in ("/jarvis/profiles/", "/appdata/roaming/jarvis/", "/appdata/local/jarvis/", "/google/chrome/user data/", "/onedrive/")):
+                if _root is None or not _is_within_root(target, _root):
+                    raise PermissionError("External storage disabled")
+        is_write = (
+            (event == "open" and len(args) > 1 and isinstance(args[1], str) and any(m in args[1] for m in ("w", "a", "x", "+")))
+            or event in ("os.mkdir", "os.remove", "os.unlink", "os.rename", "os.replace", "shutil.copyfile", "sqlite3.connect")
+        )
+        if is_write and _root is not None:
+            dest = p1 if event in ("os.rename", "os.replace", "shutil.copyfile") and p1 is not None else p0
+            if dest is not None:
+                low_dest = os.path.normcase(os.fspath(dest))
+                if not low_dest.endswith("nul") and not _is_within_root(dest, _root):
+                    raise PermissionError("Write outside smoke root blocked in smoke mode")
 
 
 def boot():

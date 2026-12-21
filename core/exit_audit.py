@@ -40,8 +40,8 @@ def log_exit_event(trigger: str, reason: str = "") -> str:
     logger.info(line)
     try:
         print(line, flush=True)
-    except Exception:
-        pass
+    except OSError as exc:
+        logger.debug("Exit stdout print failed: %s", type(exc).__name__)
     return line
 
 
@@ -67,8 +67,8 @@ def shutdown_jarvis_tool(
     if player is not None and hasattr(player, "write_log"):
         try:
             player.write_log(f"SYS: Confirmed shutdown requested (trigger={trigger or 'voice_phrase'}).")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Exit player log skipped: %s", type(exc).__name__)
     if player is not None and hasattr(player, "request_exit"):
         player.request_exit(trigger or "voice_phrase")
         return {

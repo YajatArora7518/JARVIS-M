@@ -34,9 +34,6 @@ def expand_query(query):
 
 
 def preferred_query(query):
-    # User's saved preference is Hinglish; preserve explicit language overrides.
-    if not re.search(r'\b(?:hindi|hinglish|english|tamil|bengali|telugu)\b', query, re.I):
-        return expand_query(query) + ' Hindi Hinglish'
     return expand_query(query)
 
 
@@ -44,7 +41,9 @@ def parse_youtube_request(text):
     raw = text.strip()
     low = raw.casefold()
     low_clean = low.rstrip(" .!?।")
-    if not re.search(r'\b(?:youtube|yt|video|videos|lecture|lectures|livestream|live\s*stream|stream|twitch)\b|वीडियो|यूट्यूब|स्ट्रीम|लाइव', low):
+    if not re.search(r'\b(?:youtube|yt|video|videos|lecture|lectures|channels?|livestream|live\s*stream|stream|twitch)\b|वीडियो|यूट्यूब|चैनल|स्ट्रीम|लाइव', low):
+        return None
+    if re.search(r'\bchannels?\b|चैनल', low) and not re.search(r'\b(?:youtube|yt)\b|यूट्यूब', low):
         return None
     if not re.search(r'\b(?:search|find|play|chala|chalao|dhund|dhoond|khol|kholo|open|recommend|best|bata|dikha|chahiye|samjha|explain|notes|timestamp|timestamps|summary|summarize|live|livestream|stream|monitor|monitoring|check|status|stop|band|start|shuru|chat|analyze)\w*\b|चला|खोल|ढूंढ|ढूँढ|चाहिए|सर्च|सबसे अच्छा|समझा|नोट्स|समरी|स्ट्रीम|लाइव|मॉनिटर|चेक', low):
         return None
@@ -82,6 +81,8 @@ def parse_youtube_request(text):
         action = 'explain_part'
     elif re.search(r'\b(?:best|recommend)\b|सबसे अच्छा', low):
         action = 'recommend'
+    elif re.search(r'\bchannels?\b|चैनल', low) and re.search(r'\b(?:open|khol|kholo|show|dikha|dikhao|find|search|go to)\b|खोल|दिखा|ढूंढ', low):
+        action = 'open_channel'
     elif re.search(r'\b(?:sirf|only)\b.*\b(?:search|results)\b', low):
         action = 'search_only'
 
@@ -117,8 +118,8 @@ def parse_youtube_request(text):
             res['language'] = lang
         return res
 
-    query = re.sub(r'\b(?:youtube|yt|videos?|lectures?|par|pe|on|for|search|find|play|chalao?|open|kholo?|dhund|dhoond|recommend|best|batao?|dikhao?|please|mujhe|mere|ki|ka|ke|karo?|do|chahiye|samjha|explain|notes|summary|timestamps?)\b', ' ', raw, flags=re.I)
-    query = re.sub(r'यूट्यूब|वीडियो|लेक्चर|ढूंढो?|ढूँढो?|चलाओ?|खोलो?|चाहिए|सर्च|सबसे अच्छा|समझा|नोट्स|(?:^|\s)(?:की|का|के|पर|पे|और|मुझे|कर|दो)(?=\s|$)', ' ', query)
+    query = re.sub(r'\b(?:youtube|yt|videos?|lectures?|channels?|chrome|browser|in|from|the|par|pe|on|for|search|find|play|chalao?|open|kholo?|dhund|dhoond|recommend|best|batao?|dikhao?|please|mujhe|mere|ki|ka|ke|karo?|do|chahiye|samjha|explain|notes|summary|timestamps?|se|wale?|wala)\b', ' ', raw, flags=re.I)
+    query = re.sub(r'यूट्यूब|वीडियो|लेक्चर|चैनल|क्रोम|ढूंढो?|ढूँढो?|चलाओ?|खोलो?|चाहिए|सर्च|सबसे अच्छा|समझा|नोट्स|(?:^|\s)(?:की|का|के|पर|पे|में|से|और|मुझे|कर|दो)(?=\s|$)', ' ', query)
     query = re.sub(r'\s+', ' ', query).strip(' .,:?!')
     if not query:
         return {'action': action, 'query': ''}
@@ -233,11 +234,64 @@ def review_candidates(candidates, query):
     return sorted(reviewed, key=lambda x: (len(x['verified_concepts']), bool(x['caption_topic_matches']), x['relevance']), reverse=True)
 
 
+async def search_channels(query):
+    from actions.browser_automation import browser_automation_engine as engine
+    url = 'https://www.youtube.com/results?search_query=' + quote_plus(expand_query(query)) + '&sp=EgIQAg%3D%3D'
+    page = await engine.get_or_open_page('youtube.com', url)
+    await page.goto(url, wait_until='domcontentloaded', timeout=25000)
+    cards = page.locator('ytd-channel-renderer')
+    await cards.first.wait_for(state='visible', timeout=18000)
+    channels, seen = [], set()
+    for i in range(min(await cards.count(), 8)):
+        card = cards.nth(i)
+        link = card.locator('a#main-link').first
+        href = await link.get_attribute('href') or ''
+        full = ('https://www.youtube.com' + href) if href.startswith('/') else href
+        if not full or full in seen:
+            continue
+        seen.add(full)
+        title_loc = card.locator('#channel-title, yt-formatted-string#text').first
+        title = re.sub(r'\s+', ' ', await title_loc.inner_text()).strip() if await title_loc.count() else ''
+        if title:
+            channels.append({'title': title, 'url': full})
+    return page, channels
+
+
 async def _execute(parameters):
     action = parameters.get('action', 'play')
     query = str(parameters.get('query', '')).strip()
     url = str(parameters.get('url', '')).strip()
     from actions.browser_automation import browser_automation_engine as engine
+    if action == 'open_channel':
+        if not query:
+            raise ValueError('Kaunsa YouTube channel kholna hai? Naam batao.')
+        page, channels = await search_channels(query)
+        if not channels:
+            return {'success': False, 'verified': False, 'message': f"YouTube channel '{query}' nahi mila.", 'status': 'NO_RELEVANT_CHANNEL'}
+        q_cf = query.casefold()
+        exact = [c for c in channels if c['title'].casefold() == q_cf]
+        chosen = exact[0] if len(exact) == 1 else (channels[0] if len(channels) == 1 else None)
+        if chosen is None:
+            top3 = channels[:3]
+            lines = [f"{i+1}. {c['title']} — {c['url']}" for i, c in enumerate(top3)]
+            return {
+                'success': False,
+                'verified': False,
+                'requires_clarification': True,
+                'status': 'CHANNEL_DISAMBIGUATION',
+                'channels': top3,
+                'message': "Multiple YouTube channels mile. Kaunsa kholun?\n" + "\n".join(lines),
+            }
+        await page.goto(chosen['url'], wait_until='domcontentloaded', timeout=25000)
+        await page.bring_to_front()
+        return {
+            'success': True,
+            'verified': True,
+            'status': 'CHANNEL_OPENED',
+            'channel': chosen,
+            'selected_url': chosen['url'],
+            'message': f"YouTube channel '{chosen['title']}' khol diya: {chosen['url']}",
+        }
     if url:
         if not video_id(url):
             raise ValueError('Valid YouTube video link do.')

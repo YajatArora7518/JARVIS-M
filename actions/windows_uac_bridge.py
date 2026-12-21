@@ -103,8 +103,8 @@ def execute_elevated_command(
                 with open(out_file, "r", encoding="utf-8", errors="ignore") as f:
                     stdout = f.read().strip()
                 os.remove(out_file)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed reading/removing UAC stdout file %s: %s", out_file, type(exc).__name__)
 
         err_file = f"{out_file}.err"
         if os.path.exists(err_file):
@@ -112,8 +112,8 @@ def execute_elevated_command(
                 with open(err_file, "r", encoding="utf-8", errors="ignore") as f:
                     stderr = f.read().strip()
                 os.remove(err_file)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed reading/removing UAC stderr file %s: %s", err_file, type(exc).__name__)
 
         if not stderr and proc.stderr:
             stderr = proc.stderr.strip()

@@ -230,8 +230,8 @@ def _resolve_chrome_opener(role: str, expected_email: str):
                 )
                 if launch_res.get("verified"):
                     return True
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger("JARVIS.CollegeGoogle").warning("Profile browser launch fallback: %s", type(exc).__name__)
         return bool(webbrowser.open(url))
     return _open
 
@@ -302,15 +302,15 @@ class GoogleCollegeAccount:
             }
             self.diagnostics_file.parent.mkdir(parents=True, exist_ok=True)
             self.diagnostics_file.write_text(json.dumps(payload, indent=2), encoding='utf-8')
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger("JARVIS.CollegeGoogle").warning("Could not write OAuth diagnostics: %s", type(exc).__name__)
 
     def _clear_oauth_diagnostic(self) -> None:
         try:
             if self.diagnostics_file.exists():
                 self.diagnostics_file.unlink(missing_ok=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger("JARVIS.CollegeGoogle").warning("Could not clear OAuth diagnostics: %s", type(exc).__name__)
 
     def last_oauth_error(self) -> Dict[str, Any]:
         try:
@@ -318,8 +318,8 @@ class GoogleCollegeAccount:
                 data = json.loads(self.diagnostics_file.read_text(encoding='utf-8'))
                 if isinstance(data, dict):
                     return data
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger("JARVIS.CollegeGoogle").warning("Could not read OAuth diagnostics: %s", type(exc).__name__)
         return {}
 
     def precheck_oauth_client(self, email: str = '', *, timeout: float = 8.0) -> Dict[str, Any]:

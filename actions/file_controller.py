@@ -116,22 +116,27 @@ def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
 
 
 def create_file(path: str, content: str = "") -> str:
-    """Creates a new file with optional content."""
+    """Creates a new file with optional content and verifies read-back."""
     try:
         target = _guard_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("x",encoding="utf-8") as stream:
+        with target.open("x", encoding="utf-8") as stream:
             stream.write(content)
+        observed = target.read_text(encoding="utf-8", errors="replace")
+        if observed != content:
+            return f"Could not create file: read-back content mismatch at {target.name}"
         return f"File created: {target.name}"
     except Exception as e:
         return f"Could not create file: {e}"
 
 
 def create_folder(path: str) -> str:
-    """Creates a new folder (and parent folders if needed)."""
+    """Creates a new folder (and parent folders if needed) and verifies presence."""
     try:
         target = _guard_path(path)
         target.mkdir(parents=True, exist_ok=True)
+        if not target.is_dir():
+            return f"Could not create folder: {target} not verified on disk"
         return f"Folder created: {target}"
     except Exception as e:
         return f"Could not create folder: {e}"
@@ -146,6 +151,8 @@ def delete_file(path: str, confirm: bool = True) -> str:
         if target in _allowed_roots() or Path(path).is_symlink() or Path(path).is_junction():
             return "Refused to recycle a managed root or link."
         send2trash.send2trash(str(target))
+        if target.exists():
+            return f"Could not delete: {target} still exists on disk"
         return f"Moved to Recycle Bin: {target}"
 
     except PermissionError:
@@ -170,6 +177,8 @@ def move_file(source: str, destination: str) -> str:
         if dst.exists() or src in _allowed_roots():
             return "Refused managed root or existing destination."
         shutil.move(str(src), str(dst))
+        if not dst.exists() or src.exists():
+            return f"Could not move: post-move state unverified for {src.name}"
         return f"Moved: {src.name} → {dst.parent.name}/"
 
     except Exception as e:
@@ -194,8 +203,12 @@ def copy_file(source: str, destination: str) -> str:
             return "Refused managed root or existing destination."
         if src.is_dir():
             shutil.copytree(str(src), str(dst))
+            if not dst.is_dir():
+                return f"Could not copy: destination folder missing for {src.name}"
         else:
             shutil.copy2(str(src), str(dst))
+            if not dst.is_file() or dst.stat().st_size != src.stat().st_size:
+                return f"Could not copy: destination file mismatch for {src.name}"
 
         return f"Copied: {src.name} → {dst.parent.name}/"
 
@@ -218,6 +231,8 @@ def rename_file(path: str, new_name: str) -> str:
             return f"A file named '{new_name}' already exists."
 
         target.rename(new_path)
+        if not new_path.exists() or target.exists():
+            return f"Could not rename: post-rename state unverified for {target.name}"
         return f"Renamed: {target.name} → {new_name}"
 
     except Exception as e:
@@ -250,6 +265,14 @@ def write_file(path: str, content: str, append: bool = False) -> str:
         mode = "a" if append else "w"
         with open(target, mode, encoding="utf-8") as f:
             f.write(content)
+        observed = target.read_text(encoding="utf-8", errors="ignore")
+        expected_norm = content.replace("\r\n", "\n")
+        observed_norm = observed.replace("\r\n", "\n")
+        if append:
+            if not observed_norm.endswith(expected_norm):
+                return f"Could not write file: appended text not verified in {target.name}"
+        elif observed_norm != expected_norm:
+            return f"Could not write file: written text mismatch in {target.name}"
         action = "Appended to" if append else "Written to"
         return f"{action}: {target.name}"
     except Exception as e:

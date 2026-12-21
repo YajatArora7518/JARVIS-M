@@ -85,6 +85,11 @@ async def execute_desktop_page(page, action, recipient="", message="", limit=5, 
     from core.execution_control import execution_cancelled
     if execution_cancelled():return failed('WhatsApp action cancel/timeout hui.','CANCELLED')
     if await page.locator('#side').count() == 0:
+        if await page.locator('canvas[aria-label*="Scan" i], [data-testid="qrcode"]').count() > 0:
+            return failed("WhatsApp Desktop par QR code scan karke sign in karna baaki hai.", "WHATSAPP_QR_LOGIN_REQUIRED")
+        welcome = page.get_by_text(re.compile(r"Welcome to WhatsApp|Get started", re.I))
+        if await welcome.count() > 0:
+            return failed("WhatsApp Desktop first-run setup screen par hai. Setup complete karo.", "WHATSAPP_FIRST_RUN")
         return failed("WhatsApp desktop login/loading complete nahi hai.", "LOGIN_REQUIRED")
     if action in ("send", "read", "open_chat", "voice_call", "video_call") and recipient:
         if current_only:
@@ -150,9 +155,17 @@ async def execute_desktop_page(page, action, recipient="", message="", limit=5, 
         for _ in range(12):
             if action in ("decline", "end_call"):
                 if await button.count() == 0 and await end_button.count() == 0:
-                    return {"success": True, "verified": True, "status": "CALL_ENDED", "message": "WhatsApp call end ho gayi."}
+                    return {"success": True, "verified": True, "status": "CALL_ENDED", "call_phase": "ENDED", "peer_connected": False, "message": "WhatsApp call end ho gayi."}
             elif await end_button.count() == 1 and (action != "answer" or await button.count() == 0):
-                return {"success": True, "verified": True, "status": "CALL_UI_ACTIVE", "message": "WhatsApp call controls active hain. Dusre person ka connected hona confirm nahi hai."}
+                ringing = await page.get_by_text(re.compile(r"\bRinging\b", re.I)).filter(visible=True).count() > 0
+                connected = await page.get_by_text(re.compile(r"^\d{1,2}:\d{2}(?::\d{2})?$")).filter(visible=True).count() > 0
+                if connected:
+                    phase, msg = "CONNECTED", "WhatsApp call connected."
+                elif ringing:
+                    phase, msg = "RINGING", "WhatsApp call ringing hai."
+                else:
+                    phase, msg = "INITIATING_CALL", "WhatsApp call started (waiting for ringing/connect)."
+                return {"success": True, "verified": True, "status": "CALL_UI_ACTIVE", "call_phase": phase, "peer_connected": connected, "message": msg}
             await asyncio.sleep(0.25)
         return failed("Call action attempt hua, call state verify nahi hui.", "CALL_UNVERIFIED")
     return failed("Unsupported WhatsApp action.", "UNSUPPORTED")

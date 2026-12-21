@@ -92,6 +92,17 @@ def create_script(
     try:
         with open(full_path, "w", encoding="utf-8") as f:
             f.write(content)
+        with open(full_path, "r", encoding="utf-8") as f:
+            observed = f.read()
+        if observed != content:
+            return {
+                "success": False,
+                "action": "create_script",
+                "target": full_path,
+                "script_type": stype,
+                "message": "Script content mismatch on read-back.",
+                "verified": False,
+            }
 
         return {
             "success": True,

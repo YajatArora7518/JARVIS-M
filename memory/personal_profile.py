@@ -101,7 +101,17 @@ class PersonalProfile:
                     fields[key] = field.to_dict()
                 if not atomic_write_json(self.path, data):
                     return None
-                self._fields = {k: ProfileField.from_dict(v) for k, v in fields.items()}
+                observed = read_store_section(self.path, "fields", dict, "value")
+                obs_fields = observed.get("fields", {})
+                if key is None:
+                    if obs_fields:
+                        return None
+                elif field is None:
+                    if key in obs_fields:
+                        return None
+                elif obs_fields.get(key) != field.to_dict():
+                    return None
+                self._fields = {k: ProfileField.from_dict(v) for k, v in obs_fields.items()}
                 return count
             except (OSError, ValueError, TypeError) as exc:
                 logger.error("Profile save unverified (%s)", type(exc).__name__)

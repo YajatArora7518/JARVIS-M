@@ -96,8 +96,8 @@ def _record_recent_command(command_id: str, user_text: str, result: Dict[str, An
             eng.add_turn("user", user_text.strip()[:400])
             if reply:
                 eng.add_turn("assistant", reply[:400])
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("AI context turn mirror skipped: %s", type(exc).__name__)
 
 
 def _build_runtime_status_report(raw_text: str, status_kind: str = "activity", include_time: bool = False) -> Dict[str, Any]:
@@ -432,7 +432,31 @@ def _whatsapp_call_request(text,progress=None):
         return {"success": False, "verified": False, "status": "CANCELLED",
                 "message": "WhatsApp call request cancel kar di."}
     from actions.whatsapp_automation import parse_whatsapp_command
-    if retry:
+    from actions.windows_whatsapp_desktop_executor import (
+        current_in_flight_contact,
+        resolve_contact_ambiguity,
+        set_whatsapp_user_action_requested,
+    )
+    in_flight = current_in_flight_contact()
+    if is_call and not has_other and in_flight:
+        return {
+            "success": False,
+            "verified": False,
+            "status": "CALL_IN_PROGRESS",
+            "recipient": in_flight,
+            "message": f"Still working on the call to {in_flight}.",
+        }
+    confirmed_now = False
+    if pending and time.monotonic() - pending['time'] < 120 and pending.get('awaiting_confirmation') and not is_call:
+        if re.fullmatch(r"(?:yes|y|haan|ha|confirm|ok|okay|karo|lagao|haan\s+karo)", clean, re.I):
+            contact = pending['contact']
+            call_type = pending['call_type']
+            confirmed_now = True
+        elif re.fullmatch(r"(?:no|n|nahi|nhi|cancel|abort|mat\s+karo|rehne\s+do)", clean, re.I):
+            return {'success': False, 'verified': False, 'status': 'CANCELLED', 'message': 'WhatsApp call request cancel kar di.'}
+        else:
+            return None
+    elif retry:
         call_type = (retry[1] or "voice").lower()
         contact = retry[2]
     elif is_call and not has_other and not re.search(r'\b(answer|receive|utha|uthao|end|kaat|cut|reject|decline|disconnect|hang)\b',clean,re.I):
@@ -450,18 +474,39 @@ def _whatsapp_call_request(text,progress=None):
         if not names and (classify_intent(clean).get('intent')!='OTHER' or re.search(r'[?!]|\b(yes|haan|what|why|kya)\b',clean,re.I)):return None
         contact=selected or clean;call_type=pending['call_type']
     else:return None
-    from actions.windows_whatsapp_desktop_executor import resolve_contact_ambiguity
-    if progress:progress('Resolving WhatsApp contact. ')
-    resolution=resolve_contact_ambiguity(contact, exact=True) if contact else {'status':'EMPTY'}
-    if resolution.get('status') in {'EMPTY','AMBIGUOUS_CONTACT'}:
+    if not confirmed_now:
+        if progress:progress('Resolving WhatsApp contact. ')
+        resolution=resolve_contact_ambiguity(contact, exact=True) if contact else {'status':'EMPTY'}
+        if resolution.get('status') in {'EMPTY','AMBIGUOUS_CONTACT','NOT_FOUND'}:
+            st_code = resolution.get('status')
+            with _CONTEXT_LOCK:
+                _CONVERSATION_CONTEXT['pending_whatsapp_call']={'call_type':call_type,'time':time.monotonic(),'matches':list(resolution.get('matches',[]))[:3]}
+            return {'success':False,'verified':False,'status':'CONTACT_REQUIRED' if not contact else ('AMBIGUOUS_CONTACT' if st_code=='AMBIGUOUS_CONTACT' else 'CONTACT_NOT_FOUND'),
+                    'requires_clarification':True,'matches':list(resolution.get('matches',[]))[:3],
+                    'message':resolution.get('message') or 'Kis contact ko WhatsApp call karna hai? Exact naam batao.'}
+        contact=resolution.get('contact',contact)
+        call_act='video_call' if call_type=='video' else 'voice_call'
         with _CONTEXT_LOCK:
-            _CONVERSATION_CONTEXT['pending_whatsapp_call']={'call_type':call_type,'time':time.monotonic(),'matches':resolution.get('matches',[])}
-        return {'success':False,'verified':False,'status':'CONTACT_REQUIRED' if not contact else 'AMBIGUOUS_CONTACT',
-                'requires_clarification':True,'matches':resolution.get('matches',[]),
-                'message':resolution.get('message') or 'Kis contact ko WhatsApp call karna hai? Exact naam batao.'}
-    contact=resolution.get('contact',contact)
+            _CONVERSATION_CONTEXT['pending_whatsapp_call']={
+                'call_type': call_type,
+                'contact': contact,
+                'awaiting_confirmation': True,
+                'time': time.monotonic(),
+                'matches': [],
+            }
+        return {
+            'success': False,
+            'verified': False,
+            'status': 'CONFIRMATION_REQUIRED',
+            'requires_confirmation': True,
+            'action': f'whatsapp_{call_act}',
+            'intent': 'WHATSAPP_VIDEO_CALL' if call_type=='video' else 'WHATSAPP_CALL',
+            'canonical_intent': 'WHATSAPP_VIDEO_CALL' if call_type=='video' else 'WHATSAPP_VOICE_CALL',
+            'execution_target': 'WINDOWS_INSTALLED_WHATSAPP_DESKTOP',
+            'recipient': contact,
+            'message': f'Call {contact}? Yes/No',
+        }
     call_act='video_call' if call_type=='video' else 'voice_call'
-    from actions.windows_whatsapp_desktop_executor import set_whatsapp_user_action_requested
     set_whatsapp_user_action_requested(True)
     if progress:progress('WhatsApp call ke liye confirmation aur available controls check kar raha hoon. ')
     result=default_tool_registry.execute_tool('whatsapp',{'action':call_act,'contact':contact,'confirm_call':True})
@@ -2020,17 +2065,35 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
         from agent.task_planner import default_task_planner
         plan = default_task_planner.create_plan(raw_text)
         executed_plan = default_task_planner.execute_plan(plan, auto_confirm_medium=True)
-        is_ok = (executed_plan.status == "COMPLETED")
+        receipt = getattr(executed_plan, "effect_receipt", None) or {}
+        if not receipt and executed_plan.steps:
+            step_ok = all(
+                s.status == "VERIFIED" and (s.verification_result or {}).get("verified") is True
+                for s in executed_plan.steps
+            )
+            receipt = {
+                "status": "VERIFIED_SUCCESS" if (executed_plan.status == "COMPLETED" and step_ok) else "VERIFIED_FAILURE",
+                "verified": bool(executed_plan.status == "COMPLETED" and step_ok),
+            }
+        is_verified = bool(
+            executed_plan.status == "COMPLETED"
+            and receipt.get("status") == "VERIFIED_SUCCESS"
+            and receipt.get("verified") is True
+        )
         msg = executed_plan.summary or executed_plan.error or "Multi-step plan execution finished."
-        logger.info(f"[COMPLEX_PLANNER] Plan '{executed_plan.plan_id}' status: {executed_plan.status}")
+        if executed_plan.status == "COMPLETED" and not is_verified:
+            msg = executed_plan.error or "Requested plan finished without independent verification."
+        logger.info(f"[COMPLEX_PLANNER] Plan '{executed_plan.plan_id}' status: {executed_plan.status}, verified={is_verified}")
         return {
-            "success": is_ok,
+            "success": is_verified,
             "action": "task_planner",
             "intent": "COMPLEX_PLANNER",
             "message": msg,
             "data": executed_plan.to_dict(),
             "source": source,
-            "verified": is_ok,
+            "verified": is_verified,
+            "effect_receipt": receipt,
+            "trace_id": receipt.get("trace_id") or getattr(executed_plan, "trace_id", None),
             "status": executed_plan.status,
             "execution_metrics": execution_metrics
         }
@@ -2066,15 +2129,15 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
             pending_tasks = []
             try:
                 pending_tasks = list(default_task_manager.get_pending_tasks() or [])
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed listing pending tasks: %s", type(exc).__name__)
             pending_rems = []
             try:
                 from core.reminder_scheduler import reminder_scheduler
                 rows = reminder_scheduler.list_pending() if hasattr(reminder_scheduler, "list_pending") else []
                 pending_rems = list(rows or [])
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed listing pending reminders: %s", type(exc).__name__)
             parts = []
             if pending_tasks:
                 t_titles = ", ".join(str(getattr(t, "title", None) or (t.get("title") if isinstance(t, dict) else t)) for t in pending_tasks[:4])

@@ -134,7 +134,16 @@ def create_profile(
 
 
 def list_profiles() -> List[Dict[str, Any]]:
-    """Lists all configured profiles in the system."""
+    """Lists configured profiles while respecting active smoke isolation."""
+    active_id = get_active_profile_id()
+    try:
+        from core.smoke_isolation import active as _smoke_active
+        if _smoke_active():
+            meta = get_profile_metadata(active_id)
+            meta["is_active"] = True
+            return [meta]
+    except Exception as exc:
+        logger.debug("Smoke isolation check in list_profiles failed: %s", type(exc).__name__)
     base = get_profiles_base_dir()
     profiles = []
     
@@ -155,7 +164,6 @@ def list_profiles() -> List[Dict[str, Any]]:
             except ValueError:
                 continue
 
-    active_id = get_active_profile_id()
     for p in profiles:
         p["is_active"] = (p.get("profile_id") == active_id)
 
@@ -246,6 +254,6 @@ def save_student_profile(
                 "courses": clean_student["course_codes"],
             },
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to mirror student profile to DPAPI identity: %s", type(exc).__name__)
     return clean_student

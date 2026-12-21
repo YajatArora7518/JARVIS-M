@@ -84,7 +84,15 @@ def package(action, name):
 
 
 def command(text):
-    if re.search(r"storage|drive mein|duplicate files|files delete|selected files|important (?:mail|email)|roll number|list mein|quiz aur|kal koi submission|daily college briefing|next class batao",text,re.I):
+    if re.search(
+        r"storage|drive mein|duplicate files|files delete|selected files|important (?:mail|email)|roll number|roll list|list mein|quiz aur|kal koi submission|daily college briefing|next class batao"
+        r"|\b(?:seat|exam hall|exam room|room number|hall ticket|seating|sitting arrangement)\b"
+        r"|(?:\broom\b.*\b(?:exam|midsem|endsem|midterm|endterm|quiz|[a-z]{2,5}[- ]?\d{2,4})\b)"
+        r"|(?:\b(?:exam|midsem|endsem|midterm|endterm|quiz|[a-z]{2,5}[- ]?\d{2,4})\b.*\broom\b)"
+        r"|सीट|रूम|कमरा|रोल\s*लिस्ट|एग्जाम\s*हॉल",
+        text,
+        re.I,
+    ):
         try:
             from core.academic_inbox import command as insight
             response = insight(text)

@@ -23,6 +23,16 @@ EXECUTION_TARGET_NAME = "WINDOWS_INSTALLED_WHATSAPP_DESKTOP"
 _SENT_MESSAGES_DEDUP_CACHE: Dict[str, Dict[str, Any]] = {}  # hash -> attempt/result
 _CALL_NOTIFICATION_DEDUP_CACHE: Dict[str, float] = {}  # call_id -> timestamp
 _COMMUNICATION_LOCK=threading.Lock()
+_CURRENT_CALL_STAGE: str = "idle"
+_IN_FLIGHT_CALL_CONTACT: Optional[str] = None
+
+
+def current_call_stage() -> str:
+    return _CURRENT_CALL_STAGE
+
+
+def current_in_flight_contact() -> Optional[str]:
+    return _IN_FLIGHT_CALL_CONTACT
 
 # Call State Constants
 STATE_NO_CALL = "NO_CALL"
@@ -528,12 +538,23 @@ def _resolve_contact_ambiguity(recipient_query: str, *, exact=False) -> Dict[str
     q = recipient_query.strip().lower()
     # Strip conversational prefixes
     q = re.sub(r"^(?:ab|bhai|jarvis|please|zara|aur|fir|phir)\s+", "", q, flags=re.IGNORECASE).strip()
+    is_short_query = 1 <= len(q) <= 3
+
+    def _name_matches_query(name: str, alias: str = "") -> bool:
+        n_low = (name or "").strip().lower()
+        a_low = (alias or "").strip().lower()
+        if not n_low and not a_low:
+            return False
+        tokens = [t for t in re.split(r"[\s,._-]+", n_low) if t]
+        if is_short_query:
+            return q == n_low or (a_low and q == a_low) or (q in tokens)
+        return q in n_low or (a_low and q in a_low)
 
     # 1. Check known fixtures and directory contacts
     from actions.whatsapp_automation import KNOWN_CONTACTS
-    k_matches = [c for c in KNOWN_CONTACTS if q in c["name"].lower() or q in c.get("alias", "").lower()]
+    k_matches = [c for c in KNOWN_CONTACTS if _name_matches_query(c["name"], c.get("alias", ""))]
     if len(k_matches) > 1:
-        names = [m["name"] for m in k_matches]
+        names = [m["name"] for m in k_matches][:3]
         return {
             "status": "AMBIGUOUS_CONTACT",
             "message": f"Kaunse {recipient_query.title()} ko WhatsApp message/call karna hai? ({', '.join(names)})",
@@ -560,10 +581,11 @@ def _resolve_contact_ambiguity(recipient_query: str, *, exact=False) -> Dict[str
         from actions.contact_directory import resolve_saved_contact
         dir_res = resolve_saved_contact(target_name)
         if dir_res and dir_res.get("status") == "AMBIGUOUS_CONTACT":
+            dir_res["matches"] = list(dir_res.get("matches", []))[:3]
             return dir_res
         return {"status": "RESOLVED", "contact": target_name}
     if len(alias_matches) > 1:
-        names = [m["name"] for m in alias_matches]
+        names = [m["name"] for m in alias_matches][:3]
         return {
             "status": "AMBIGUOUS_CONTACT",
             "message": f"Kaunse {recipient_query.title()} ko WhatsApp message/call karna hai? ({', '.join(names)})",
@@ -571,20 +593,25 @@ def _resolve_contact_ambiguity(recipient_query: str, *, exact=False) -> Dict[str
             "requires_clarification": True
         }
 
-    # 3. Check important_contacts list (direct name match)
-    ic_matches = [c for c in important_contacts if q in c.lower() or c.lower() in q]
+    # 3. Check important_contacts list (strict token/exact matching for 1-3 char queries)
+    ic_matches = [
+        c for c in important_contacts
+        if _name_matches_query(c) or (not is_short_query and c.lower() in q)
+    ]
     if len(ic_matches) == 1 and (not exact or q == ic_matches[0].casefold()):
         target_name = ic_matches[0]
         from actions.contact_directory import resolve_saved_contact
         dir_res = resolve_saved_contact(target_name)
         if dir_res and dir_res.get("status") == "AMBIGUOUS_CONTACT":
+            dir_res["matches"] = list(dir_res.get("matches", []))[:3]
             return dir_res
         return {"status": "RESOLVED", "contact": target_name}
     if len(ic_matches) > 1:
+        top3 = ic_matches[:3]
         return {
             "status": "AMBIGUOUS_CONTACT",
-            "message": f"Kaunse {recipient_query.title()} ko WhatsApp message/call karna hai? ({', '.join(ic_matches)})",
-            "matches": ic_matches,
+            "message": f"Kaunse {recipient_query.title()} ko WhatsApp message/call karna hai? ({', '.join(top3)})",
+            "matches": top3,
             "requires_clarification": True
         }
 
@@ -592,9 +619,18 @@ def _resolve_contact_ambiguity(recipient_query: str, *, exact=False) -> Dict[str
     from actions.contact_directory import resolve_saved_contact
     saved = resolve_saved_contact(recipient_query)
     if saved and saved.get('status') == 'AMBIGUOUS_CONTACT':
+        saved["matches"] = list(saved.get("matches", []))[:3]
         return saved
     if saved and saved.get('status') == 'RESOLVED' and saved.get('contact'):
         return saved
+
+    if is_short_query and exact:
+        return {
+            "status": "NOT_FOUND",
+            "matches": [],
+            "requires_clarification": True,
+            "message": f"Short contact name '{recipient_query.strip()}' uniquely match nahi hua. Poora contact naam ya phone number batao.",
+        }
 
     # 5. Not found in config — pass through as-is (caller must confirm unverified display name)
     return {"status": "RESOLVED", "contact": recipient_query.strip(), "in_directory": False}
@@ -724,34 +760,64 @@ class WindowsWhatsAppDesktopExecutor:
         return self._call("video_call", recipient)
 
     def _call(self, action, recipient):
+        global _CURRENT_CALL_STAGE, _IN_FLIGHT_CALL_CONTACT
         from core.operator_actions import allowed
         if not allowed("whatsapp_voice_call"):
             return {"success": False, "verified": False, "status": "DENIED", "message": "Disabled by owner in Operator access."}
         if not _COMMUNICATION_LOCK.acquire(False):
-            return {'success':False,'verified':False,'status':'WHATSAPP_BUSY','message':'WhatsApp action already chal rahi hai.','execution_target':EXECUTION_TARGET_NAME}
-        try:return self._call_locked(action,recipient)
-        finally:_COMMUNICATION_LOCK.release()
+            active_name = _IN_FLIGHT_CALL_CONTACT or call_state_machine.current_contact or str(recipient or "contact")
+            return {
+                'success': False,
+                'verified': False,
+                'status': 'CALL_IN_PROGRESS',
+                'timed_out_step': _CURRENT_CALL_STAGE,
+                'message': f"Still working on the call to {active_name}.",
+                'execution_target': EXECUTION_TARGET_NAME,
+            }
+        try:
+            _IN_FLIGHT_CALL_CONTACT = str(recipient or "").strip() or None
+            return self._call_locked(action, recipient)
+        finally:
+            _IN_FLIGHT_CALL_CONTACT = None
+            _COMMUNICATION_LOCK.release()
 
     def _call_locked(self,action,recipient):
+        global _CURRENT_CALL_STAGE
         from actions.whatsapp_desktop_dom import desktop_action
         from core.execution_control import execution_cancelled
         if time.monotonic() < self._outgoing_hold_until:
             return {'success':False, 'verified':False, 'status':'CALL_OUTCOME_PENDING',
                     'message':'Check the previous attempt in WhatsApp before placing another call.',
                     'execution_target':EXECUTION_TARGET_NAME}
+        _CURRENT_CALL_STAGE = "find_contact"
         call_state_machine.phase='RESOLVING_CONTACT';call_state_machine.peer_connected=False
         if execution_cancelled():
             call_state_machine.phase='CANCELLED'
-            return {'success':False,'verified':False,'status':'CANCELLED','message':'Call request cancel/timeout hui.','execution_target':EXECUTION_TARGET_NAME}
+            return {'success':False,'verified':False,'status':'CANCELLED','timed_out_step':_CURRENT_CALL_STAGE,'message':'Call request cancel/timeout hui (find_contact).','execution_target':EXECUTION_TARGET_NAME}
         resolved = resolve_contact_ambiguity(recipient, exact=True)
-        if resolved.get("status") in ("AMBIGUOUS_CONTACT","CONTACT_CHECK_UNAVAILABLE"):
+        if resolved.get("status") in ("AMBIGUOUS_CONTACT","CONTACT_CHECK_UNAVAILABLE","NOT_FOUND"):
+            _CURRENT_CALL_STAGE = "idle"
             return {**resolved, "success": False, "verified": False, "execution_target": EXECUTION_TARGET_NAME}
         from actions.whatsapp_number_navigation import international_number
         target = international_number(recipient) or resolved.get("contact", recipient)
         if not target or not str(target).strip():
+            _CURRENT_CALL_STAGE = "idle"
             return {'success':False,'verified':False,'status':'RECIPIENT_REQUIRED','message':'Exact WhatsApp contact name do.','execution_target':EXECUTION_TARGET_NAME}
+        _CURRENT_CALL_STAGE = "open_chat"
         call_state_machine.phase='OPENING_CHAT'
         result = desktop_action(action, target)
+        if result.get("timed_out_step"):
+            _CURRENT_CALL_STAGE = str(result.get("timed_out_step"))
+        elif result.get("status") in {"DESKTOP_UNAVAILABLE"}:
+            _CURRENT_CALL_STAGE = "open_whatsapp"
+        elif result.get("status") in {"CALL_CONTROL_UNAVAILABLE", "ICON_CONTROL_UNAVAILABLE", "ACCESSIBILITY_CONTROL_UNAVAILABLE"}:
+            _CURRENT_CALL_STAGE = "find_call_button"
+        elif result.get("call_phase") == "CONNECTED":
+            _CURRENT_CALL_STAGE = "connected"
+        elif result.get("call_phase") == "RINGING":
+            _CURRENT_CALL_STAGE = "ringing"
+        elif result.get("success") or result.get("attempted"):
+            _CURRENT_CALL_STAGE = "call_started"
         if result.get('attempted') or result.get('success') or result.get('status') in {'CALL_UNVERIFIED','CALL_ALREADY_ACTIVE'}:
             self._outgoing_hold_until = time.monotonic() + 30
         if result.get("success") and result.get("verified"):
@@ -759,6 +825,7 @@ class WindowsWhatsAppDesktopExecutor:
             call_state_machine.phase=result.get('call_phase','INITIATING_CALL')
             call_state_machine.peer_connected=result.get('peer_connected') is True
             result['call_state']=call_state_machine.to_dict()
+            result.setdefault("timed_out_step", _CURRENT_CALL_STAGE)
             return result
 
         status = result.get("status")
@@ -767,6 +834,7 @@ class WindowsWhatsAppDesktopExecutor:
         else:
             call_state_machine.phase = result.get("call_phase") or {"CANCELLED": "CANCELLED", "CALL_UNVERIFIED": "UNVERIFIED"}.get(status, "FAILED")
         result['call_state']=call_state_machine.to_dict()
+        result.setdefault("timed_out_step", _CURRENT_CALL_STAGE)
         return result
 
     def execute_answer_call(self):

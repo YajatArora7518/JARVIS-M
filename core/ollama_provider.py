@@ -420,10 +420,17 @@ def generate_ollama_response(
     router = None
     active_router = None
     slot_acquired = False
+    t_queue0 = time.monotonic()
+    queue_ms = 0.0
+    mem_snapshot: Dict[str, Any] = {}
+    vram_snapshot: Dict[str, int] = {}
     try:
-        from core.smart_model_router import get_smart_model_router
+        from core.smart_model_router import get_smart_model_router, read_system_memory_pressure
         active_router = get_smart_model_router()
+        mem_snapshot = read_system_memory_pressure()
+        vram_snapshot = active_router.read_gpu_vram()
         slot_acquired = active_router.acquire_slot(timeout=max(1.0, min(timeout, 25.0)))
+        queue_ms = round((time.monotonic() - t_queue0) * 1000.0, 2)
         if not slot_acquired:
             return {"success": False, "text": "", "status": OLLAMA_ERROR,
                     "error": "Local model request queue busy; please retry."}
@@ -518,10 +525,33 @@ def generate_ollama_response(
             load_ms = round(float(res_json.get("load_duration") or 0) / 1e6, 2)
             eval_cnt = int(res_json.get("eval_count") or 0)
             eval_ns = int(res_json.get("eval_duration") or 0)
+            gen_ms = round(eval_ns / 1e6, 2) if eval_ns > 0 else round(max(0.0, total_ms - (first_token_ms or 0.0)), 2)
             tps = round(eval_cnt / (eval_ns / 1e9), 2) if eval_ns > 0 and eval_cnt > 0 else None
-            logger.info("Ollama terminal model=%s reason=%s tokens=%s budget=%d duration_ms=%d",
-                        selected_model, done_reason or "unspecified", res_json.get("eval_count"),
-                        num_predict, int(total_ms))
+            ttft_val = first_token_ms if first_token_ms is not None else total_ms
+            stage_timings = {
+                "queue_ms": queue_ms,
+                "load_ms": load_ms,
+                "first_token_ms": ttft_val,
+                "gen_ms": gen_ms,
+                "total_ms": total_ms,
+            }
+            resource_snapshot = {
+                "free_ram_gb": mem_snapshot.get("avail_gb"),
+                "commit_free_gb": round(float(mem_snapshot.get("commit_free_bytes", 0)) / (1024.0 ** 3), 2) if mem_snapshot.get("commit_free_bytes") else None,
+                "vram_used_mb": vram_snapshot.get("used_mb"),
+                "vram_total_mb": vram_snapshot.get("total_mb"),
+            }
+            try:
+                from core.trace_context import get_trace_id
+                tid = get_trace_id() or "-"
+            except Exception:
+                tid = "-"
+            logger.info(
+                "Ollama terminal trace=%s model=%s reason=%s tokens=%s budget=%d queue_ms=%.1f load_ms=%.1f ttft_ms=%.1f gen_ms=%.1f duration_ms=%d free_ram_gb=%s commit_free_gb=%s vram_used_mb=%s",
+                tid, selected_model, done_reason or "unspecified", res_json.get("eval_count"),
+                num_predict, queue_ms, load_ms, ttft_val, gen_ms, int(total_ms),
+                resource_snapshot.get("free_ram_gb"), resource_snapshot.get("commit_free_gb"), resource_snapshot.get("vram_used_mb"),
+            )
             if not response_text or res_json.get("error") or res_json.get("done") is False:
                 if router:
                     router.finish_request(selected_model, success=False, total_ms=total_ms, error="EMPTY_RESPONSE")
@@ -551,10 +581,14 @@ def generate_ollama_response(
                 "text": response_text,
                 "model_used": selected_model,
                 "done_reason": done_reason,
-                "first_token_ms": first_token_ms if first_token_ms is not None else total_ms,
+                "queue_ms": queue_ms,
+                "first_token_ms": ttft_val,
+                "gen_ms": gen_ms,
                 "total_ms": int(total_ms),
                 "load_ms": load_ms,
                 "tok_per_sec": tps,
+                "stage_timings": stage_timings,
+                "resource_snapshot": resource_snapshot,
                 "status": OLLAMA_READY
             }
     except Exception as e:

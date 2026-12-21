@@ -292,6 +292,32 @@ class Tool:
         except (ExecutionStopped, TimeoutError) as e:
             status = getattr(e, 'status', 'TIMED_OUT')
             continuing = getattr(e, 'may_continue', False)
+            if self.name == "whatsapp":
+                try:
+                    from actions.windows_whatsapp_desktop_executor import (
+                        current_call_stage,
+                        find_running_whatsapp,
+                    )
+                    stage = current_call_stage() or "unknown_step"
+                    hwnd_open = bool(find_running_whatsapp())
+                except Exception:
+                    stage = "unknown_step"
+                    hwnd_open = False
+                wa_msg = (
+                    f"WhatsApp call timed out during step '{stage}' (window_open={hwnd_open}). Check WhatsApp before trying again."
+                    if continuing
+                    else f"WhatsApp step '{stage}' failed ({status})."
+                )
+                return ToolResult(
+                    False,
+                    self.name,
+                    wa_msg,
+                    data={"execution_may_continue": continuing, "timed_out_step": stage, "window_open": hwnd_open},
+                    verification={"verified": False, "timed_out_step": stage},
+                    error=status,
+                    execution_time_ms=(time.monotonic() - start_time) * 1000,
+                    status=status,
+                )
             return ToolResult(False, self.name, 'Unknown — a handler is still active. Check the result before trying again.' if continuing else 'Verified failure — '+status,
                               data={'execution_may_continue': continuing}, verification={'verified': False},
                               error=status, execution_time_ms=(time.monotonic()-start_time)*1000, status=status)

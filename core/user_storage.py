@@ -54,8 +54,9 @@ def default_personal_email() -> str:
             em = str((data.get("personal") or {}).get("account_email") or "").strip().casefold()
             if em:
                 return em
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as exc:
+        import logging
+        logging.getLogger("JARVIS.UserStorage").warning("default_personal_email read error: %s", type(exc).__name__)
     return ""
 
 

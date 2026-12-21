@@ -20,10 +20,14 @@ from actions import windows_whatsapp_desktop_executor as wa
 @pytest.mark.parametrize("source",["voice","workspace"])
 def test_one_gate(text,action,target,source):
     reset_conversation_context()
-    with patch.object(wa,"resolve_contact_ambiguity",return_value={"status":"NOT_FOUND"}), patch(
+    with patch.object(wa,"resolve_contact_ambiguity",return_value={"status":"RESOLVED","contact":target}), patch(
         "core.command_pipeline.default_tool_registry.execute_tool",
         return_value=ToolResult(False,"whatsapp","Blocked",status="BLOCKED")) as gate:
-        result=process_user_command(text,source=source)
+        result = process_user_command(text,source=source)
+        if action in ("voice_call", "video_call"):
+            assert result["status"] == "CONFIRMATION_REQUIRED" and result["requires_confirmation"] is True
+            assert gate.call_count == 0
+            result = process_user_command("Yes",source=source)
     assert not result["success"]
     assert gate.call_count==1
     name,args=gate.call_args.args

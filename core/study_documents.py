@@ -279,14 +279,28 @@ def study_document(parameters, **kwargs):
 
 
 def attachment_request(text):
-    low = text.casefold()
-    refer = bool(re.search(r'\b(?:is|iss|ye|yeh|attached|this|my)\s+(?:pdf|pptx?|file|document|attachment)\b|\b(?:iske|isme|issme)\b|(?:इस|ये|यह)\s+(?:pdf|pptx?|फ़ाइल|फाइल|डॉक्यूमेंट)|इसके|इसमें|इसका', low))
-    if not _attachment and not re.search(r'\b(?:pdf|pptx?|file|document|attachment)\b|फ़ाइल|फाइल|डॉक्यूमेंट', low):
+    try:
+        from core.multilingual_normalizer import normalize_for_routing
+        norm = normalize_for_routing(text).casefold()
+    except Exception:
+        norm = ""
+    low = f"{(text or '').casefold()} {norm}".strip()
+    refer = bool(re.search(
+        r'\b(?:is|iss|ye|yeh|attached|this|the|a|an|my)?\s*(?:pdf|pptx?)\b'
+        r'|\b(?:is|iss|ye|yeh|attached|this|my)\s+(?:file|document|attachment)\b'
+        r'|\b(?:iske|isme|issme)\b|(?:इस|ये|यह)\s+(?:pdf|पीडीएफ|pptx?|फ़ाइल|फाइल|डॉक्यूमेंट)|इसके|इसमें|इसका|पीडीएफ|पीपीटी',
+        low,
+    ))
+    if not _attachment and not re.search(r'\b(?:pdf|pptx?|file|document|attachment)\b|फ़ाइल|फाइल|डॉक्यूमेंट|पीडीएफ|पीपीटी', low):
         return None
-    request = bool(re.search(r'\b(?:topics?|plan|samjha|samjhao|explain|analysis|analy[sz]e|summary|summari[sz]e|video|videos|sources?|padh|bata|padho)\b|टॉपिक|प्लान|समझा|विश्लेषण|वीडियो|सोर्स|पढ़|बताओ|सारांश', low))
+    inline_path = re.search(r'([A-Za-z]:\\[^\s"\'<>|]+\.(?:pdf|pptx?|docx?|txt))', text, re.I)
+    if not _attachment and not inline_path and re.search(r'\b(?:khul[ai]|open(?:\s+on\s+screen)?|on\s+screen|screen\s+(?:par|pe))\b|खुली', low):
+        return None
+    request = bool(re.search(r'\b(?:topics?|plan|samjha|samjhao|explain|analysis|analy[sz]e|summary|summari[sz]e|summarize|video|videos|sources?|padh|bata|padho)\b|टॉपिक|प्लान|समझा|विश्लेषण|वीडियो|सोर्स|पढ़|बताओ|सारांश', low))
     if refer and request:
+        if re.search(r'^\s*what\s+is\s+(?:a|an)\s+(?:pdf|pptx?)\b', (text or '').casefold()):
+            return None
         action = 'resources' if re.search(r'\b(?:videos?|sources?|resources?)\b|वीडियो|सोर्स', low) else 'plan' if re.search(r'\bplan\b|प्लान', low) else 'analyze'
-        inline_path = re.search(r'([A-Za-z]:\\[^\s"\'<>|]+\.(?:pdf|pptx?|docx?|txt))', text, re.I)
         out = {'query': text, 'action': action}
         if inline_path:
             out['file_path'] = inline_path.group(1)

@@ -138,10 +138,12 @@ def _random_data(data_type: str) -> str:
     return f"random_{data_type}_{random.randint(1000, 9999)}"
 
 def _user_profile() -> dict:
-    """Read identity fields from long-term memory."""
+    """Read identity fields from active profile long-term memory."""
     try:
-        if _MEMORY_PATH.exists():
-            data     = json.loads(_MEMORY_PATH.read_text(encoding="utf-8"))
+        from memory.memory_manager import active_memory_path
+        mem_path = active_memory_path()
+        if mem_path.exists():
+            data = json.loads(mem_path.read_text(encoding="utf-8"))
             identity = data.get("identity", {})
             return {k: v.get("value", "") for k, v in identity.items()}
     except Exception:
@@ -197,8 +199,11 @@ def _verified_windows_type_impl(text, expected_app):
     from pywinauto.uia_defines import IUIA
     from pywinauto.uia_element_info import UIAElementInfo
 
-    def result(status, message, verified=False):
-        return {"success": verified, "verified": verified, "status": status, "message": message}
+    def result(status, message, verified=False, **extra):
+        out = {"success": verified, "verified": verified, "status": status, "message": message}
+        if extra:
+            out.update(extra)
+        return out
 
     if not text or len(text) > 1000 or any(ord(char) < 32 and char not in "\t\r\n" for char in text):
         return result("INVALID_TEXT", "Provide up to 1,000 characters of text.")
@@ -274,23 +279,54 @@ def _verified_windows_type_impl(text, expected_app):
         return result("EDITOR_NOT_VERIFIED", "Could not verify a writable editor.")
 
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    original_count = before.replace("\r\n", "\n").replace("\r", "\n").count(text)
+    before_norm = before.replace("\r\n", "\n").replace("\r", "\n")
+    original_count = before_norm.count(text)
     units = text.replace("\n", "\r").encode("utf-16-le")
     try:
         deadline = time.monotonic() + 22
         for index in range(0, len(units), 2):
             if time.monotonic() >= deadline:
-                return result("TYPING_UNVERIFIED", "Typing window expired. Check the editor before retrying.")
+                actual_now = read().replace("\r\n", "\n").replace("\r", "\n")
+                return result(
+                    "TYPING_UNVERIFIED",
+                    f"Typing window expired (expected {len(text)} chars, found {len(actual_now)} chars).",
+                    expected_chars=len(text),
+                    actual_chars=len(actual_now),
+                    expected_text=text,
+                    actual_text=actual_now,
+                )
             if foreground() != hwnd or not IUIA().iuia.CompareElements(focus, IUIA().iuia.GetFocusedElement()):
-                return result("TYPING_UNVERIFIED", "The active field changed during typing. Check the editor before retrying.")
+                actual_now = read().replace("\r\n", "\n").replace("\r", "\n")
+                return result(
+                    "TYPING_UNVERIFIED",
+                    f"The active field changed during typing (expected {len(text)} chars, found {len(actual_now)} chars).",
+                    expected_chars=len(text),
+                    actual_chars=len(actual_now),
+                    expected_text=text,
+                    actual_text=actual_now,
+                )
             KeyAction(chr(int.from_bytes(units[index:index + 2], "little"))).run()
             time.sleep(0.015)
-        deadline = time.monotonic() + 1.5
+        deadline = time.monotonic() + 2.0
+        actual_last = ""
         while time.monotonic() < deadline:
             after = read().replace("\r\n", "\n").replace("\r", "\n")
-            if after.count(text) > original_count:
-                return result("TYPING_VERIFIED", "Text typed and verified in the editor.", True)
+            actual_last = after
+            if before_norm == "":
+                if after == text:
+                    return result("TYPING_VERIFIED", "Text typed and verified in the editor.", True, expected_chars=len(text), actual_chars=len(after))
+            else:
+                if after.count(text) == original_count + 1 and len(after) == len(before_norm) + len(text):
+                    return result("TYPING_VERIFIED", "Text typed and verified in the editor.", True, expected_chars=len(text), actual_chars=len(after))
             time.sleep(0.05)
+        return result(
+            "TYPING_UNVERIFIED",
+            f"Text mismatch in editor (expected {len(text)} chars: {text!r}, actual {len(actual_last)} chars: {actual_last!r}).",
+            expected_chars=len(text),
+            actual_chars=len(actual_last),
+            expected_text=text,
+            actual_text=actual_last,
+        )
     except Exception:
         pass
     return result("TYPING_UNVERIFIED", "Text submission could not be verified. Check the editor before retrying.")

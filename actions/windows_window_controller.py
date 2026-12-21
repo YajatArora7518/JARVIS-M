@@ -770,8 +770,8 @@ def control_application_window(
                         )
                     except Exception:
                         proc_alive = False
-                if proc_alive and (start_poll + max(10.0, wait_launch_s)) > deadline:
-                    deadline = start_poll + max(10.0, wait_launch_s)
+                if proc_alive and (start_poll + max(15.0, wait_launch_s)) > deadline:
+                    deadline = start_poll + max(15.0, wait_launch_s)
                 else:
                     break
             now_wins = find_usable_app_windows(target)
@@ -908,21 +908,54 @@ def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
     return False, ""
 
 
-def _focus_notepad_editor_control(hwnd: int) -> None:
-    """Focus the inner editor control inside Windows 11 XAML or classic Notepad."""
+def _focus_notepad_editor_control(hwnd: int, wait_s: float = 0.8) -> Optional[bool]:
+    """Focus the visible active-tab editor control inside Windows 11 XAML or classic Notepad.
+
+    Returns True when a live Document/Edit control accepts focus, False when controls exist
+    but could not be focused cleanly, or None when UIA introspection is unavailable (e.g. mocks).
+    """
     try:
         import warnings
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message=".*coinit_flags.*", category=UserWarning)
             from pywinauto import Application
         win = Application(backend="uia").connect(handle=hwnd).window(handle=hwnd)
+        candidates = []
         for ctype in ("Document", "Edit"):
             ctrls = win.descendants(control_type=ctype, depth=6)
-            if ctrls:
-                ctrls[0].set_focus()
-                return
+            for c in ctrls:
+                ei = getattr(c, "element_info", None)
+                rect = None
+                try:
+                    rect = c.rectangle()
+                    area = max(0, (rect.right - rect.left) * (rect.bottom - rect.top))
+                except Exception:
+                    area = 0
+                candidates.append((
+                    not bool(getattr(ei, "is_offscreen", False)),
+                    area,
+                    1 if ctype == "Document" else 0,
+                    c,
+                ))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+        target_ctrl = candidates[0][3]
+        deadline = time.monotonic() + max(0.1, wait_s)
+        while time.monotonic() < deadline:
+            try:
+                target_ctrl.set_focus()
+            except Exception:
+                pass
+            try:
+                if getattr(target_ctrl, "has_keyboard_focus", lambda: False)():
+                    return True
+            except Exception:
+                pass
+            time.sleep(0.08)
+        return False
     except Exception:
-        pass
+        return None
 
 
 def _wait_notepad_editor_ready(hwnd: int, timeout_s: float = 1.6) -> Tuple[bool, str]:
@@ -1035,39 +1068,44 @@ def write_text_in_notepad(
         return {"success": False, "verified": False, "stages": stages, "message": "Text generate ho gaya aur Notepad open hai, lekin foreground focus na milne ke kaaran document insert nahi ho saka.", **receipt}
 
     stages["WINDOW_FOREGROUND_VERIFIED"] = True
-    _focus_notepad_editor_control(hwnd)
+    _focus_notepad_editor_control(hwnd, wait_s=0.8)
     prev_clipboard = _read_clipboard_text()
     inserted = False
     readable_after = False
     readback = ""
-    non_empty_lines = [ln.strip() for ln in text_to_write.splitlines() if ln.strip()]
-    first_line = non_empty_lines[0] if non_empty_lines else ""
-    body_probe = next((ln for ln in non_empty_lines[1:] if len(ln) >= 12), "")
+
+    def _norm_lf(s: str) -> str:
+        return s.replace("\r\n", "\n").replace("\r", "\n")
+
+    expected_norm = _norm_lf(text_to_write).strip("\n")
 
     def _matches_written(rb: str) -> bool:
         if not rb or not rb.strip():
             return False
-        rb_norm = " ".join(rb.split())
-        if pre_paste_text.strip() and rb_norm == " ".join(pre_paste_text.split()):
+        rb_lf = _norm_lf(rb).strip("\n")
+        if pre_paste_text.strip() and " ".join(rb.split()) == " ".join(pre_paste_text.split()):
             return False
-        head_ok = bool(first_line and (" ".join(first_line.split()) in rb_norm))
-        body_ok = bool((not body_probe) or (" ".join(body_probe.split()) in rb_norm))
-        if not body_probe and len(text_to_write) <= 60:
-            return head_ok
-        len_ok = len(rb.strip()) >= min(40, int(len(text_to_write) * 0.7))
-        return bool((head_ok and body_ok) or len_ok)
+        if not pre_paste_text.strip():
+            if rb_lf == expected_norm:
+                return True
+            return " ".join(rb_lf.split()) == " ".join(expected_norm.split())
+        return expected_norm in rb_lf or " ".join(expected_norm.split()) in " ".join(rb_lf.split())
 
     try:
         if _write_clipboard_text(text_to_write):
             import pyautogui
             activate_hwnd(hwnd)
-            _focus_notepad_editor_control(hwnd)
-            time.sleep(0.12)
+            focus_res = _focus_notepad_editor_control(hwnd, wait_s=0.8)
+            if focus_res is False:
+                time.sleep(0.25)
+                _focus_notepad_editor_control(hwnd, wait_s=0.6)
+            else:
+                time.sleep(0.12)
             if int(_u32().GetForegroundWindow() or 0) == hwnd:
                 pyautogui.hotkey("ctrl", "v")
                 inserted = True
                 # Retry readback verification ONLY; never send Ctrl+V a second time (prevents duplicate copy).
-                verify_deadline = time.monotonic() + 1.5
+                verify_deadline = time.monotonic() + 2.0
                 while time.monotonic() < verify_deadline:
                     time.sleep(0.25)
                     readable_after, readback = _read_notepad_editor_text(hwnd)
@@ -1106,18 +1144,27 @@ def write_text_in_notepad(
             "success": True,
             "verified": True,
             "app": "Notepad",
-            "inserted_chars": len(readback),
+            "inserted_chars": len(_norm_lf(readback).strip("\n")),
+            "expected_chars": len(expected_norm),
             "stages": stages,
             "partial_completion": False,
             "message": "Notepad khol kar poora letter likh diya hai aur screen par open chhod diya hai.",
             **receipt,
         }
+    actual_norm = _norm_lf(readback).strip("\n")
     return {
         "success": False,
         "verified": False,
         "app": "Notepad",
+        "expected_chars": len(expected_norm),
+        "actual_chars": len(actual_norm),
+        "expected_preview": expected_norm[:120],
+        "actual_preview": actual_norm[:120],
         "stages": stages,
         "partial_completion": bool(stages["TEXT_GENERATED"] and stages["APP_OPENED"]),
-        "message": "Letter generate ho gaya aur Notepad open hua, lekin document mein likha hua text verify nahi ho paya.",
+        "message": (
+            f"Notepad mein text verify nahi ho paya "
+            f"(expected {len(expected_norm)} chars, found {len(actual_norm)} chars)."
+        ),
         **receipt,
     }

@@ -16,15 +16,25 @@ def route(text, pending=False):
         return "resume"
     if s in {"clear annotations","clear marks","clear highlights"}:
         return "clear"
+    if (
+        re.search(r"\b(?:seat|exam hall|exam room|room number|seating|roll list)\b|सीट|एग्जाम\s*हॉल|रोल\s*लिस्ट", s)
+        or (re.search(r"\broom\b|रूम", s) and re.search(r"\b(?:exam|midsem|endsem|midterm|endterm|quiz|[a-z]{2,5}[- ]?\d{2,4})\b|परीक्षा", s))
+    ):
+        return "run"
     if re.match(r"^(?:where is|point to|highlight|circle|show me where|mark)\s+", s):
         return "locate"
     if pending:
         return "run"
     if re.match(r"^(?:(?:draw|create|make|open)\s+(?:a\s+)?)?(?:flowchart|flow board)\b",s):
         return "flow"
-    if re.match(r"^(?:please |can you |could you )?(?:open|launch|search|find online|google|navigate|go to|switch|close|play|pause|mute|unmute|scroll|type|draft|send|call|read my|schedule|book|remind|set|cancel|create|save|move|rename|delete|copy|paste|click|start|calculate|compute|check my|list my|show my|what time|what is the time|खोलो|चलाओ)(?:\s|$)", s):
+    if re.match(r"^(?:please |can you |could you )?(?:open|launch|search|find online|google|navigate|go to|switch|close|play|pause|mute|unmute|scroll|type|draft|send|call|read my|schedule|book|remind|set|cancel|create|save|move|rename|delete|copy|paste|click|start|calculate|compute|check my|find my|where is my|what is my|which room|which seat|list my|show my|what time|what is the time|खोलो|चलाओ)(?:\s|$)", s):
         return "run"
-    if re.search(r"(?:^|\s)(?:kholo|khol do|chalao|lagao|bhejo|search karo|call karo|yaad dilana|खोलो|भेजो|चलाओ)$",s):
+    if re.search(r"(?:^|\s)(?:kholo|khol do|chalao|lagao|bhejo|search karo|call karo|yaad dilana|batao|dekho|kahan hai|सीट|रूम|खोलो|भेजो|चलाओ)$", s):
+        return "run"
+    if (
+        re.search(r"\b(?:seat|exam hall|exam room|room number|seating|roll list)\b|सीट|एग्जाम\s*हॉल|रोल\s*लिस्ट", s)
+        or (re.search(r"\broom\b|रूम", s) and re.search(r"\b(?:exam|midsem|endsem|midterm|endterm|quiz|[a-z]{2,5}[- ]?\d{2,4})\b|परीक्षा", s))
+    ):
         return "run"
     return "ask"
 

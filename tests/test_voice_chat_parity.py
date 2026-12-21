@@ -158,9 +158,13 @@ def test_explicit_new_send_replaces_previous_pending_recipient():
 
 @pytest.mark.parametrize("source", ["chat", "voice"])
 def test_explicit_native_call_reaches_exact_recipient_once(source):
-    from core.command_pipeline import process_user_command
+    from core.command_pipeline import process_user_command, reset_conversation_context
+    reset_conversation_context()
     with patch("core.security.default_security_manager.confirmation_callback", return_value=True), patch("actions.whatsapp.whatsapp", return_value={"success": False, "verified": False, "message": "fixture", "status": "CALL_UNVERIFIED"}) as call:
-        result = process_user_command("Jarvis, WhatsApp par Fixture ko call karo", source=source)
+        first = process_user_command("Jarvis, WhatsApp par Fixture ko call karo", source=source)
+        assert first["status"] == "CONFIRMATION_REQUIRED" and first["message"] == "Call Fixture? Yes/No"
+        call.assert_not_called()
+        result = process_user_command("Yes", source=source)
     assert not result["verified"]
     call.assert_called_once()
     assert (call.call_args.kwargs.get("parameters") or call.call_args.kwargs) == {"action": "voice_call", "contact": "Fixture", "confirm_call": True}

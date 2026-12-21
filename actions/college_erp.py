@@ -46,7 +46,18 @@ def _erp_user_data_dir() -> str:
     return str(academic_root() / "chrome_erp_automation")
 
 
-ERP_ISOLATED_USER_DATA_DIR = _erp_user_data_dir()
+_INITIAL_ERP_ISOLATED_USER_DATA_DIR = _erp_user_data_dir()
+ERP_ISOLATED_USER_DATA_DIR = _INITIAL_ERP_ISOLATED_USER_DATA_DIR
+
+
+def _active_erp_user_data_dir() -> str:
+    try:
+        from core.smoke_isolation import active as _smoke_active
+        if _smoke_active():
+            return _erp_user_data_dir()
+    except Exception:
+        pass
+    return ERP_ISOLATED_USER_DATA_DIR
 
 
 class SNUErpSync:
@@ -68,7 +79,7 @@ class SNUErpSync:
         from actions.browser_automation import is_cdp_active, CDP_PORT
         from actions.chrome_profile import get_chrome_executable
         import subprocess
-        erp_dir = ERP_ISOLATED_USER_DATA_DIR
+        erp_dir = _active_erp_user_data_dir()
 
         # If already running with CDP, ensure ERP portal tab is open
         if is_cdp_active(CDP_PORT):

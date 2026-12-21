@@ -60,8 +60,10 @@ def test_ambiguous_followup_preserves_contact_and_security_gate(directory):
     reset_conversation_context()
     first=_whatsapp_call_request('Call Utsav')
     assert first['requires_clarification'] and set(first['matches'])=={'Utsav Camp','Utsav Chem'}
+    confirm_prompt=_whatsapp_call_request('Utsav Chem')
+    assert confirm_prompt['status']=='CONFIRMATION_REQUIRED' and confirm_prompt['message']=='Call Utsav Chem? Yes/No'
     with patch('core.command_pipeline.default_tool_registry.execute_tool',return_value=ToolResult(False,'whatsapp_voice_call','Denied',status='BLOCKED')) as execute:
-        result=_whatsapp_call_request('Utsav Chem')
+        result=_whatsapp_call_request('Yes')
     execute.assert_called_once_with('whatsapp', {'action': 'voice_call', 'contact': 'Utsav Chem', 'confirm_call': True})
     assert not result['success'] and result['status']=='BLOCKED'
 

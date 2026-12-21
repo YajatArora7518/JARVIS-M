@@ -1,6 +1,6 @@
-# J.A.R.V.I.S — Friend Install & Exploration Guide (`jarvis-0.12.3-rc.12`)
+# J.A.R.V.I.S — Friend Install & Exploration Guide (`jarvis-0.12.3-rc.14`)
 
-> **Status:** Candidate build only (`jarvis-0.12.3-rc.12`). Built with Inno Setup / PyInstaller and verified with isolated regression suites, packaged PII scan (`0` hits), and isolated UI smoke (`launch_rc_test.bat`). **Clean-VM Windows Sandbox install (`WindowsSandbox` unavailable on host), owner smoke checks (`SM-01`–`SM-08`), live Charon voice checks (`VT-01`–`VT-07`), and live Google/PeopleSoft/WhatsApp account tests remain `NOT RUN`.**
+> **Status:** Candidate build only (`jarvis-0.12.3-rc.14`). Built with Inno Setup / PyInstaller and verified with isolated regression suites, packaged PII scan (`0` hits), and isolated UI smoke (`launch_rc_test.bat`). **Clean-VM Windows Sandbox install (`WindowsSandbox` unavailable on host), owner smoke checks (`SM-01`–`SM-08`), live Charon voice checks (`VT-01`–`VT-07`), and live Google/PeopleSoft/WhatsApp account tests remain `NOT RUN`.**
 
 See [Limits & Privacy Boundary](docs/LIMITS.md) before testing for exact feature support and data rules.
 
@@ -8,7 +8,7 @@ See [Limits & Privacy Boundary](docs/LIMITS.md) before testing for exact feature
 
 ## Option 1 — Easiest: Windows Installer (No Python Needed)
 
-1. Download **`JARVIS-Private-Setup.exe`** (`jarvis-0.12.3-rc.12`) and verify its SHA-256 against the `BUILD_IDENTITY.json` release manifest:
+1. Download **`JARVIS-Private-Setup.exe`** (`jarvis-0.12.3-rc.14`) and verify its SHA-256 against the `BUILD_IDENTITY.json` release manifest:
    ```powershell
    Get-FileHash -Algorithm SHA256 .\JARVIS-Private-Setup.exe
    ```

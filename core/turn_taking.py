@@ -31,6 +31,18 @@ def unfinished(text):
     return bool(words and words[-1] in "aur matlab to so and because um or और मतलब तो क्योंकि".split())
 
 
+def is_speech_frame(rms: float, vad_speech: bool | None = None, threshold: float = 500) -> bool:
+    """Combine RMS energy gate with optional VAD decision (fail-safe non-speech when VAD rejects).
+
+    Note: Without a live neural VAD stream (`vad_speech is None`), energy-only gating
+    (`rms > threshold`) applies and transient loud noises are guarded by the 0.19s
+    sustained-speech window in Turn.sample().
+    """
+    if vad_speech is False:
+        return False
+    return float(rms) > threshold
+
+
 class Turn:
     def __init__(self):
         self.reset()
@@ -41,10 +53,10 @@ class Turn:
         self.extended = False
         self.interrupted = False
 
-    def sample(self,rms,duration,playing,engine):
+    def sample(self, rms, duration, playing, engine, *, vad_speech: bool | None = None):
         if not playing:
             engine.ducked = False
-        if rms <= 500:
+        if not is_speech_frame(rms, vad_speech=vad_speech):
             self.voiced = 0
             self.quiet += duration
             engine.ducked = False

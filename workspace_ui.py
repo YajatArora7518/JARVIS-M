@@ -3893,6 +3893,21 @@ class WorkspaceWindow(QMainWindow):
 
     def _toggle_mic_mute(self) -> None:
         new_muted = not self.muted
+        if not new_muted:
+            try:
+                from core.local_stt import check_local_speech_readiness
+                readiness = check_local_speech_readiness()
+                if not readiness.get("ready", False):
+                    self._voice_readiness_error = readiness.get("status", "UNAVAILABLE")
+                    self.muted = True
+                    msg = str(readiness.get("message") or "Local voice recognition unavailable.")
+                    if hasattr(self, "_push_notification"):
+                        self._push_notification("Voice Recognition", msg)
+                    if hasattr(self, "write_log"):
+                        self.write_log(f"SYS: {msg}")
+                    return
+            except Exception as exc:
+                self._voice_readiness_error = type(exc).__name__
         if (profile_root() / "settings" / "profile.json").is_file():
             try:
                 from core.profile_manager import get_profile_metadata, save_profile_metadata

@@ -125,14 +125,27 @@ def handle_mic_command(text: str, ui_instance: Optional[Any] = None) -> Dict[str
     # 3. EXPLICIT SYSTEM / WINDOWS MIC SCOPE
     if is_explicit_system:
         target_state = not is_turn_off if (is_turn_off or is_turn_on) else False
-        _MIC_STATES["system_mic"] = target_state
+        sys_verified = False
+        sys_err = ""
         if platform.system() == "Windows":
             try:
                 ps_cmd = "$w = New-Object -ComObject WScript.Shell; $w.SendKeys([char]173)"
-                subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, timeout=3)
-            except Exception:
-                pass
-
+                proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=3)
+                sys_verified = (proc.returncode == 0)
+                if not sys_verified:
+                    sys_err = (proc.stderr or "").strip() or f"exit {proc.returncode}"
+            except Exception as exc:
+                sys_err = str(exc)
+        if not sys_verified:
+            return {
+                "success": False,
+                "scope": "system_mic",
+                "state": _MIC_STATES.get("system_mic", True),
+                "message": f"System microphone toggle failed: {sys_err or 'unsupported OS'}",
+                "verified": False,
+                "status": "SYSTEM_MIC_ERROR",
+            }
+        _MIC_STATES["system_mic"] = target_state
         state_str = "System microphone muted." if not target_state else "System microphone unmuted."
         return {
             "success": True,
@@ -140,6 +153,7 @@ def handle_mic_command(text: str, ui_instance: Optional[Any] = None) -> Dict[str
             "state": target_state,
             "message": state_str,
             "verified": True,
+            "verification_scope": "keystroke_dispatched",
             "status": "SYSTEM_MIC_OFF" if not target_state else "SYSTEM_MIC_ON"
         }
 
