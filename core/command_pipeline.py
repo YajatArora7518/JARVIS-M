@@ -1228,9 +1228,15 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
                 )
             text_generated = True
 
-        # Strip accidental markdown fences if any LLM included them
+        # Strip accidental markdown fences or LLM conversational preamble
         if letter_text.startswith("```"):
             letter_text = re.sub(r"^```[a-zA-Z]*\n?|\n?```$", "", letter_text).strip()
+        letter_text = re.sub(
+            r"^(?:(?:sure|certainly|here\s+is|below\s+is|of\s+course)[^\n:]*:\s*\n+)",
+            "",
+            letter_text,
+            flags=re.IGNORECASE,
+        ).strip()
 
         np_tool_args = {
             "capability": "notepad_write",

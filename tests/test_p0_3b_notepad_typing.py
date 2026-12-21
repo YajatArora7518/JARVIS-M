@@ -134,3 +134,29 @@ def test_verified_windows_type_rejects_wrong_focus_and_normalizes_newlines():
         res_ok = cc._verified_windows_type_impl("line1\nline2", "notepad")
     assert res_ok["verified"] is True
     assert res_ok["status"] == "TYPING_VERIFIED"
+
+
+def test_en_hi_hinglish_exact_typing_and_notepad_extraction():
+    from core.intent_router import classify_intent
+    from agent.task_planner import TaskPlanner
+
+    planner = TaskPlanner()
+    for q in (
+        "Open Notepad and type exactly RC7 BLUE 42",
+        "Notepad kholo aur exactly RC7 BLUE 42 likho",
+        "नोटपैड खोलो और बिल्कुल RC7 BLUE 42 लिखो",
+    ):
+        plan = planner.create_plan(q)
+        step4 = next(s for s in plan.steps if s.action_type == "SAFE_WRITE_FILE")
+        assert step4.parameters["content"] == "RC7 BLUE 42", q
+        assert len(step4.parameters["content"]) == 11
+
+    for q in (
+        'type "exactly RC7 BLUE 42"',
+        '"exactly RC7 BLUE 42" likho',
+        '"exactly RC7 BLUE 42" टाइप करो',
+    ):
+        clf = classify_intent(q)
+        assert clf["intent"] == "TYPING", (q, clf)
+        assert clf["text"] == "exactly RC7 BLUE 42", (q, clf)
+        assert len(clf["text"]) == 19

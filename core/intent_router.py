@@ -1403,11 +1403,13 @@ def classify_intent(text: str) -> Dict[str, Any]:
         if val and not any(val.casefold().startswith(x) for x in ["open ", "khol ", "close ", "band ", "http"]):
             typing_extracted = val
 
-    # Pattern B: 'isme hello type karo' / 'hello type karo' (require UI target when Hindi 'likh/likho' is used so code-writing asks go to AI)
+    # Pattern B: 'isme hello type karo' / 'hello type karo' / '"text" likho' / '"text" टाइप करो'
     if not typing_extracted:
-        mB = re.search(r"^(?:isme|yahan|in\s+it|here|notepad\s+mein)\s+(.+?)\s+(?:type|likho|likh)\s*(?:karo|kar\s+do|kardo|de|do)$", typing_input, re.IGNORECASE | re.DOTALL)
+        mB = re.search(r"^(?:isme|yahan|in\s+it|here|notepad\s+mein)\s+(.+?)\s+(?:type|likho|likh|लिखो|लिख)\s*(?:karo|kar\s+do|kardo|de|do|करो|कर\s+दो)?$", typing_input, re.IGNORECASE | re.DOTALL)
         if not mB:
-            mB = re.search(r"^(.+?)\s+type\s*(?:karo|kar\s+do|kardo|de|do)$", typing_input, re.IGNORECASE | re.DOTALL)
+            mB = re.search(r'^([\"\'].+?[\"\'])\s+(?:type|likho|likh(?:\s+do)?|लिखो|लिख(?:\s+दो)?|टाइप)(?:\s*(?:karo|kar\s+do|kardo|de|do|करो|कर\s+दो))?$', typing_input, re.IGNORECASE | re.DOTALL)
+        if not mB:
+            mB = re.search(r"^(.+?)\s+(?:type|टाइप)\s*(?:karo|kar\s+do|kardo|de|do|करो|कर\s+दो)?$", typing_input, re.IGNORECASE | re.DOTALL)
         if mB:
             val = mB.group(1).strip()
             if val and not any(val.casefold().startswith(x) for x in ["open ", "khol ", "close ", "band ", "http"]):
@@ -1425,7 +1427,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
         else:
             for _ in range(3):
                 _stripped = re.sub(
-                    r"^(?:exactly|just|the\s+text|the\s+following|write|type)\s+",
+                    r"^(?:exactly|just|the\s+text|the\s+following|write|type|बिल्कुल|ठीक|सिर्फ)\s+",
                     "",
                     _te_clean,
                     count=1,

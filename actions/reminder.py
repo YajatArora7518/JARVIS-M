@@ -18,6 +18,17 @@ from core.reminder_scheduler import get_reminder_scheduler, ReminderItem, Remind
 from core.user_storage import profile_root
 
 logger = logging.getLogger("JARVIS.Reminder")
+_SESSION_CREATED_TASKS: set[str] = set()
+
+
+def cleanup_session_scheduled_tasks() -> int:
+    """Remove only Windows Task Scheduler jobs created cleanly during the current session."""
+    removed = 0
+    for tn in list(_SESSION_CREATED_TASKS):
+        if remove_scheduled_task(tn):
+            removed += 1
+        _SESSION_CREATED_TASKS.discard(tn)
+    return removed
 
 
 def _profile_tag() -> str:
@@ -117,6 +128,15 @@ def _schedule_reminder(
 
     if not date_str or not time_str:
         return "I need both a date and a time to set a reminder."
+
+    if os.environ.get("JARVIS_DISABLE_TASK_SCHEDULER") == "1":
+        return f"Reminder scheduled in workspace timer for {date_str} {time_str} (OS Task Scheduler disabled)."
+    try:
+        from core.smoke_isolation import active as _smoke_active
+        if _smoke_active():
+            return f"Reminder scheduled in workspace timer for {date_str} {time_str} (smoke isolation)."
+    except Exception as exc:
+        logger.debug("Smoke isolation check in _schedule_reminder: %s", type(exc).__name__)
 
     try:
         target_dt = datetime.fromisoformat(f"{date_str}T{time_str}")
@@ -279,6 +299,7 @@ except Exception:
                 pass
             return "I couldn't schedule the reminder due to a system error."
 
+        _SESSION_CREATED_TASKS.add(task_name)
         if player:
             player.write_log(f"[reminder] set for {date_str} {time_str}")
 

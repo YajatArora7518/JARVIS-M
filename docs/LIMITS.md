@@ -18,6 +18,7 @@ This page documents what J.A.R.V.I.S supports, what is deliberately unsupported,
 - **No Arbitrary Third-Party STT Plugins:** Local speech recognition uses `faster-whisper` (`Systran/faster-whisper-*`) only; external third-party ASR plugins are not supported.
 - **No Concurrent Multi-Agent Driving of Arbitrary Desktop Apps:** Background agents cannot open unrequested UI windows or hijack active foreground desktop applications.
 - **No Cloud AI Reasoning in Local-Only Mode:** Enabling `Local Only` raises `CloudAIBlocked`, restricting reasoning to local Ollama (`llama3.1:8b`, `gemma3:4b`, `qwen2.5:7b`) and local `faster-whisper`.
+- **Isolated Smoke Real-Profile Model Cache Exception:** Disposable `--rc-smoke` sessions forbid reading or writing real user profile directories (`JARVIS`, `Documents`, `Desktop`, `Downloads`, `.ssh`, `.env`, Chrome `User Data`, arbitrary `.cache/*`). The **sole** permitted read-only exception under `JARVIS_REAL_USERPROFILE` / `JARVIS_REAL_HOME` is validated public `Systran/faster-whisper-*` model weights inside `.cache/huggingface/hub/models--Systran--faster-whisper-*` (symlinks/junctions and path-traversal escapes rejected; `smoke_isolation.guard` blocks all other real-profile paths).
 
 ## 6. Clean-Install Verification Procedure (Second Windows Account or Second Laptop)
 Because Windows Sandbox (`WindowsSandbox.exe`) is not supported/installed on this laptop (`Home`/disabled feature), clean-install acceptance must be run using ONE of the following:

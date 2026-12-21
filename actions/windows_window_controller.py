@@ -859,7 +859,7 @@ def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
         pass
 
     # 2. UIA fallback (WinUI 3 Store Notepad exposes Document TextPattern iface_text)
-    try:
+    def _uia_read():
         import warnings
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message=".*coinit_flags.*", category=UserWarning)
@@ -900,6 +900,13 @@ def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
         for ctype in ("Document", "Edit"):
             if win.descendants(control_type=ctype, depth=6):
                 return True, ""
+        return None
+
+    try:
+        from actions.computer_control import _run_on_uia_thread
+        uia_res = _run_on_uia_thread(_uia_read)
+        if uia_res is not None:
+            return uia_res
     except Exception:
         pass
 
@@ -914,7 +921,7 @@ def _focus_notepad_editor_control(hwnd: int, wait_s: float = 0.8) -> Optional[bo
     Returns True when a live Document/Edit control accepts focus, False when controls exist
     but could not be focused cleanly, or None when UIA introspection is unavailable (e.g. mocks).
     """
-    try:
+    def _uia_focus():
         import warnings
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message=".*coinit_flags.*", category=UserWarning)
@@ -954,6 +961,10 @@ def _focus_notepad_editor_control(hwnd: int, wait_s: float = 0.8) -> Optional[bo
                 pass
             time.sleep(0.08)
         return False
+
+    try:
+        from actions.computer_control import _run_on_uia_thread
+        return _run_on_uia_thread(_uia_focus)
     except Exception:
         return None
 

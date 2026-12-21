@@ -197,6 +197,11 @@ def pytest_configure(config):
         scheduler = reminder_scheduler.ReminderScheduler._instance
         if scheduler is not None:
             scheduler.stop()
+        try:
+            from actions.reminder import cleanup_session_scheduled_tasks
+            cleanup_session_scheduled_tasks()
+        except Exception:
+            pass
         gc.collect()
         reminder_scheduler.REMINDERS_FILE = previous
         contact_directory.DIRECTORY, contact_directory.CLIENT, contact_directory.TOKEN = prev_dir, prev_client, prev_token

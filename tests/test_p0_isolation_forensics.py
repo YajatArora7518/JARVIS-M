@@ -125,3 +125,22 @@ def test_rc_smoke_subprocess_writes_nothing_outside_smoke_root(tmp_path):
     assert "ISOLATED: no external profile data found" in res.stdout
     assert "WRITE_BLOCKED_OK" in res.stdout
     assert not outside.exists()
+
+
+def test_reminder_skips_task_scheduler_when_disabled_and_cleans_up_session_tasks(monkeypatch):
+    from unittest.mock import patch
+    from actions import reminder as rem_mod
+
+    monkeypatch.setenv("JARVIS_DISABLE_TASK_SCHEDULER", "1")
+    with patch("actions.reminder.subprocess.run") as mock_run:
+        msg = rem_mod._schedule_reminder({"date": "2099-05-01", "time": "10:30", "message": "Disabled test"})
+    mock_run.assert_not_called()
+    assert "disabled" in msg.lower()
+
+    rem_mod._SESSION_CREATED_TASKS.clear()
+    rem_mod._SESSION_CREATED_TASKS.add("JARVISReminder_20990101_000000_test_abc123")
+    with patch("actions.reminder.remove_scheduled_task", return_value=True) as mock_rm:
+        cleaned = rem_mod.cleanup_session_scheduled_tasks()
+    assert cleaned == 1
+    mock_rm.assert_called_once_with("JARVISReminder_20990101_000000_test_abc123")
+    assert not rem_mod._SESSION_CREATED_TASKS

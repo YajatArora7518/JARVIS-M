@@ -296,16 +296,26 @@ class TaskPlanner:
             ]
 
         # Pattern: "Open Notepad and write my notes"
-        if "notepad" in lower and any(w in lower for w in ["write", "notes", "likho", "note", "type"]):
-            # Extract notes content if provided (case-insensitive)
+        if ("notepad" in lower or "नोटपैड" in raw_text) and any(
+            w in lower or w in raw_text for w in ["write", "notes", "likho", "note", "type", "लिखो", "लिख", "टाइप"]
+        ):
+            # Extract notes content if provided (case-insensitive EN/Hinglish/Devanagari)
             content = "Notes: Meeting and tasks"
-            if re.search(r"\b(?:write|type|likho|likh\s+do|likh)\b", lower):
-                parts = re.split(r"\b(?:write|type|likho|likh\s+do|likh)\b", raw_text, maxsplit=1, flags=re.IGNORECASE)
-                if len(parts) > 1 and parts[1].strip():
+            if re.search(r"(?:(?<!\w)(?:write|type|likho|likh\s+do|likh)(?!\w)|(?:लिखो|लिख\s+दो|लिख|टाइप\s+करो|टाइप))", raw_text, re.IGNORECASE):
+                parts = re.split(r"(?:(?<!\w)(?:write|type|likho|likh\s+do|likh)(?!\w)|(?:लिखो|लिख\s+दो|लिख|टाइप\s+करो|टाइप))", raw_text, maxsplit=1, flags=re.IGNORECASE)
+                extracted = ""
+                if len(parts) > 1 and re.sub(r"^(?:karo|kar\s+do|kardo|do|de|please|करो|कर\s+दो|दो)\s*$", "", parts[1].strip(), flags=re.IGNORECASE).strip():
                     extracted = parts[1].strip()
+                elif parts[0].strip():
+                    # SOV Hindi/Hinglish order: e.g. "Notepad kholo aur exactly RC7 BLUE 42 likho"
+                    left = re.split(r"(?:(?<!\w)(?:and|aur|mein)(?!\w)|(?:और|में))", parts[0], flags=re.IGNORECASE)[-1].strip()
+                    if left and not re.search(r"(?:notepad|नोटपैड|kholo|खोलो|open)", left, re.IGNORECASE):
+                        extracted = left
+                if extracted:
+                    extracted = re.sub(r"\s+(?:लिखो|लिख\s+दो|लिख|करो|likho|karo)$", "", extracted, flags=re.IGNORECASE).strip()
                     if not (len(extracted) >= 2 and extracted[0] == extracted[-1] and extracted[0] in ('"', "'")):
                         extracted = re.sub(
-                            r"^(?:exactly|just|the\s+text|the\s+following)\s+",
+                            r"^(?:exactly|just|the\s+text|the\s+following|बिल्कुल|ठीक|सिर्फ)\s+",
                             "",
                             extracted,
                             flags=re.IGNORECASE,

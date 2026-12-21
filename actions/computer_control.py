@@ -167,6 +167,9 @@ def _run_on_uia_thread(fn):
     import threading
     from concurrent.futures import ThreadPoolExecutor
 
+    if threading.current_thread().name.startswith("JarvisUIAWorker"):
+        return fn()
+
     global _UIA_EXECUTOR, _UIA_EXECUTOR_LOCK
     if _UIA_EXECUTOR_LOCK is None:
         _UIA_EXECUTOR_LOCK = threading.Lock()

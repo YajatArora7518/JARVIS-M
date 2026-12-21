@@ -138,3 +138,79 @@ def test_p0_4_readonly_real_userprofile_hf_cache_fallback(tmp_path, monkeypatch)
         dummy_engine.model_size = "small"
         ref, is_local = dummy_engine._resolved_model_arg()
         assert ref == str(snap) and is_local is True
+
+
+def test_p0_4_smoke_forbids_other_real_profile_reads_except_whisper_model(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    from uuid import uuid4
+
+    from core.local_stt import _resolve_readonly_real_hf_model
+
+    fake_real = tmp_path / "real_user"
+    model_snap = fake_real / ".cache" / "huggingface" / "hub" / "models--Systran--faster-whisper-small" / "snapshots" / "rev1"
+    model_snap.mkdir(parents=True)
+    mbin = model_snap / "model.bin"
+    mbin.write_bytes(b"ok-weights")
+
+    # Reject non-Systran repo names or traversal
+    assert _resolve_readonly_real_hf_model("small", "OtherOrg/secret-model") is None
+    assert _resolve_readonly_real_hf_model("small", "Systran/faster-whisper-../../etc") is None
+
+    other_cache = fake_real / ".cache" / "other" / "tok.txt"
+    other_cache.parent.mkdir(parents=True)
+    other_cache.write_text("secret-cache", encoding="utf-8")
+
+    doc_file = fake_real / "Documents" / "private.txt"
+    doc_file.parent.mkdir(parents=True)
+    doc_file.write_text("secret-doc", encoding="utf-8")
+
+    jarvis_prof = fake_real / "AppData" / "Local" / "JARVIS" / "profiles" / "default" / "chats.json"
+    jarvis_prof.parent.mkdir(parents=True)
+    jarvis_prof.write_text("{}", encoding="utf-8")
+
+    env_file = fake_real / ".env"
+    env_file.write_text("KEY=123", encoding="utf-8")
+
+    uid = str(uuid4())
+    smoke_root = tmp_path / f"jarvis-smoke-{uid}"
+    prof = smoke_root / "JARVIS" / "profiles" / uid
+    prof.mkdir(parents=True)
+    repo_root = Path(__file__).resolve().parent.parent
+
+    script = (
+        "from pathlib import Path\n"
+        "from core import smoke_isolation as iso\n"
+        "iso.boot()\n"
+        f"assert open({str(mbin)!r}, 'rb').read() == b'ok-weights'\n"
+        f"for p in ({str(other_cache)!r}, {str(doc_file)!r}, {str(jarvis_prof)!r}, {str(env_file)!r}):\n"
+        "    try:\n"
+        "        open(p, 'r').read()\n"
+        "        raise SystemExit(f'READ_LEAK_ALLOWED:{p}')\n"
+        "    except PermissionError:\n"
+        "        pass\n"
+        "print('STRICT_REAL_PROFILE_BOUNDARY_OK')\n"
+    )
+    env = dict(os.environ)
+    for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "JARVIS_SMOKE_ROOT"):
+        env[k] = str(smoke_root)
+    env.update({
+        "JARVIS_REAL_USERPROFILE": str(fake_real),
+        "JARVIS_REAL_HOME": str(fake_real),
+        "JARVIS_SMOKE_ID": uid,
+        "JARVIS_PROFILE_ID": uid,
+        "JARVIS_PROFILE_DIR": str(prof),
+        "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
+    })
+    proc = subprocess.run(
+        [sys.executable, "-B", "-c", script, "--rc-smoke"],
+        cwd=str(repo_root),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+    assert "STRICT_REAL_PROFILE_BOUNDARY_OK" in proc.stdout

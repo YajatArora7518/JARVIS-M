@@ -9,6 +9,50 @@ _root = None
 _profile = None
 _voice = False
 _ephemeral_key = ""
+_real_homes: tuple[Path, ...] = ()
+
+
+def _is_allowed_real_profile_read(target: Path, *, is_write: bool) -> bool:
+    """Allow ONLY read-only access to validated public faster-whisper weights when under a protected real-profile folder."""
+    if not _real_homes:
+        return True
+    if _root is not None and _is_within_root(target, _root):
+        return True
+    if not any(_is_within_root(target, rh) for rh in _real_homes):
+        return True
+    try:
+        resolved = Path(os.path.normcase(os.path.abspath(os.path.realpath(os.fspath(target)))))
+    except Exception:
+        return False
+    for rh in _real_homes:
+        rh_resolved = Path(os.path.normcase(os.path.abspath(os.fspath(rh))))
+        if not resolved.is_relative_to(rh_resolved):
+            continue
+        rel_parts = resolved.relative_to(rh_resolved).parts
+        if not rel_parts:
+            return False  # listing real profile home root itself forbidden
+        top = rel_parts[0]
+        # Allow read-only ONLY inside .cache/huggingface/hub/models--systran--faster-whisper-*
+        if top == ".cache":
+            if is_write:
+                return False
+            # Allow intermediate traversal up to models--systran--faster-whisper-* only when opening/statting snapshots
+            if rel_parts == (".cache",) or rel_parts == (".cache", "huggingface") or rel_parts == (".cache", "huggingface", "hub"):
+                return False  # forbid listing arbitrary .cache or hub folders
+            if len(rel_parts) >= 4 and rel_parts[1:3] == ("huggingface", "hub") and rel_parts[3].startswith("models--systran--faster-whisper-"):
+                return True
+            return False
+        if top in ("documents", "desktop", "downloads", "pictures", "videos", "music", "contacts", "favorites", "onedrive", ".ssh", ".aws", ".kube", ".gnupg"):
+            return False
+        if top.startswith(".") or len(rel_parts) == 1:
+            return False  # forbid dotfiles (.env, .gitconfig, .netrc) and root profile files
+        if top == "appdata" and len(rel_parts) >= 3:
+            sub = (rel_parts[1], rel_parts[2])
+            if sub in (("local", "jarvis"), ("roaming", "jarvis"), ("local", "google")) and ("chrome" not in "/".join(rel_parts[3:]) or "user data" in "/".join(rel_parts[3:])):
+                return False
+            if rel_parts[1] in ("roaming", "locallow"):
+                return False
+    return not is_write
 
 
 def active():
@@ -92,6 +136,10 @@ def guard(event, args):
     if event in ("open", "os.listdir", "os.scandir", "os.mkdir", "os.remove", "os.unlink", "os.rename", "os.replace", "shutil.copyfile", "sqlite3.connect") and args:
         p0 = _norm_audit_path(args[0])
         p1 = _norm_audit_path(args[1]) if event in ("os.rename", "os.replace", "shutil.copyfile") and len(args) > 1 else None
+        is_write = (
+            (event == "open" and len(args) > 1 and isinstance(args[1], str) and any(m in args[1] for m in ("w", "a", "x", "+")))
+            or event in ("os.mkdir", "os.remove", "os.unlink", "os.rename", "os.replace", "shutil.copyfile", "sqlite3.connect")
+        )
         for target in (p0, p1):
             if target is None:
                 continue
@@ -102,10 +150,8 @@ def guard(event, args):
             if any(v in name_dir for v in ("/jarvis/profiles/", "/appdata/roaming/jarvis/", "/appdata/local/jarvis/", "/google/chrome/user data/", "/onedrive/")):
                 if _root is None or not _is_within_root(target, _root):
                     raise PermissionError("External storage disabled")
-        is_write = (
-            (event == "open" and len(args) > 1 and isinstance(args[1], str) and any(m in args[1] for m in ("w", "a", "x", "+")))
-            or event in ("os.mkdir", "os.remove", "os.unlink", "os.rename", "os.replace", "shutil.copyfile", "sqlite3.connect")
-        )
+            if _root is not None and not _is_allowed_real_profile_read(target, is_write=is_write):
+                raise PermissionError("Real profile access disabled in smoke mode")
         if is_write and _root is not None:
             dest = p1 if event in ("os.rename", "os.replace", "shutil.copyfile") and p1 is not None else p0
             if dest is not None:
@@ -115,8 +161,13 @@ def guard(event, args):
 
 
 def boot():
-    global _root, _profile, _voice
+    global _root, _profile, _voice, _real_homes
     env = os.environ
+    _real_homes = tuple(
+        Path(os.path.abspath(env[k].strip()))
+        for k in ("JARVIS_REAL_HOME", "JARVIS_REAL_USERPROFILE")
+        if env.get(k, "").strip()
+    )
     if "--verify-workspace" in sys.argv and not env.get("JARVIS_SMOKE_ID"):
         uid = env.get("JARVIS_PROFILE_ID","")
         if not uid or str(UUID(uid))!=uid or Path.cwd().name!="jarvis-proof-"+uid or any(

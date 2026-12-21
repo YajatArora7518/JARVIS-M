@@ -58,6 +58,42 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _resolve_readonly_real_hf_model(model_size: str, repo_id: str) -> Optional[Path]:
+    """Resolve ONLY public Systran/faster-whisper-* cache snapshots under JARVIS_REAL_USERPROFILE."""
+    if not repo_id.startswith("Systran/faster-whisper-") or ".." in repo_id or "\\" in repo_id:
+        return None
+    repo_folder = f"models--{repo_id.replace('/', '--')}"
+    for env_k in ("JARVIS_REAL_USERPROFILE", "JARVIS_REAL_HOME"):
+        real_home = os.environ.get(env_k, "").strip()
+        if not real_home:
+            continue
+        home_p = Path(real_home)
+        rel_parts = (".cache", "huggingface", "hub", repo_folder, "snapshots")
+        cur = home_p
+        chain_safe = cur.is_dir() and not cur.is_symlink()
+        for part in rel_parts:
+            cur = cur / part
+            if not cur.is_dir() or cur.is_symlink():
+                chain_safe = False
+                break
+        if not chain_safe:
+            continue
+        repo_root = (home_p / ".cache" / "huggingface" / "hub" / repo_folder).resolve(strict=True)
+        for cand in sorted(cur.iterdir()):
+            if not cand.is_dir() or cand.is_symlink():
+                continue
+            try:
+                resolved_cand = cand.resolve(strict=True)
+                if not resolved_cand.is_relative_to(repo_root):
+                    continue
+                mbin = resolved_cand / "model.bin"
+                if mbin.is_file() and not mbin.is_symlink():
+                    return resolved_cand
+            except OSError:
+                continue
+    return None
+
+
 def ensure_verified_stt_model(
     model_size: str = DEFAULT_MODEL,
     *,
@@ -88,19 +124,7 @@ def ensure_verified_stt_model(
             except Exception:
                 resolved_dir = None
             if resolved_dir is None or not (resolved_dir / "model.bin").is_file():
-                repo_folder = f"models--{info['repo_id'].replace('/', '--')}"
-                for env_k in ("JARVIS_REAL_USERPROFILE", "JARVIS_REAL_HOME"):
-                    real_home = os.environ.get(env_k, "").strip()
-                    if not real_home:
-                        continue
-                    snaps_root = Path(real_home) / ".cache" / "huggingface" / "hub" / repo_folder / "snapshots"
-                    if snaps_root.is_dir():
-                        for cand in sorted(snaps_root.iterdir()):
-                            if cand.is_dir() and (cand / "model.bin").is_file():
-                                resolved_dir = cand
-                                break
-                    if resolved_dir is not None and (resolved_dir / "model.bin").is_file():
-                        break
+                resolved_dir = _resolve_readonly_real_hf_model(model_size, info["repo_id"])
 
     if (resolved_dir is None or not (resolved_dir / "model.bin").is_file()) and allow_download:
         try:
