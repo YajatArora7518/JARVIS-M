@@ -47,6 +47,7 @@ out_startup.txt
 !assets/*.jpeg
 !assets/icons/*.png
 !assets/icons/*.ico
+!assets/cursors/*.png
 
 # ------------------------------------------------------------------------------
 # 5. Python Cache, Bytecode & Build Artifacts
