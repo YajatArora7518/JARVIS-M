@@ -212,7 +212,7 @@ def test_reminder_text_is_escaped_and_jobs_do_not_collide(tmp_path):
         calls.append(args[args.index("/TN") + 1])
         assert "<script>" in document.find(".//{*}Description").text
         return SimpleNamespace(returncode=0, stdout="", stderr="")
-    with patch.dict(os.environ, {"TEMP": str(tmp_path)}), patch("actions.reminder.subprocess.run", side_effect=fake_scheduler):
+    with patch.dict(os.environ, {"TEMP": str(tmp_path), "JARVIS_RC_INVESTIGATION": "0"}), patch("actions.reminder.subprocess.run", side_effect=fake_scheduler):
         for _ in range(2):
             result = reminder({"date": "2099-01-01", "time": "09:00", "message": 'quote " <script> & newline\nsecond line'})
             assert result["success"]

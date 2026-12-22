@@ -16,6 +16,9 @@ def windows_startup(action: str = "status", **kwargs) -> Dict[str, Any]:
     Manages optional Windows Startup registry registration.
     Actions: 'enable' | 'disable' | 'status'
     """
+    from core.smoke_isolation import active
+    if active():
+        return {"success": False, "verified": False, "tool": "windows_startup", "error": "Isolated desktop required"}
     action = (action or "status").lower().strip()
 
     try:

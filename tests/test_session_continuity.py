@@ -120,6 +120,7 @@ def test_cancel_pending_action_takes_priority_over_stopping_speech():
     live.tts_engine.stop.assert_not_called()
 
 
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_tts_playback_flag_only_covers_real_audio_writes_and_clears_afterward():
     import base64
     from unittest.mock import AsyncMock

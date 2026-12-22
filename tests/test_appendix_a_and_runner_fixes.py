@@ -173,8 +173,10 @@ def test_workspace_ui_preference_failure_stays_muted_and_blocks_unsaved_capture(
     )
 
     # Mic preference save failure must force muted=True and notify unsaved state
-    with patch("core.profile_manager.save_profile_metadata", return_value=False):
+    with patch("core.local_stt.check_local_speech_readiness", return_value={"ready": True}), \
+         patch("core.profile_manager.save_profile_metadata", return_value=False) as save:
         wui.WorkspaceWindow._toggle_mic_mute(fake_ws)
+        save.assert_called_once()
     assert fake_ws.muted is True
     assert fake_ws._preference_save_error is not None
     assert any("unsaved" in m.lower() or "muted" in m.lower() for _, m in notices)

@@ -525,6 +525,9 @@ def control_application_window(
     url: str = "",
 ) -> Dict[str, Any]:
     """Unified verified Windows application & window lifecycle executor."""
+    from core.smoke_isolation import active
+    if active():
+        return {"success": False, "verified": False, "tool": "windows_system_controller", "error": "Isolated desktop required"}
     t0 = time.monotonic()
     act = (action or "OPEN").upper().strip()
     display, _procs, _hints, _desc = _resolve_target_specs(target) if target else ("Active Window", set(), [], None)
@@ -824,37 +827,28 @@ def _write_clipboard_text(value: str) -> bool:
 def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
     """Read visible active-tab editor text from Notepad via Win32 RichEditD2DPT/Edit or UIA TextPattern."""
     # 1. Fast Win32 child probe first (< 2 ms), preferring visible/active child over background tabs
-    win32_found = False
     try:
         u32 = _u32()
         visible_texts: List[str] = []
-        hidden_texts: List[str] = []
 
         def _enum_child(ch: int, _lp: int) -> bool:
             cls = _window_class(ch).lower()
             if cls in {"edit", "richeditd2dpt", "notepadtextbox"}:
-                nonlocal win32_found
-                win32_found = True
+                if not u32.IsWindowVisible(ch):
+                    return True
                 ln = int(u32.SendMessageW(ch, WM_GETTEXTLENGTH, 0, 0) or 0)
                 txt_val = ""
                 if ln > 0:
                     buf = ctypes.create_unicode_buffer(ln + 2)
                     u32.SendMessageW(ch, WM_GETTEXT, ln + 1, buf)
                     txt_val = buf.value
-                if u32.IsWindowVisible(ch):
-                    visible_texts.append(txt_val)
-                else:
-                    hidden_texts.append(txt_val)
+                visible_texts.append(txt_val)
             return True
 
         WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
         u32.EnumChildWindows(hwnd, WNDENUMPROC(_enum_child), 0)
-        if visible_texts:
-            non_empty_vis = [t for t in visible_texts if t.strip()]
-            return True, (non_empty_vis[0] if non_empty_vis else "")
-        if hidden_texts:
-            non_empty_hid = [t for t in hidden_texts if t.strip()]
-            return True, (max(non_empty_hid, key=len) if non_empty_hid else "")
+        if len(visible_texts) == 1:
+            return True, visible_texts[0]
     except Exception:
         pass
 
@@ -867,39 +861,15 @@ def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
         win = Application(backend="uia").connect(handle=hwnd).window(handle=hwnd)
         for ctype in ("Document", "Edit"):
             ctrls = win.descendants(control_type=ctype, depth=6)
-            # Prefer visible / non-offscreen control (active Win11 Notepad tab)
-            ordered = sorted(
-                ctrls,
-                key=lambda ctrl: (
-                    bool(getattr(ctrl, "has_keyboard_focus", lambda: False)()),
-                    not bool(getattr(getattr(ctrl, "element_info", None), "is_offscreen", False)),
-                ),
-                reverse=True,
-            )
-            for c in ordered:
+            for c in ctrls:
                 try:
-                    if hasattr(c, "iface_text"):
-                        tval = c.iface_text.DocumentRange.GetText(-1)
-                        if isinstance(tval, str) and tval:
-                            return True, tval
+                    if not c.is_visible() or not c.has_keyboard_focus():
+                        continue
+                    value = c.iface_text.DocumentRange.GetText(-1)
+                    if isinstance(value, str):
+                        return True, value
                 except Exception:
-                    pass
-                try:
-                    txt = c.window_text()
-                    if isinstance(txt, str) and txt:
-                        return True, txt
-                except Exception:
-                    pass
-                try:
-                    if hasattr(c, "iface_value"):
-                        val = c.iface_value.CurrentValue
-                        if isinstance(val, str) and val:
-                            return True, val
-                except Exception:
-                    pass
-        for ctype in ("Document", "Edit"):
-            if win.descendants(control_type=ctype, depth=6):
-                return True, ""
+                    continue
         return None
 
     try:
@@ -910,8 +880,6 @@ def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
     except Exception:
         pass
 
-    if win32_found:
-        return True, ""
     return False, ""
 
 
@@ -931,6 +899,8 @@ def _focus_notepad_editor_control(hwnd: int, wait_s: float = 0.8) -> Optional[bo
         for ctype in ("Document", "Edit"):
             ctrls = win.descendants(control_type=ctype, depth=6)
             for c in ctrls:
+                if not c.is_visible():
+                    continue
                 ei = getattr(c, "element_info", None)
                 rect = None
                 try:
@@ -979,6 +949,10 @@ def _wait_notepad_editor_ready(hwnd: int, timeout_s: float = 1.6) -> Tuple[bool,
     return _read_notepad_editor_text(hwnd)
 
 
+def _norm_lf(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def write_text_in_notepad(
     content: str,
     *,
@@ -990,8 +964,11 @@ def write_text_in_notepad(
     Open/activate Notepad cleanly, preserve any non-empty user document, insert the full
     document cleanly while preserving clipboard contents, and verify visible text presence.
     """
+    from core import smoke_isolation
+    if smoke_isolation.active():
+        return {"success": False, "verified": False, "failure_reason": "isolated_desktop_required"}
     t0 = time.monotonic()
-    text_to_write = str(content or "").strip()
+    text_to_write = str(content or "")
     stages: Dict[str, bool] = {
         "TEXT_GENERATED": bool(text_generated and text_to_write),
         "APP_OPENED": False,
@@ -999,7 +976,7 @@ def write_text_in_notepad(
         "CONTENT_INSERTED": False,
         "CONTENT_VERIFIED": False,
     }
-    if not text_to_write:
+    if not text_to_write.strip():
         receipt = build_action_receipt(
             requested_action="NOTEPAD_WRITE",
             normalized_intent=normalized_intent,
@@ -1059,6 +1036,17 @@ def write_text_in_notepad(
     else:
         _r_ready, pre_paste_text = _wait_notepad_editor_ready(hwnd, timeout_s=1.4)
 
+    if preserve_existing_docs:
+        ready, pre_paste_text = _wait_notepad_editor_ready(hwnd, timeout_s=1.4)
+        if not ready or pre_paste_text:
+            actual = len(_norm_lf(pre_paste_text)) if ready else None
+            return {**res_open, "success": False, "verified": False, "stages": stages,
+                    "expected_chars": len(_norm_lf(text_to_write)), "actual_chars": actual,
+                    "message": (f"Notepad expected an empty editor and found {actual} characters."
+                                if ready else "Notepad could not read the active editor."),
+                    "failure_reason": "editor_not_empty" if ready else "editor_not_readable",
+                    "elapsed_ms": (time.monotonic() - t0) * 1000}
+
     # Verify target HWND is still active right before insertion
     ok_fg, st, fg_now = activate_hwnd(hwnd)
     if not ok_fg:
@@ -1085,22 +1073,10 @@ def write_text_in_notepad(
     readable_after = False
     readback = ""
 
-    def _norm_lf(s: str) -> str:
-        return s.replace("\r\n", "\n").replace("\r", "\n")
-
-    expected_norm = _norm_lf(text_to_write).strip("\n")
+    expected_norm = _norm_lf(text_to_write)
 
     def _matches_written(rb: str) -> bool:
-        if not rb or not rb.strip():
-            return False
-        rb_lf = _norm_lf(rb).strip("\n")
-        if pre_paste_text.strip() and " ".join(rb.split()) == " ".join(pre_paste_text.split()):
-            return False
-        if not pre_paste_text.strip():
-            if rb_lf == expected_norm:
-                return True
-            return " ".join(rb_lf.split()) == " ".join(expected_norm.split())
-        return expected_norm in rb_lf or " ".join(expected_norm.split()) in " ".join(rb_lf.split())
+        return _norm_lf(rb) == expected_norm
 
     try:
         if _write_clipboard_text(text_to_write):
@@ -1109,10 +1085,10 @@ def write_text_in_notepad(
             focus_res = _focus_notepad_editor_control(hwnd, wait_s=0.8)
             if focus_res is False:
                 time.sleep(0.25)
-                _focus_notepad_editor_control(hwnd, wait_s=0.6)
+                focus_res = _focus_notepad_editor_control(hwnd, wait_s=0.6)
             else:
                 time.sleep(0.12)
-            if int(_u32().GetForegroundWindow() or 0) == hwnd:
+            if focus_res is True and int(_u32().GetForegroundWindow() or 0) == hwnd:
                 pyautogui.hotkey("ctrl", "v")
                 inserted = True
                 # Retry readback verification ONLY; never send Ctrl+V a second time (prevents duplicate copy).
@@ -1155,14 +1131,14 @@ def write_text_in_notepad(
             "success": True,
             "verified": True,
             "app": "Notepad",
-            "inserted_chars": len(_norm_lf(readback).strip("\n")),
+            "inserted_chars": len(_norm_lf(readback)),
             "expected_chars": len(expected_norm),
             "stages": stages,
             "partial_completion": False,
             "message": "Notepad khol kar poora letter likh diya hai aur screen par open chhod diya hai.",
             **receipt,
         }
-    actual_norm = _norm_lf(readback).strip("\n")
+    actual_norm = _norm_lf(readback)
     return {
         "success": False,
         "verified": False,

@@ -192,6 +192,9 @@ class Academic(QDialog):
             self.refresh()
 
     def original(self):
+        from core.smoke_isolation import active
+        if active():
+            return
         if self.selected() and allowed('browser_control'):
             key,email,x = self.selected()
             if any(k==key for k,_,_ in inbox.visible()):

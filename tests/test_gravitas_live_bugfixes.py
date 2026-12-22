@@ -31,7 +31,7 @@ def test_frozen_reminder_never_spawns_jarvis_exe_and_skips_schtasks_in_smoke(tmp
         assert "jarvisprivate" not in runner.lower()
 
         cmds = []
-        with patch.dict("os.environ", {"TEMP": str(tmp_path)}), patch("actions.reminder.subprocess.run", side_effect=lambda *a, **kw: cmds.append(a[0]) or SimpleNamespace(returncode=0)):
+        with patch.dict("os.environ", {"TEMP": str(tmp_path), "JARVIS_RC_INVESTIGATION": "0"}), patch("actions.reminder.subprocess.run", side_effect=lambda *a, **kw: cmds.append(a[0]) or SimpleNamespace(returncode=0)):
             msg = rem_mod._schedule_reminder({"date": "2099-05-01", "time": "10:30", "message": "Frozen reminder test"})
         assert "Reminder set for" in msg
         ps1 = next(tmp_path.glob("JARVISReminder_*.ps1"))
@@ -220,7 +220,7 @@ def test_single_instance_guard_blocks_duplicate_profile_and_scheduled_script_ski
         k32.CloseHandle(h)
 
     # Generated .pyw script checks profile mutex and exits 0 silently without alerting when JARVIS is open
-    with patch.dict("os.environ", {"TEMP": str(tmp_path)}), \
+    with patch.dict("os.environ", {"TEMP": str(tmp_path), "JARVIS_RC_INVESTIGATION": "0"}), \
          patch("actions.reminder.subprocess.run", return_value=SimpleNamespace(returncode=0)):
         msg = rem_mod._schedule_reminder({"date": "2099-05-01", "time": "10:30", "message": "No dupe", "reminder_id": "rem_dup123"})
     assert "Reminder set for" in msg
@@ -275,7 +275,8 @@ def test_reminder_single_alert_count_times_log_and_orphan_cleanup(tmp_path, monk
         f'"\\JARVISReminder_20990101_090000_otherp_zzzzzz","01/01/2099 09:00:00","Ready"\n'
     )
     deleted = []
-    with patch("actions.reminder.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=csv_rows, stderr="")), \
+    with patch.dict("os.environ", {"JARVIS_RC_INVESTIGATION": "0"}), \
+         patch("actions.reminder.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=csv_rows, stderr="")), \
          patch("actions.reminder.remove_scheduled_task", side_effect=lambda tn: deleted.append(tn) or True):
         res = rem_mod.cleanup_orphan_scheduled_tasks()
     assert deleted == [f"JARVISReminder_20261220_120000_{tag}_aaa111"]
@@ -293,11 +294,8 @@ def test_p3_external_app_env_and_notepad_no_retype_or_false_success(monkeypatch)
     monkeypatch.setenv("JARVIS_SMOKE_ID", "00000000-0000-4000-8000-000000000000")
     monkeypatch.setenv("PYTHON_KEYRING_BACKEND", "keyring.backends.null.Keyring")
 
-    child = smoke_isolation.external_app_env()
-    assert child["HOME"] == r"C:\Users\TestUser"
-    assert child["LOCALAPPDATA"] == r"C:\Users\TestUser\AppData\Local"
-    assert "JARVIS_SMOKE_ID" not in child
-    assert "PYTHON_KEYRING_BACKEND" not in child
+    with pytest.raises(PermissionError):
+        smoke_isolation.external_app_env()
 
     # Unquoted "exactly" adverb strips cleanly while quoted literal keeps exact phrase
     assert intent_router.classify_intent("type exactly RC7 BLUE 42")["text"] == "RC7 BLUE 42"
@@ -316,6 +314,7 @@ def test_p3_external_app_env_and_notepad_no_retype_or_false_success(monkeypatch)
 
     # Delayed UIA readback after paste retries verification ONLY, never sends Ctrl+V twice
     reads = iter([
+        (True, ""),   # initial editor probe
         (True, ""),   # pre-paste empty
         (True, ""),   # poll 1 still catching up
         (True, "RC7 BLUE 42"),  # poll 2 verified
@@ -327,7 +326,7 @@ def test_p3_external_app_env_and_notepad_no_retype_or_false_success(monkeypatch)
              "foreground_window_handle": 40404, "observed_window_state": "foreground",
          }), \
          patch("actions.windows_window_controller.activate_hwnd", return_value=(True, "foreground", 40404)), \
-         patch("actions.windows_window_controller._focus_notepad_editor_control"), \
+         patch("actions.windows_window_controller._focus_notepad_editor_control", return_value=True), \
          patch("actions.windows_window_controller._read_notepad_editor_text", side_effect=lambda _h: next(reads)), \
          patch("actions.windows_window_controller._read_clipboard_text", return_value="orig"), \
          patch("actions.windows_window_controller._write_clipboard_text", return_value=True), \

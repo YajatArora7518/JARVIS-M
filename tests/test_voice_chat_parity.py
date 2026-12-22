@@ -460,7 +460,11 @@ def test_live_background_audio_cannot_speak_execute_or_pollute_memory(background
             raise asyncio.CancelledError()
         send_tool_response = AsyncMock()
     live.session = Session()
-    with patch("main._is_session_active", return_value=True), patch("main.threading.Thread") as thread:
+    # Intercept only JarvisLive thread creation. Other modules share threading.
+    import threading
+    thread = MagicMock()
+    with patch("main._is_session_active", return_value=True), patch("main.threading", wraps=threading) as threads:
+        threads.Thread = thread
         with pytest.raises(asyncio.CancelledError):
             asyncio.run(live._receive_audio())
     live._execute_tool.assert_awaited_once_with(command)
@@ -471,6 +475,8 @@ def test_live_background_audio_cannot_speak_execute_or_pollute_memory(background
         rejected = live.session.send_tool_response.await_args_list[index].kwargs["function_responses"][0]
         assert rejected.response["status"] == "VOICE_NOT_ADDRESSED"
     assert thread.call_count == 1  # Only addressed conversation may update memory.
+    assert thread.call_args.kwargs["target"].__name__ == "_update_memory_async"
+    assert "calculate" in thread.call_args.kwargs["args"][0].lower()
     assert all("Reminder set" not in str(call) for call in live.ui.write_log.call_args_list)
     live._dispatch_voice_to_pipeline.assert_not_called()
 

@@ -40,6 +40,9 @@ def profile_mutex_name() -> str:
 
 
 def remove_scheduled_task(task_name: str) -> bool:
+    from core import smoke_isolation
+    if smoke_isolation.active() or os.environ.get("JARVIS_RC_INVESTIGATION") == "1":
+        return False
     if not task_name:
         return False
     try:
@@ -57,10 +60,11 @@ def cleanup_orphan_scheduled_tasks() -> Dict[str, Any]:
     """List JARVISReminder_* tasks and remove orphans belonging to this profile."""
     try:
         from core.smoke_isolation import active as _smoke_active
-        if _smoke_active():
+        if _smoke_active() or os.environ.get("JARVIS_RC_INVESTIGATION") == "1":
             return {"checked": 0, "removed": 0, "skipped": "smoke_isolation"}
     except Exception as exc:
         logging.getLogger("JARVIS.Reminder").warning("Smoke isolation check failed in cleanup: %s", type(exc).__name__)
+        return {"checked": 0, "removed": 0, "skipped": "isolation_error"}
     tag = _profile_tag()
     prefix = f"_{tag}_"
     scheduler = get_reminder_scheduler()
@@ -133,10 +137,11 @@ def _schedule_reminder(
         return f"Reminder scheduled in workspace timer for {date_str} {time_str} (OS Task Scheduler disabled)."
     try:
         from core.smoke_isolation import active as _smoke_active
-        if _smoke_active():
+        if _smoke_active() or os.environ.get("JARVIS_RC_INVESTIGATION") == "1":
             return f"Reminder scheduled in workspace timer for {date_str} {time_str} (smoke isolation)."
     except Exception as exc:
         logger.debug("Smoke isolation check in _schedule_reminder: %s", type(exc).__name__)
+        return "Task registration blocked because isolation could not be checked."
 
     try:
         target_dt = datetime.fromisoformat(f"{date_str}T{time_str}")

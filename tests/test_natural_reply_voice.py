@@ -10,6 +10,7 @@ import pytest
     (True, False, False, True), (True, True, False, True),
     (False, False, True, True),
 ])
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_natural_reply_falls_back_only_before_any_playback(audio, error, stopped, expected):
     from core.tts_engine import UniversalTTSEngine
     engine = UniversalTTSEngine.__new__(UniversalTTSEngine)

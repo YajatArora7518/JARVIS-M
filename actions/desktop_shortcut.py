@@ -27,6 +27,9 @@ def setup_desktop_shortcut(action: str = "update", **kwargs) -> Dict[str, Any]:
     Creates or updates the Windows Desktop shortcut pointing to JARVIS and jarvis.ico.
     Actions: 'update' | 'create' | 'status'
     """
+    from core.smoke_isolation import active
+    if active():
+        return {"success": False, "verified": False, "tool": "desktop_shortcut", "error": "Isolated desktop required"}
     action = (action or "update").lower().strip()
     desktops = get_desktop_paths()
 

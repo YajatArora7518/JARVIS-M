@@ -182,19 +182,9 @@ class Tool:
 
     def execute(self, args: Dict[str, Any], player: Any = None, **kwargs) -> ToolResult:
         from core.smoke_isolation import active
-        if active() and self.name not in {"current_time","get_current_time","reminder","web_search","get_system_time"}:
-            _smoke_safe = False
-            if self.name == "open_app":
-                _tgt = str((args or {}).get("app_name") or (args or {}).get("target") or (args or {}).get("app") or "").strip().casefold()
-                _smoke_safe = _tgt in {"notepad", "note pad", "calculator", "calc"}
-            elif self.name == "windows_system_controller":
-                _cap = str((args or {}).get("capability") or (args or {}).get("action") or "").strip().casefold()
-                _tgt = str((args or {}).get("target") or (args or {}).get("app_name") or (args or {}).get("expected_app") or "").strip().casefold()
-                _smoke_safe = _cap in {"notepad_write", "type", "type_text"} or (
-                    _cap in {"open_application", "open_app", "launch_app", "close_application", "close_app"} and _tgt in {"notepad", "note pad", "calculator", "calc"}
-                )
-            if not _smoke_safe:
-                return ToolResult(False, self.name, "Disabled in smoke mode", status="BLOCKED",verification={"verified":False})
+        if active() and self.name not in {"current_time", "get_current_time", "reminder", "get_system_time"}:
+            return ToolResult(False, self.name, "Disabled in smoke mode", status="BLOCKED",
+                              verification={"verified": False})
         start_time = time.monotonic()
         logger.info("Executing tool '%s'", self.name)
 

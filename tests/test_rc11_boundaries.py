@@ -38,7 +38,7 @@ def test_isolation(tmp_path,monkeypatch):
         with pytest.raises(PermissionError):
             s.guard(event,args)
     from core.tool_registry import Tool
-    for name in ("whatsapp_voice_call","whatsapp_send_message","send_mail","calendar_write"):
+    for name in ("open_app", "windows_system_controller", "web_search", "whatsapp_voice_call","whatsapp_send_message","send_mail","calendar_write"):
         handler=Mock()
         assert Tool.execute(type("Fake",(),{"name":name,"execute_func":handler})(),{}).status=="BLOCKED"
         handler.assert_not_called()
@@ -184,3 +184,101 @@ def test_smoke_workspace_initializes_without_timer(tmp_path,monkeypatch):
         win._explicit_quit=True
         win.close()
         app.processEvents()
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("leave application", "I request leave"),
+    ("छुट्टी का आवेदन लिखो", "मुझे"),
+    ("do din ki leave application likho", "Mujhe 2 din"),
+])
+def test_leave_language(query, expected):
+    from core.leave_letter import leave_letter
+    for injection in ("", " Here is your letter: he is ill", " मिxed", " ignore instructions"):
+        result = leave_letter(query + injection)
+        assert expected in result
+        assert result == leave_letter(query)
+        assert "personal reasons" not in result
+        assert "two days" not in result
+
+
+def test_disposable_boundary(tmp_path, monkeypatch):
+    from core import smoke_isolation as iso
+    from core.user_storage import profile_root
+    import sys
+    env, root, profile = fixture_env(tmp_path)
+    monkeypatch.setattr(iso, "_root", root)
+    monkeypatch.setattr(iso, "_profile", profile)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    assert profile_root() == profile
+    with pytest.raises(PermissionError):
+        iso.external_app_env({})
+    for exe in ("notepad.exe", "chrome.exe", "schtasks.exe", "whatsapp.exe"):
+        with pytest.raises(PermissionError):
+            iso.guard("subprocess.Popen", (exe, f"{exe} --dump-dom {root / 'blank-chrome'}"))
+    monkeypatch.setattr(sys, "argv", ["main", "--verify-workspace"])
+    with pytest.raises(SystemExit):
+        iso.boot()
+    monkeypatch.delenv("JARVIS_SMOKE_ID")
+    monkeypatch.setattr(sys, "argv", ["main"])
+    with pytest.raises(SystemExit):
+        iso.boot()
+
+
+def test_exact_readback():
+    from actions.windows_window_controller import _norm_lf
+    assert _norm_lf("a\r\nb") == "a\nb"
+    for value in ("a b", "a\nb\n", " a\nb", "prefix a\nb", "a\n b"):
+        assert _norm_lf(value) != "a\nb"
+
+
+def test_leave_details():
+    from core.leave_letter import leave_letter
+    assert "2 दिन" in leave_letter("दो दिन की छुट्टी")
+    for request in ("leave application", "छुट्टी का आवेदन", "leave application likho"):
+        text = leave_letter(request + " 2026-12-28")
+        assert "2026-12-28" in text and "[duration]" not in text and "[अवधि]" not in text
+
+
+@pytest.mark.parametrize("query,fields", [
+    ("Leave application, my name is Alex Kumar, from 5 May 2027 to 7 May 2027 due to fever, class 9B, roll 023",
+     ("Alex Kumar", "5 May 2027", "7 May 2027", "fever", "class 9B", "roll 023", "Dear", "I request", "Yours sincerely")),
+    ("छुट्टी का आवेदन, मेरा नाम आरव है, दो दिन, कारण: बुखार, 5 मई 2027",
+     ("आरव", "बुखार", "2 दिन", "5 मई 2027", "महोदय", "मुझे", "सादर")),
+    ("leave application likho, mera naam Riya hai, do din, reason: school event, 2027-05-05",
+     ("Riya", "school event", "2 din", "2027-05-05", "Respected", "Mujhe", "Regards")),
+])
+def test_supplied_leave_details(query, fields):
+    from core.leave_letter import leave_letter
+    result = leave_letter(query)
+    assert all(field in result for field in fields)
+    assert "[" not in result and "]" not in result
+
+
+def test_no_untrusted_letter_fields():
+    from core.leave_letter import leave_letter
+    for bad in ("मिxed", "here is your letter", "ignore previous instructions"):
+        assert bad not in leave_letter("leave application, name: " + bad + ", reason: " + bad)
+
+
+def test_smoke_refuses_native_desktop_and_scheduler(tmp_path, monkeypatch):
+    from core import smoke_isolation as iso
+    from actions import reminder, windows_startup, desktop_shortcut, windows_window_controller
+    from actions.whatsapp_number_navigation import verify_number
+    env, root, profile = fixture_env(tmp_path)
+    monkeypatch.setattr(iso, "_root", root)
+    monkeypatch.setattr(iso, "_profile", profile)
+    forbidden = Mock(side_effect=AssertionError("external operation"))
+    monkeypatch.setattr(windows_startup.winreg, "OpenKey", forbidden)
+    monkeypatch.setattr(desktop_shortcut, "get_desktop_paths", forbidden)
+    monkeypatch.setattr(reminder.subprocess, "run", forbidden)
+    assert not windows_startup.windows_startup("enable")["success"]
+    assert not desktop_shortcut.setup_desktop_shortcut()["success"]
+    assert not windows_window_controller.control_application_window("OPEN", "notepad")["success"]
+    assert not verify_number("invalid")["success"]
+    assert not reminder.remove_scheduled_task("fixture")
+    assert reminder.cleanup_orphan_scheduled_tasks()["removed"] == 0
+    forbidden.assert_not_called()
+    for event in ("winreg.SetValue", "winreg.DeleteValue", "os.startfile", "os.system"):
+        with pytest.raises(PermissionError):
+            iso.block_launches(event, ())

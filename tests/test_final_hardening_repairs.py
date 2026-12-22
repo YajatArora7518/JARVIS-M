@@ -71,6 +71,7 @@ def test_01_live_silent_turns_trigger_fallback_model_rotation():
     assert dispatches[0].kwargs["args"][0] == "Jarvis, hello" or "jarvis" in dispatches[0].kwargs["args"][0].lower()
 
 
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_02_tts_per_model_429_cooldown_falls_back_to_second_charon_model(monkeypatch):
     from core.tts_engine import UniversalTTSEngine
 

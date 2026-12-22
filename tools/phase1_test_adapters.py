@@ -25,6 +25,19 @@ def install(owned_ports=None):
             setattr(self, name, function)
             return function
     ctypes.windll = types.SimpleNamespace(user32=NativeDLL(), kernel32=NativeDLL(), shell32=NativeDLL(), shcore=NativeDLL(), dwmapi=NativeDLL())
+    # Named handles stay inside the simulated OS, including duplicate acquisitions.
+    handles = {}
+    last_error = [0]
+    def acquire(_, owned, name):
+        last_error[0] = 183 if name in handles.values() else 0
+        handle = max(handles, default=0) + 1
+        handles[handle] = name
+        return handle
+    kernel = ctypes.windll.kernel32
+    kernel.CreateMutexW = acquire
+    kernel.OpenMutexW = lambda rights, inherit, name: acquire(None, False, name) if name in handles.values() else 0
+    kernel.GetLastError = lambda: last_error[0]
+    kernel.CloseHandle = lambda handle: handles.pop(handle, None) is not None
     ctypes.WinDLL = lambda *a, **k: NativeDLL()
     ctypes.oledll = types.SimpleNamespace(ole32=NativeDLL(), oleaut32=NativeDLL())
     ctypes.OleDLL = lambda *a, **k: NativeDLL()

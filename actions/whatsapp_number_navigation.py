@@ -166,6 +166,9 @@ def _number_verified(state, number, action):
 
 
 def verify_number(number, action="open_chat", message="", limit=5):
+    from core.smoke_isolation import active
+    if active():
+        return failed("Isolated desktop required.", "BLOCKED")
     from actions.whatsapp_desktop_visual import physical_pixel_coordinates
 
     with physical_pixel_coordinates():
@@ -281,6 +284,9 @@ def _verify_number(number, action="open_chat", message="", limit=5):
 
 def authenticated_web(number, action, message="", limit=5, dedicated=False):
     """Use a single existing signed-in page, or an explicitly enabled isolated profile."""
+    from core.smoke_isolation import active
+    if active():
+        return failed("Isolated desktop required.", "BLOCKED")
     from pathlib import Path
     from actions.browser_automation import browser_automation_engine as engine
     from urllib.parse import urlsplit

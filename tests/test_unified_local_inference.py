@@ -219,6 +219,7 @@ def test_typed_text_keeps_case_punctuation_and_newlines():
     assert classify_intent("Write Python code for a calculator")["intent"] != "TYPING"
 
 
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_missing_charon_credential_never_falls_back_to_windows_voice():
     from unittest.mock import MagicMock, patch
     from tests.test_runtime_glitches import speech_fixture

@@ -180,19 +180,7 @@ def test_p0_4_smoke_forbids_other_real_profile_reads_except_whisper_model(tmp_pa
     prof.mkdir(parents=True)
     repo_root = Path(__file__).resolve().parent.parent
 
-    script = (
-        "from pathlib import Path\n"
-        "from core import smoke_isolation as iso\n"
-        "iso.boot()\n"
-        f"assert open({str(mbin)!r}, 'rb').read() == b'ok-weights'\n"
-        f"for p in ({str(other_cache)!r}, {str(doc_file)!r}, {str(jarvis_prof)!r}, {str(env_file)!r}):\n"
-        "    try:\n"
-        "        open(p, 'r').read()\n"
-        "        raise SystemExit(f'READ_LEAK_ALLOWED:{p}')\n"
-        "    except PermissionError:\n"
-        "        pass\n"
-        "print('STRICT_REAL_PROFILE_BOUNDARY_OK')\n"
-    )
+    script = repo_root / "tools" / "isolated_storage_probe.py"
     env = dict(os.environ)
     for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "JARVIS_SMOKE_ROOT"):
         env[k] = str(smoke_root)
@@ -205,7 +193,7 @@ def test_p0_4_smoke_forbids_other_real_profile_reads_except_whisper_model(tmp_pa
         "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
     })
     proc = subprocess.run(
-        [sys.executable, "-B", "-c", script, "--rc-smoke"],
+        [sys.executable, "-I", "-B", str(script), "read", "--rc-smoke"],
         cwd=str(repo_root),
         env=env,
         capture_output=True,

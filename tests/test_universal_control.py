@@ -189,7 +189,10 @@ class TestUniversalMasterControl(unittest.TestCase):
 
     # 19. SCOPED MIC CONTROL - SYSTEM MIC
     def test_mic_control_system_scope(self):
-        res = handle_mic_command("System mic off")
+        with patch("actions.mic_control.subprocess.run", return_value=MagicMock(returncode=0)) as device:
+            res = handle_mic_command("System mic off")
+        device.assert_called_once()
+        self.assertEqual(device.call_args.args[0][0], "powershell")
         self.assertTrue(res["success"])
         self.assertEqual(res["scope"], "system_mic")
         self.assertFalse(res["state"])

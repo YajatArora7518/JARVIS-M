@@ -125,14 +125,7 @@ def guard(event, args):
         raise PermissionError("External service disabled in smoke mode")
     if event in ("os.startfile","os.system","socket.sendto"):
         raise PermissionError("External action disabled")
-    if event == "subprocess.Popen":
-        cmd = str(args[1])
-        app = args[0] or (cmd.split('"')[1] if cmd.startswith('"') else cmd.split(" ")[0])
-        exe = Path(str(app)).name.lower()
-        if exe not in ("notepad.exe","chrome.exe","notepad"):
-            raise PermissionError("External program disabled")
-        if exe == "chrome.exe" and (str(_root/"blank-chrome") not in cmd or "--dump-dom" not in cmd):
-            raise PermissionError("Unisolated Chrome")
+    block_launches(event, args)
     if event in ("open", "os.listdir", "os.scandir", "os.mkdir", "os.remove", "os.unlink", "os.rename", "os.replace", "shutil.copyfile", "sqlite3.connect") and args:
         p0 = _norm_audit_path(args[0])
         p1 = _norm_audit_path(args[1]) if event in ("os.rename", "os.replace", "shutil.copyfile") and len(args) > 1 else None
@@ -168,13 +161,24 @@ def boot():
         for k in ("JARVIS_REAL_HOME", "JARVIS_REAL_USERPROFILE")
         if env.get(k, "").strip()
     )
-    if "--verify-workspace" in sys.argv and not env.get("JARVIS_SMOKE_ID"):
+    smoke = any(k in env for k in ("JARVIS_SMOKE_ID", "JARVIS_SMOKE_ROOT", "JARVIS_RC_PROBE")) or "--rc-smoke" in sys.argv
+    if "--verify-workspace" in sys.argv:
+        if smoke:
+            raise SystemExit("Conflicting verification modes")
+        if env.get("PYTHON_KEYRING_BACKEND") != "keyring.backends.null.Keyring" or env.get("QT_QPA_PLATFORM") != "offscreen":
+            raise SystemExit("Offscreen verification required")
+        env["JARVIS_CLOUD_AI"] = "false"
         uid = env.get("JARVIS_PROFILE_ID","")
         if not uid or str(UUID(uid))!=uid or Path.cwd().name!="jarvis-proof-"+uid or any(
                 env.get(k)!=str(Path.cwd()) for k in ("HOME","USERPROFILE","APPDATA","LOCALAPPDATA","TEMP","TMP")):
             raise SystemExit("Isolated verification required")
+        profile = Path.cwd() / "JARVIS" / "profiles" / uid
+        if profile.resolve() != profile or Path(env.get("JARVIS_PROFILE_DIR", str(profile))) != profile:
+            raise SystemExit("Conflicting proof profile")
+        _root, _profile = Path.cwd(), profile
+        sys.addaudithook(block_launches)
         return  # independently guarded by tools.verify_workspace
-    if not env.get("JARVIS_SMOKE_ID") and not getattr(sys,"jarvis_rc_smoke_required",False) and "--rc-smoke" not in sys.argv:
+    if not smoke and not getattr(sys,"jarvis_rc_smoke_required",False) and "--rc-smoke" not in sys.argv:
         return
     try:
         if "--rc-smoke" not in sys.argv:
@@ -214,22 +218,18 @@ def validate_profile(path):
     return path
 
 
+def block_launches(event, args):
+    if event in ("os.startfile", "os.startfile/2", "os.system", "subprocess.Popen", "os.spawn",
+                 "os.exec", "_winapi.CreateProcess", "winreg.SetValue", "winreg.DeleteValue",
+                 "winreg.DeleteKey", "winreg.CreateKey"):
+        raise PermissionError("External applications require separate Windows isolation")
+
+
 def external_app_env(base_env=None):
-    """Return a clean child environment for OS/Store apps while keeping JARVIS isolation active."""
     env = dict(os.environ if base_env is None else base_env)
-    for key in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP"):
-        real_val = env.pop(f"JARVIS_REAL_{key}", None) or os.environ.get(f"JARVIS_REAL_{key}")
-        if real_val:
-            env[key] = real_val
-    for key in (
-        "JARVIS_SMOKE_ID",
-        "JARVIS_SMOKE_ROOT",
-        "JARVIS_RC_PROBE",
-        "JARVIS_PROFILE_ID",
-        "JARVIS_PROFILE_DIR",
-        "JARVIS_CLOUD_AI",
-        "JARVIS_CHARON_VOICE_ONLY",
-        "PYTHON_KEYRING_BACKEND",
+    if active() or "--verify-workspace" in sys.argv or "--rc-smoke" in sys.argv or any(
+        k in source for source in (env, os.environ)
+        for k in ("JARVIS_SMOKE_ID", "JARVIS_SMOKE_ROOT", "JARVIS_RC_PROBE")
     ):
-        env.pop(key, None)
+        raise PermissionError("No isolated external desktop available")
     return env

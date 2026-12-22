@@ -65,6 +65,7 @@ def test_sequence_preserves_quoted_message_and_requires_unambiguous_payload():
     assert split_sequence('explain arrays and pointers') is None
 
 
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_dedicated_tts_has_no_tools_context_and_supports_cache():
     from core.tts_engine import UniversalTTSEngine
     engine = UniversalTTSEngine.__new__(UniversalTTSEngine)

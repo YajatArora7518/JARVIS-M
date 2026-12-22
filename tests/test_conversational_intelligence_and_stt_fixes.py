@@ -221,6 +221,7 @@ def test_phase9_win11_notepad_textpattern_readback():
     from actions.windows_window_controller import _read_notepad_editor_text
 
     doc = SimpleNamespace(
+        is_visible=lambda: True, has_keyboard_focus=lambda: True,
         iface_text=SimpleNamespace(DocumentRange=SimpleNamespace(GetText=lambda _n: "Dear Sir,\nLeave letter.\n")),
         window_text=lambda: "",
     )
@@ -235,4 +236,6 @@ def test_phase9_win11_notepad_textpattern_readback():
         with patch("actions.windows_window_controller._u32", return_value=u32_mock), \
              patch("pywinauto.Application", return_value=fake_app):
             readable, txt = _read_notepad_editor_text(12345)
+            doc.is_visible = lambda: False
+            assert _read_notepad_editor_text(12345) == (False, "")
     assert readable is True and "Leave letter." in txt

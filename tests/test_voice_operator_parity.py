@@ -270,6 +270,7 @@ class TestWindowsForegroundAndZeroFalseSuccess:
         copied = []
         read_calls = iter([
             (True, "Existing important user notes"),
+            (True, ""),  # verify new document before the final blank check
             (True, ""),
             (True, "Date: [Date]\n\nDear Principal,\nLeave request."),
         ])
@@ -279,6 +280,7 @@ class TestWindowsForegroundAndZeroFalseSuccess:
                  "foreground_window_handle": 30303, "observed_window_state": "foreground",
              }), \
              patch("actions.windows_window_controller.activate_hwnd", return_value=(True, "foreground", 30303)), \
+             patch("actions.windows_window_controller._focus_notepad_editor_control", return_value=True), \
              patch("actions.windows_window_controller._read_notepad_editor_text", side_effect=lambda h: next(read_calls)), \
              patch("actions.windows_window_controller._read_clipboard_text", return_value="original clipboard item"), \
              patch("actions.windows_window_controller._write_clipboard_text", side_effect=lambda t: (copied.append(t), True)[1]), \

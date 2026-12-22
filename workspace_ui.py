@@ -17,6 +17,8 @@ Design & Architecture Guarantees:
 
 from __future__ import annotations
 
+from core import smoke_isolation as _rc_isolation
+
 import gc
 from collections import deque
 from html import escape
@@ -3227,7 +3229,7 @@ class WorkspaceWindow(QMainWindow):
 
         self.exp_view_stack = QStackedWidget()
         self.exp_body = QTextBrowser()
-        self.exp_body.setOpenExternalLinks(True)
+        self.exp_body.setOpenExternalLinks(not _rc_isolation.active())
         self.exp_body.setStyleSheet(
             f"background: {PALETTE['canvas_bg']}; border: 1px solid {PALETTE['border']}; border-radius: 12px; padding: 16px;"
         )
@@ -4966,7 +4968,7 @@ class WorkspaceWindow(QMainWindow):
             body.setWordWrap(True)
             if is_rich:
                 body.setTextFormat(Qt.TextFormat.RichText)
-                body.setOpenExternalLinks(True)
+                body.setOpenExternalLinks(not _rc_isolation.active())
                 body.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
             else:
                 body.setTextFormat(Qt.TextFormat.PlainText)
@@ -4976,7 +4978,7 @@ class WorkspaceWindow(QMainWindow):
             fast_body = body
         else:
             body = QTextBrowser()
-            body.setOpenExternalLinks(True)
+            body.setOpenExternalLinks(not _rc_isolation.active())
             body.setFrameShape(QFrame.Shape.NoFrame)
             body.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             body.setStyleSheet(f"background: transparent; color: {PALETTE['text_primary']}; border: none; padding: 0px;")

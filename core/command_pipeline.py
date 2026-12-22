@@ -1185,9 +1185,7 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
 
     if intent == "NOTEPAD_WRITE":
         from core.ai_multitier_engine import get_ai_engine
-        from core.multilingual_normalizer import normalize_for_routing
 
-        norm_prompt = normalize_for_routing(raw_text)
         cleaned_req = re.sub(r"\bprinciple\b", "principal", raw_text, flags=re.IGNORECASE)
         prompt = (
             "Write only the clean, complete formatted text (~120-180 words) of the requested letter or application. "
@@ -1196,26 +1194,16 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
             "Do not include commentary or markdown code fences.\n\n"
             f"Request: {cleaned_req}"
         )
-        _t_llm_np = time.monotonic()
-        ai_res = get_ai_engine().generate_response(prompt, response_tokens=360, temperature=0.2)
-        execution_metrics["llm"] = 1
-        execution_metrics["llm_ms"] = round((time.monotonic() - _t_llm_np) * 1000.0, 2)
-        letter_text = str(ai_res.get("text") or "").strip() if ai_res.get("success") else ""
-        text_generated = bool(letter_text)
-        if not letter_text:
-            low_n = norm_prompt.casefold()
-            if "leave" in low_n or "absent" in low_n or "principal" in low_n or "principle" in low_n:
-                letter_text = (
-                    "Date: [Date]\n\n"
-                    "To,\nThe Principal,\n[School / College Name]\n\n"
-                    "Subject: Application for Leave of Absence\n\n"
-                    "Respected Sir/Madam,\n\n"
-                    "I am writing to request leave of absence for two days due to personal reasons. "
-                    "I will be absent and shall ensure all missed coursework is completed promptly.\n\n"
-                    "Thank you for your kind consideration.\n\n"
-                    "Yours sincerely,\n[Your Name]"
-                )
-            else:
+        if re.search(r"\b(?:leave|absence|absent|ch+h?ut+t?i)\b|छुट्टी|अवकाश", cleaned_req, re.I):
+            from core.leave_letter import leave_letter
+            letter_text = leave_letter(cleaned_req)
+        else:
+            _t_llm_np = time.monotonic()
+            ai_res = get_ai_engine().generate_response(prompt, response_tokens=360, temperature=0.2)
+            execution_metrics["llm"] = 1
+            execution_metrics["llm_ms"] = round((time.monotonic() - _t_llm_np) * 1000.0, 2)
+            letter_text = str(ai_res.get("text") or "").strip() if ai_res.get("success") else ""
+            if not letter_text:
                 letter_text = (
                     "Date: [Date]\n\n"
                     "To,\n[Recipient Name / Title],\n[Organization Name]\n\n"
@@ -1226,7 +1214,7 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
                     "Thank you for your time and consideration.\n\n"
                     "Sincerely,\n[Your Name]"
                 )
-            text_generated = True
+        text_generated = bool(letter_text)
 
         # Strip accidental markdown fences or LLM conversational preamble
         if letter_text.startswith("```"):

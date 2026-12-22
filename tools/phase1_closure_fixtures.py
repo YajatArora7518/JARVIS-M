@@ -146,7 +146,11 @@ def contacts(monkeypatch, module):
         monkeypatch.setattr(directory,'DIRECTORY',path)
     if module == 'test_universal_control.py':
         from core.important_contact_watcher import default_important_watcher
-        monkeypatch.setattr(default_important_watcher,'important_contacts',['Mom','Papa','Mumma'])
+        from core import important_contact_watcher as watcher
+        path = Path("temp/fixture_important_contacts.json")
+        path.write_text(json.dumps({"important_contacts": ["Mom","Papa","Mumma"]}), encoding="utf-8")
+        monkeypatch.setattr(watcher, "CONFIG_PATH", path)
+        monkeypatch.setattr(default_important_watcher, "__dict__", vars(watcher.ImportantContactWatcher()))
         monkeypatch.setattr(default_important_watcher,'seen_messages',set())
 
 

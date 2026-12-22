@@ -88,6 +88,11 @@ def child(targets):
             return any(Path(path).resolve().is_relative_to(root) for root in roots)
         except (ValueError, TypeError, OSError):
             return False
+    probe = base / "tools" / "isolated_storage_probe.py"
+    probe_bytes = probe.read_bytes()
+    probe_commands = {subprocess.list2cmdline([sys.executable, "-I", "-B", str(probe), mode, "--rc-smoke"])
+                      for mode in ("read", "write")}
+
     def guard(event, args):
         if event in {'socket.connect','socket.bind','socket.getaddrinfo','subprocess.Popen','os.system','os.startfile','os.startfile/2'}:
             if event in {'socket.connect','socket.bind','socket.getaddrinfo'} and getattr(local_socketpair, 'active', False):
@@ -99,6 +104,18 @@ def child(targets):
             if event=='socket.getaddrinfo' and args[0]=='127.0.0.1' and args[1] in owned_ports:
                 return
             if event=='subprocess.Popen':
+                if args[0] in (None, sys.executable) and args[1] in probe_commands:
+                    from core.smoke_isolation import check
+                    env = args[3]
+                    if not env or args[2] != str(base) or probe.read_bytes() != probe_bytes:
+                        raise PermissionError("Unexpected probe context")
+                    root, _ = check(env)
+                    if not root.is_relative_to(base) or env.get("JARVIS_CLOUD_AI") != "false":
+                        raise PermissionError("Unexpected probe root")
+                    for key in ("JARVIS_REAL_USERPROFILE", "JARVIS_REAL_HOME"):
+                        if key in env and Path(env[key]).resolve() != root.parent / "real_user":
+                            raise PermissionError("Unexpected probe fixture")
+                    return
                 dashboard=subprocess.list2cmdline([sys.executable, str(base/'tools'/'phase1_test_runner.py'), '--child', '--dashboard'])
                 if args[0] in (None, sys.executable) and args[1] == dashboard:
                     return  # Exact isolated child, which installs these same guards.
@@ -341,7 +358,9 @@ def main():
             if src.is_file() and (src.suffix=='.py' or rel.parts[0]=='assets' and src.suffix in {'.html','.js','.css','.png','.jpg','.glb','.ico','.svg'}):
                 dest=base/rel; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(src,dest)
         # These public documentation fixtures are checked by compatibility tests.
-        for rel in ("docs/LIMITS_AND_PRIVACY.md", "evidence/0.12.2/TOOL_MIGRATION_73_TO_31.csv",
+        for rel in (".gitignore", ".env.example", "LICENSE", "README.md", "FRIEND_SETUP_GUIDE.md",
+                    "docs/LIMITS.md", "docs/CLEAN_SNAPSHOT.md", "config/api_keys.example.json",
+                    "config/important_contacts.example.json", "docs/LIMITS_AND_PRIVACY.md", "evidence/0.12.2/TOOL_MIGRATION_73_TO_31.csv",
                     "evidence/0.12.2/STATUS_REGISTRY.csv"):
             target = base / rel
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -349,15 +368,18 @@ def main():
         for directory in ['config','memory','data','logs','temp','Desktop','Documents','Downloads','Pictures','Music','Videos']: (base/directory).mkdir(exist_ok=True)
         chrome=base/'Google'/'Chrome'/'User Data'
         (chrome/'Default').mkdir(parents=True)
-        (chrome/'Local State').write_text(json.dumps({'profile':{'info_cache':{'Default':{'name':'Yajat','user_name':'fixture@example.invalid'}}}}),encoding='utf-8')
+        (chrome/'Local State').write_text(json.dumps({'profile':{'info_cache':{'Default':{'name':'TestUser','user_name':'fixture@example.invalid'}}}}),encoding='utf-8')
         (base/'config'/'important_contacts.json').write_text(json.dumps({'important_contacts':['Mumma','Papa'],'contact_aliases':{'mom':{'display_name':'Mumma','aliases':['mummy','mom','maa','mother']},'dad':{'display_name':'Papa','aliases':['dad','papa']}}}),encoding='utf-8')
         from phase1_closure_fixtures import seed_academic_schedule
         seed_academic_schedule(base/"JARVIS"/"profiles"/"default"/"academic"/"config")
         runtime = json.loads((ROOT/"config"/"runtime.json").read_text(encoding="utf-8"))
         (base/"config"/"runtime.json").write_text(json.dumps({k:runtime[k] for k in ("voice_name","live_model","local_speech_fallback","allow_robotic_voice_fallback","natural_voice_live_fallback","voice_use_windows_when_charon_unavailable","prefer_indic_voice","natural_voice_backend","tts_fallback_models") if k in runtime}),encoding="utf-8")
         env={k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC'}}
+        import uuid
+        uid = str(uuid.uuid4())
+        env.update(HOME=tmp, JARVIS_CLOUD_AI="false", JARVIS_RC_INVESTIGATION="1", JARVIS_PROFILE_ID=uid)
         env.update(PYTHON_KEYRING_BACKEND="keyring.backends.null.Keyring",TEMP=tmp,TMP=tmp,USERPROFILE=tmp,APPDATA=tmp,LOCALAPPDATA=tmp,PYTEST_DISABLE_PLUGIN_AUTOLOAD='1',PYTHONDONTWRITEBYTECODE='1',QT_QPA_PLATFORM='offscreen')
-        cached=Path(os.environ.get('LOCALAPPDATA',''))/'ms-playwright'
+        cached=base/'ms-playwright'
         binaries=sorted(cached.glob('chromium-*/chrome-win64/chrome.exe'))
         if binaries: env['PHASE1_CHROMIUM']=str(binaries[-1])
         # Capture actual repository ancestry before entering the isolated source copy.

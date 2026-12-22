@@ -318,6 +318,7 @@ def legacy_chrome_account_fixture(request, monkeypatch):
     # These contract tests select a display name and need a known Local State.
     # Keep the OS Chrome executable check real and avoid reading personal profiles.
     checks = {
+        "test_chrome_testuser_profile_resolution",
         "test_chrome_profile_resolution_from_local_state",
         "test_chrome_normal_mode_args",
         "test_whatsapp_strict_guarantee",
@@ -575,3 +576,9 @@ def isolated_cdp_session_fixture(request, monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture
+def synthetic_voice_policy(monkeypatch):
+    """Model a non-local-only choice only for mocked speech transports."""
+    monkeypatch.delenv("JARVIS_CLOUD_AI", raising=False)

@@ -88,20 +88,7 @@ def test_rc_smoke_subprocess_writes_nothing_outside_smoke_root(tmp_path):
     outside = tmp_path / "outside_escape.txt"
     repo_root = Path(__file__).resolve().parents[1]
 
-    script = (
-        "import os, sys\n"
-        f"sys.path.insert(0, {str(repo_root)!r})\n"
-        "from core import smoke_isolation as iso\n"
-        "iso.boot()\n"
-        "from core.profile_manager import save_student_profile, get_student_profile\n"
-        "save_student_profile('Test User', '2600000001', ['CS101'])\n"
-        "assert get_student_profile()['roll_number'] == '2600000001'\n"
-        "try:\n"
-        f"    open({str(outside)!r}, 'w').write('leak')\n"
-        "    raise SystemExit('LEAK_ALLOWED')\n"
-        "except PermissionError:\n"
-        "    print('WRITE_BLOCKED_OK')\n"
-    )
+    script = repo_root / "tools" / "isolated_storage_probe.py"
     env = dict(os.environ)
     for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "JARVIS_SMOKE_ROOT"):
         env[k] = str(root)
@@ -114,7 +101,7 @@ def test_rc_smoke_subprocess_writes_nothing_outside_smoke_root(tmp_path):
         }
     )
     res = subprocess.run(
-        [sys.executable, "-B", "-c", script, "--rc-smoke"],
+        [sys.executable, "-I", "-B", str(script), "write", "--rc-smoke"],
         cwd=str(repo_root),
         env=env,
         capture_output=True,

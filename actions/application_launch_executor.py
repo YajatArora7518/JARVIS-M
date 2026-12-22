@@ -59,6 +59,11 @@ class ApplicationLaunchExecutor:
             verification_passed=False
         )
 
+        from core.smoke_isolation import active
+        if active():
+            result.status = "BLOCKED"
+            return result
+
         print(f"[JARVIS][APP] Requested: Open {target}")
         print(f"[JARVIS][APP] Intent: LAUNCH_APPLICATION")
         print(f"[JARVIS][APP][RESOLVE] Normalized target: {target.lower()}")

@@ -27,7 +27,8 @@ def test_notepad_mismatch_reports_expected_vs_actual_and_rejects_partial():
         {"hwnd": 50505, "pid": 9001, "process_name": "notepad.exe", "title": "Untitled - Notepad", "iconic": False, "foreground": True, "area": 400000}
     ]
     reads = iter([
-        (True, ""),
+        (True, ""),  # initial state
+        (True, ""),  # verified blank before insertion
         (True, "Completely unrelated leftover text that happens to exceed forty characters easily."),
         (True, "Completely unrelated leftover text that happens to exceed forty characters easily."),
     ])

@@ -37,6 +37,7 @@ def test_quota_http_date_and_exponential_fallback_are_bounded():
     assert _voice_retry_seconds(quota_error(status=400, headers={'Retry-After': '3600'})) == 30
 
 
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_quota_blocks_repeat_provider_requests_and_explains_wait_without_robot_voice():
     from tests.test_runtime_glitches import speech_fixture
     engine = speech_fixture()
@@ -105,6 +106,7 @@ def test_youtube_card_whitespace_does_not_pollute_speech():
 
 
 @pytest.mark.parametrize('primary_spoke', [True, False])
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_charon_live_backup_uses_reply_only_and_never_repeats_partial_tts(primary_spoke):
     from tests.test_runtime_glitches import speech_fixture
     engine = speech_fixture()
@@ -137,6 +139,7 @@ def test_charon_live_backup_uses_reply_only_and_never_repeats_partial_tts(primar
     assert session.send_client_content.await_args.kwargs['turns'].parts[0].text == 'Haan, bolo.'
 
 
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_live_backup_failure_gets_its_own_cooldown_and_does_not_loop():
     from tests.test_runtime_glitches import speech_fixture
     engine = speech_fixture()
@@ -154,9 +157,12 @@ def test_live_backup_failure_gets_its_own_cooldown_and_does_not_loop():
     factory.assert_called_once()
 
 
-def test_persisted_tts_429_cooldown_skips_repeat_interactions_across_restart(tmp_path, monkeypatch):
+@pytest.mark.usefixtures("synthetic_voice_policy")
+@pytest.mark.parametrize("profile", ["default", "e4aa4a32-a9e0-4fd4-bdaf-3bfc71909cb6"])
+def test_persisted_tts_429_cooldown_skips_repeat_interactions_across_restart(tmp_path, monkeypatch, profile):
+    monkeypatch.setenv("JARVIS_PROFILE_ID", profile)
     monkeypatch.setenv('LOCALAPPDATA', str(tmp_path / 'local'))
-    monkeypatch.setenv('JARVIS_PROFILE_DIR', str(tmp_path / 'profile'))
+    monkeypatch.setenv('JARVIS_PROFILE_DIR', str(tmp_path / 'local' / 'JARVIS' / 'profiles' / profile))
     from core.tts_engine import UniversalTTSEngine
 
     e1 = UniversalTTSEngine.__new__(UniversalTTSEngine)
@@ -183,7 +189,7 @@ def test_persisted_tts_429_cooldown_skips_repeat_interactions_across_restart(tmp
     with patch('httpx.AsyncClient', return_value=context), patch('core.ai_policy.assert_cloud_ai_allowed'), patch('core.ai_policy.is_cloud_ai_allowed', return_value=True), patch('config.get_api_key', return_value='fixture'), patch('config.get_runtime_config', return_value=prefs):
         assert not e1._speak_natural('First attempt hits 429')
     assert client.post.await_count == 1
-    assert (tmp_path / 'local' / 'JARVIS' / 'profiles' / 'default' / 'cache' / 'tts_cooldowns.json').is_file()
+    assert (tmp_path / 'local' / 'JARVIS' / 'profiles' / profile / 'cache' / 'tts_cooldowns.json').is_file()
 
     # Simulated restart: fresh UniversalTTSEngine instance loads persisted cooldown & skips doomed POST
     e2 = UniversalTTSEngine.__new__(UniversalTTSEngine)

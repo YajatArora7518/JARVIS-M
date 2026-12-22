@@ -325,6 +325,7 @@ def test_new_identical_reply_after_stop_is_accepted_as_new_request():
     assert engine._speech_queue.get_nowait()[2] > old_generation
 
 
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_large_cached_audio_packet_can_stop_after_one_small_write():
     engine = speech_fixture()
     engine._audio_cache[('fixture', 'Charon', 'Haan, bolo.')] = (b'\0' * 48000,)
@@ -359,6 +360,7 @@ def test_large_live_audio_packet_does_not_continue_after_cancel_generation():
 
 
 @pytest.mark.parametrize('complete', [True, False])
+@pytest.mark.usefixtures("synthetic_voice_policy")
 def test_only_complete_natural_reply_is_cached_without_repeat_cloud_request(complete):
     engine = speech_fixture()
     class Session:

@@ -201,7 +201,7 @@ def test_generated_reminder_finishes_speech_and_never_waits_on_an_indefinite_dia
     voice, shell = MagicMock(), MagicMock()
     if popup_fails:
         shell.Popup.side_effect = RuntimeError("notification unavailable")
-    with patch.dict("os.environ", {"TEMP": str(tmp_path)}), patch("actions.reminder.subprocess.run", return_value=SimpleNamespace(returncode=0)):
+    with patch.dict("os.environ", {"TEMP": str(tmp_path), "JARVIS_RC_INVESTIGATION": "0"}), patch("actions.reminder.subprocess.run", return_value=SimpleNamespace(returncode=0)):
         assert reminder({"date": "2099-01-01", "time": "09:00", "message": "Fixture reminder"})["success"]
     script = next(tmp_path.glob("JARVISReminder_*.pyw"))
     code = script.read_text(encoding="utf-8")

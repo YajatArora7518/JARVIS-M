@@ -53,7 +53,7 @@ def test_p0_3d_s1_notepad_leave_3_langs(lang, prompt):
         res = cp.process_user_command(prompt, source="text")
     assert res["intent"] == "NOTEPAD_WRITE"
     assert res["success"] is True and res["verified"] is True
-    assert "Subject: Leave Request" in res["letter_preview"]
+    assert {"EN": "I request leave", "HI": "मुझे", "Hinglish": "Mujhe 2 din"}[lang] in res["letter_preview"]
     np_mock.assert_called_once()
 
 
