@@ -10,7 +10,6 @@ Configurable Persistent Standing Agents for J.A.R.V.I.S Productivity OS.
   - research        : Saved research watch & source-cited briefing frames
   - developer       : Repo & local test status observer
   - system_health   : CPU / RAM / battery / voice health observer
-  - stock_market    : Read-only NSE/BSE/Global watchlist & alert monitor
 
 Safety & Reliability:
 - Respects configurable quiet hours (default 22:00-07:00 IST) unless manual/bypass.
@@ -99,12 +98,6 @@ DEFAULT_AGENT_SPECS: List[Dict[str, Any]] = [
         "agent_id": "system_health",
         "name": "System Health Agent",
         "description": "Monitors voice health, disk/memory/battery metrics into System Health frame.",
-        "interval_sec": 900,
-    },
-    {
-        "agent_id": "stock_market",
-        "name": "Stock Market Agent",
-        "description": "Monitors configured watchlist alerts in read-only mode.",
         "interval_sec": 900,
     },
 ]
@@ -283,7 +276,6 @@ class StandingAgentManager:
         self._handlers["research"] = self._run_research_agent
         self._handlers["developer"] = self._run_developer_agent
         self._handlers["system_health"] = self._run_system_health_agent
-        self._handlers["stock_market"] = self._run_stock_market_agent
 
     def list_agents(self) -> List[Dict[str, Any]]:
         with self._lock:
@@ -612,16 +604,6 @@ class StandingAgentManager:
                 }
             }
 
-        def collect_stocks() -> Dict[str, Any]:
-            from actions.stock_market import stock_market_engine
-
-            return {
-                "data": {
-                    "watchlist": stock_market_engine.get_watchlist(),
-                    "alerts": stock_market_engine.check_alerts(),
-                }
-            }
-
         def collect_weather() -> Dict[str, Any]:
             from core.morning_briefing import fetch_structured_weather, load_briefing_config
             bcfg = load_briefing_config()
@@ -647,7 +629,6 @@ class StandingAgentManager:
             "email": collect_email,
             "academic": collect_academic,
             "tasks_and_reminders": collect_tasks_and_reminders,
-            "stocks": collect_stocks,
             "weather": collect_weather,
             "news": collect_news,
         }
@@ -759,12 +740,6 @@ class StandingAgentManager:
             )
         else:
             clauses.append("tasks and reminders unavailable")
-
-        stocks = source_data("stocks")
-        if stocks:
-            clauses.append(f"{len(stocks.get('watchlist', []))} watched stock(s)")
-        else:
-            clauses.append("stock data unavailable")
 
         weather = source_data("weather")
         if weather and weather.get("temp_c") is not None:
@@ -963,21 +938,6 @@ class StandingAgentManager:
             frame_id="frm_system_health",
         )
         return {"success": True, "summary": "System & Integration Health updated.", "frame_id": frame.frame_id, "system": sys_metrics}
-
-    def _run_stock_market_agent(self, _cfg: StandingAgentConfig) -> Dict[str, Any]:
-        from actions.stock_market import stock_market_engine
-        alerts = stock_market_engine.check_alerts()
-        triggered = alerts if isinstance(alerts, list) else (alerts.get("triggered", []) if isinstance(alerts, dict) else [])
-        wl = stock_market_engine.get_watchlist() if hasattr(stock_market_engine, "get_watchlist") else []
-        self.frame_engine.create_frame(
-            FrameType.STOCK_MARKET.value,
-            title="Watchlist & Alerts (Read-Only)",
-            subtitle=f"{len(wl)} watched symbol(s) · {len(triggered)} triggered",
-            payload={"watchlist": wl, "alerts": alerts, "read_only": True},
-            source_provenance="OFFICIAL_VERIFIED",
-            frame_id="frm_stock_watchlist",
-        )
-        return {"success": True, "summary": f"Stock Market alerts checked ({len(triggered)} triggered)."}
 
     def list_hermes_30_capabilities(self) -> List[Dict[str, Any]]:
         """Return all 30 Hermes automation capabilities mapped onto existing standing agents."""
@@ -1346,7 +1306,6 @@ HERMES_30_CAPABILITIES = (
     ("build_failure_monitor", "Build Failure Monitor", "Developer", "developer"),
     ("dependency_update_monitor", "Dependency Update Monitor", "Developer", "developer"),
     ("development_task_reminder", "Development Task Reminder", "Developer", "developer"),
-    ("existing_stock_watchlist_monitor", "Existing Stock Watchlist Monitor", "InfoSystem", "stock_market"),
     ("configurable_news_briefing", "Configurable News Briefing", "InfoSystem", "research"),
     ("system_resource_health_monitor", "System Resource Health Monitor", "InfoSystem", "system_health"),
     ("jarvis_integration_health_monitor", "JARVIS Integration Health Monitor", "InfoSystem", "system_health"),

@@ -2,7 +2,7 @@
 Unified Intelligent Morning Briefing, Structured Weather/News & Cross-Source Personal Intelligence.
 
 Reuses existing MailIntelligence, CollegeIntelligence, CalendarEngine, ReminderScheduler,
-TaskManager, StockMarketEngine, FrameEngine, and ProactiveEventBus concurrently without
+TaskManager, FrameEngine, and ProactiveEventBus concurrently without
 creating a duplicate briefing engine or fabricating unavailable sources.
 """
 
@@ -49,7 +49,6 @@ DEFAULT_BRIEFING_CONFIG: Dict[str, Any] = {
         "calendar": True,
         "college": True,
         "reminders": True,
-        "stocks": True,
         "weather": True,
         "news": True,
     },
@@ -200,7 +199,7 @@ def _emit_source_activity(event_type: str, task_id: str, app_key: str, status_te
 
 
 def generate_morning_briefing(*, trigger: str = "on_demand", config_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Concurrently aggregate all authorized personal, academic, weather, news & watchlist sources."""
+    """Concurrently aggregate all authorized personal, academic, weather & news sources."""
     cfg = load_briefing_config(config_path)
     sec_cfg = cfg.get("sections") or {}
     now = time.time()
@@ -307,16 +306,6 @@ def generate_morning_briefing(*, trigger: str = "on_demand", config_path: Option
         finally:
             _emit_source_activity("TASK_COMPLETED", tid, "tasks", "Reminders checked")
 
-    def _get_stocks() -> Dict[str, Any]:
-        if not sec_cfg.get("stocks", True):
-            return {"status": "DISABLED"}
-        try:
-            from actions.stock_market import stock_market_engine
-            wl = stock_market_engine.get_watchlist() or []
-            return {"status": "OK", "watchlist": [r.get("symbol") for r in wl if r.get("symbol")][:6], "timestamp": time.time(), "provenance": "USER_REPORTED"}
-        except Exception as exc:
-            return {"status": "ERROR", "error": str(exc), "timestamp": time.time()}
-
     def _get_weather() -> Dict[str, Any]:
         if not sec_cfg.get("weather", True):
             return {"status": "DISABLED"}
@@ -337,7 +326,6 @@ def generate_morning_briefing(*, trigger: str = "on_demand", config_path: Option
             "calendar": pool.submit(_get_calendar),
             "college": pool.submit(_get_college),
             "reminders": pool.submit(_get_reminders),
-            "stocks": pool.submit(_get_stocks),
             "weather": pool.submit(_get_weather),
             "news": pool.submit(_get_news),
         }

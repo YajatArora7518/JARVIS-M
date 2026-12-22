@@ -311,7 +311,7 @@ _TOOL_TOPIC_MAP = (
     (("reminder", "alarm", "timer", "task", "todo", "yaad"), ("reminder", "task_manager")),
     (("mail", "email", "gmail", "inbox", "calendar", "schedule", "meeting", "event", "college", "attendance", "timetable", "snu", "erp", "assignment"), ("google_mail", "google_calendar", "college_mode")),
     (("whatsapp", "message", "msg", "call", "chat", "contact", "discord", "instagram"), ("whatsapp", "social_chat")),
-    (("search", "google", "news", "weather", "latest", "who", "what", "when", "where", "why", "stock", "price"), ("web_search", "web_registry", "stock_market")),
+    (("search", "google", "news", "weather", "latest", "who", "what", "when", "where", "why", "price"), ("web_search", "web_registry")),
     (("screen", "dekho", "vision", "analyze screen"), ("screen_process", "visual_agent")),
     (("code", "python", "debug", "fix", "test", "pytest", "repo", "script", "workflow", "hermes"), ("code_helper", "hermes", "workflow_engine")),
     (("note", "notes", "profile", "remember", "preference"), ("notes_manager", "personal_profile")),
@@ -1947,38 +1947,6 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
             "source": source,
             "verified": is_ok,
             "status": "COMPLETED" if is_ok else "CALCULATION_FAILED",
-            "execution_metrics": execution_metrics
-        }
-
-    # -------------------------------------------------------------
-    # STEP 3.5B: STOCK MARKET & FINANCIAL INTELLIGENCE DISPATCH
-    # -------------------------------------------------------------
-    if intent == "STOCK_MARKET":
-        _emit_ui_panel_navigation("stock", action="open", app_key="stock", status_text="Opening Stock Market...")
-        from actions.stock_market import handle_market_query
-        market_res = classification.get("market_data") or handle_market_query(raw_text)
-        is_ok = bool(market_res.get("success", False))
-        msg = market_res.get("message", "Market data check kar liya hai, Boss.")
-        frame_id = None
-        try:
-            from core.frame_engine import get_frame_engine
-            payload = market_res.get("data") if isinstance(market_res.get("data"), dict) else market_res
-            if isinstance(payload, dict):
-                frm = get_frame_engine().open_for_intent("STOCK_MARKET", {**payload, "provenance": "OFFICIAL_VERIFIED" if is_ok else "UNAVAILABLE"})
-                frame_id = frm.frame_id if frm else None
-        except Exception:
-            frame_id = None
-        logger.info(f"[STOCK_MARKET] Result: {msg}")
-        return {
-            "success": is_ok,
-            "action": market_res.get("action", "stock_market"),
-            "intent": "STOCK_MARKET",
-            "message": msg,
-            "data": market_res,
-            "frame_id": frame_id,
-            "source": source,
-            "verified": is_ok,
-            "status": "COMPLETED" if is_ok else "DATA_UNAVAILABLE",
             "execution_metrics": execution_metrics
         }
 

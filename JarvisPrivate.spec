@@ -17,7 +17,7 @@ for package in ("actions", "agent", "core", "jarvis_api", "memory"):
 
 # Only product assets and non-secret defaults belong in the private build.
 assets = root / "assets"
-datas = [(str(assets / "icons"), "assets/icons")]
+datas = [(str(assets / "icons"), "assets/icons"), (str(assets / "cursors"), "assets/cursors")]
 import os
 rc_hooks = [str(root / "packaging_hooks" / "rc11_smoke.py")] if os.environ.get("JARVIS_RC_PACKAGE")=="11" else []
 datas.append((str(assets / "whatsapp_voice_call.png"), "assets"))

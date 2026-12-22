@@ -11,7 +11,7 @@ Design & Architecture Guarantees:
     C. Central Stage (Pure White Conversation with inline Frames & Composer + 13 views + Expanded Frame)
     D. Right-Side Compact White Frame Cards (Create/Open/Pin/Side/Expand/Minimize/Restore/Archive)
 - Shares the exact backend engines, 73 registered tools, Charon Gemini Live voice,
-  same-language policy, Stock Market, WhatsApp, and security/Outbox boundaries.
+  same-language policy, WhatsApp, and security/Outbox boundaries.
 - Runs as the production main window for the existing runtime.
 """
 
@@ -91,7 +91,7 @@ from PyQt6.QtWidgets import (
 from core.app_icons import get_app_icon, section_icon_key
 from core.boards_engine import get_boards_engine
 from core.orb_widget import ConnectedActivityStrip, GoldenOrbWidget
-from core.design_tokens import PALETTE
+from core.design_tokens import PALETTE, resolve_palette
 from core.storage_security import atomic_write_json, safe_read_json
 from core.user_storage import profile_root
 
@@ -1054,7 +1054,6 @@ def _frame_icon_glyph(frame_type: str) -> str:
         "report": "◈",
         "outbox": "➤",
         "college_erp": "▣",
-        "stock_market": "↗",
         "system_health": "✦",
         "notes": "✎",
         "code_diff": "⌘",
@@ -1253,34 +1252,21 @@ class WorkspaceWindow(QMainWindow):
 
     NAV_SECTIONS: List[str] = [
         "Home",
-        "Frames",
-        "Boards",
-        "Mail",
-        "Calendar",
-        "Tasks",
-        "Documents",
-        "Web && Studio",
-        "College",
-        "Stock Market",
-        "Agents",
-        "Search",
+        "Chats",
+        "Actions",
+        "Activity",
         "Connections",
         "Settings",
     ]
 
+    # Map the 6 primary Hedwig-inspired nav entries to underlying QStackedWidget pages.
+    NAV_STACK_MAP: List[int] = [0, 0, 7, 1, 12, 13]
+
     NAV_ICONS: Dict[str, str] = {
         "Home": "⌂",
-        "Frames": "◫",
-        "Boards": "⊞",
-        "Mail": "✉",
-        "Calendar": "◷",
-        "Tasks": "☑",
-        "Documents": "▤",
-        "Web && Studio": "◎",
-        "College": "▣",
-        "Stock Market": "↗",
-        "Agents": "◈",
-        "Search": "⌕",
+        "Chats": "◇",
+        "Actions": "◎",
+        "Activity": "◫",
         "Connections": "⇄",
         "Settings": "⚙",
     }
@@ -1350,7 +1336,6 @@ class WorkspaceWindow(QMainWindow):
         self._studio_job = None
         self._mail_sync_job = None
         self._cal_sync_job = None
-        self._stock_job = None
         self._accounts_probe_job = None
         self._mcp_job = None
         self._frame_refresh_job = None
@@ -1409,7 +1394,30 @@ class WorkspaceWindow(QMainWindow):
         self._bind_shortcuts()
         self._init_tray_icon()
         QPixmapCache.setCacheLimit(4096)
-        self.setStyleSheet(WHITE_WORKSPACE_QSS)
+        from core.design_tokens import build_workspace_qss, load_appearance_prefs
+        _ap = load_appearance_prefs()
+        self._appearance_theme = str(_ap.get("theme", "light"))
+        self.setStyleSheet(build_workspace_qss(self._appearance_theme))
+
+        # VoiceOS-inspired independent floating pill, dark charcoal toasts & Thor Mjolnir AI cursor overlay
+        try:
+            from core.floating_ui import ContextualNotificationManager, FloatingVoicePill
+            self.floating_pill = FloatingVoicePill()
+            self.floating_pill.set_reduced_motion(bool(_ap.get("reduced_motion", False)))
+            self.floating_pill.cancel_requested.connect(self._cancel_active_command)
+            self.toast_manager = ContextualNotificationManager(self)
+        except Exception:
+            self.floating_pill = None
+            self.toast_manager = None
+        try:
+            from core.ai_cursor import AICursorOverlay
+            self.ai_cursor = AICursorOverlay() if AICursorOverlay is not None else None
+            if self.ai_cursor is not None:
+                self.ai_cursor.set_reduced_motion(bool(_ap.get("reduced_motion", False)))
+                if hasattr(self, "_motion"):
+                    self.ai_cursor.set_display_refresh_rate(self._motion.hz)
+        except Exception:
+            self.ai_cursor = None
 
         icon_path = Path(__file__).resolve().parent / "assets" / "icons" / "jarvis.ico"
         if icon_path.exists():
@@ -1485,9 +1493,7 @@ class WorkspaceWindow(QMainWindow):
             h_lay.addWidget(mark_lbl)
 
         brand = QLabel("J.A.R.V.I.S")
-        brand.setStyleSheet(
-            f"font-size: 11.5pt; font-weight: 700; color: {PALETTE['text_primary']}; letter-spacing: 0.7px;"
-        )
+        brand.setStyleSheet("font-size: 11.5pt; font-weight: 700; letter-spacing: 0.7px;")
         h_lay.addWidget(brand)
 
         self.board_combo = QComboBox()
@@ -1504,9 +1510,18 @@ class WorkspaceWindow(QMainWindow):
         self.search_input.returnPressed.connect(self.run_unified_search)
         h_lay.addWidget(self.search_input, 1)
 
-        self.golden_orb = GoldenOrbWidget(self, size=44)
+        self.golden_orb = GoldenOrbWidget(self, size=40)
         self.golden_orb.set_reduced_motion(bool(getattr(self._motion, "reduced_motion", False)))
         self.golden_orb.clicked.connect(self._trigger_voice_turn)
+        try:
+            from core.design_tokens import load_appearance_prefs
+            _ap0 = load_appearance_prefs()
+            self.golden_orb.setVisible(bool(_ap0.get("show_legacy_orb", False)))
+            if not bool(_ap0.get("show_legacy_orb", False)):
+                self.golden_orb.pause()
+        except Exception:
+            self.golden_orb.setVisible(False)
+            self.golden_orb.pause()
         h_lay.addWidget(self.golden_orb)
 
         self.activity_strip = ConnectedActivityStrip(self)
@@ -1523,20 +1538,12 @@ class WorkspaceWindow(QMainWindow):
         self.model_warmup_lbl = QLabel("")
         self.model_warmup_lbl.setObjectName("ModelWarmupBadge")
         self.model_warmup_lbl.setToolTip("Local AI model warmup status (Auto prewarm and first request use llama3.1:8b)")
-        self.model_warmup_lbl.setStyleSheet(
-            "color: #92400E; font-size: 8.5pt; font-weight: 600; "
-            "padding: 3px 8px; border: 1px solid #FCD34D; border-radius: 10px; background: #FFFBEB;"
-        )
         self.model_warmup_lbl.setVisible(False)
         h_lay.addWidget(self.model_warmup_lbl)
 
         self.privacy_indicator_lbl = QLabel("● MIC/CAM/SCR: OFF")
         self.privacy_indicator_lbl.setObjectName("PrivacyIndicator")
         self.privacy_indicator_lbl.setToolTip("Live hardware & capture indicator (Microphone / Camera / Screen)")
-        self.privacy_indicator_lbl.setStyleSheet(
-            f"color: {PALETTE['text_secondary']}; font-size: 8.5pt; font-weight: 600; "
-            f"padding: 3px 8px; border: 1px solid {PALETTE['border']}; border-radius: 10px; background: #F8FAFC;"
-        )
         h_lay.addWidget(self.privacy_indicator_lbl)
 
         self.outbox_badge_btn = QPushButton("Outbox (0)")
@@ -1581,20 +1588,14 @@ class WorkspaceWindow(QMainWindow):
             btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             btn.setToolTip(name.replace("&&", "&"))
             btn.setProperty("active", "true" if idx == 0 else "false")
-            btn.clicked.connect(lambda _=False, i=idx: self.switch_section(i, defer_refresh=True))
+            if name == "Chats":
+                btn.clicked.connect(self._open_chat)
+            else:
+                target_page = self.NAV_STACK_MAP[idx] if idx < len(self.NAV_STACK_MAP) else 0
+                btn.clicked.connect(lambda _=False, tp=target_page: self.switch_section(tp, defer_refresh=True))
             rail_lay.addWidget(btn)
             self._rail_buttons.append(btn)
-            if name == "Home":
-                chats_ico = get_app_icon("chats", size=18)
-                chats = QPushButton(" Chats" if not chats_ico.isNull() else "◇  Chats")
-                if not chats_ico.isNull():
-                    chats.setIcon(chats_ico)
-                    chats.setIconSize(QSize(18, 18))
-                chats.setObjectName("RailItem")
-                chats.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-                chats.clicked.connect(self._open_chat)
-                rail_lay.addWidget(chats)
-            if name in ("Boards", "College"):
+            if name in ("Chats", "Activity"):
                 sep = QFrame()
                 sep.setFrameShape(QFrame.Shape.HLine)
                 sep.setStyleSheet(f"color: {PALETTE['divider']}; max-height: 1px; margin: 4px 6px;")
@@ -1634,7 +1635,7 @@ class WorkspaceWindow(QMainWindow):
 
         cs_hdr = QHBoxLayout()
         self.board_title_lbl = QLabel("Personal")
-        self.board_title_lbl.setStyleSheet(f"font-weight: 600; font-size: 10.5pt; color: {PALETTE['text_primary']};")
+        self.board_title_lbl.setStyleSheet("font-weight: 600; font-size: 10.5pt;")
         cs_hdr.addWidget(self.board_title_lbl, 1)
         new_chat_btn = QPushButton("+ New Chat")
         new_chat_btn.setObjectName("PrimaryBtn")
@@ -1713,7 +1714,7 @@ class WorkspaceWindow(QMainWindow):
         self._build_documents_page()        # 6
         self._build_web_page()              # 7
         self._build_college_page()          # 8
-        self._build_stock_page()            # 9
+        self.center_stack.addWidget(QWidget())  # 9 (retired Stock Market slot — preserves indices 10..14)
         self._build_agents_page()           # 10
         self._build_search_page()           # 11
         self._build_connections_page()      # 12
@@ -1733,7 +1734,7 @@ class WorkspaceWindow(QMainWindow):
 
         rf_hdr = QHBoxLayout()
         rf_title = QLabel("Frame Cards")
-        rf_title.setStyleSheet(f"font-weight: 600; font-size: 10.5pt; color: {PALETTE['text_primary']};")
+        rf_title.setStyleSheet("font-weight: 600; font-size: 10.5pt;")
         rf_hdr.addWidget(rf_title, 1)
         ref_btn = QPushButton("↻")
         ref_btn.setObjectName("GhostBtn")
@@ -1751,6 +1752,7 @@ class WorkspaceWindow(QMainWindow):
         self.cards_scroll.viewport().installEventFilter(self)
         self.cards_scroll.setWidgetResizable(True)
         self.cards_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.cards_scroll.setStyleSheet("QScrollArea, QWidget { background: transparent; border: none; }")
         self.cards_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.cards_host = QWidget()
         self.cards_host.setStyleSheet("background: transparent;")
@@ -1824,8 +1826,8 @@ class WorkspaceWindow(QMainWindow):
 
         self.chat_input = QLineEdit()
         self.chat_input.setFrame(False)
-        self.chat_input.setStyleSheet(f"border: none; background: transparent; font-size: 10.5pt; color: {PALETTE['text_primary']};")
-        self.chat_input.setPlaceholderText("Ask J.A.R.V.I.S anything in English, Hindi, or Hinglish — or try /mail, /attendance, /stock, /outbox...")
+        self.chat_input.setStyleSheet("border: none; background: transparent; font-size: 10.5pt;")
+        self.chat_input.setPlaceholderText("Ask anything in English, Hindi, or Hinglish — /mail, /attendance, /outbox...")
         from core import mail_announcements
         def editing(value):
             mail_announcements.typing = bool(value.strip())
@@ -2383,6 +2385,19 @@ class WorkspaceWindow(QMainWindow):
         studio_wrap = QWidget()
         sw_lay = QVBoxLayout(studio_wrap)
         sw_lay.setContentsMargins(12, 8, 12, 8)
+        sw_lay.setSpacing(8)
+        actions_bar = QHBoxLayout()
+        actions_bar.setSpacing(6)
+        for _albl, _apage in (
+            ("Mail", 3), ("Calendar", 4), ("Tasks", 5), ("Docs", 6),
+            ("College", 8), ("Agents", 10), ("Research", 11), ("Boards", 2),
+        ):
+            _ab = QPushButton(_albl)
+            _ab.setObjectName("ChipBtn")
+            _ab.clicked.connect(lambda _=False, p=_apage: self.switch_section(p, defer_refresh=True))
+            actions_bar.addWidget(_ab)
+        actions_bar.addStretch(1)
+        sw_lay.addLayout(actions_bar)
         self.studio_tabs = QTabWidget()
         self.web_scroll.setWidget(w)
         self.studio_tabs.addTab(self.web_scroll, "Web, WhatsApp && Vision")
@@ -2531,36 +2546,6 @@ class WorkspaceWindow(QMainWindow):
         inbox_btn.clicked.connect(lambda: self.academic.open_inbox())
         hdr2.insertWidget(3, inbox_btn)
         lay.addWidget(self.college_tabs, 1)
-        self.center_stack.addWidget(w)
-
-    # Page 9: Stock Market (Read-Only Pure White Cards & Watchlist)
-    def _build_stock_page(self) -> None:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(24, 18, 24, 18)
-        lay.setSpacing(10)
-        hdr = QHBoxLayout()
-        hdr.addLayout(self._make_page_header("Stock Market Intelligence (Read-Only)", "Live educational equity & index quotes, timestamps, market hours and watchlists."), 1)
-        self.market_status_badge = QLabel("Market Hours: Press Refresh Live")
-        self.market_status_badge.setObjectName("StatusBadge")
-        hdr.addWidget(self.market_status_badge)
-        lay.addLayout(hdr)
-
-        qrow = QHBoxLayout()
-        self.stock_query_input = QLineEdit()
-        self.stock_query_input.setPlaceholderText("Lookup symbol (e.g. NVDA, RELIANCE, NIFTY, TCS)...")
-        self.stock_query_input.returnPressed.connect(self.refresh_stock_market_ui)
-        fetch_b = QPushButton("Refresh Live Quote")
-        fetch_b.setObjectName("PrimaryBtn")
-        fetch_b.clicked.connect(self.refresh_stock_market_ui)
-        qrow.addWidget(self.stock_query_input, 1)
-        qrow.addWidget(fetch_b)
-        lay.addLayout(qrow)
-
-        self.stock_table = QTableWidget(0, 5)
-        self.stock_table.setHorizontalHeaderLabels(["Symbol", "Price", "Change", "Market / Currency", "Timestamp"])
-        self.stock_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        lay.addWidget(self.stock_table, 1)
         self.center_stack.addWidget(w)
 
     # Page 10: Standing Agents
@@ -2893,7 +2878,17 @@ class WorkspaceWindow(QMainWindow):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(18, 16, 18, 16)
         lay.setSpacing(10)
-        lay.addLayout(self._make_page_header("Settings, Voice, AI Models & MCP", "Charon voice, Tri-Model AI routing (gemma3:4b / llama3.1:8b / qwen2.5:7b), rules & MCP."))
+        lay.addLayout(self._make_page_header("Settings", "Appearance, AI cursor, voice, local models, privacy, rules & advanced diagnostics."))
+
+        from core.appearance_settings_ui import AppearanceAndCursorCard
+        self.appearance_card = AppearanceAndCursorCard(
+            on_theme_changed=self.apply_appearance_theme,
+            on_reduced_motion_changed=self._apply_reduced_motion_pref,
+            on_legacy_orb_toggled=self._set_legacy_orb_visible,
+            on_cursor_changed=self._apply_cursor_prefs,
+            parent=w,
+        )
+        lay.addWidget(self.appearance_card)
 
         # Defer heavy academic UI import until user clicks Smart Storage (~424 ms startup win).
         storage_btn = QPushButton("Smart Storage")
@@ -3065,10 +3060,21 @@ class WorkspaceWindow(QMainWindow):
         m_lay.addWidget(self.ai_models_table)
         lay.addWidget(ai_card)
 
-        # In-page White Runtime Health & Diagnostics Card
+        # Advanced Developer Diagnostics (collapsed by default; moved off main dashboard)
+        self.diag_toggle_btn = QPushButton("▸ Advanced Developer Diagnostics")
+        self.diag_toggle_btn.setObjectName("GhostBtn")
+        self.diag_toggle_btn.setCheckable(True)
+        self.diag_toggle_btn.setChecked(False)
+        lay.addWidget(self.diag_toggle_btn, alignment=Qt.AlignmentFlag.AlignLeft)
+
         diag_card = QFrame()
         diag_card.setObjectName("WhiteCard")
         _apply_soft_shadow(diag_card, blur=10, alpha=10)
+        diag_card.setVisible(False)
+        self.diag_toggle_btn.toggled.connect(lambda on: (
+            diag_card.setVisible(bool(on)),
+            self.diag_toggle_btn.setText(("▾ " if on else "▸ ") + "Advanced Developer Diagnostics"),
+        ))
         d_lay = QVBoxLayout(diag_card)
         d_lay.setContentsMargins(14, 12, 14, 14)
         d_lay.setSpacing(8)
@@ -3311,7 +3317,12 @@ class WorkspaceWindow(QMainWindow):
         if hasattr(self, "golden_orb"):
             self.golden_orb.set_display_refresh_rate(self._motion.hz)
             self.golden_orb.set_reduced_motion(bool(getattr(self._motion, "reduced_motion", False)))
-            self.golden_orb.resume()
+            if self.golden_orb.isVisible():
+                self.golden_orb.resume()
+            else:
+                self.golden_orb.pause()
+        if getattr(self, "ai_cursor", None) is not None and not sip.isdeleted(self.ai_cursor):
+            self.ai_cursor.set_display_refresh_rate(self._motion.hz)
 
     def hideEvent(self, event) -> None:
         self._motion.pause_all()
@@ -3326,7 +3337,7 @@ class WorkspaceWindow(QMainWindow):
                     self._motion.pause_all()
                     if hasattr(self, "golden_orb"):
                         self.golden_orb.pause()
-                elif hasattr(self, "golden_orb"):
+                elif hasattr(self, "golden_orb") and self.golden_orb.isVisible():
                     self.golden_orb.resume()
         except Exception:
             pass
@@ -3661,7 +3672,6 @@ class WorkspaceWindow(QMainWindow):
             "_ai_warm_job",
             "_mail_banner_job",
             "_voice_key_job",
-            "_stock_job",
         }
         active_jobs: list[tuple[str, Any]] = []
         for job_attr in (
@@ -3678,7 +3688,6 @@ class WorkspaceWindow(QMainWindow):
             "_sams_job",
             "_autosync_job",
             "_agent_job",
-            "_stock_job",
             "_accounts_probe_job",
             "_mail_banner_job",
             "_voice_key_job",
@@ -3718,7 +3727,7 @@ class WorkspaceWindow(QMainWindow):
         for job_attr in (
             "_worker", "_storage_job", "_mail_sync_job", "_proactive_job", "_studio_job",
             "_research_job", "_coding_job", "_google_job", "_mail_sync_btn_job",
-            "_cal_sync_job", "_sams_job", "_autosync_job", "_agent_job", "_stock_job",
+            "_cal_sync_job", "_sams_job", "_autosync_job", "_agent_job",
             "_accounts_probe_job", "_mail_banner_job", "_voice_key_job", "_mcp_job",
             "_frame_refresh_job", "_warm_job", "_voice_job", "_diag_job",
             "_diag_unload_job", "_diag_refresh_job", "_ai_warm_job", "_docs_drive_job",
@@ -3790,6 +3799,26 @@ class WorkspaceWindow(QMainWindow):
                     QTimer.singleShot(300, lambda tr=trigger: self._quit_application(trigger=tr))
                     return
         self._stop_background_jobs(1200)
+        if getattr(self, "ai_cursor", None) is not None:
+            try:
+                self.ai_cursor.cancel_and_hide()
+                self.ai_cursor.deleteLater()
+            except Exception:
+                pass
+            self.ai_cursor = None
+        if getattr(self, "floating_pill", None) is not None:
+            try:
+                self.floating_pill.set_state("idle")
+                self.floating_pill.deleteLater()
+            except Exception:
+                pass
+            self.floating_pill = None
+        if getattr(self, "toast_manager", None) is not None:
+            try:
+                self.toast_manager.clear_all()
+            except Exception:
+                pass
+            self.toast_manager = None
         self._release_web_views()
         for mod_call in (
             ("agent.ambient_orchestrator", "ambient_orchestrator", "stop"),
@@ -3949,6 +3978,47 @@ class WorkspaceWindow(QMainWindow):
         if hasattr(self, "golden_orb"):
             up = str(state).upper()
             self.golden_orb.set_state("IDLE" if (self.muted and up in ("IDLE", "LISTENING")) else state)
+        fp = getattr(self, "floating_pill", None)
+        if fp is not None and not sip.isdeleted(fp):
+            up = str(state).upper()
+            if up == "LISTENING" and not self.muted:
+                fp.set_state("listening", title="Listening...")
+            elif up == "THINKING":
+                fp.set_state("thinking", title="Thinking")
+            elif up == "EXECUTING":
+                fp.set_state("executing", title="Working...")
+            elif up in ("IDLE", "MUTED") and fp.current_state().value in ("listening", "thinking"):
+                fp.set_state("idle")
+
+    def apply_appearance_theme(self, mode: str) -> None:
+        from core.design_tokens import build_workspace_qss
+        self._appearance_theme = str(mode or "light")
+        self._dark_mode = self._appearance_theme == "dark"
+        self.setStyleSheet(build_workspace_qss(self._appearance_theme))
+        if getattr(self, "_has_welcome_hero", False):
+            self._render_current_thread()
+
+    def _apply_reduced_motion_pref(self, reduced: bool) -> None:
+        if hasattr(self, "_motion"):
+            self._motion.reduced_motion = bool(reduced)
+        if hasattr(self, "golden_orb") and not sip.isdeleted(self.golden_orb):
+            self.golden_orb.set_reduced_motion(bool(reduced))
+        if getattr(self, "floating_pill", None) is not None and not sip.isdeleted(self.floating_pill):
+            self.floating_pill.set_reduced_motion(bool(reduced))
+        if getattr(self, "ai_cursor", None) is not None and not sip.isdeleted(self.ai_cursor):
+            self.ai_cursor.set_reduced_motion(bool(reduced))
+
+    def _set_legacy_orb_visible(self, visible: bool) -> None:
+        if hasattr(self, "golden_orb") and not sip.isdeleted(self.golden_orb):
+            self.golden_orb.setVisible(bool(visible))
+            if visible:
+                self.golden_orb.resume()
+            else:
+                self.golden_orb.pause()
+
+    def _apply_cursor_prefs(self, prefs: Dict[str, Any]) -> None:
+        if getattr(self, "ai_cursor", None) is not None and not sip.isdeleted(self.ai_cursor):
+            self.ai_cursor.apply_prefs(prefs)
 
     def set_state(self, state: str) -> None:
         self.runtime_state.emit(state)
@@ -4015,13 +4085,16 @@ class WorkspaceWindow(QMainWindow):
             self._shutting_down = True
 
     def _display_audio_level(self, level: float) -> None:
-        """GUI-thread slot updating GoldenOrbWidget only while living and active."""
+        """GUI-thread slot updating active voice indicator only while living and active."""
         if getattr(self, "_shutting_down", False) or sip.isdeleted(self):
             return
         self._audio_level = level
         orb = getattr(self, "golden_orb", None)
-        if orb is not None and not sip.isdeleted(orb):
+        if orb is not None and not sip.isdeleted(orb) and orb.isVisible():
             orb.set_audio_level(level)
+        fp = getattr(self, "floating_pill", None)
+        if fp is not None and not sip.isdeleted(fp) and fp.isVisible():
+            fp.push_audio_level(level)
 
     def trigger_panel_action(self, payload: Dict[str, Any]) -> None:
         self.runtime_panel.emit(dict(payload or {}))
@@ -4057,7 +4130,6 @@ class WorkspaceWindow(QMainWindow):
             "calendar": 4, "schedule": 4, "tasks": 5, "reminders": 5, "todo": 5,
             "documents": 6, "docs": 6, "web": 7, "studio": 7, "whatsapp": 7, "coding": 7, "terminal": 7,
             "college": 8, "attendance": 8, "timetable": 8, "erp": 8,
-            "stock": 9, "stocks": 9, "stock_market": 9,
             "agents": 10, "hermes": 10,
             "search": 11, "research": 11, "memory": 11,
             "connections": 12, "outbox": 12, "settings": 13,
@@ -4309,16 +4381,14 @@ class WorkspaceWindow(QMainWindow):
 
     def _set_rail_active(self, idx: int) -> None:
         prev = getattr(self, "_active_section_idx", -1)
-        if prev == idx:
-            return
-        for pos in (prev, idx):
-            if 0 <= pos < len(self._rail_buttons):
-                btn = self._rail_buttons[pos]
-                want = "true" if pos == idx else "false"
-                if btn.property("active") != want:
-                    btn.setProperty("active", want)
-                    btn.style().unpolish(btn)
-                    btn.style().polish(btn)
+        page_to_rail = {0: 0, 1: 3, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 10: 2, 11: 2, 12: 4, 13: 5, 14: 3}
+        rail_idx = page_to_rail.get(idx, 0)
+        for pos, btn in enumerate(self._rail_buttons):
+            want = "true" if pos == rail_idx else "false"
+            if btn.property("active") != want:
+                btn.setProperty("active", want)
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
         self._active_section_idx = idx
 
     def switch_section(self, idx: int, *, defer_refresh: bool = False) -> None:
@@ -4361,8 +4431,6 @@ class WorkspaceWindow(QMainWindow):
             self._refresh_studio_badges()
         elif idx == 8:
             self.refresh_college_ui()
-        elif idx == 9:
-            self.refresh_stock_market_ui(fetch_live=False)
         elif idx == 10:
             self.refresh_agents()
         elif idx == 11:
@@ -4660,10 +4728,11 @@ class WorkspaceWindow(QMainWindow):
             if not sess or not sess.get("messages"):
                 from core.user_storage import get_user_display_name
                 name = escape(get_user_display_name())
+                p_cur = resolve_palette(getattr(self, "_appearance_theme", "light"))
                 hero = QLabel(
-                    "<div style='text-align:center; padding:26px 16px 8px 16px;'>"
-                    f"<div style='font-size:18pt; font-weight:600; color:{PALETTE['text_primary']}; letter-spacing:-0.2px;'>Good to see you, {name}.</div>"
-                    f"<div style='font-size:10pt; color:{PALETTE['text_secondary']}; margin-top:6px;'>Pure-White J.A.R.V.I.S Workspace · EN / HI / Hinglish (Charon) · /mail, /attendance, /stock, /outbox</div>"
+                    "<div style='text-align:center; padding:28px 16px 6px 16px;'>"
+                    f"<div style='font-size:20pt; font-weight:700; color:{p_cur['text_primary']}; letter-spacing:-0.3px;'>Good to see you, {name}.</div>"
+                    f"<div style='font-size:9.8pt; color:{p_cur['text_secondary']}; margin-top:6px;'>Write, ask, see, act, or organize — all locally powered and verified.</div>"
                     "</div>"
                 )
                 hero.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -4675,19 +4744,34 @@ class WorkspaceWindow(QMainWindow):
                 chips_lay.setSpacing(8)
                 chips_lay.addStretch(1)
                 for label, cb in (
-                    ("Speak Daily Brief", self._speak_daily_briefing_action),
-                    ("Analyze Screen", self._analyze_current_screen_action),
-                    ("College Alerts", lambda: self.switch_section(8)),
-                    ("WhatsApp Studio", lambda: self.switch_section(7)),
-                    ("Stock Watchlist", lambda: self.switch_section(9)),
+                    ("Write anything", lambda: (self.chat_input.setText("Open Notepad and write "), self.chat_input.setFocus())),
+                    ("Analyze screen", self._analyze_current_screen_action),
+                    ("Control desktop", lambda: self.switch_section(7)),
+                    ("Ask anything", lambda: self.chat_input.setFocus()),
                 ):
                     chip = QPushButton(label)
-                    chip.setObjectName("ChipBtn")
+                    chip.setObjectName("PrimaryBtn" if label == "Ask anything" else "ChipBtn")
                     chip.setCursor(Qt.CursorShape.PointingHandCursor)
                     chip.clicked.connect(cb)
                     chips_lay.addWidget(chip)
                 chips_lay.addStretch(1)
                 self.chat_feed_layout.insertWidget(1, chips_host)
+
+                from core.unified_modes import list_unified_modes
+                modes_host = QWidget()
+                modes_lay = QHBoxLayout(modes_host)
+                modes_lay.setContentsMargins(8, 0, 8, 10)
+                modes_lay.setSpacing(6)
+                modes_lay.addStretch(1)
+                for _m in list_unified_modes():
+                    _mb = QPushButton(f"{_m['label']}")
+                    _mb.setObjectName("ChipBtn")
+                    _mb.setToolTip(str(_m["tagline"]))
+                    _prompt = str(_m["sample_prompt"])
+                    _mb.clicked.connect(lambda _=False, p=_prompt: (self.chat_input.setText(p), self.chat_input.setFocus()))
+                    modes_lay.addWidget(_mb)
+                modes_lay.addStretch(1)
+                self.chat_feed_layout.insertWidget(2, modes_host)
 
                 self._insert_home_overview()
                 self._has_welcome_hero = True
@@ -4757,7 +4841,6 @@ class WorkspaceWindow(QMainWindow):
         return card
 
     def _insert_home_overview(self) -> None:
-        from actions.stock_market import stock_market_engine
         from agent.standing_agents import get_standing_agent_manager
         from agent.task_manager import default_task_manager
         from core.calendar_engine import get_calendar_engine
@@ -4840,7 +4923,6 @@ class WorkspaceWindow(QMainWindow):
         agents_list = get_standing_agent_manager().list_agents()
         active_agents = sum(1 for a in agents_list if a.get("enabled", True))
         agenda = get_calendar_engine().list_agenda(view="day")
-        symbols = [row["symbol"] for row in stock_market_engine.get_watchlist() if row.get("symbol")]
         try:
             import psutil
             sys_line = f"CPU {psutil.cpu_percent(interval=None):.0f}% · RAM {psutil.virtual_memory().percent:.0f}% · {active_agents} Standing Agents"
@@ -4850,7 +4932,7 @@ class WorkspaceWindow(QMainWindow):
         studio_lines = [
             f"Active Window: {active_win}",
             f"WhatsApp Workflow: {wa_label}",
-            f"Calendar Today: {len(agenda)} events · Watchlist: {', '.join(symbols[:4]) or 'NSE Ready'}",
+            f"Calendar Today: {len(agenda)} events",
             sys_line,
         ]
 
@@ -6878,70 +6960,6 @@ class WorkspaceWindow(QMainWindow):
                     self.college_alerts_table.setItem(r, 4, QTableWidgetItem(dt_sender[:42]))
             finally:
                 self.college_alerts_table.setUpdatesEnabled(True)
-
-    def refresh_stock_market_ui(self, *, fetch_live: bool = True) -> None:
-        from actions.stock_market import stock_market_engine, resolve_symbol
-        mkt = stock_market_engine.get_market_status()
-        self.market_status_badge.setText(f"{mkt.get('market', 'NSE')}: {mkt.get('status', 'UNKNOWN')}")
-
-        q_sym = self.stock_query_input.text().strip()
-        symbols: List[str] = []
-        if q_sym:
-            symbols.append(resolve_symbol(q_sym) or q_sym.upper())
-        for item in stock_market_engine.get_watchlist()[:5]:
-            s = item.get("symbol")
-            if s and s not in symbols:
-                symbols.append(s)
-
-        def _populate_rows(quotes_map: Optional[Dict[str, Dict[str, Any]]] = None, placeholder: str = "Click 'Refresh Live Quote'") -> None:
-            self.stock_table.setUpdatesEnabled(False)
-            try:
-                self.stock_table.setRowCount(0)
-                for sym in symbols:
-                    r = self.stock_table.rowCount()
-                    self.stock_table.insertRow(r)
-                    q = (quotes_map or {}).get(sym)
-                    if q is not None:
-                        self.stock_table.setItem(r, 0, QTableWidgetItem(sym))
-                        self.stock_table.setItem(r, 1, QTableWidgetItem(str(q.get("price", "N/A"))))
-                        self.stock_table.setItem(r, 2, QTableWidgetItem(f"{q.get('change_percent', '')}%"))
-                        self.stock_table.setItem(r, 3, QTableWidgetItem(str(q.get("currency", ""))))
-                        self.stock_table.setItem(r, 4, QTableWidgetItem(str(q.get("timestamp", ""))[:19]))
-                    else:
-                        self.stock_table.setItem(r, 0, QTableWidgetItem(sym))
-                        self.stock_table.setItem(r, 1, QTableWidgetItem(placeholder))
-                        self.stock_table.setItem(r, 2, QTableWidgetItem("—"))
-                        self.stock_table.setItem(r, 3, QTableWidgetItem("Read-Only"))
-                        self.stock_table.setItem(r, 4, QTableWidgetItem("Cached Watchlist"))
-            finally:
-                self.stock_table.setUpdatesEnabled(True)
-
-        if not fetch_live:
-            _populate_rows()
-            return
-
-        if QApplication.platformName() == "offscreen":
-            quotes = {sym: stock_market_engine.get_quote(sym) for sym in symbols}
-            _populate_rows(quotes)
-            return
-
-        from college_ui import CollegeOperation
-        if getattr(self, "_stock_job", None) and self._stock_job.isRunning():
-            return
-        _populate_rows(placeholder="Fetching live quote...")
-        self.loading_bar.show()
-        self._stock_job = CollegeOperation(
-            lambda: {sym: stock_market_engine.get_quote(sym) for sym in symbols},
-            self,
-        )
-
-        def _done_stock(result):
-            self.loading_bar.hide()
-            data = result.get("data") if isinstance(result, dict) and isinstance(result.get("data"), dict) else {}
-            _populate_rows(data)
-
-        self._stock_job.completed.connect(_done_stock)
-        self._stock_job.start()
 
     def refresh_agents_sidebar(self) -> None:
         from agent.standing_agents import get_standing_agent_manager

@@ -6,7 +6,6 @@ Manages independent contextual boards:
   - College
   - Development
   - Research
-  - Market
 
 Each board preserves its associated Frames, chat threads, layout preferences,
 saved views, and connected sources without destroying shared JARVIS history when
@@ -57,14 +56,6 @@ DEFAULT_BOARD_SPECS: List[Dict[str, Any]] = [
         "default_section": "Documents",
         "connected_sources": ["google"],
         "suggested_frame_types": ["report", "web_page", "pdf_viewer", "datasheet"],
-    },
-    {
-        "board_id": "market",
-        "name": "Market",
-        "description": "Read-only NSE/BSE/Global stock watchlist, market hours & informational alerts.",
-        "default_section": "Stock Market",
-        "connected_sources": ["yahoo_finance_readonly"],
-        "suggested_frame_types": ["stock_market", "datasheet", "report"],
     },
 ]
 

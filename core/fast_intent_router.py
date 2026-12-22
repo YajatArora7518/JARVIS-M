@@ -242,23 +242,6 @@ DETERMINISTIC_RULES = [
             r"\bpending reminders\b",
         ],
     },
-    # --- Stock Market ---
-    {
-        "target": "stock",
-        "action": "open",
-        "section_idx": 9,
-        "sub_tab": 0,
-        "app_key": "stock",
-        "voice_ack": "Live stock market aur watchlist load kar raha hoon.",
-        "patterns": [
-            r"\bopen stock market\b",
-            r"\bshare bazaar\b",
-            r"\bstock market kholo\b",
-            r"\bshow watchlist\b",
-            r"\bnifty status\b",
-            r"\bsensex status\b",
-        ],
-    },
     # --- Settings ---
     {
         "target": "settings",
@@ -343,7 +326,6 @@ def resolve_fast_intent(text: str) -> Dict[str, Any]:
             "college": ("college", 8, "college"),
             "attendance": ("attendance", 8, "attendance"),
             "timetable": ("timetable", 8, "timetable"),
-            "stock": ("stock", 9, "stock"),
             "agents": ("agents", 10, "agents"),
             "research": ("research", 11, "research"),
             "settings": ("settings", 13, "settings"),

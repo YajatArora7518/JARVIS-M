@@ -3,7 +3,7 @@ Universal Typed Interactive Frame Engine for J.A.R.V.I.S Productivity Workspace.
 
 Manages persistent side-by-side interactive frames inside the J.A.R.V.I.S workspace
 model (Mail, Calendar, Todo, Documents, PDF Viewer, Datasheets, Images, Reports,
-Web Pages, Notes, Terminal, Code Diff, System Health, Stock Market, College ERP,
+Web Pages, Notes, Terminal, Code Diff, System Health, College ERP,
 Outbox) with full lifecycle state transitions, provenance badges, search, stale
 tracking, and conversational auto-opening hooks.
 """
@@ -37,7 +37,6 @@ class FrameType(str, Enum):
     TERMINAL = "terminal"
     CODE_DIFF = "code_diff"
     SYSTEM_HEALTH = "system_health"
-    STOCK_MARKET = "stock_market"
     COLLEGE_ERP = "college_erp"
     OUTBOX = "outbox"
 
@@ -386,18 +385,6 @@ class FrameEngine:
         """Conversational hook that opens or refreshes an appropriate typed frame."""
         intent_u = (intent or "").upper()
         payload = dict(data or {})
-        if "STOCK" in intent_u:
-            sym = str(payload.get("symbol") or "NIFTY").upper()
-            return self.create_frame(
-                FrameType.STOCK_MARKET,
-                title=f"Market: {sym}",
-                subtitle="Read-only Stock Market Frame",
-                payload=payload,
-                source_provenance=str(payload.get("provenance") or "OFFICIAL_VERIFIED"),
-                context_actions=["refresh", "pin", "expand"],
-                thread_id=thread_id,
-                frame_id=f"frm_stock_{sym}",
-            )
         if any(k in intent_u for k in ("COLLEGE", "ATTENDANCE", "TIMETABLE", "SCHEDULE")):
             title = "College Attendance" if "ATTENDANCE" in intent_u else ("College Timetable" if any(x in intent_u for x in ("TIMETABLE", "SCHEDULE")) else "SNU Academic Intelligence")
             fid = "frm_college_attendance" if "ATTENDANCE" in intent_u else "frm_college_erp"
@@ -447,30 +434,7 @@ class FrameEngine:
         return None
 
 
-def refresh_stock_market_frame(frame: FrameItem) -> Dict[str, Any]:
-    """Read-only adapter populating Stock Market frame from existing StockMarketEngine."""
-    try:
-        from actions.stock_market import stock_market_engine
-        symbol = str(frame.payload.get("symbol") or "NIFTY")
-        res = stock_market_engine.get_quote(symbol)
-        mkt = stock_market_engine.get_market_status()
-        enriched = dict(res) if isinstance(res, dict) else {"raw": res}
-        enriched.setdefault("symbol", symbol)
-        enriched.setdefault("exchange", "NSE" if str(enriched.get("symbol", "")).endswith((".NS", "^NSEI", "^NSEBANK")) else "GLOBAL")
-        enriched["market_hours"] = mkt
-        enriched["read_only"] = True
-        enriched["freshness"] = "LIVE" if enriched.get("success") else "UNAVAILABLE"
-        return {
-            "payload": enriched,
-            "subtitle": f"{enriched.get('exchange', '')} {enriched.get('currency', '')} · Market: {mkt.get('status', mkt) if isinstance(mkt, dict) else mkt}".strip(" ·"),
-            "source_provenance": "OFFICIAL_VERIFIED" if enriched.get("success") else "UNAVAILABLE",
-        }
-    except Exception as exc:
-        return {"error": str(exc)}
-
-
 _DEFAULT_FRAME_ENGINE = FrameEngine()
-_DEFAULT_FRAME_ENGINE.register_refresher(FrameType.STOCK_MARKET.value, refresh_stock_market_frame)
 
 
 def get_frame_engine() -> FrameEngine:
