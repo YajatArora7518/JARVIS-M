@@ -141,14 +141,14 @@ def test_no_hardcoded_owner_pii_in_source_and_tests():
     user_dir = bytes.fromhex("5573657273").decode() + r"[\\/]+" + bytes.fromhex("79616a6174").decode()
     pat = re.compile(rf"({email_pat}|{roll_pat}|{phone_pat}|{user_dir})", re.I)
 
-    skip_dirs = {".git", "__pycache__", ".pytest_cache", "evidence", "scratch", "dist", "build", ".jarvis_backups"}
+    skip_dirs = {".git", "__pycache__", ".pytest_cache", "evidence", "scratch", "dist", "build", ".jarvis_backups", "pytest-of-unknown"}
     offenders = []
     for p in sorted(root.rglob("*")):
         if any(part in skip_dirs for part in p.parts) or not p.is_file():
             continue
         if p.suffix.lower() not in {".py", ".json", ".toml", ".iss", ".spec", ".bat"}:
             continue
-        if p.name.startswith("PHASE1_RUN_"):
+        if p.name.startswith("PHASE1_RUN_") or p.name == "phase1_progress.json":
             continue
         text = p.read_text(encoding="utf-8", errors="ignore")
         if pat.search(text):

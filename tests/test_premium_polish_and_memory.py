@@ -102,7 +102,10 @@ def test_search_workspace_empty_state_collapsible_memory_and_responsive_sizes(tm
         win.memory_toggle_btn.setChecked(True)
         assert win.memory_drawer.isHidden() is False
 
-        # Responsive sizing across 1280x720, 1366x768, 1920x1080, and narrow 1000x700
+        # Responsive sizing across 1280x720, 1366x768, 1920x1080, and narrow 1000x700 (when Chats view sidebars are enabled)
+        win._open_chat()
+        win._frames_hidden = False
+        win.right_frames_pane.setVisible(True)
         for w, h in ((1280, 720), (1366, 768), (1920, 1080)):
             prev = win.size()
             win.resize(w, h)

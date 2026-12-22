@@ -1738,7 +1738,10 @@ class WorkspaceWindow(QMainWindow):
                 btn.clicked.connect(self._open_chat)
             else:
                 target_page = self.NAV_STACK_MAP[idx] if idx < len(self.NAV_STACK_MAP) else 0
-                btn.clicked.connect(lambda _=False, tp=target_page: self.switch_section(tp, defer_refresh=True))
+                def _go_section(_checked=False, tp=target_page):
+                    self._chat_view_requested = False
+                    self.switch_section(tp, defer_refresh=True)
+                btn.clicked.connect(_go_section)
             rail_lay.addWidget(btn)
             self._rail_buttons.append(btn)
 
@@ -1777,19 +1780,27 @@ class WorkspaceWindow(QMainWindow):
         pf_col.addWidget(self.rail_user_status_lbl)
         pf_lay.addLayout(pf_col, 1)
 
-        self.quit_workspace_btn = QPushButton("⌄")
-        self.quit_workspace_btn.setObjectName("GhostBtn")
-        self.quit_workspace_btn.setAccessibleName("Quit JARVIS")
-        self.quit_workspace_btn.setToolTip("Profile, Settings & Quit JARVIS (Ctrl+Q)")
-        self.quit_workspace_btn.setFixedSize(28, 28)
+        self.profile_menu_btn = QPushButton("⌄")
+        self.profile_menu_btn.setObjectName("GhostBtn")
+        self.profile_menu_btn.setToolTip("Profile, Settings & Actions")
+        self.profile_menu_btn.setFixedSize(26, 26)
         def _show_profile_menu():
             m = QMenu(self)
             m.addAction("Profile && Settings", lambda: self.switch_section(13, defer_refresh=True))
             m.addAction("+ New Frame", self._create_frame_dialog)
             m.addSeparator()
             m.addAction("Quit JARVIS", lambda: self._request_workspace_quit(trigger="menu"))
-            m.exec(self.quit_workspace_btn.mapToGlobal(self.quit_workspace_btn.rect().topLeft()))
-        self.quit_workspace_btn.clicked.connect(_show_profile_menu)
+            m.exec(self.profile_menu_btn.mapToGlobal(self.profile_menu_btn.rect().topLeft()))
+        self.profile_menu_btn.clicked.connect(_show_profile_menu)
+        pf_lay.addWidget(self.profile_menu_btn)
+
+        # Compact subtle guarded Quit button (never blocks with a modal menu on click)
+        self.quit_workspace_btn = QPushButton("⏻")
+        self.quit_workspace_btn.setObjectName("GhostBtn")
+        self.quit_workspace_btn.setAccessibleName("Quit JARVIS")
+        self.quit_workspace_btn.setToolTip("Quit JARVIS (Ctrl+Q)")
+        self.quit_workspace_btn.setFixedSize(26, 26)
+        self.quit_workspace_btn.clicked.connect(lambda: self._request_workspace_quit(trigger="button"))
         pf_lay.addWidget(self.quit_workspace_btn)
         rail_lay.addWidget(prof_card)
 
@@ -3509,6 +3520,7 @@ class WorkspaceWindow(QMainWindow):
         self._open_chat()
 
     def _open_chat(self) -> None:
+        self._chat_view_requested = True
         self._sidebar_hidden = False
         self._sidebar_target_hidden = False
         self.chat_sidebar.setVisible(True)
@@ -3700,6 +3712,7 @@ class WorkspaceWindow(QMainWindow):
             on_clean_home = (
                 getattr(self, "_active_section_idx", 0) == 0
                 and getattr(self, "_has_welcome_hero", False)
+                and not getattr(self, "_chat_view_requested", False)
             )
             show_right = w >= 900 and not self._frames_hidden and not on_clean_home
             if narrow != self._last_narrow:
@@ -4345,7 +4358,7 @@ class WorkspaceWindow(QMainWindow):
             return
         self._audio_level = level
         orb = getattr(self, "golden_orb", None)
-        if orb is not None and not sip.isdeleted(orb) and orb.isVisible():
+        if orb is not None and not sip.isdeleted(orb):
             orb.set_audio_level(level)
         fp = getattr(self, "floating_pill", None)
         if fp is not None and not sip.isdeleted(fp) and fp.isVisible():

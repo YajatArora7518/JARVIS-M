@@ -35,6 +35,7 @@ def test_w6_1280x720_header_and_whatsapp_hub_fit(tmp_path: Path, monkeypatch: py
     try:
         win.resize(1280, 720)
         win.show()
+        win.switch_section(7)  # Secondary workspace header (clean Home intentionally hides status pills)
         app.processEvents()
 
         # Header voice_pill must not left-clip or overflow header at 1280x720

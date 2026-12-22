@@ -74,6 +74,7 @@ def test_orb_widget_replacement_and_recreation_lifecycle(tmp_path, monkeypatch):
     new_orb.set_state("SPEAKING")
     assert hasattr(win, "replace_golden_orb")
     win.replace_golden_orb(new_orb)
+    new_orb.show()
     sip.delete(old_orb)
 
     # Background thread emits audio levels; new orb must receive them, zero exceptions
