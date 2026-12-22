@@ -1102,6 +1102,140 @@ class _AsyncCallableWorker(QThread):
             self.completed.emit({"success": False, "error": str(exc)})
 
 
+class _BlueRingWidget(QWidget):
+    """Crisp layered luminous blue ring emblem matching the approved Hedwig/VoiceOS reference."""
+
+    def __init__(self, size: int = 60, parent=None):
+        super().__init__(parent)
+        self._size = int(size)
+        self.setFixedSize(self._size, self._size)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+    def paintEvent(self, _event) -> None:
+        from PyQt6.QtCore import QPointF, QRectF
+        from PyQt6.QtGui import QConicalGradient, QPainter, QPen, QRadialGradient
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        s = float(self._size)
+        c = s / 2.0
+        # Soft outer ambient glow (very subtle, zero harsh neon)
+        halo = QRadialGradient(QPointF(c, c), c * 0.98)
+        halo.setColorAt(0.0, QColor(59, 130, 246, 0))
+        halo.setColorAt(0.55, QColor(59, 130, 246, 48))
+        halo.setColorAt(0.75, QColor(96, 165, 250, 26))
+        halo.setColorAt(1.0, QColor(59, 130, 246, 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(halo)
+        p.drawEllipse(QPointF(c, c), c * 0.98, c * 0.98)
+
+        # Layered swirled blue gradient arcs for authentic glass ring depth
+        r_main = s * 0.34
+        pen_w = max(2.2, s * 0.115)
+        grad = QConicalGradient(QPointF(c, c), 130.0)
+        grad.setColorAt(0.0, QColor("#1D4ED8"))
+        grad.setColorAt(0.28, QColor("#3B82F6"))
+        grad.setColorAt(0.55, QColor("#93C5FD"))
+        grad.setColorAt(0.78, QColor("#2563EB"))
+        grad.setColorAt(1.0, QColor("#1D4ED8"))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(grad, pen_w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawEllipse(QPointF(c, c), r_main, r_main)
+
+        # Inner specular highlight crescent
+        p.setPen(QPen(QColor(219, 234, 254, 175), max(1.0, pen_w * 0.32), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawArc(QRectF(c - r_main * 0.92, c - r_main * 0.92, r_main * 1.84, r_main * 1.84), 40 * 16, 120 * 16)
+        p.end()
+
+
+class _VectorIconWidget(QWidget):
+    """Crisp antialiased geometric icon badge (zero fuzzy Windows emojis!)."""
+
+    def __init__(self, kind: str, size: int = 44, parent=None):
+        super().__init__(parent)
+        self._kind = kind
+        self.setFixedSize(size, size)
+
+    def paintEvent(self, _event) -> None:
+        from PyQt6.QtCore import QPointF, QRectF
+        from PyQt6.QtGui import QPainter, QPen, QPolygonF
+        from core.design_tokens import load_appearance_prefs, resolve_palette
+        _win = self.window()
+        _theme = getattr(_win, "_appearance_theme", None) or str(load_appearance_prefs().get("theme", "light"))
+        pal = resolve_palette(_theme)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w = float(self.width())
+        h = float(self.height())
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(pal["accent_soft"]))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 13.0, 13.0)
+
+        p.setPen(QPen(QColor(pal["accent"]), 1.85, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        cx, cy = w / 2.0, h / 2.0
+        k = self._kind
+        if k == "write":
+            p.drawLine(QPointF(cx - 6, cy + 6), QPointF(cx + 5, cy - 5))
+            p.drawLine(QPointF(cx + 5, cy - 5), QPointF(cx + 7, cy - 3))
+            p.drawLine(QPointF(cx + 7, cy - 3), QPointF(cx - 4, cy + 8))
+            p.drawLine(QPointF(cx - 4, cy + 8), QPointF(cx - 7, cy + 7))
+        elif k == "screen":
+            d = 7.0
+            c = 3.5
+            for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+                p.drawLine(QPointF(cx + sx * d, cy + sy * (d - c)), QPointF(cx + sx * d, cy + sy * d))
+                p.drawLine(QPointF(cx + sx * (d - c), cy + sy * d), QPointF(cx + sx * d, cy + sy * d))
+        elif k == "desktop":
+            p.drawRoundedRect(QRectF(cx - 8, cy - 6, 16, 10.5), 2.5, 2.5)
+            p.drawLine(QPointF(cx, cy + 4.5), QPointF(cx, cy + 7.5))
+            p.drawLine(QPointF(cx - 4.5, cy + 7.5), QPointF(cx + 4.5, cy + 7.5))
+        elif k == "spark":
+            s_out, s_in = 7.8, 2.4
+            pts = [
+                QPointF(cx, cy - s_out), QPointF(cx + s_in, cy - s_in),
+                QPointF(cx + s_out, cy), QPointF(cx + s_in, cy + s_in),
+                QPointF(cx, cy + s_out), QPointF(cx - s_in, cy + s_in),
+                QPointF(cx - s_out, cy), QPointF(cx - s_in, cy - s_in),
+            ]
+            p.drawPolygon(QPolygonF(pts))
+        p.end()
+
+
+class _QuickActionCard(QFrame):
+    """Spacious equal-size rounded Home quick-action card matching the approved 4-card row."""
+
+    def __init__(self, icon_kind: str, title: str, subtitle: str, on_click: Callable[[], None], parent=None):
+        super().__init__(parent)
+        self.setObjectName("QuickActionCard")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._on_click = on_click
+        self.setFixedHeight(140)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        _apply_soft_shadow(self, blur=16, alpha=10)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 15, 16, 13)
+        lay.setSpacing(6)
+
+        lay.addWidget(_VectorIconWidget(icon_kind, 42, self))
+        lay.addSpacing(3)
+
+        t_lbl = QLabel(title)
+        t_lbl.setObjectName("CardTitleLbl")
+        lay.addWidget(t_lbl)
+
+        s_lbl = QLabel(subtitle)
+        s_lbl.setObjectName("CardSubLbl")
+        s_lbl.setStyleSheet("font-size: 8.5pt;")
+        s_lbl.setWordWrap(True)
+        lay.addWidget(s_lbl, 1)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._on_click:
+            self._on_click()
+        super().mousePressEvent(event)
+
+
 class _CommandWorker(QThread):
     finished_res = pyqtSignal(str, dict, str)
 
@@ -1462,15 +1596,17 @@ class WorkspaceWindow(QMainWindow):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        # --- Top Chrome Header ---
+        # --- Minimal Top Chrome Header ---
         header = QWidget()
+        self.header_chrome = header
         header.setObjectName("HeaderChrome")
+        header.setProperty("minimal", "true")
         header.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        header.setFixedHeight(54)
+        header.setFixedHeight(48)
         h_lay = QHBoxLayout(header)
         self._header_layout = h_lay
-        h_lay.setContentsMargins(10, 6, 10, 6)
-        h_lay.setSpacing(6)
+        h_lay.setContentsMargins(14, 6, 14, 6)
+        h_lay.setSpacing(8)
 
         self.toggle_chat_btn = QPushButton("≡")
         self.toggle_chat_btn.setObjectName("GhostBtn")
@@ -1478,26 +1614,8 @@ class WorkspaceWindow(QMainWindow):
         self.toggle_chat_btn.clicked.connect(self._toggle_chat_sidebar)
         h_lay.addWidget(self.toggle_chat_btn)
 
-        mark_path = Path(__file__).resolve().parent / "assets" / "icons" / "jarvis_mark.png"
-        if not mark_path.exists() and getattr(sys, "_MEIPASS", None):
-            mark_path = Path(sys._MEIPASS) / "assets" / "icons" / "jarvis_mark.png"
-        if mark_path.exists():
-            mark_lbl = QLabel()
-            mark_lbl.setPixmap(
-                QPixmap(str(mark_path)).scaled(
-                    26, 26, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
-                )
-            )
-            mark_lbl.setFixedSize(28, 28)
-            mark_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            h_lay.addWidget(mark_lbl)
-
-        brand = QLabel("J.A.R.V.I.S")
-        brand.setStyleSheet("font-size: 11.5pt; font-weight: 700; letter-spacing: 0.7px;")
-        h_lay.addWidget(brand)
-
         self.board_combo = QComboBox()
-        self.board_combo.setMinimumWidth(104)
+        self.board_combo.setMinimumWidth(112)
         self.board_combo.setToolTip("Switch Workspace Board")
         self.board_combo.currentIndexChanged.connect(self._on_board_combo_changed)
         h_lay.addWidget(self.board_combo)
@@ -1505,12 +1623,16 @@ class WorkspaceWindow(QMainWindow):
         self.search_input = QLineEdit()
         self.search_input.setObjectName("GlobalSearchInput")
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setMinimumWidth(110)
+        self.search_input.setMinimumWidth(140)
         self.search_input.setPlaceholderText("Search frames, docs, mail, calendar  (Ctrl+K)")
         self.search_input.returnPressed.connect(self.run_unified_search)
         h_lay.addWidget(self.search_input, 1)
 
-        self.golden_orb = GoldenOrbWidget(self, size=40)
+        self._header_home_spacer = QWidget()
+        self._header_home_spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        h_lay.addWidget(self._header_home_spacer, 1)
+
+        self.golden_orb = GoldenOrbWidget(self, size=36)
         self.golden_orb.set_reduced_motion(bool(getattr(self._motion, "reduced_motion", False)))
         self.golden_orb.clicked.connect(self._trigger_voice_turn)
         try:
@@ -1525,6 +1647,7 @@ class WorkspaceWindow(QMainWindow):
         h_lay.addWidget(self.golden_orb)
 
         self.activity_strip = ConnectedActivityStrip(self)
+        self.activity_strip.setStyleSheet("background: transparent; border: none;")
         self.activity_strip.set_cancel_callback(self._cancel_active_command)
         h_lay.addWidget(self.activity_strip)
 
@@ -1562,29 +1685,52 @@ class WorkspaceWindow(QMainWindow):
         self.toggle_frames_btn.clicked.connect(self._toggle_right_pane)
         h_lay.addWidget(self.toggle_frames_btn)
 
-        outer.addWidget(header)
+        # Keep Home header clean & airy like the approved reference
+        self._header_secondary_widgets = [
+            self.toggle_chat_btn,
+            self.board_combo,
+            self.search_input,
+            self.activity_strip,
+            self.voice_pill,
+            self.privacy_indicator_lbl,
+            self.outbox_badge_btn,
+            self.bell_btn,
+            self.toggle_frames_btn,
+        ]
+        for _w in self._header_secondary_widgets:
+            _w.setVisible(False)
 
-        # --- 4-Zone Body ---
-        body_row = QHBoxLayout()
-        body_row.setContentsMargins(0, 0, 0, 0)
-        body_row.setSpacing(0)
-        outer.addLayout(body_row, 1)
-
-        # ZONE A: Left Navigation Rail
+        # ZONE A: Slim Hedwig/VoiceOS Left Sidebar (Brand + 6 Items + Profile Footer)
         self.left_rail = QWidget()
         self.left_rail.setObjectName("LeftRail")
-        self.left_rail.setFixedWidth(164)
+        self.left_rail.setFixedWidth(218)
         rail_lay = QVBoxLayout(self.left_rail)
-        rail_lay.setContentsMargins(8, 10, 8, 10)
-        rail_lay.setSpacing(2)
+        rail_lay.setContentsMargins(14, 18, 14, 14)
+        rail_lay.setSpacing(4)
+
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(6, 0, 4, 18)
+        brand_row.setSpacing(10)
+        brand_row.addWidget(_BlueRingWidget(32, self.left_rail))
+        b_col = QVBoxLayout()
+        b_col.setSpacing(0)
+        b_title = QLabel("JARVIS")
+        b_title.setObjectName("BrandTitle")
+        b_sub = QLabel("Intelligent Workspace")
+        b_sub.setObjectName("BrandSub")
+        b_col.addWidget(b_title)
+        b_col.addWidget(b_sub)
+        brand_row.addLayout(b_col, 1)
+        rail_lay.addLayout(brand_row)
 
         for idx, name in enumerate(self.NAV_SECTIONS):
             ico = get_app_icon(section_icon_key(name), size=18)
-            btn = QPushButton(f" {name}" if not ico.isNull() else f"{self.NAV_ICONS.get(name, '•')}  {name}")
+            btn = QPushButton(f"  {name}" if not ico.isNull() else f"{self.NAV_ICONS.get(name, '•')}   {name}")
             if not ico.isNull():
                 btn.setIcon(ico)
                 btn.setIconSize(QSize(18, 18))
             btn.setObjectName("RailItem")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             btn.setToolTip(name.replace("&&", "&"))
             btn.setProperty("active", "true" if idx == 0 else "false")
@@ -1595,36 +1741,86 @@ class WorkspaceWindow(QMainWindow):
                 btn.clicked.connect(lambda _=False, tp=target_page: self.switch_section(tp, defer_refresh=True))
             rail_lay.addWidget(btn)
             self._rail_buttons.append(btn)
-            if name in ("Chats", "Activity"):
-                sep = QFrame()
-                sep.setFrameShape(QFrame.Shape.HLine)
-                sep.setStyleSheet(f"color: {PALETTE['divider']}; max-height: 1px; margin: 4px 6px;")
-                rail_lay.addWidget(sep)
 
-        self.quit_workspace_btn = QPushButton("Quit JARVIS")
-        self.quit_workspace_btn.setAccessibleName("Quit JARVIS")
-        self.quit_workspace_btn.setToolTip("Exit JARVIS and stop background tasks (Ctrl+Q)")
-        self.quit_workspace_btn.clicked.connect(lambda: self._request_workspace_quit(trigger="button"))
-        rail_lay.addWidget(self.quit_workspace_btn)
         rail_lay.addStretch(1)
-        new_frm_rail_btn = QPushButton("+ New Frame")
-        new_frm_rail_btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        new_frm_rail_btn.clicked.connect(self._create_frame_dialog)
-        rail_lay.addWidget(new_frm_rail_btn)
+
+        # Bottom Profile Footer (dynamic display name from Settings -> Profile; zero hardcoded PII)
+        prof_div = QFrame()
+        prof_div.setObjectName("ActivityDivider")
+        prof_div.setFrameShape(QFrame.Shape.HLine)
+        rail_lay.addWidget(prof_div)
+        rail_lay.addSpacing(6)
+
+        prof_card = QFrame()
+        prof_card.setObjectName("ProfileFooterCard")
+        prof_card.setCursor(Qt.CursorShape.PointingHandCursor)
+        pf_lay = QHBoxLayout(prof_card)
+        pf_lay.setContentsMargins(6, 6, 6, 6)
+        pf_lay.setSpacing(10)
+
+        from core.user_storage import get_user_display_name
+        _disp_name = get_user_display_name()
+        _initials = "".join(part[0].upper() for part in _disp_name.split()[:2] if part) or "U"
+        self.rail_avatar_lbl = QLabel(_initials)
+        self.rail_avatar_lbl.setObjectName("ProfileAvatar")
+        self.rail_avatar_lbl.setFixedSize(34, 34)
+        self.rail_avatar_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pf_lay.addWidget(self.rail_avatar_lbl)
+
+        pf_col = QVBoxLayout()
+        pf_col.setSpacing(1)
+        self.rail_user_name_lbl = QLabel(_disp_name)
+        self.rail_user_name_lbl.setStyleSheet("font-size: 9.2pt; font-weight: 600;")
+        self.rail_user_status_lbl = QLabel("●  Online")
+        self.rail_user_status_lbl.setStyleSheet("font-size: 8pt; color: #16A34A;")
+        pf_col.addWidget(self.rail_user_name_lbl)
+        pf_col.addWidget(self.rail_user_status_lbl)
+        pf_lay.addLayout(pf_col, 1)
+
+        self.quit_workspace_btn = QPushButton("⌄")
+        self.quit_workspace_btn.setObjectName("GhostBtn")
+        self.quit_workspace_btn.setAccessibleName("Quit JARVIS")
+        self.quit_workspace_btn.setToolTip("Profile, Settings & Quit JARVIS (Ctrl+Q)")
+        self.quit_workspace_btn.setFixedSize(28, 28)
+        def _show_profile_menu():
+            m = QMenu(self)
+            m.addAction("Profile && Settings", lambda: self.switch_section(13, defer_refresh=True))
+            m.addAction("+ New Frame", self._create_frame_dialog)
+            m.addSeparator()
+            m.addAction("Quit JARVIS", lambda: self._request_workspace_quit(trigger="menu"))
+            m.exec(self.quit_workspace_btn.mapToGlobal(self.quit_workspace_btn.rect().topLeft()))
+        self.quit_workspace_btn.clicked.connect(_show_profile_menu)
+        pf_lay.addWidget(self.quit_workspace_btn)
+        rail_lay.addWidget(prof_card)
+
         rail_scroll = QScrollArea()
+        rail_scroll.setObjectName("RailScroll")
+        rail_scroll.setFrameShape(QFrame.Shape.NoFrame)
         rail_scroll.setWidgetResizable(True)
         rail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        rail_scroll.setFixedWidth(164)
+        rail_scroll.setFixedWidth(218)
         self.left_rail.setMinimumWidth(0)
-        self.left_rail.setMaximumWidth(164)
+        self.left_rail.setMaximumWidth(218)
         rail_scroll.setWidget(self.left_rail)
+
+        # --- 4-Zone Body (Left Rail full height, Header sits cleanly above Center Canvas) ---
+        body_row = QHBoxLayout()
+        body_row.setContentsMargins(0, 0, 0, 0)
+        body_row.setSpacing(0)
+        outer.addLayout(body_row, 1)
         body_row.addWidget(rail_scroll)
+
+        right_col = QVBoxLayout()
+        right_col.setContentsMargins(0, 0, 0, 0)
+        right_col.setSpacing(0)
+        right_col.addWidget(header)
+        body_row.addLayout(right_col, 1)
 
         # Resizable Splitter for Zones B, C, D
         self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
         self.main_splitter.setChildrenCollapsible(False)
         self.main_splitter.setHandleWidth(1)
-        body_row.addWidget(self.main_splitter, 1)
+        right_col.addWidget(self.main_splitter, 1)
 
         # ZONE B: Chat Navigation Sidebar
         self.chat_sidebar = QWidget()
@@ -1770,6 +1966,13 @@ class WorkspaceWindow(QMainWindow):
 
         self.main_splitter.addWidget(self.right_frames_pane)
         self.main_splitter.setSizes([225, 815, 326])
+        # Home starts airy & clean — hide sidebars until user opens Chats / toggles panes
+        self.chat_sidebar.setVisible(False)
+        self.right_frames_pane.setVisible(False)
+        self._sidebar_hidden = True
+        self._frames_hidden = True
+        self._sidebar_target_hidden = True
+        self._frames_target_hidden = True
 
     # ═══════════════════════════════════════════════════════════════════════════
     # ZONE C PAGES (0–14)
@@ -1816,18 +2019,32 @@ class WorkspaceWindow(QMainWindow):
         # Compatibility plain-text shadow string tracker (never rendered over white bubbles)
         self._plain_chat_transcript = ""
 
-        # Floating Pure White Composer Card
+        # Sleek Pill-Shaped Bottom Composer (full hero width, matching approved reference)
+        composer_outer = QHBoxLayout()
+        composer_outer.setContentsMargins(0, 0, 0, 0)
         composer = QFrame()
         composer.setObjectName("ComposerCard")
-        _apply_soft_shadow(composer, blur=18, alpha=16)
-        c_lay = QVBoxLayout(composer)
-        c_lay.setContentsMargins(14, 10, 14, 10)
+        composer.setFixedHeight(56)
+        composer.setMinimumWidth(520)
+        composer.setMaximumWidth(920)
+        composer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        _apply_soft_shadow(composer, blur=22, alpha=14)
+        c_lay = QHBoxLayout(composer)
+        c_lay.setContentsMargins(14, 8, 10, 8)
         c_lay.setSpacing(8)
+
+        attach_btn = QPushButton("＋")
+        attach_btn.setObjectName("ComposerAttachBtn")
+        attach_btn.setFixedSize(36, 36)
+        attach_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        attach_btn.setToolTip("Attach PDF, DOCX, PPTX, or Text file")
+        attach_btn.clicked.connect(self._attach_document_dialog)
+        c_lay.addWidget(attach_btn)
 
         self.chat_input = QLineEdit()
         self.chat_input.setFrame(False)
-        self.chat_input.setStyleSheet("border: none; background: transparent; font-size: 10.5pt;")
-        self.chat_input.setPlaceholderText("Ask anything in English, Hindi, or Hinglish — /mail, /attendance, /outbox...")
+        self.chat_input.setStyleSheet("border: none; background: transparent; font-size: 10.5pt; padding: 2px 4px;")
+        self.chat_input.setPlaceholderText("Ask or tell me what to do...")
         from core import mail_announcements
         def editing(value):
             mail_announcements.typing = bool(value.strip())
@@ -1835,35 +2052,56 @@ class WorkspaceWindow(QMainWindow):
                 mail_announcements.interaction()
         self.chat_input.textChanged.connect(editing)
         self.chat_input.returnPressed.connect(self.send_chat_command)
-        c_lay.addWidget(self.chat_input)
+        c_lay.addWidget(self.chat_input, 1)
 
-        ctrl_row = QHBoxLayout()
-        ctrl_row.setSpacing(6)
-        attach_btn = QPushButton("+ Attach")
-        attach_btn.setObjectName("GhostBtn")
-        attach_btn.clicked.connect(self._attach_document_dialog)
-        mic_btn = QPushButton("Talk to JARVIS")
-        mic_btn.setObjectName("GhostBtn")
+        mic_btn = QPushButton("")
+        mic_btn.setObjectName("ComposerMicBtn")
+        mic_btn.setFixedSize(38, 38)
+        mic_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        mic_btn.setToolTip("Talk to JARVIS (Gemini Charon)")
+        def _make_mic_icon() -> QIcon:
+            from PyQt6.QtCore import QPointF, QRectF
+            from PyQt6.QtGui import QPainter, QPen, QPixmap
+            pm = QPixmap(38, 38)
+            pm.fill(Qt.GlobalColor.transparent)
+            mp = QPainter(pm)
+            mp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            mp.setPen(QPen(QColor("#2563EB"), 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            mp.setBrush(Qt.BrushStyle.NoBrush)
+            cx, cy = 19.0, 19.0
+            mp.drawRoundedRect(QRectF(cx - 3.3, cy - 7.5, 6.6, 10.2), 3.3, 3.3)
+            mp.drawArc(QRectF(cx - 6.2, cy - 3.2, 12.4, 9.6), 180 * 16, 180 * 16)
+            mp.drawLine(QPointF(cx, cy + 6.4), QPointF(cx, cy + 9.0))
+            mp.end()
+            return QIcon(pm)
+        mic_btn.setIcon(_make_mic_icon())
+        mic_btn.setIconSize(QSize(24, 24))
         mic_btn.clicked.connect(self._trigger_voice_turn)
+        c_lay.addWidget(mic_btn)
+
+        send_btn = QPushButton("↑")
+        send_btn.setObjectName("ComposerSendBtn")
+        send_btn.setFixedSize(38, 38)
+        send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        send_btn.setToolTip("Send command (Enter)")
+        send_btn.clicked.connect(self.send_chat_command)
+        c_lay.addWidget(send_btn)
+
+        # Keep compatibility buttons constructed (hidden on clean Home composer; actions accessible via cards & shortcuts)
         self.analyze_screen_btn = QPushButton("Analyze Screen")
         self.analyze_screen_btn.setObjectName("GhostBtn")
         self.analyze_screen_btn.setToolTip("Capture & analyze your current active window or PDF with Vision")
         self.analyze_screen_btn.clicked.connect(self._analyze_current_screen_action)
-        send_btn = QPushButton("Send")
-        send_btn.setObjectName("PrimaryBtn")
-        send_btn.clicked.connect(self.send_chat_command)
-
-        ctrl_row.addWidget(attach_btn)
-        ctrl_row.addWidget(mic_btn)
-        ctrl_row.addWidget(self.analyze_screen_btn)
+        self.analyze_screen_btn.hide()
         self.mute_button = QPushButton("Mute mic")
         self.mute_button.setObjectName("GhostBtn")
         self.mute_button.clicked.connect(self._toggle_mic_mute)
-        ctrl_row.addWidget(self.mute_button)
-        ctrl_row.addStretch(1)
-        ctrl_row.addWidget(send_btn)
-        c_lay.addLayout(ctrl_row)
-        lay.addWidget(composer)
+        self.mute_button.hide()
+
+        composer_outer.addStretch(1)
+        composer_outer.addWidget(composer, 10)
+        composer_outer.addStretch(1)
+        lay.addLayout(composer_outer)
         self.center_stack.addWidget(w)
 
     # Page 1: All Frames Gallery
@@ -2874,7 +3112,6 @@ class WorkspaceWindow(QMainWindow):
 
         w = QWidget()
         w.setObjectName("SettingsInner")
-        w.setStyleSheet(f"QWidget#SettingsInner {{ background: {PALETTE['app_bg']}; }}")
         lay = QVBoxLayout(w)
         lay.setContentsMargins(18, 16, 18, 16)
         lay.setSpacing(10)
@@ -3272,7 +3509,11 @@ class WorkspaceWindow(QMainWindow):
         self._open_chat()
 
     def _open_chat(self) -> None:
+        self._sidebar_hidden = False
+        self._sidebar_target_hidden = False
+        self.chat_sidebar.setVisible(True)
         self.switch_section(0)
+        self._sync_home_chrome(show_chat_view=True)
         self.chat_input.setFocus()
 
     def _shortcut_outbox(self) -> None:
@@ -3456,12 +3697,17 @@ class WorkspaceWindow(QMainWindow):
         if hasattr(self, "chat_sidebar"):
             w = self.width()
             narrow = w <= 1040
-            show_right = w >= 900 and not self._frames_hidden
+            on_clean_home = (
+                getattr(self, "_active_section_idx", 0) == 0
+                and getattr(self, "_has_welcome_hero", False)
+            )
+            show_right = w >= 900 and not self._frames_hidden and not on_clean_home
             if narrow != self._last_narrow:
                 self._last_narrow = narrow
-                self.voice_pill.setVisible(not narrow)
-                self.outbox_badge_btn.setVisible(not narrow)
-                self.chat_sidebar.setVisible(not narrow and not self._sidebar_hidden)
+                if not on_clean_home:
+                    self.voice_pill.setVisible(not narrow)
+                    self.outbox_badge_btn.setVisible(not narrow)
+                    self.chat_sidebar.setVisible(not narrow and not self._sidebar_hidden)
             if show_right != self._last_right_vis:
                 self._last_right_vis = show_right
                 self.right_frames_pane.setVisible(show_right)
@@ -3470,7 +3716,7 @@ class WorkspaceWindow(QMainWindow):
                 if w <= 1380 and self.main_splitter.sizes()[1] < 600:
                     side_w = 196
                     right_w = 276
-                    self.main_splitter.setSizes([side_w, max(540, w - side_w - right_w - 170), right_w])
+                    self.main_splitter.setSizes([side_w, max(540, w - side_w - right_w - 220), right_w])
 
     @property
     def academic(self):
@@ -3995,6 +4241,15 @@ class WorkspaceWindow(QMainWindow):
         self._appearance_theme = str(mode or "light")
         self._dark_mode = self._appearance_theme == "dark"
         self.setStyleSheet(build_workspace_qss(self._appearance_theme))
+        ac = getattr(self, "appearance_card", None)
+        if ac is not None and not sip.isdeleted(ac):
+            ac.preview_canvas.update()
+            tc = ac.theme_combo
+            idx = tc.findData(self._appearance_theme)
+            if idx >= 0 and tc.currentIndex() != idx:
+                tc.blockSignals(True)
+                tc.setCurrentIndex(idx)
+                tc.blockSignals(False)
         if getattr(self, "_has_welcome_hero", False):
             self._render_current_thread()
 
@@ -4391,6 +4646,34 @@ class WorkspaceWindow(QMainWindow):
                 btn.style().polish(btn)
         self._active_section_idx = idx
 
+    def _sync_home_chrome(self, *, show_chat_view: bool = False) -> None:
+        idx = getattr(self, "_active_section_idx", 0)
+        on_home = (idx == 0)
+        is_clean_home = on_home and not show_chat_view
+        # Dedicated wide pages (Home welcome, Activity, Actions, Connections, Settings) keep sidebars collapsed by default
+        wide_single_pane = is_clean_home or idx in (1, 7, 12, 13)
+        hdr = getattr(self, "header_chrome", None)
+        if hdr is not None:
+            hdr.setProperty("minimal", "true" if is_clean_home else "false")
+            hdr.style().unpolish(hdr)
+            hdr.style().polish(hdr)
+        for _w in getattr(self, "_header_secondary_widgets", []):
+            _w.setVisible(not is_clean_home)
+        if hasattr(self, "_header_home_spacer"):
+            self._header_home_spacer.setVisible(is_clean_home)
+        if wide_single_pane:
+            self.chat_sidebar.setVisible(False)
+            self.right_frames_pane.setVisible(False)
+        else:
+            if not self._sidebar_hidden:
+                self.chat_sidebar.setVisible(True)
+            if not self._frames_hidden and self.width() >= 900:
+                self.right_frames_pane.setVisible(True)
+        if hasattr(self, "chat_scroll"):
+            self.chat_scroll.setVerticalScrollBarPolicy(
+                Qt.ScrollBarPolicy.ScrollBarAlwaysOff if is_clean_home else Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            )
+
     def switch_section(self, idx: int, *, defer_refresh: bool = False) -> None:
         self._panel_nav_seq += 1
         generation = self._panel_nav_seq
@@ -4398,6 +4681,8 @@ class WorkspaceWindow(QMainWindow):
         if 0 <= idx < self.center_stack.count():
             self.center_stack.setCurrentIndex(idx)
             self._set_rail_active(idx)
+            if hasattr(self, "_sync_home_chrome"):
+                self._sync_home_chrome(show_chat_view=(idx == 0 and not getattr(self, "_has_welcome_hero", True)))
             if idx != prev_idx and hasattr(self, "_motion") and self.isVisible() and not self.isMinimized():
                 self._motion.animate_page_enter(self.center_stack.currentWidget(), duration_ms=110)
             # Release heavy live Chromium webview page cleanly when leaving Expanded Frame
@@ -4726,57 +5011,119 @@ class WorkspaceWindow(QMainWindow):
 
             sess = self._chat_data.get("sessions", {}).get(self._current_thread_id)
             if not sess or not sess.get("messages"):
-                from core.user_storage import get_user_display_name
-                name = escape(get_user_display_name())
-                p_cur = resolve_palette(getattr(self, "_appearance_theme", "light"))
-                hero = QLabel(
-                    "<div style='text-align:center; padding:28px 16px 6px 16px;'>"
-                    f"<div style='font-size:20pt; font-weight:700; color:{p_cur['text_primary']}; letter-spacing:-0.3px;'>Good to see you, {name}.</div>"
-                    f"<div style='font-size:9.8pt; color:{p_cur['text_secondary']}; margin-top:6px;'>Write, ask, see, act, or organize — all locally powered and verified.</div>"
-                    "</div>"
+                container = QWidget()
+                c_outer = QHBoxLayout(container)
+                c_outer.setContentsMargins(0, 0, 0, 0)
+                c_outer.addStretch(1)
+
+                col = QWidget()
+                col.setMaximumWidth(920)
+                col.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+                col_lay = QVBoxLayout(col)
+                col_lay.setContentsMargins(10, 4, 10, 4)
+                col_lay.setSpacing(6)
+
+                # Centered luminous blue ring emblem
+                ring_row = QHBoxLayout()
+                ring_row.addStretch(1)
+                ring_row.addWidget(_BlueRingWidget(58, col))
+                ring_row.addStretch(1)
+                col_lay.addLayout(ring_row)
+
+                title_lbl = QLabel("What can I help with?")
+                title_lbl.setObjectName("HeroTitle")
+                title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                col_lay.addWidget(title_lbl)
+
+                sub_lbl = QLabel("Your desktop, one conversation away.")
+                sub_lbl.setObjectName("HeroSubtitle")
+                sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                col_lay.addWidget(sub_lbl)
+
+                col_lay.addSpacing(14)
+
+                # 4 equal-width spacious rounded Quick-Action cards in one clean horizontal row
+                cards_grid = QGridLayout()
+                cards_grid.setContentsMargins(0, 0, 0, 0)
+                cards_grid.setHorizontalSpacing(14)
+                quick_specs = (
+                    ("write", "Write anything", "Draft, edit, and improve text", lambda: (self.chat_input.setText("Open Notepad and write "), self.chat_input.setFocus())),
+                    ("screen", "Analyze screen", "Work with what's on screen", self._analyze_current_screen_action),
+                    ("desktop", "Control desktop", "Open apps, files, and browse", lambda: self.switch_section(7, defer_refresh=True)),
+                    ("spark", "Ask anything", "Solve problems and get answers", lambda: self.chat_input.setFocus()),
                 )
-                hero.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.chat_feed_layout.insertWidget(0, hero)
+                for col_i, (kind, qt, qs, qcb) in enumerate(quick_specs):
+                    cards_grid.setColumnStretch(col_i, 1)
+                    cards_grid.addWidget(_QuickActionCard(kind, qt, qs, qcb, col), 0, col_i)
+                col_lay.addLayout(cards_grid)
 
-                chips_host = QWidget()
-                chips_lay = QHBoxLayout(chips_host)
-                chips_lay.setContentsMargins(8, 2, 8, 12)
-                chips_lay.setSpacing(8)
-                chips_lay.addStretch(1)
-                for label, cb in (
-                    ("Write anything", lambda: (self.chat_input.setText("Open Notepad and write "), self.chat_input.setFocus())),
-                    ("Analyze screen", self._analyze_current_screen_action),
-                    ("Control desktop", lambda: self.switch_section(7)),
-                    ("Ask anything", lambda: self.chat_input.setFocus()),
-                ):
-                    chip = QPushButton(label)
-                    chip.setObjectName("PrimaryBtn" if label == "Ask anything" else "ChipBtn")
-                    chip.setCursor(Qt.CursorShape.PointingHandCursor)
-                    chip.clicked.connect(cb)
-                    chips_lay.addWidget(chip)
-                chips_lay.addStretch(1)
-                self.chat_feed_layout.insertWidget(1, chips_host)
+                col_lay.addSpacing(16)
 
-                from core.unified_modes import list_unified_modes
-                modes_host = QWidget()
-                modes_lay = QHBoxLayout(modes_host)
-                modes_lay.setContentsMargins(8, 0, 8, 10)
-                modes_lay.setSpacing(6)
-                modes_lay.addStretch(1)
-                for _m in list_unified_modes():
-                    _mb = QPushButton(f"{_m['label']}")
-                    _mb.setObjectName("ChipBtn")
-                    _mb.setToolTip(str(_m["tagline"]))
-                    _prompt = str(_m["sample_prompt"])
-                    _mb.clicked.connect(lambda _=False, p=_prompt: (self.chat_input.setText(p), self.chat_input.setFocus()))
-                    modes_lay.addWidget(_mb)
-                modes_lay.addStretch(1)
-                self.chat_feed_layout.insertWidget(2, modes_host)
+                # Recent Activity header + clean rounded 3-row card (real verified items only!)
+                ra_hdr = QHBoxLayout()
+                ra_t = QLabel("Recent activity")
+                ra_t.setObjectName("SectionHeaderLbl")
+                ra_hdr.addWidget(ra_t)
+                ra_hdr.addStretch(1)
+                view_all_btn = QPushButton("View all")
+                view_all_btn.setObjectName("LinkBtn")
+                view_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                view_all_btn.clicked.connect(lambda: self.switch_section(1, defer_refresh=True))
+                ra_hdr.addWidget(view_all_btn)
+                col_lay.addLayout(ra_hdr)
 
-                self._insert_home_overview()
+                ra_card = QFrame()
+                ra_card.setObjectName("RecentActivityCard")
+                _apply_soft_shadow(ra_card, blur=16, alpha=10)
+                ra_lay = QVBoxLayout(ra_card)
+                ra_lay.setContentsMargins(10, 4, 10, 4)
+                ra_lay.setSpacing(0)
+
+                real_rows = self._collect_recent_activity_rows(limit=3)
+                for r_i, (glyph, color_bg, color_fg, r_title, r_time, r_cb) in enumerate(real_rows):
+                    if r_i > 0:
+                        div = QFrame()
+                        div.setObjectName("ActivityDivider")
+                        div.setFrameShape(QFrame.Shape.HLine)
+                        ra_lay.addWidget(div)
+                    row_f = QFrame()
+                    row_f.setObjectName("ActivityRow")
+                    row_f.setCursor(Qt.CursorShape.PointingHandCursor)
+                    rl = QHBoxLayout(row_f)
+                    rl.setContentsMargins(10, 9, 10, 9)
+                    rl.setSpacing(12)
+                    ic = QLabel(glyph)
+                    ic.setFixedSize(32, 32)
+                    ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                    ic.setStyleSheet(f"background:{color_bg}; color:{color_fg}; border-radius:16px; font-size:10.5pt; font-weight:700;")
+                    rl.addWidget(ic)
+                    tc = QVBoxLayout()
+                    tc.setSpacing(1)
+                    rt_l = QLabel(r_title)
+                    rt_l.setStyleSheet("font-size: 9.5pt; font-weight: 600;")
+                    rm_l = QLabel(r_time)
+                    rm_l.setObjectName("CardMetaLbl")
+                    tc.addWidget(rt_l)
+                    tc.addWidget(rm_l)
+                    rl.addLayout(tc, 1)
+                    chev = QLabel("›")
+                    chev.setStyleSheet("font-size: 14pt; color: #98A2B3;")
+                    rl.addWidget(chev)
+                    if r_cb is not None:
+                        row_f.mousePressEvent = lambda ev, fn=r_cb: (fn() if ev.button() == Qt.MouseButton.LeftButton else None)
+                    ra_lay.addWidget(row_f)
+
+                col_lay.addWidget(ra_card)
+                c_outer.addWidget(col, 10)
+                c_outer.addStretch(1)
+
+                self.chat_feed_layout.insertWidget(0, container)
                 self._has_welcome_hero = True
                 self._plain_chat_transcript = ""
+                self._sync_home_chrome(show_chat_view=False)
                 return
+
+            self._sync_home_chrome(show_chat_view=True)
 
             msgs = sess.get("messages", [])
             lines = [f"{e['role']}: {e['text']}" for e in msgs]
@@ -4787,6 +5134,45 @@ class WorkspaceWindow(QMainWindow):
             QTimer.singleShot(0, self._scroll_chat_to_bottom)
         finally:
             self.chat_feed_host.setUpdatesEnabled(True)
+
+    def _collect_recent_activity_rows(self, limit: int = 3) -> List[tuple]:
+        """Collect up to `limit` real verified workspace/activity entries for the Home card."""
+        rows: List[tuple] = []
+        p_cur = resolve_palette(getattr(self, "_appearance_theme", "light"))
+        try:
+            from core.frame_engine import get_frame_engine
+            frames = get_frame_engine().list_frames(include_archived=False)
+            for f in frames[:limit]:
+                fid = str(f.get("frame_id", ""))
+                ft = str(f.get("frame_type", "")).lower()
+                title = str(f.get("title") or "Workspace update")[:64]
+                ts = float(f.get("updated_at") or f.get("last_refreshed_at") or 0)
+                age = _age_label(ts) if ts > 0 else "Recently"
+                if "mail" in ft or "email" in ft:
+                    rows.append(("✉", p_cur["accent_soft"], p_cur["accent"], title, age, lambda _id=fid: self.expand_frame(_id)))
+                elif "calendar" in ft or "college" in ft:
+                    rows.append(("◷", p_cur["accent_soft"], p_cur["accent"], title, age, lambda _id=fid: self.expand_frame(_id)))
+                else:
+                    rows.append(("✓", p_cur["success_bg"], p_cur["success_text"], title, age, lambda _id=fid: self.expand_frame(_id)))
+        except Exception:
+            pass
+        if len(rows) < limit:
+            sessions = sorted(
+                (self._chat_data.get("sessions") or {}).values(),
+                key=lambda s: float(s.get("updated_at") or 0),
+                reverse=True,
+            )
+            for s in sessions:
+                if len(rows) >= limit:
+                    break
+                if s.get("messages"):
+                    tid = str(s.get("thread_id", ""))
+                    t_txt = str(s.get("title") or "Recent conversation")[:64]
+                    ts = float(s.get("updated_at") or 0)
+                    rows.append(("◇", p_cur["accent_soft"], p_cur["accent"], t_txt, _age_label(ts) if ts > 0 else "Recently", lambda _t=tid: self._open_specific_chat(_t) if hasattr(self, "_open_specific_chat") else self._open_chat()))
+        if not rows:
+            rows.append(("✓", p_cur["accent_soft"], p_cur["accent"], "Ready for your first command", "Ask or speak anytime", lambda: self.chat_input.setFocus()))
+        return rows[:limit]
 
     def _make_home_bento_card(
         self,

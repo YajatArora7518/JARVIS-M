@@ -117,7 +117,7 @@ def test_outbox_rejects_expired_item(tmp_path):
 
 
 def test_frame_engine_17_types_lifecycle_and_search(tmp_path):
-    assert len(list(FrameType)) == 17
+    assert len(list(FrameType)) == 16
     fe = FrameEngine(storage_path=tmp_path / "frames.json")
     f = fe.create_frame(
         FrameType.REPORT.value,
@@ -142,9 +142,9 @@ def test_frame_engine_17_types_lifecycle_and_search(tmp_path):
     assert f.lifecycle_state == "ARCHIVED"
     assert fe.list_frames(include_archived=False) == []
 
-    # Stock Market intent opens read-only frame cleanly
-    sm = fe.open_for_intent("STOCK_PRICE", {"symbol": "NVDA", "price": 135.2})
-    assert sm is not None and sm.frame_type == FrameType.STOCK_MARKET.value
+    # Retired Stock Market frame must be filtered out on load
+    assert not hasattr(FrameType, "STOCK_MARKET")
+    assert fe.open_for_intent("STOCK_PRICE", {"symbol": "NVDA", "price": 135.2}) is None
 
 
 def test_connectors_and_snu_portals_honest_provenance():
@@ -247,14 +247,14 @@ def test_standing_agents_lifecycle_quiet_hours_and_recovery(tmp_path):
     q = OutboxQueue(storage_path=tmp_path / "outbox.json")
     mgr = StandingAgentManager(storage_path=store, frame_engine=fe, outbox=q)
     agents = mgr.list_agents()
-    assert len(agents) == len(DEFAULT_AGENT_SPECS) == 9
+    assert len(agents) == len(DEFAULT_AGENT_SPECS) == 8
 
     # Quiet hours defer automatic runs cleanly
-    deferred = mgr.run_now("stock_market", now_dt=dt.datetime(2026, 11, 27, 23, 30), bypass_quiet=False, manual=False)
+    deferred = mgr.run_now("developer", now_dt=dt.datetime(2026, 11, 27, 23, 30), bypass_quiet=False, manual=False)
     assert deferred["executed"] is False and deferred["status"] == AgentStatus.DEFERRED_QUIET.value
 
     # Manual run executes cleanly without sending anything externally
-    ran = mgr.run_now("stock_market", now_dt=dt.datetime(2026, 11, 27, 14, 0), bypass_quiet=True, manual=True)
+    ran = mgr.run_now("developer", now_dt=dt.datetime(2026, 11, 27, 14, 0), bypass_quiet=True, manual=True)
     assert ran["executed"] is True and ran["auto_sent"] is False
 
     assert mgr.pause_agent("mail")["state"] == AgentStatus.PAUSED.value
@@ -287,12 +287,12 @@ def test_standing_agent_scheduler_runs_due_once_and_retries_with_backoff(tmp_pat
     agents = manager._load()
     for agent in agents.values():
         agent.enabled = False
-    target = agents["stock_market"]
+    target = agents["developer"]
     target.enabled = True
     target.interval_sec = 600
     target.next_run_at = now - 1
     manager._save(agents)
-    manager.register_handler("stock_market", lambda _cfg: calls.append("success") or {"success": True})
+    manager.register_handler("developer", lambda _cfg: calls.append("success") or {"success": True})
 
     due = manager.run_due(now_ts=now, now_dt=dt.datetime(2026, 12, 1, 14, 0))
     assert len(due) == 1
@@ -301,47 +301,47 @@ def test_standing_agent_scheduler_runs_due_once_and_retries_with_backoff(tmp_pat
     assert calls == ["success"]
 
     agents = manager._load()
-    target = agents["stock_market"]
+    target = agents["developer"]
     target.retry_count = 0
     target.next_run_at = now - 1
     target.interval_sec = 600
     manager._save(agents)
     manager.register_handler(
-        "stock_market",
+        "developer",
         lambda _cfg: {"success": False, "error": "temporary source failure"},
     )
     manager.run_due(now_ts=now, now_dt=dt.datetime(2026, 12, 1, 14, 0))
-    failed = manager.get_agent("stock_market")
+    failed = manager.get_agent("developer")
     assert failed["retry_count"] == 1
     assert failed["next_run_at"] >= now + 59
     assert manager.run_due(now_ts=now + 30, now_dt=dt.datetime(2026, 12, 1, 14, 0)) == []
     retry_due_at = failed["next_run_at"] + 0.1
     clock[0] = retry_due_at
     assert len(manager.run_due(now_ts=retry_due_at, now_dt=dt.datetime(2026, 12, 1, 14, 0))) == 1
-    retried = manager.get_agent("stock_market")
+    retried = manager.get_agent("developer")
     assert retried["retry_count"] == 2
     assert retried["next_run_at"] >= failed["next_run_at"] + 119
     clock[0] = retried["next_run_at"] + 0.1
-    manager.register_handler("stock_market", lambda _cfg: {"success": True, "summary": "recovered"})
+    manager.register_handler("developer", lambda _cfg: {"success": True, "summary": "recovered"})
     assert len(manager.run_due(now_ts=clock[0], now_dt=dt.datetime(2026, 12, 1, 14, 0))) == 1
-    recovered = manager.get_agent("stock_market")
+    recovered = manager.get_agent("developer")
     assert recovered["retry_count"] == 0
     assert recovered["last_error"] is None
 
     agents = manager._load()
-    target = agents["stock_market"]
+    target = agents["developer"]
     target.retry_count = 80
     target.max_retries = 81
     target.interval_sec = 10_000
     target.next_run_at = clock[0] - 1
     manager._save(agents)
     manager.register_handler(
-        "stock_market",
+        "developer",
         lambda _cfg: {"success": False, "error": "bounded backoff probe"},
     )
     backoff_started = clock[0]
     assert len(manager.run_due(now_ts=backoff_started, now_dt=dt.datetime(2026, 12, 1, 14, 0))) == 1
-    capped = manager.get_agent("stock_market")
+    capped = manager.get_agent("developer")
     assert capped["retry_count"] == 81
     assert capped["next_run_at"] - backoff_started <= 3840
     assert manager.run_due(
@@ -358,20 +358,20 @@ def test_standing_agent_scheduler_respects_disabled_quiet_hours_and_restart(tmp_
     agents = manager._load()
     for agent in agents.values():
         agent.enabled = False
-    target = agents["stock_market"]
+    target = agents["developer"]
     target.next_run_at = now - 1
     target.interval_sec = 600
     manager._save(agents)
-    manager.register_handler("stock_market", lambda _cfg: calls.append("ran") or {"success": True})
+    manager.register_handler("developer", lambda _cfg: calls.append("ran") or {"success": True})
 
     late_night = dt.datetime(2026, 12, 1, 23, 30)
     assert manager.run_due(now_ts=now, now_dt=late_night) == []
     assert calls == []
 
-    manager.configure_agent("stock_market", enabled=True)
+    manager.configure_agent("developer", enabled=True)
     restarted = StandingAgentManager(storage_path=store)
-    restarted.register_handler("stock_market", lambda _cfg: calls.append("ran") or {"success": True})
-    assert restarted.get_agent("stock_market")["next_run_at"] == now - 1
+    restarted.register_handler("developer", lambda _cfg: calls.append("ran") or {"success": True})
+    assert restarted.get_agent("developer")["next_run_at"] == now - 1
     assert restarted.run_due(now_ts=now, now_dt=late_night) == []
     assert calls == []
 
@@ -386,7 +386,7 @@ def test_concurrent_due_scheduler_calls_do_not_duplicate_agent_execution(tmp_pat
     agents = manager._load()
     for agent in agents.values():
         agent.enabled = False
-    target = agents["stock_market"]
+    target = agents["developer"]
     target.enabled = True
     target.next_run_at = now - 1
     manager._save(agents)
@@ -401,7 +401,7 @@ def test_concurrent_due_scheduler_calls_do_not_duplicate_agent_execution(tmp_pat
         assert release.wait(timeout=2)
         return {"success": True}
 
-    manager.register_handler("stock_market", handler)
+    manager.register_handler("developer", handler)
     results = []
     worker = threading.Thread(
         target=lambda: results.append(
@@ -547,11 +547,10 @@ def test_ambient_loop_dispatches_existing_agent_and_briefing_schedulers(monkeypa
 
 
 def test_morning_briefing_fetches_independent_sources_and_marks_failures(tmp_path, monkeypatch):
-    from actions import stock_market
     from agent import task_manager
     from core import calendar_engine, mail_intelligence, proactive_intelligence, reminder_scheduler
 
-    concurrent_sources = threading.Barrier(4, timeout=2)
+    concurrent_sources = threading.Barrier(3, timeout=2)
 
     def wait_for_peer():
         concurrent_sources.wait()
@@ -584,14 +583,6 @@ def test_morning_briefing_fetches_independent_sources_and_marks_failures(tmp_pat
         def detect_unanswered(self):
             return []
 
-    class StockEngine:
-        def get_watchlist(self):
-            wait_for_peer()
-            return []
-
-        def check_alerts(self):
-            return []
-
     monkeypatch.setattr(
         calendar_engine,
         "get_calendar_engine",
@@ -604,7 +595,6 @@ def test_morning_briefing_fetches_independent_sources_and_marks_failures(tmp_pat
         get_pending_tasks=pending_tasks
     ))
     monkeypatch.setattr(reminder_scheduler, "get_reminder_scheduler", lambda: SimpleNamespace(list_reminders=lambda: []))
-    monkeypatch.setattr(stock_market, "stock_market_engine", StockEngine())
     monkeypatch.setattr(
         "actions.college_erp.snu_erp_sync.check_attendance_risk",
         lambda: {"provenance": "UNAVAILABLE", "at_risk_courses": []},
@@ -737,7 +727,7 @@ def test_optional_productivity_workspace_ui_headless(tmp_path, monkeypatch):
     wui._WORKSPACE_SINGLETON.close()
     wui._WORKSPACE_SINGLETON = None
     win = WorkspaceWindow()
-    assert len(win._rail_buttons) == 14
+    assert len(win._rail_buttons) == 6
     assert win.folder_combo.count() >= 4
     assert win._dark_mode is False
     win._append_chat_turn("You", "Save this across restart", frame_id="frm_todo")
@@ -844,7 +834,6 @@ def test_boards_engine_persistence_and_ui_preference(tmp_path, monkeypatch):
         "college",
         "development",
         "research",
-        "market",
     ]
     eng.attach_frame("college", "frm_college_attendance")
     eng.attach_chat_thread("college", "thr_snu")
@@ -871,34 +860,23 @@ def test_slash_commands_and_voice_to_frame_auto_open(tmp_path, monkeypatch):
     assert classify_intent("/todo")["intent"] == "TASK_MANAGER"
     assert classify_intent("/outbox")["intent"] == "OUTBOX_APPROVAL"
     assert classify_intent("/attendance")["intent"] == "COLLEGE_QUERY"
-    assert classify_intent("/stock NVDA")["intent"] == "STOCK_MARKET"
 
     att = process_user_command("Jarvis, meri college attendance dikhao.", source="test")
     assert att["intent"] == "COLLEGE_QUERY"
     assert att.get("frame_id") == "frm_college_attendance"
 
-    stk = process_user_command("/stock NVDA", source="test")
-    assert stk["intent"] == "STOCK_MARKET"
-    assert str(stk.get("frame_id") or "").startswith("frm_stock_")
 
-
-def test_whatsapp_connector_and_stock_frame_refresher_no_error(tmp_path):
+def test_whatsapp_connector_and_developer_agent_no_error(tmp_path):
     wa = default_connector_registry.get("whatsapp")
     assert wa is not None
     hc = wa.health_check()
     assert "status" in hc
 
     fe = FrameEngine(storage_path=tmp_path / "frames.json")
-    f = fe.create_frame(FrameType.STOCK_MARKET.value, "NVDA", payload={"symbol": "NVDA"})
-    from core.frame_engine import refresh_stock_market_frame
-    ref = refresh_stock_market_frame(f)
-    assert "payload" in ref or "error" in ref
-    if "payload" in ref:
-        assert ref["payload"].get("read_only") is True
-
     mgr = StandingAgentManager(storage_path=tmp_path / "agents.json", frame_engine=fe)
-    res = mgr.run_now("stock_market", bypass_quiet=True, manual=True)
-    assert res["outcome"]["success"] is True
+    assert "stock_market" not in {a["agent_id"] for a in mgr.list_agents()}
+    res = mgr.run_now("developer", bypass_quiet=True, manual=True)
+    assert "outcome" in res
 
 
 def test_chrome_profile_role_mapping_persistence(tmp_path, monkeypatch):

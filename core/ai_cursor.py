@@ -214,9 +214,10 @@ def reset_cursor_prefs() -> Dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# Rendering Engine (shared by overlay & Settings → Appearance → AI Cursor)
+# Rendering Engine (shared by overlay & Settings -> Appearance → AI Cursor)
 # ---------------------------------------------------------------------------
 _MJOLNIR_CACHE = None
+_RENDER_CACHE: Dict[Tuple[str, int, int], object] = {}
 
 
 def _load_mjolnir_qimage():
@@ -247,6 +248,12 @@ def render_cursor_pixmap(
     sz = max(MIN_CURSOR_SIZE, min(MAX_CURSOR_SIZE, int(logical_size)))
     scale = max(1.0, float(dpr or 1.0))
     px = max(16, int(round(sz * scale)))
+    use_cache = abs(tilt_deg) <= 0.01
+    cache_key = (did, sz, px)
+    if use_cache:
+        cached = _RENDER_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
     pm = QPixmap(px, px)
     pm.fill(Qt.GlobalColor.transparent)
     pm.setDevicePixelRatio(scale)
@@ -346,6 +353,8 @@ def render_cursor_pixmap(
         p.drawPath(path)
 
     p.end()
+    if use_cache:
+        _RENDER_CACHE[cache_key] = pm
     return pm
 
 
@@ -384,6 +393,7 @@ try:
             # Canvas padding allows subtle ripple without clipping
             self._pad = 26
             self._sync_window_size()
+            self._prewarm_cache()
 
             self._cur_x = 0.0
             self._cur_y = 0.0
@@ -407,6 +417,13 @@ try:
             self._hide_timer.setSingleShot(True)
             self._hide_timer.timeout.connect(self.hide)
 
+        def _prewarm_cache(self) -> None:
+            try:
+                dpr = self.devicePixelRatioF() or 1.0
+                render_cursor_pixmap(self._design_id, self._logical_size, dpr, tilt_deg=0.0)
+            except Exception:
+                pass
+
         def _sync_window_size(self) -> None:
             side = self._logical_size + self._pad * 2
             self.setFixedSize(side, side)
@@ -418,6 +435,7 @@ try:
             self._visible_pref = bool(p.get("visible", True))
             self._smart_visibility = bool(p.get("smart_visibility", True))
             self._sync_window_size()
+            self._prewarm_cache()
             if not self._visible_pref:
                 self.cancel_and_hide()
             else:
@@ -527,11 +545,14 @@ try:
                 u = min(1.0, (time.perf_counter() - self._click_t0) / self._click_dur)
                 # Controlled hammer strike tilt (-13 deg down, smooth return)
                 tilt = -13.0 * math.sin(u * math.pi)
-                # Subtle click ripple at exact hotspot
+                # Subtle neutral white/silver circular ripple at exact hotspot (zero square/box artifacts)
                 rad = 4.0 + 18.0 * (1.0 - (1.0 - u) ** 2)
-                alpha = int(round(135 * (1.0 - u)))
-                p.setPen(QPen(QColor(66, 133, 244, alpha), 1.8))
+                alpha_outer = int(round(115 * (1.0 - u)))
+                alpha_inner = int(round(165 * (1.0 - u)))
                 p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(QColor(180, 188, 200, alpha_outer), 2.4))
+                p.drawEllipse(QPointF(cx, cy), rad + 1.0, rad + 1.0)
+                p.setPen(QPen(QColor(255, 255, 255, alpha_inner), 1.4))
                 p.drawEllipse(QPointF(cx, cy), rad, rad)
 
             dpr = self.devicePixelRatioF() or 1.0

@@ -17,7 +17,6 @@ def test_fast_intent_router_user_examples():
         ("Start coding.", "coding", "open"),
         ("Open YouTube.", "youtube", "open"),
         ("Show my reminders.", "tasks", "open"),
-        ("Open stock market.", "stock", "open"),
         ("Show my assignments.", "tasks", "open"),
         ("Open settings.", "settings", "open"),
         ("Start research.", "research", "open"),

@@ -220,10 +220,11 @@ class StandingAgentManager:
         entries = raw.get("agents", []) if isinstance(raw, dict) else []
         deleted_ids = set(raw.get("deleted_ids", []) if isinstance(raw, dict) else [])
         loaded: Dict[str, StandingAgentConfig] = {}
+        _retired_agents = {"stock", "stocks", "stock_market", "market_watch", "watchlist"}
         for item in entries:
             if isinstance(item, dict) and item.get("agent_id"):
                 cfg = StandingAgentConfig.from_dict(item)
-                if cfg.agent_id not in deleted_ids:
+                if cfg.agent_id not in deleted_ids and cfg.agent_id.strip().lower() not in _retired_agents:
                     loaded[cfg.agent_id] = cfg
         for spec in DEFAULT_AGENT_SPECS:
             aid = spec["agent_id"]

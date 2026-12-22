@@ -220,11 +220,7 @@ class TestPhase9GVoiceAndWorkflowGrounding:
         assert res["success"] is True
         assert "message" in res
 
-    def test_18_pipeline_nifty_stock_market(self):
-        response = MagicMock(status_code=200)
-        response.json.return_value = {"chart": {"result": [{"meta": {"regularMarketPrice": 100, "chartPreviousClose": 99}}]}}
-        with patch("requests.Session.get", return_value=response):
-            res = process_user_command("Jarvis, Nifty ka latest update bata.", source="voice")
-        assert res["intent"] == "STOCK_MARKET"
-        assert res["success"] is True
-        assert "NIFTY" in res["message"] or "IST" in res["message"]
+    def test_18_pipeline_nifty_stock_market_retired(self):
+        from core.intent_router import classify_intent
+        res = classify_intent("Jarvis, Nifty ka latest update bata.")
+        assert res["intent"] != "STOCK_MARKET"

@@ -31,12 +31,12 @@ def test_01_pure_white_tokens_and_app_icons():
 
     assert workspace_ui.PALETTE is PALETTE
     assert workspace_ui.PALETTE["app_bg"] == "#FFFFFF"
-    assert workspace_ui.PALETTE["secondary_bg"] == "#F7F8FA"
-    assert workspace_ui.PALETTE["border"] == "#E5E7EB"
+    assert workspace_ui.PALETTE["secondary_bg"] == "#F6F8FB"
+    assert workspace_ui.PALETTE["border"] == "#EAECEF"
     assert workspace_ui.PALETTE["card_border"] in workspace_ui.WHITE_WORKSPACE_QSS
-    assert workspace_ui.PALETTE["text_primary"] == "#171717"
-    assert workspace_ui.PALETTE["text_secondary"] == "#6B7280"
-    assert workspace_ui.PALETTE["accent"] == "#007AFF"
+    assert workspace_ui.PALETTE["text_primary"] == "#111827"
+    assert workspace_ui.PALETTE["text_secondary"] == "#667085"
+    assert workspace_ui.PALETTE["accent"] == "#2563EB"
     assert "QMenu" in workspace_ui.WHITE_WORKSPACE_QSS
     assert "QToolTip" in workspace_ui.WHITE_WORKSPACE_QSS
 
@@ -175,7 +175,6 @@ def test_04_fast_deterministic_intent_routes():
         ("Start coding", "CODING_WORKSPACE"),
         ("Start research", "DEEP_RESEARCH"),
         ("Open jarvis settings", "SETTINGS_PANEL"),
-        ("Open stock market", "STOCK_MARKET"),
         ("Close this panel", "PANEL_CONTROL"),
         ("Minimize Gmail", "PANEL_CONTROL"),
         ("Jarvis, good morning", "MORNING_BRIEFING"),
@@ -196,7 +195,7 @@ def test_05_morning_briefing_schedule_and_quiet_hours(tmp_path):
         "schedule_minute": 0,
         "quiet_start_hour": 23,
         "quiet_end_hour": 6,
-        "sections": {"mail": True, "calendar": True, "college": True, "reminders": True, "stocks": True, "weather": False, "news": False},
+        "sections": {"mail": True, "calendar": True, "college": True, "reminders": True, "weather": False, "news": False},
     }, path=cfg_path)
 
     # Quiet hours block at 03:00 AM
@@ -416,8 +415,8 @@ def test_08_hermes_all_30_capabilities_and_73_tools():
 
     mgr = get_standing_agent_manager()
     caps = mgr.list_hermes_30_capabilities()
-    assert len(caps) == 30
-    assert [c["index"] for c in caps] == list(range(1, 31))
+    assert len(caps) == 29
+    assert [c["index"] for c in caps] == list(range(1, 30))
 
     for cid, _name, _cat, _host in HERMES_30_CAPABILITIES:
         res = mgr.run_hermes_capability(cid)

@@ -41,11 +41,11 @@ def _qapp():
 def test_approved_palette_and_theme_persistence(tmp_path, monkeypatch):
     monkeypatch.setattr(design_tokens, "profile_root", lambda: tmp_path)
     p = design_tokens.LIGHT_PALETTE
-    assert p["app_bg"] == "#FAFAFA"
-    assert p["secondary_bg"] == "#F1F3F5"
-    assert p["floating_bg"] == "#202124"
-    assert p["text_primary"] == "#16181D"
-    assert p["accent"] == "#4285F4"
+    assert p["app_bg"] == "#FFFFFF"
+    assert p["secondary_bg"] == "#F6F8FB"
+    assert p["floating_bg"] == "#1C1F26"
+    assert p["text_primary"] == "#111827"
+    assert p["accent"] == "#2563EB"
 
     saved = design_tokens.save_appearance_prefs({"theme": "dark", "reduced_motion": True, "show_legacy_orb": False})
     assert saved["theme"] == "dark"
@@ -56,9 +56,9 @@ def test_approved_palette_and_theme_persistence(tmp_path, monkeypatch):
 
     qss_light = design_tokens.build_workspace_qss("light")
     qss_dark = design_tokens.build_workspace_qss("dark")
-    assert "#FAFAFA" in qss_light
-    assert "#4285F4" in qss_light
-    assert "#141518" in qss_dark
+    assert "#FFFFFF" in qss_light
+    assert "#2563EB" in qss_light
+    assert "#111318" in qss_dark
 
 
 def test_stock_market_completely_removed():

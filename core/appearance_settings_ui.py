@@ -89,10 +89,13 @@ class CursorPreviewCanvas(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
 
-        # Clean subtle grid card backdrop
-        p.setBrush(QColor("#F1F3F5"))
-        p.setPen(QPen(QColor("#E0E3E8"), 1.0))
-        p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 12, 12)
+        # Clean subtle theme-aware card backdrop (zero square contrast box in dark mode)
+        from core.design_tokens import load_appearance_prefs, resolve_palette
+        _theme = getattr(self.window(), "_appearance_theme", None) or str(load_appearance_prefs().get("theme", "light"))
+        _pal = resolve_palette(_theme)
+        p.setBrush(QColor(_pal["secondary_bg"]))
+        p.setPen(QPen(QColor(_pal["card_border"]), 1.0))
+        p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 14, 14)
 
         disp_sz = min(56, max(28, self._size_px))
         ox = (self.width() - disp_sz) / 2.0
@@ -157,8 +160,8 @@ class AppearanceAndCursorCard(QFrame):
         theme_row.setSpacing(8)
         theme_row.addWidget(QLabel("Theme:"))
         self.theme_combo = QComboBox()
-        self.theme_combo.addItem("Light (#FAFAFA)", APPEARANCE_LIGHT)
-        self.theme_combo.addItem("Dark (#141518)", APPEARANCE_DARK)
+        self.theme_combo.addItem("Light", APPEARANCE_LIGHT)
+        self.theme_combo.addItem("Dark", APPEARANCE_DARK)
         self.theme_combo.addItem("System", APPEARANCE_SYSTEM)
         idx_t = max(0, self.theme_combo.findData(ap["theme"]))
         self.theme_combo.setCurrentIndex(idx_t)

@@ -130,9 +130,13 @@ class BoardsEngine:
         raw = safe_read_json(self.storage_path, default={}) or {}
         boards_list = raw.get("boards", []) if isinstance(raw, dict) else []
         by_id: Dict[str, WorkspaceBoard] = {}
+        _retired_tokens = {"stock", "stocks", "stock_market", "stock_watchlist", "market_watch", "frm_stock_watchlist", "frm_stock_market"}
         for item in boards_list:
             if isinstance(item, dict) and item.get("board_id"):
                 b = WorkspaceBoard.from_dict(item)
+                b.connected_sources = [s for s in b.connected_sources if str(s).strip().lower() not in _retired_tokens]
+                b.suggested_frame_types = [s for s in b.suggested_frame_types if str(s).strip().lower() not in _retired_tokens]
+                b.pinned_frame_ids = [s for s in b.pinned_frame_ids if str(s).strip().lower() not in _retired_tokens]
                 by_id[b.board_id] = b
         for spec in DEFAULT_BOARD_SPECS:
             bid = spec["board_id"]

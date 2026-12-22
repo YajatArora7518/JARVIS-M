@@ -54,6 +54,26 @@ class FrameLifecycleState(str, Enum):
 
 DEFAULT_STALE_AFTER_SEC = 1800.0  # 30 minutes
 
+_RETIRED_FRAME_TYPES = frozenset({
+    "stock_watchlist",
+    "stock_market",
+    "market_watch",
+    "watchlist",
+    "stocks",
+})
+_RETIRED_FRAME_IDS = frozenset({"frm_stock_watchlist", "frm_stock_market"})
+
+
+def _is_retired_frame(item: Dict[str, Any]) -> bool:
+    fid = str(item.get("frame_id") or "").strip().lower()
+    ft = str(item.get("frame_type") or "").strip().lower()
+    title = str(item.get("title") or "").strip().lower()
+    if fid in _RETIRED_FRAME_IDS or ft in _RETIRED_FRAME_TYPES:
+        return True
+    if "watchlist & alerts" in title or "stock watchlist" in title:
+        return True
+    return False
+
 
 def _frames_path(storage_path: Optional[Path] = None) -> Path:
     if storage_path is not None:
@@ -164,7 +184,7 @@ class FrameEngine:
         loaded: Dict[str, FrameItem] = {}
         clean_rows: List[Dict[str, Any]] = []
         for item in entries:
-            if isinstance(item, dict) and item.get("frame_id"):
+            if isinstance(item, dict) and item.get("frame_id") and not _is_retired_frame(item):
                 frame = FrameItem.from_dict(item)
                 loaded[frame.frame_id] = frame
                 clean_rows.append(frame.to_dict())

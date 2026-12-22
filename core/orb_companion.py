@@ -614,7 +614,15 @@ class Companion:
         if label!=self.pill.text():
             self.pill.setText(label)
             self.pill.adjustSize()
-        self.pill.setVisible(self.orb.isVisible() and not self.panel.isVisible() and
+        _new_pill = getattr(self.win, "floating_pill", None)
+        _use_legacy_pill = _new_pill is None
+        if not _use_legacy_pill:
+            try:
+                from core.design_tokens import load_appearance_prefs
+                _use_legacy_pill = bool(load_appearance_prefs().get("show_legacy_orb", False))
+            except Exception:
+                _use_legacy_pill = False
+        self.pill.setVisible(_use_legacy_pill and self.orb.isVisible() and not self.panel.isVisible() and
             (observing or bool(self.pick_at) or mode in ("WORKING","THINKING","WAITING","ERROR","SPEAKING")))
         active=bool(self.command or self.asking or observing or self.pick_at or
                     mode in ("WORKING","THINKING","LISTENING","SPEAKING","WAITING") or

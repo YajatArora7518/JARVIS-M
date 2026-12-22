@@ -191,12 +191,10 @@ class TestPhase9DAutonomousCollege:
         assert res["success"] is True
         assert "message" in res
 
-    def test_16_stock_market_read_only_invariance(self):
-        """Stock market engine preserves read-only safety with disclaimer."""
-        from actions.stock_market import handle_market_query
-        res = handle_market_query("market open hai kya")
-        assert res["success"] is True
-        assert "IST" in res["message"]
+    def test_16_stock_market_retired_safely(self):
+        """Stock Market module has been retired cleanly from active runtime."""
+        from pathlib import Path
+        assert not (Path("actions") / "stock_market.py").exists()
 
     def test_17_phone_gateway_delivery_statuses(self):
         """Phone notification gateway exposes truthful status diagnostics across all channels."""

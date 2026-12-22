@@ -1,6 +1,6 @@
 """core/design_tokens.py
-Shared Hedwig-inspired minimal design tokens, appearance modes (Light / Dark / System),
-typography resolver, and QSS builder for J.A.R.V.I.S.
+Shared Hedwig / VoiceOS minimal design tokens, appearance modes (Light / Dark / System),
+cached typography resolver, and rounded square-free QSS builder for J.A.R.V.I.S.
 """
 
 from __future__ import annotations
@@ -16,66 +16,68 @@ APPEARANCE_SYSTEM = "system"
 VALID_APPEARANCES = (APPEARANCE_LIGHT, APPEARANCE_DARK, APPEARANCE_SYSTEM)
 
 LIGHT_PALETTE: Dict[str, str] = {
-    "app_bg": "#FAFAFA",
-    "canvas_bg": "#FAFAFA",
-    "secondary_bg": "#F1F3F5",
-    "rail_bg": "#F1F3F5",
+    "app_bg": "#FFFFFF",
+    "canvas_bg": "#FFFFFF",
+    "secondary_bg": "#F6F8FB",
+    "rail_bg": "#F5F7FA",
     "card_bg": "#FFFFFF",
-    "card_border": "#E3E6EB",
-    "hover_bg": "#E9ECEF",
-    "border": "#E0E3E8",
-    "divider": "#E5E7EB",
-    "floating_bg": "#202124",
-    "floating_border": "#35373C",
+    "card_hover": "#F8FAFD",
+    "card_border": "#E8ECF1",
+    "hover_bg": "#ECEFF4",
+    "border": "#EAECEF",
+    "divider": "#EDF0F3",
+    "floating_bg": "#1C1F26",
+    "floating_border": "#323742",
     "floating_text": "#F8F9FA",
-    "floating_muted": "#9AA0A6",
-    "text_primary": "#16181D",
-    "text_secondary": "#5F6368",
-    "text_placeholder": "#8A9099",
-    "selected_bg": "#E8F0FE",
-    "selected_text": "#1967D2",
-    "accent": "#4285F4",
-    "accent_hover": "#3367D6",
-    "accent_soft": "#E8F0FE",
+    "floating_muted": "#9AA3B2",
+    "text_primary": "#111827",
+    "text_secondary": "#667085",
+    "text_placeholder": "#98A2B3",
+    "selected_bg": "#E4EFFE",
+    "selected_text": "#1D63ED",
+    "accent": "#2563EB",
+    "accent_hover": "#1D4ED8",
+    "accent_soft": "#EBF3FF",
     "orb_accent": "#F59E0B",
-    "success_bg": "#E6F4EA",
-    "success_text": "#137333",
+    "success_bg": "#E7F7EE",
+    "success_text": "#12804A",
     "warning_bg": "#FEF7E0",
     "warning_text": "#B06000",
-    "error_bg": "#FCE8E6",
+    "error_bg": "#FDECEC",
     "error_text": "#C5221F",
     "error_border": "#FAD2CF",
 }
 
 DARK_PALETTE: Dict[str, str] = {
-    "app_bg": "#141518",
-    "canvas_bg": "#141518",
-    "secondary_bg": "#1C1E22",
-    "rail_bg": "#181A1E",
-    "card_bg": "#202124",
-    "card_border": "#303237",
-    "hover_bg": "#2A2D33",
-    "border": "#2E3136",
-    "divider": "#2B2E33",
-    "floating_bg": "#202124",
-    "floating_border": "#3C4043",
-    "floating_text": "#F1F3F4",
-    "floating_muted": "#9AA0A6",
-    "text_primary": "#F1F3F4",
-    "text_secondary": "#9AA0A6",
-    "text_placeholder": "#70757A",
-    "selected_bg": "#1E314F",
-    "selected_text": "#8AB4F8",
-    "accent": "#4285F4",
-    "accent_hover": "#5A95F5",
-    "accent_soft": "#1E314F",
+    "app_bg": "#111318",
+    "canvas_bg": "#111318",
+    "secondary_bg": "#171A21",
+    "rail_bg": "#15181E",
+    "card_bg": "#1B1F27",
+    "card_hover": "#222732",
+    "card_border": "#2A303C",
+    "hover_bg": "#262B36",
+    "border": "#272C36",
+    "divider": "#232832",
+    "floating_bg": "#1C1F26",
+    "floating_border": "#343A46",
+    "floating_text": "#F3F4F6",
+    "floating_muted": "#9AA3B2",
+    "text_primary": "#F3F4F6",
+    "text_secondary": "#9CA3AF",
+    "text_placeholder": "#6B7280",
+    "selected_bg": "#1D2F52",
+    "selected_text": "#93C5FD",
+    "accent": "#3B82F6",
+    "accent_hover": "#2563EB",
+    "accent_soft": "#1C2942",
     "orb_accent": "#F59E0B",
-    "success_bg": "#163322",
-    "success_text": "#81C995",
+    "success_bg": "#143022",
+    "success_text": "#6EE7A8",
     "warning_bg": "#3A2B12",
-    "warning_text": "#FDD663",
-    "error_bg": "#3D1F1D",
-    "error_text": "#F28B82",
+    "warning_text": "#FCD34D",
+    "error_bg": "#3A1E1E",
+    "error_text": "#FCA5A5",
     "error_border": "#5C2B29",
 }
 
@@ -91,15 +93,21 @@ ORB_PALETTE = {
     "cancelled": ("#F1F5F9", "#94A3B8", "#64748B", "#64748B"),
 }
 
+_CACHED_FONT_FAMILY: Optional[str] = None
+
 
 def resolve_ui_font_family() -> str:
-    """Return Segoe UI Variable or Inter if installed, falling back to Segoe UI."""
+    """Return Segoe UI Variable or Inter if installed, falling back to Segoe UI (cached)."""
+    global _CACHED_FONT_FAMILY
+    if _CACHED_FONT_FAMILY:
+        return _CACHED_FONT_FAMILY
     try:
         from PyQt6.QtGui import QFontDatabase, QGuiApplication
         if QGuiApplication.instance() is not None:
             fams = set(QFontDatabase.families())
             for cand in ("Segoe UI Variable", "Segoe UI Variable Text", "Inter", "Segoe UI"):
                 if cand in fams:
+                    _CACHED_FONT_FAMILY = cand
                     return cand
     except Exception:
         pass
@@ -165,7 +173,7 @@ def save_appearance_prefs(prefs: Dict[str, object]) -> Dict[str, object]:
 
 
 def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str] = None) -> str:
-    """Build cohesive Hedwig-inspired minimal QSS stylesheet for the chosen appearance."""
+    """Build cohesive, soft-rounded, zero-square-feel QSS for the chosen appearance."""
     p = resolve_palette(mode)
     ff = font_family or resolve_ui_font_family()
     return f"""
@@ -176,111 +184,225 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         font-size: 9.5pt;
     }}
     QWidget#HeaderChrome {{
-        background-color: {p['card_bg']};
-        border-bottom: 1px solid {p['border']};
+        background-color: {p['canvas_bg']};
+        border-bottom: 1px solid {p['divider']};
+    }}
+    QWidget#HeaderChrome[minimal="true"] {{
+        background-color: {p['canvas_bg']};
+        border-bottom: none;
     }}
     QWidget#LeftRail {{
         background-color: {p['rail_bg']};
-        border-right: 1px solid {p['border']};
+        border-right: 1px solid {p['divider']};
     }}
     QWidget#ChatSidebar {{
         background-color: {p['secondary_bg']};
-        border-right: 1px solid {p['border']};
+        border-right: 1px solid {p['divider']};
     }}
     QWidget#CenterCanvas, QWidget#ChatFeedHost, QScrollArea#ChatScroll, QWidget#SettingsInner {{
         background-color: {p['canvas_bg']};
+        border: none;
+    }}
+    QScrollArea#RailScroll {{
+        background-color: {p['rail_bg']};
+        border: none;
     }}
     QWidget#RightFramePane, QWidget#RightFramePane QScrollArea, QWidget#RightFramePane QScrollArea > QWidget > QWidget {{
         background-color: {p['secondary_bg']};
-        border-left: 1px solid {p['border']};
+        border-left: 1px solid {p['divider']};
+    }}
+    QLabel#BrandTitle {{
+        font-size: 12pt;
+        font-weight: 700;
+        color: {p['text_primary']};
+        letter-spacing: 0.4px;
+    }}
+    QLabel#BrandSub {{
+        font-size: 8.2pt;
+        color: {p['text_secondary']};
+    }}
+    QLabel#HeroTitle {{
+        font-size: 27pt;
+        font-weight: 700;
+        color: {p['text_primary']};
+        letter-spacing: -0.6px;
+    }}
+    QLabel#HeroSubtitle {{
+        font-size: 11.5pt;
+        color: {p['text_secondary']};
+    }}
+    QLabel#SectionHeaderLbl {{
+        font-size: 11pt;
+        font-weight: 700;
+        color: {p['text_primary']};
     }}
     QLabel#PrivacyIndicator {{
         color: {p['text_secondary']};
         background-color: {p['secondary_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 10px;
-        padding: 3px 8px;
-        font-size: 8.5pt;
+        border-radius: 12px;
+        padding: 3px 10px;
+        font-size: 8.2pt;
         font-weight: 600;
     }}
     QLabel#ModelWarmupBadge {{
         color: {p['warning_text']};
         background-color: {p['warning_bg']};
         border: 1px solid #FCD34D;
-        border-radius: 10px;
-        padding: 3px 8px;
-        font-size: 8.5pt;
+        border-radius: 12px;
+        padding: 3px 10px;
+        font-size: 8.2pt;
         font-weight: 600;
     }}
-    QFrame#WhiteCard, QFrame#ComposerCard, QFrame#InlineFrameCard, QFrame#EmptyStateCard {{
+    QFrame#WhiteCard, QFrame#InlineFrameCard, QFrame#EmptyStateCard {{
         background-color: {p['card_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 14px;
+        border-radius: 18px;
     }}
-    QFrame#UserBubble {{
-        background-color: {p['secondary_bg']};
+    QFrame#QuickActionCard {{
+        background-color: {p['card_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 14px;
+        border-radius: 18px;
+    }}
+    QFrame#QuickActionCard:hover {{
+        background-color: {p['card_hover']};
+        border: 1px solid {p['accent']};
+    }}
+    QLabel#QuickActionIconBadge {{
+        background-color: {p['accent_soft']};
+        color: {p['accent']};
+        border-radius: 13px;
+        font-size: 13pt;
+        font-weight: 600;
+    }}
+    QFrame#RecentActivityCard {{
+        background-color: {p['card_bg']};
+        border: 1px solid {p['card_border']};
+        border-radius: 18px;
+    }}
+    QFrame#ActivityRow {{
+        background-color: transparent;
+        border: none;
+        border-radius: 12px;
+    }}
+    QFrame#ActivityRow:hover {{
+        background-color: {p['card_hover']};
+    }}
+    QFrame#ActivityDivider {{
+        background-color: {p['divider']};
+        border: none;
+        max-height: 1px;
+    }}
+    QFrame#ComposerCard {{
+        background-color: {p['card_bg']};
+        border: 1px solid {p['card_border']};
+        border-radius: 26px;
+    }}
+    QFrame#ComposerCard:focus-within {{
+        border: 1.5px solid {p['accent']};
+    }}
+    QFrame#ProfileFooterCard {{
+        background-color: transparent;
+        border: none;
+        border-radius: 12px;
+    }}
+    QFrame#ProfileFooterCard:hover {{
+        background-color: {p['hover_bg']};
+    }}
+    QLabel#ProfileAvatar {{
+        background-color: {p['secondary_bg']};
+        color: {p['text_secondary']};
+        border: 1px solid {p['card_border']};
+        border-radius: 17px;
+        font-size: 10pt;
+        font-weight: 700;
+    }}
+    QFrame#UserBubble, QFrame#UserMsgBubble {{
+        background-color: {p['selected_bg']};
+        border: 1px solid transparent;
+        border-radius: 18px;
     }}
     QFrame#AssistantBubble {{
         background-color: {p['card_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 14px;
+        border-radius: 18px;
+    }}
+    QLabel#JarvisMsgSender {{
+        color: {p['selected_text']};
+        font-size: 8.6pt;
+        font-weight: 700;
     }}
     QFrame#WarningBanner {{
         background-color: {p['warning_bg']};
         border: 1px solid #F3D999;
-        border-radius: 10px;
+        border-radius: 14px;
     }}
     QLabel {{
         color: {p['text_primary']};
         background: transparent;
     }}
+    QCheckBox {{
+        color: {p['text_primary']};
+        background: transparent;
+        spacing: 7px;
+        font-size: 9pt;
+    }}
+    QCheckBox::indicator {{
+        width: 16px;
+        height: 16px;
+        border-radius: 5px;
+        border: 1px solid {p['card_border']};
+        background-color: {p['card_bg']};
+    }}
+    QCheckBox::indicator:checked {{
+        background-color: {p['accent']};
+        border-color: {p['accent']};
+    }}
     QLabel#PageTitle {{
-        font-size: 16pt;
+        font-size: 17pt;
         font-weight: 700;
         color: {p['text_primary']};
-        letter-spacing: -0.2px;
+        letter-spacing: -0.3px;
     }}
     QLabel#SectionSubtitle {{
-        font-size: 9.2pt;
+        font-size: 9.4pt;
         color: {p['text_secondary']};
     }}
     QLabel#CardTitleLbl {{
-        font-size: 9.8pt;
+        font-size: 10.2pt;
         font-weight: 600;
         color: {p['text_primary']};
     }}
     QLabel#CardSubLbl {{
-        font-size: 8.8pt;
+        font-size: 8.9pt;
         color: {p['text_secondary']};
     }}
     QLabel#CardMetaLbl {{
-        font-size: 8pt;
+        font-size: 8.2pt;
         color: {p['text_placeholder']};
     }}
     QLabel#StatusBadge {{
-        background-color: {p['secondary_bg']};
-        color: {p['text_secondary']};
-        border: 1px solid {p['card_border']};
-        border-radius: 10px;
-        padding: 3px 9px;
+        background-color: {p['accent_soft']};
+        color: {p['selected_text']};
+        border: 1px solid transparent;
+        border-radius: 12px;
+        padding: 3px 10px;
         font-size: 8.2pt;
         font-weight: 600;
     }}
     QLabel#MutedTag {{
         background-color: {p['secondary_bg']};
         color: {p['text_secondary']};
-        border-radius: 6px;
-        padding: 2px 6px;
-        font-size: 7.8pt;
+        border-radius: 8px;
+        padding: 2px 8px;
+        font-size: 7.9pt;
     }}
     QPushButton {{
         background-color: {p['card_bg']};
         color: {p['text_primary']};
         border: 1px solid {p['card_border']};
-        border-radius: 9px;
-        padding: 6px 12px;
+        border-radius: 12px;
+        padding: 6px 14px;
         font-size: 9pt;
         font-weight: 500;
     }}
@@ -299,18 +421,66 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: {p['accent']};
         color: #FFFFFF;
         border: 1px solid {p['accent']};
+        border-radius: 12px;
         font-weight: 600;
     }}
     QPushButton#PrimaryBtn:hover {{
         background-color: {p['accent_hover']};
         border-color: {p['accent_hover']};
     }}
+    QPushButton#ComposerSendBtn {{
+        background-color: {p['accent']};
+        color: #FFFFFF;
+        border: none;
+        border-radius: 19px;
+        font-size: 13pt;
+        font-weight: 700;
+        padding: 0px;
+    }}
+    QPushButton#ComposerSendBtn:hover {{
+        background-color: {p['accent_hover']};
+    }}
+    QPushButton#ComposerMicBtn {{
+        background-color: {p['accent_soft']};
+        color: {p['accent']};
+        border: none;
+        border-radius: 19px;
+        font-size: 12pt;
+        font-weight: 600;
+        padding: 0px;
+    }}
+    QPushButton#ComposerMicBtn:hover {{
+        background-color: {p['selected_bg']};
+    }}
+    QPushButton#ComposerAttachBtn {{
+        background-color: transparent;
+        color: {p['text_secondary']};
+        border: none;
+        border-radius: 18px;
+        font-size: 12pt;
+        padding: 0px;
+    }}
+    QPushButton#ComposerAttachBtn:hover {{
+        background-color: {p['hover_bg']};
+        color: {p['text_primary']};
+    }}
+    QPushButton#LinkBtn {{
+        background-color: transparent;
+        color: {p['selected_text']};
+        border: none;
+        padding: 2px 6px;
+        font-size: 9.2pt;
+        font-weight: 600;
+    }}
+    QPushButton#LinkBtn:hover {{
+        text-decoration: underline;
+    }}
     QPushButton#GhostBtn, QPushButton#MiniGhostBtn {{
         background-color: transparent;
         border: 1px solid transparent;
         color: {p['text_secondary']};
-        padding: 4px 8px;
-        border-radius: 8px;
+        padding: 5px 10px;
+        border-radius: 10px;
     }}
     QPushButton#GhostBtn:hover, QPushButton#MiniGhostBtn:hover {{
         background-color: {p['hover_bg']};
@@ -321,8 +491,8 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         color: {p['text_primary']};
         border: 1px solid {p['card_border']};
         border-radius: 14px;
-        padding: 5px 11px;
-        font-size: 8.6pt;
+        padding: 5px 12px;
+        font-size: 8.7pt;
     }}
     QPushButton#ChipBtn:hover {{
         background-color: {p['selected_bg']};
@@ -333,10 +503,10 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: transparent;
         color: {p['text_secondary']};
         border: none;
-        border-radius: 9px;
-        padding: 8px 11px;
+        border-radius: 12px;
+        padding: 10px 14px;
         text-align: left;
-        font-size: 9.4pt;
+        font-size: 10pt;
         font-weight: 500;
     }}
     QPushButton#RailItem:hover {{
@@ -352,8 +522,8 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: {p['card_bg']};
         color: {p['text_primary']};
         border: 1px solid {p['card_border']};
-        border-radius: 9px;
-        padding: 5px 9px;
+        border-radius: 12px;
+        padding: 6px 11px;
         selection-background-color: {p['accent']};
         selection-color: #FFFFFF;
     }}
@@ -363,20 +533,20 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
     QLineEdit#GlobalSearchInput {{
         background-color: {p['secondary_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 16px;
-        padding: 5px 13px;
+        border-radius: 18px;
+        padding: 6px 14px;
     }}
     QListWidget, QTableWidget {{
         background-color: {p['card_bg']};
         color: {p['text_primary']};
         border: 1px solid {p['card_border']};
-        border-radius: 11px;
+        border-radius: 14px;
         gridline-color: {p['divider']};
         outline: none;
     }}
     QListWidget::item {{
-        padding: 6px 8px;
-        border-radius: 7px;
+        padding: 7px 10px;
+        border-radius: 10px;
     }}
     QListWidget::item:selected {{
         background-color: {p['selected_bg']};
@@ -386,20 +556,20 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: {p['secondary_bg']};
         color: {p['text_secondary']};
         border: none;
-        border-bottom: 1px solid {p['border']};
-        padding: 6px 8px;
+        border-bottom: 1px solid {p['divider']};
+        padding: 7px 10px;
         font-size: 8.5pt;
         font-weight: 600;
     }}
     QTabWidget::pane {{
         border: 1px solid {p['card_border']};
-        border-radius: 12px;
+        border-radius: 14px;
         background-color: {p['card_bg']};
     }}
     QTabBar::tab {{
         background-color: transparent;
         color: {p['text_secondary']};
-        padding: 7px 14px;
+        padding: 8px 14px;
         margin-right: 4px;
         border-bottom: 2px solid transparent;
         font-size: 9pt;
@@ -412,12 +582,12 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
     }}
     QScrollBar:vertical {{
         background: transparent;
-        width: 8px;
+        width: 7px;
         margin: 2px;
     }}
     QScrollBar::handle:vertical {{
         background: {p['border']};
-        border-radius: 4px;
+        border-radius: 3px;
         min-height: 24px;
     }}
     QScrollBar::handle:vertical:hover {{
