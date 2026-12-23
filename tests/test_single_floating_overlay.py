@@ -40,13 +40,30 @@ def test_single_floating_overlay_suppresses_legacy_beacon(tmp_path, monkeypatch)
         assert comp.pill.isVisible() is False
         assert not comp.orb._anim_timer.isActive()
 
-        # Driving voice state to LISTENING must show ONLY the new FloatingVoicePill, never the legacy beacon
+        # Driving voice state to LISTENING must show ONLY the new VoiceOS notch/floating UI, never the legacy beacon
         win._display_runtime_state("LISTENING")
         comp.set_voice("LISTENING")
         app.processEvents()
         assert win.floating_pill.isVisible() is True
+        assert win.floating_pill.current_state().value == "compact_listening"
+        assert win.floating_pill.notch.isVisible() is True
+        assert win.floating_pill.siri_panel.isVisible() is False
         assert comp.orb.isVisible() is False
         assert comp.pill.isVisible() is False
+
+        # Alt+Space / toggle expands compact notch into classic macOS Siri panel
+        win._toggle_floating_listening()
+        app.processEvents()
+        assert win.floating_pill.current_state().value == "listening"
+        assert win.floating_pill.siri_panel.isVisible() is True
+        assert win.floating_pill.notch.isVisible() is False
+
+        # Partial speech transitions cleanly to translucent blue Transcribing card
+        win._on_orb_partial_ui("open notepad")
+        app.processEvents()
+        assert win.floating_pill.current_state().value == "transcribing"
+        assert win.floating_pill.card.isVisible() is True
+        assert win.floating_pill.transcript_lbl.text() == "open notepad"
 
         # Switching to IDLE hides the floating pill cleanly with zero idle animation
         win._display_runtime_state("IDLE")
@@ -117,6 +134,62 @@ def test_floating_waveform_stays_flat_when_quiet_and_moves_with_real_audio():
         assert pill.progress.maximum() == 100 and pill.progress.value() == 45
     finally:
         pill.set_state(FloatingState.IDLE)
+
+
+def test_floating_all_11_states_notch_siri_and_blue_cards():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    _qapp()
+    from core.floating_ui import (
+        FloatingState,
+        FloatingVoicePill,
+        NOTCH_BG,
+        SUCCESS_GREEN,
+        TEXT_PRIMARY,
+    )
+
+    assert len(list(FloatingState)) == 11
+    assert NOTCH_BG.name().lower() == "#101012"
+    assert SUCCESS_GREEN.lower() == "#34a873"
+    assert TEXT_PRIMARY.lower() == "#f5f7fa"
+
+    pill = FloatingVoicePill()
+    try:
+        # Compact VoiceOS black notch: no permanent text/buttons, hover reveals controls
+        pill.set_state(FloatingState.COMPACT_LISTENING, target_app="VS Code")
+        assert pill.notch.isVisible() is True
+        assert pill.notch.expand_btn.isVisible() is False
+        assert pill.notch.close_btn.isVisible() is False
+        assert not pill.is_animating()
+        pill.notch.set_hovered(True)
+        assert pill.notch.expand_btn.isVisible() is True
+        assert pill.notch.close_btn.isVisible() is True
+        pill.notch.set_hovered(False)
+        pill.push_audio_level(0.68)
+        assert max(pill.notch.notch_wave._levels) == pytest.approx(0.68, abs=0.01)
+
+        # Classic macOS Siri expanded panel: quiet resting stays 0 Hz, real audio moves ribbon
+        pill.set_state(FloatingState.LISTENING, title="Go ahead, I’m listening...")
+        assert pill.siri_panel.isVisible() is True
+        assert pill.siri_title_lbl.text() == "Go ahead, I’m listening..."
+        assert not pill.is_animating()
+        pill.push_audio_level(0.82)
+        assert max(pill.wave._levels) == pytest.approx(0.82, abs=0.01)
+        assert pill.wave.is_active_motion() is True
+
+        # Translucent blue Transcribing card
+        pill.set_state(FloatingState.TRANSCRIBING, target_app="Notepad", detail="Write a short note")
+        assert pill.card.isVisible() is True
+        assert pill.transcript_lbl.text() == "Write a short note"
+
+        # Cancelled dismisses cleanly
+        pill.set_state(FloatingState.CANCELLED, title="Action Cancelled")
+        assert pill.current_state() == FloatingState.CANCELLED
+        pill.set_state(FloatingState.IDLE)
+        assert pill.isVisible() is False
+        assert not pill.is_animating()
+    finally:
+        pill.set_state(FloatingState.IDLE)
+        pill.deleteLater()
 
 
 def test_mjolnir_cursor_genuine_transparency_and_no_checkerboard():

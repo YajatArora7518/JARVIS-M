@@ -1536,12 +1536,16 @@ class WorkspaceWindow(QMainWindow):
         self._appearance_theme = str(_ap.get("theme", "light"))
         self.setStyleSheet(build_workspace_qss(self._appearance_theme))
 
-        # VoiceOS-inspired independent floating pill, dark charcoal toasts & Thor Mjolnir AI cursor overlay
+        # Unified floating UI (VoiceOS notch + Siri fluid waveform + translucent blue cards), toasts & Thor Mjolnir AI cursor
         try:
             from core.floating_ui import ContextualNotificationManager, FloatingVoicePill
             self.floating_pill = FloatingVoicePill()
             self.floating_pill.set_reduced_motion(bool(_ap.get("reduced_motion", False)))
+            if hasattr(self, "_motion"):
+                self.floating_pill.set_display_refresh_rate(self._motion.hz)
             self.floating_pill.cancel_requested.connect(self._cancel_active_command)
+            self.floating_pill.open_dashboard_requested.connect(self.raise_workspace)
+            self.orb_partial.connect(self._on_orb_partial_ui)
             self.toast_manager = ContextualNotificationManager(self)
         except Exception:
             self.floating_pill = None
@@ -3539,9 +3543,23 @@ class WorkspaceWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+Q"), self, lambda: self._request_workspace_quit(trigger="shortcut"))
         QShortcut(QKeySequence("Ctrl+K"), self, self.search_input.setFocus)
         QShortcut(QKeySequence("Ctrl+Return"), self, self.send_chat_command)
+        QShortcut(QKeySequence("Alt+Space"), self, self._toggle_floating_listening)
         QShortcut(QKeySequence("Esc"), self, self._handle_escape)
         QShortcut(QKeySequence("C"), self, self._shortcut_compose)
         QShortcut(QKeySequence("O"), self, self._shortcut_outbox)
+
+    def _toggle_floating_listening(self) -> None:
+        fp = getattr(self, "floating_pill", None)
+        if fp is not None and not sip.isdeleted(fp):
+            fp.toggle_listening_expand()
+
+    def _on_orb_partial_ui(self, text: str) -> None:
+        clean = str(text or "").strip()
+        if not clean or getattr(self, "muted", False):
+            return
+        fp = getattr(self, "floating_pill", None)
+        if fp is not None and not sip.isdeleted(fp):
+            fp.set_state("transcribing", detail=clean[:260])
 
     def _handle_escape(self) -> None:
         if self.center_stack.currentIndex() == 14:
@@ -4283,12 +4301,20 @@ class WorkspaceWindow(QMainWindow):
         if fp is not None and not sip.isdeleted(fp):
             up = str(state).upper()
             if up == "LISTENING" and not self.muted:
-                fp.set_state("listening", title="Listening...")
+                # Default passive listening uses compact VoiceOS minimal black notch
+                # (Alt+Space / notch hover-expand opens the classic Siri fluid panel)
+                cur = fp.current_state().value
+                if cur != "listening":
+                    fp.set_state("compact_listening")
             elif up == "THINKING":
-                fp.set_state("thinking", title="Thinking")
+                fp.set_state("thinking")
             elif up == "EXECUTING":
                 fp.set_state("executing", title="Working...")
-            elif up in ("IDLE", "MUTED") and fp.current_state().value in ("listening", "thinking"):
+            elif up == "CANCELLED":
+                fp.set_state("cancelled", title="Action Cancelled")
+            elif up in ("IDLE", "MUTED") and fp.current_state().value in (
+                "compact_listening", "listening", "thinking", "transcribing",
+            ):
                 fp.set_state("idle")
 
     def apply_appearance_theme(self, mode: str) -> None:
