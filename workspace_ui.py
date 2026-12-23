@@ -1557,6 +1557,9 @@ class WorkspaceWindow(QMainWindow):
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
 
+        # Always land on the clean "What can I help with?" Home dashboard on launch
+        # (all previous chats remain safely preserved under Chats).
+        self._force_home_hero = True
         self._load_chat_store()
         self._sync_boards_ui()
         self._load_layout_state()
@@ -1703,7 +1706,7 @@ class WorkspaceWindow(QMainWindow):
         # ZONE A: Slim Hedwig/VoiceOS Left Sidebar (Brand + 6 Items + Profile Footer)
         self.left_rail = QWidget()
         self.left_rail.setObjectName("LeftRail")
-        self.left_rail.setFixedWidth(218)
+        self.left_rail.setFixedWidth(232)
         rail_lay = QVBoxLayout(self.left_rail)
         rail_lay.setContentsMargins(14, 18, 14, 14)
         rail_lay.setSpacing(4)
@@ -1740,6 +1743,9 @@ class WorkspaceWindow(QMainWindow):
                 target_page = self.NAV_STACK_MAP[idx] if idx < len(self.NAV_STACK_MAP) else 0
                 def _go_section(_checked=False, tp=target_page):
                     self._chat_view_requested = False
+                    if tp == 0:
+                        self._force_home_hero = True
+                        self._render_current_thread()
                     self.switch_section(tp, defer_refresh=True)
                 btn.clicked.connect(_go_section)
             rail_lay.addWidget(btn)
@@ -1782,8 +1788,9 @@ class WorkspaceWindow(QMainWindow):
 
         self.profile_menu_btn = QPushButton("⌄")
         self.profile_menu_btn.setObjectName("GhostBtn")
+        self.profile_menu_btn.setStyleSheet("padding: 0px; font-size: 11pt;")
         self.profile_menu_btn.setToolTip("Profile, Settings & Actions")
-        self.profile_menu_btn.setFixedSize(26, 26)
+        self.profile_menu_btn.setFixedSize(28, 28)
         def _show_profile_menu():
             m = QMenu(self)
             m.addAction("Profile && Settings", lambda: self.switch_section(13, defer_refresh=True))
@@ -1797,9 +1804,10 @@ class WorkspaceWindow(QMainWindow):
         # Compact subtle guarded Quit button (never blocks with a modal menu on click)
         self.quit_workspace_btn = QPushButton("⏻")
         self.quit_workspace_btn.setObjectName("GhostBtn")
+        self.quit_workspace_btn.setStyleSheet("padding: 0px; font-size: 10.5pt;")
         self.quit_workspace_btn.setAccessibleName("Quit JARVIS")
         self.quit_workspace_btn.setToolTip("Quit JARVIS (Ctrl+Q)")
-        self.quit_workspace_btn.setFixedSize(26, 26)
+        self.quit_workspace_btn.setFixedSize(28, 28)
         self.quit_workspace_btn.clicked.connect(lambda: self._request_workspace_quit(trigger="button"))
         pf_lay.addWidget(self.quit_workspace_btn)
         rail_lay.addWidget(prof_card)
@@ -1809,9 +1817,9 @@ class WorkspaceWindow(QMainWindow):
         rail_scroll.setFrameShape(QFrame.Shape.NoFrame)
         rail_scroll.setWidgetResizable(True)
         rail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        rail_scroll.setFixedWidth(218)
+        rail_scroll.setFixedWidth(232)
         self.left_rail.setMinimumWidth(0)
-        self.left_rail.setMaximumWidth(218)
+        self.left_rail.setMaximumWidth(232)
         rail_scroll.setWidget(self.left_rail)
 
         # --- 4-Zone Body (Left Rail full height, Header sits cleanly above Center Canvas) ---
@@ -3520,11 +3528,13 @@ class WorkspaceWindow(QMainWindow):
         self._open_chat()
 
     def _open_chat(self) -> None:
+        self._force_home_hero = False
         self._chat_view_requested = True
         self._sidebar_hidden = False
         self._sidebar_target_hidden = False
         self.chat_sidebar.setVisible(True)
         self.switch_section(0)
+        self._render_current_thread()
         self._sync_home_chrome(show_chat_view=True)
         self.chat_input.setFocus()
 
@@ -5023,7 +5033,7 @@ class WorkspaceWindow(QMainWindow):
             self._has_welcome_hero = False
 
             sess = self._chat_data.get("sessions", {}).get(self._current_thread_id)
-            if not sess or not sess.get("messages"):
+            if getattr(self, "_force_home_hero", False) or not sess or not sess.get("messages"):
                 container = QWidget()
                 c_outer = QHBoxLayout(container)
                 c_outer.setContentsMargins(0, 0, 0, 0)
@@ -5551,7 +5561,8 @@ class WorkspaceWindow(QMainWindow):
         self._refresh_sessions_list(render=False)
         if self._current_thread_id != thread_id:
             return
-        if getattr(self, "_has_welcome_hero", False):
+        if getattr(self, "_has_welcome_hero", False) or getattr(self, "_force_home_hero", False):
+            self._force_home_hero = False
             self._render_current_thread()
         else:
             scrollbar = self.chat_scroll.verticalScrollBar()
@@ -5597,6 +5608,9 @@ class WorkspaceWindow(QMainWindow):
             self.write_log(f"SYS: Queued command ({len(q)} pending).")
             return
         self.chat_input.clear()
+        if getattr(self, "_force_home_hero", False):
+            self._force_home_hero = False
+            self.new_chat_session()
         self._append_chat_turn("You", text)
         self._start_chat_prompt(text)
 
