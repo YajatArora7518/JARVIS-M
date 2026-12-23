@@ -290,13 +290,13 @@ class _WaveformStrip(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(112, 22)
-        self._levels: Deque[float] = deque([0.12] * 17, maxlen=17)
+        self.setFixedSize(148, 26)
+        self._levels: Deque[float] = deque([0.05] * 21, maxlen=21)
         self._phase = 0.0
         self._thinking = False
 
     def push_level(self, level: float) -> None:
-        val = max(0.08, min(1.0, float(level)))
+        val = max(0.05, min(1.0, float(level)))
         self._levels.append(val)
         self.update()
 
@@ -306,7 +306,8 @@ class _WaveformStrip(QWidget):
 
     def advance(self, dt: float) -> None:
         self._phase = (self._phase + dt * 5.2) % math.tau
-        self.update()
+        if self._thinking:
+            self.update()
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
@@ -319,15 +320,15 @@ class _WaveformStrip(QWidget):
                 p.setBrush(QColor(96, 165, 250, a))
                 p.drawEllipse(QPointF(16 + i * 14, h_mid), 3.3, 3.3)
         else:
+            # Real microphone amplitude only — flat minimal dots when quiet, zero fake animation!
             p.setPen(QPen(QColor("#4F93FF"), 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             vals = list(self._levels)
             n = len(vals)
-            step = (self.width() - 8.0) / max(1, n - 1)
+            step = (self.width() - 10.0) / max(1, n - 1)
             for i, v in enumerate(vals):
-                center_weight = 1.0 - 0.55 * abs((i - (n - 1) / 2.0) / ((n - 1) / 2.0))
-                wave_mod = 0.72 + 0.28 * math.sin(self._phase + i * 0.65)
-                amp = max(1.6, 8.8 * v * center_weight * wave_mod)
-                x = 4.0 + i * step
+                center_weight = 1.0 - 0.52 * abs((i - (n - 1) / 2.0) / ((n - 1) / 2.0))
+                amp = 1.4 if v <= 0.08 else max(1.6, 10.5 * v * center_weight)
+                x = 5.0 + i * step
                 p.drawLine(QPointF(x, h_mid - amp), QPointF(x, h_mid + amp))
         p.end()
 
@@ -513,19 +514,23 @@ class FloatingVoicePill(QWidget):
 
         # Action buttons row
         self.action_row = QHBoxLayout()
-        self.action_row.setSpacing(8)
-        self.action_row.addStretch(1)
+        self.action_row.setSpacing(10)
+        self.action_stretch = self.action_row.addStretch(1)
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.setObjectName("FloatBtn")
+        self.cancel_btn.setMinimumHeight(38)
         self.cancel_btn.clicked.connect(self._handle_cancel)
         self.confirm_btn = QPushButton("Confirm")
         self.confirm_btn.setObjectName("FloatPrimary")
+        self.confirm_btn.setMinimumHeight(38)
         self.confirm_btn.clicked.connect(self._handle_confirm)
         self.retry_btn = QPushButton("Try Again")
         self.retry_btn.setObjectName("FloatPrimary")
+        self.retry_btn.setMinimumHeight(38)
         self.retry_btn.clicked.connect(lambda: self.retry_requested.emit())
         self.view_btn = QPushButton("View")
         self.view_btn.setObjectName("FloatPrimary")
+        self.view_btn.setMinimumHeight(36)
         self.view_btn.clicked.connect(lambda: self.open_dashboard_requested.emit())
         self.action_row.addWidget(self.cancel_btn)
         self.action_row.addWidget(self.confirm_btn)
@@ -584,11 +589,19 @@ class FloatingVoicePill(QWidget):
         if self._state == FloatingState.LISTENING:
             self.wave.push_level(level)
 
-    def _set_action_buttons(self, *, confirm: bool, cancel: bool, retry: bool, view: bool = False) -> None:
+    def _set_action_buttons(self, *, confirm: bool, cancel: bool, retry: bool, view: bool = False, split_full: bool = False) -> None:
         self.confirm_btn.setVisible(confirm)
         self.cancel_btn.setVisible(cancel)
         self.retry_btn.setVisible(retry)
         self.view_btn.setVisible(view)
+        if split_full:
+            self.action_row.setStretch(0, 0)
+            self.action_row.setStretchFactor(self.cancel_btn, 1)
+            self.action_row.setStretchFactor(self.confirm_btn, 1)
+        else:
+            self.action_row.setStretch(0, 1)
+            self.action_row.setStretchFactor(self.cancel_btn, 0)
+            self.action_row.setStretchFactor(self.confirm_btn, 0)
 
     def _set_size_animated(self, target_w: int) -> None:
         self.setMinimumWidth(target_w)
@@ -660,8 +673,8 @@ class FloatingVoicePill(QWidget):
         self.confirm_btn.setText(confirm_label or "Confirm")
 
         if st == FloatingState.LISTENING:
-            self.card.set_radius(28.0)
-            self.badge_icon.configure("🎤", "#2563EB", (59, 130, 246, 135), rounded_square=False)
+            self.card.set_radius(30.0)
+            self.badge_icon.configure("🎤", "#2563EB", (59, 130, 246, 145), rounded_square=False)
             self.wave.set_thinking(False)
             self.wave.show()
             self.pause_btn.show()
@@ -670,11 +683,10 @@ class FloatingVoicePill(QWidget):
             if detail:
                 self.transcript_lbl.setText(detail)
                 self.transcript_card.show()
-                self._set_size_animated(356)
+                self._set_size_animated(392)
             else:
-                self._set_size_animated(278)
-            if not self._reduced_motion:
-                self._anim_timer.start()
+                self._set_size_animated(320)
+            # Zero wasteful animation loop when quiet (updates strictly on push_audio_level)
         elif st == FloatingState.THINKING:
             self.card.set_radius(24.0)
             self.badge_icon.configure("✦", "#2563EB", (96, 165, 250, 125), rounded_square=False)
@@ -693,7 +705,9 @@ class FloatingVoicePill(QWidget):
             if progress is not None:
                 self.progress.setRange(0, 100)
                 self.progress.setValue(max(0, min(100, int(progress))))
-                self.progress.show()
+            else:
+                self.progress.setRange(0, 0)  # honest indeterminate when real % unavailable
+            self.progress.show()
             if detail:
                 self.sub_lbl.setText(detail)
                 self.inner_box.show()
@@ -734,8 +748,8 @@ class FloatingVoicePill(QWidget):
                 self.param_edit.setText(editable_text)
                 self.param_edit.show()
             self.confirm_btn.setText(confirm_label if confirm_label != "Confirm" else "Confirm")
-            self._set_action_buttons(confirm=True, cancel=True, retry=False)
-            self._set_size_animated(392)
+            self._set_action_buttons(confirm=True, cancel=True, retry=False, split_full=True)
+            self._set_size_animated(408)
         elif st == FloatingState.COMPLETED:
             self.card.set_radius(20.0)
             self.badge_icon.configure("✓", "#16A34A", (34, 197, 94, 120), rounded_square=True)

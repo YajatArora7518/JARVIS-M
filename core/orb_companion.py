@@ -415,11 +415,23 @@ class Companion:
         self.orb.set_reduced_motion(self.prefs["reduced"] or self.win._motion.reduced_motion)
         self.orb._sync_timer()
 
+    def _legacy_overlay_enabled(self) -> bool:
+        """Single authoritative floating UI gate: suppress legacy black/gold beacon whenever FloatingVoicePill is active."""
+        new_pill = getattr(self.win, "floating_pill", None)
+        if new_pill is None:
+            return True
+        try:
+            from core.design_tokens import load_appearance_prefs
+            return bool(load_appearance_prefs().get("show_legacy_orb", False))
+        except Exception:
+            return False
+
     def apply(self):
         p=self.prefs
         self.win.orb_captions=p["captions"]
         self.win.companion_input=p["input"]
         self.win.companion_output=p["output"]
+        allow_legacy = self._legacy_overlay_enabled()
         flags=FLAGS | (Qt.WindowType.WindowStaysOnTopHint if p["top"] else Qt.WindowType.Widget)
         for widget in (self.orb,self.panel,self.pill):
             # A Tool popup can send keyboard input to the underlying Workspace on Windows.
@@ -447,7 +459,14 @@ class Companion:
         self.pill.setStyleSheet(style(p["theme"]))
         self.panel.setMinimumWidth(360)
         self.place()
-        self.orb.setVisible(p["visible"])
+        if allow_legacy:
+            self.orb.setVisible(p["visible"])
+        else:
+            self.orb.hide()
+            self.orb._anim_timer.stop()
+            self.pill.hide()
+            if self.panel.isVisible():
+                self.panel.hide()
         self.refresh_rate()
         self.sync()
 
@@ -592,8 +611,13 @@ class Companion:
         if self.orb.mode!=mode:
             self.wave.levels=[0.]*11
             self.wave.update()
-        self.orb.set_mode(mode)
-        self.orb.update()
+        _use_legacy_pill = self._legacy_overlay_enabled()
+        if _use_legacy_pill:
+            self.orb.set_mode(mode)
+            self.orb.update()
+        else:
+            self.orb.hide()
+            self.orb._anim_timer.stop()
         self.wave.setVisible(mode in ("LISTENING","SPEAKING"))
         observing=not self.vision.stop.is_set()
         self.active_signals=self.activities.read(self.voice,mic,bool(self.command),self.asking,observing,self.pending,self.failed)
@@ -614,14 +638,10 @@ class Companion:
         if label!=self.pill.text():
             self.pill.setText(label)
             self.pill.adjustSize()
-        _new_pill = getattr(self.win, "floating_pill", None)
-        _use_legacy_pill = _new_pill is None
-        if not _use_legacy_pill:
-            try:
-                from core.design_tokens import load_appearance_prefs
-                _use_legacy_pill = bool(load_appearance_prefs().get("show_legacy_orb", False))
-            except Exception:
-                _use_legacy_pill = False
+        _use_legacy_pill = self._legacy_overlay_enabled()
+        if not _use_legacy_pill and self.orb.isVisible():
+            self.orb.hide()
+            self.orb._anim_timer.stop()
         self.pill.setVisible(_use_legacy_pill and self.orb.isVisible() and not self.panel.isVisible() and
             (observing or bool(self.pick_at) or mode in ("WORKING","THINKING","WAITING","ERROR","SPEAKING")))
         active=bool(self.command or self.asking or observing or self.pick_at or

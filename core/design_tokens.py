@@ -19,13 +19,13 @@ LIGHT_PALETTE: Dict[str, str] = {
     "app_bg": "#FFFFFF",
     "canvas_bg": "#FFFFFF",
     "secondary_bg": "#F6F8FB",
-    "rail_bg": "#F5F7FA",
+    "rail_bg": "#F3F6FA",
     "card_bg": "#FFFFFF",
-    "card_hover": "#F8FAFD",
-    "card_border": "#E8ECF1",
-    "hover_bg": "#ECEFF4",
-    "border": "#EAECEF",
-    "divider": "#EDF0F3",
+    "card_hover": "#F8FAFE",
+    "card_border": "#E5EAF0",
+    "hover_bg": "#E9EEF5",
+    "border": "#E4E8EE",
+    "divider": "#ECF0F5",
     "floating_bg": "#1C1F26",
     "floating_border": "#323742",
     "floating_text": "#F8F9FA",
@@ -212,27 +212,27 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         border-left: 1px solid {p['divider']};
     }}
     QLabel#BrandTitle {{
-        font-size: 12pt;
+        font-size: 14.5pt;
         font-weight: 700;
         color: {p['text_primary']};
-        letter-spacing: 0.4px;
+        letter-spacing: 0.3px;
     }}
     QLabel#BrandSub {{
-        font-size: 8.2pt;
+        font-size: 9pt;
         color: {p['text_secondary']};
     }}
     QLabel#HeroTitle {{
-        font-size: 27pt;
+        font-size: 36pt;
         font-weight: 700;
         color: {p['text_primary']};
-        letter-spacing: -0.6px;
+        letter-spacing: -0.9px;
     }}
     QLabel#HeroSubtitle {{
-        font-size: 11.5pt;
+        font-size: 14pt;
         color: {p['text_secondary']};
     }}
     QLabel#SectionHeaderLbl {{
-        font-size: 11pt;
+        font-size: 13.5pt;
         font-weight: 700;
         color: {p['text_primary']};
     }}
@@ -262,28 +262,28 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
     QFrame#QuickActionCard {{
         background-color: {p['card_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 18px;
+        border-radius: 22px;
     }}
     QFrame#QuickActionCard:hover {{
         background-color: {p['card_hover']};
-        border: 1px solid {p['accent']};
+        border: 1.5px solid {p['accent']};
     }}
     QLabel#QuickActionIconBadge {{
         background-color: {p['accent_soft']};
         color: {p['accent']};
-        border-radius: 13px;
-        font-size: 13pt;
+        border-radius: 16px;
+        font-size: 14pt;
         font-weight: 600;
     }}
     QFrame#RecentActivityCard {{
         background-color: {p['card_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 18px;
+        border-radius: 22px;
     }}
     QFrame#ActivityRow {{
         background-color: transparent;
         border: none;
-        border-radius: 12px;
+        border-radius: 14px;
     }}
     QFrame#ActivityRow:hover {{
         background-color: {p['card_hover']};
@@ -296,7 +296,7 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
     QFrame#ComposerCard {{
         background-color: {p['card_bg']};
         border: 1px solid {p['card_border']};
-        border-radius: 26px;
+        border-radius: 28px;
     }}
     QFrame#ComposerCard:focus-within {{
         border: 1.5px solid {p['accent']};
@@ -304,7 +304,7 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
     QFrame#ProfileFooterCard {{
         background-color: transparent;
         border: none;
-        border-radius: 12px;
+        border-radius: 14px;
     }}
     QFrame#ProfileFooterCard:hover {{
         background-color: {p['hover_bg']};
@@ -313,8 +313,8 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: {p['secondary_bg']};
         color: {p['text_secondary']};
         border: 1px solid {p['card_border']};
-        border-radius: 17px;
-        font-size: 10pt;
+        border-radius: 21px;
+        font-size: 11pt;
         font-weight: 700;
     }}
     QFrame#UserBubble, QFrame#UserMsgBubble {{
@@ -432,8 +432,8 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: {p['accent']};
         color: #FFFFFF;
         border: none;
-        border-radius: 19px;
-        font-size: 13pt;
+        border-radius: 23px;
+        font-size: 15pt;
         font-weight: 700;
         padding: 0px;
     }}
@@ -444,7 +444,7 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: {p['accent_soft']};
         color: {p['accent']};
         border: none;
-        border-radius: 19px;
+        border-radius: 23px;
         font-size: 12pt;
         font-weight: 600;
         padding: 0px;
@@ -456,7 +456,7 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         background-color: transparent;
         color: {p['text_secondary']};
         border: none;
-        border-radius: 18px;
+        border-radius: 21px;
         font-size: 12pt;
         padding: 0px;
     }}
@@ -469,7 +469,7 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
         color: {p['selected_text']};
         border: none;
         padding: 2px 6px;
-        font-size: 9.2pt;
+        font-size: 11pt;
         font-weight: 600;
     }}
     QPushButton#LinkBtn:hover {{
@@ -501,12 +501,12 @@ def build_workspace_qss(mode: str = APPEARANCE_LIGHT, font_family: Optional[str]
     }}
     QPushButton#RailItem {{
         background-color: transparent;
-        color: {p['text_secondary']};
+        color: {p['text_primary']};
         border: none;
-        border-radius: 12px;
-        padding: 10px 14px;
+        border-radius: 14px;
+        padding: 13px 18px;
         text-align: left;
-        font-size: 10pt;
+        font-size: 11.5pt;
         font-weight: 500;
     }}
     QPushButton#RailItem:hover {{

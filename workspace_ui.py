@@ -1168,29 +1168,31 @@ class _VectorIconWidget(QWidget):
         h = float(self.height())
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(pal["accent_soft"]))
-        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 13.0, 13.0)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), w * 0.29, w * 0.29)
 
-        p.setPen(QPen(QColor(pal["accent"]), 1.85, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        s = w / 44.0
+        p.setPen(QPen(QColor(pal["accent"]), max(1.8, 2.0 * s), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setBrush(Qt.BrushStyle.NoBrush)
         cx, cy = w / 2.0, h / 2.0
         k = self._kind
         if k == "write":
-            p.drawLine(QPointF(cx - 6, cy + 6), QPointF(cx + 5, cy - 5))
-            p.drawLine(QPointF(cx + 5, cy - 5), QPointF(cx + 7, cy - 3))
-            p.drawLine(QPointF(cx + 7, cy - 3), QPointF(cx - 4, cy + 8))
-            p.drawLine(QPointF(cx - 4, cy + 8), QPointF(cx - 7, cy + 7))
+            p.drawLine(QPointF(cx - 6.5 * s, cy + 6.5 * s), QPointF(cx + 5.0 * s, cy - 5.0 * s))
+            p.drawLine(QPointF(cx + 5.0 * s, cy - 5.0 * s), QPointF(cx + 7.2 * s, cy - 2.8 * s))
+            p.drawLine(QPointF(cx + 7.2 * s, cy - 2.8 * s), QPointF(cx - 4.3 * s, cy + 8.7 * s))
+            p.drawLine(QPointF(cx - 4.3 * s, cy + 8.7 * s), QPointF(cx - 7.5 * s, cy + 7.5 * s))
+            p.drawLine(QPointF(cx - 7.5 * s, cy + 7.5 * s), QPointF(cx - 6.5 * s, cy + 6.5 * s))
         elif k == "screen":
-            d = 7.0
-            c = 3.5
+            d = 7.5 * s
+            c = 3.6 * s
             for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
                 p.drawLine(QPointF(cx + sx * d, cy + sy * (d - c)), QPointF(cx + sx * d, cy + sy * d))
                 p.drawLine(QPointF(cx + sx * (d - c), cy + sy * d), QPointF(cx + sx * d, cy + sy * d))
         elif k == "desktop":
-            p.drawRoundedRect(QRectF(cx - 8, cy - 6, 16, 10.5), 2.5, 2.5)
-            p.drawLine(QPointF(cx, cy + 4.5), QPointF(cx, cy + 7.5))
-            p.drawLine(QPointF(cx - 4.5, cy + 7.5), QPointF(cx + 4.5, cy + 7.5))
+            p.drawRoundedRect(QRectF(cx - 8.5 * s, cy - 6.5 * s, 17.0 * s, 11.0 * s), 2.5 * s, 2.5 * s)
+            p.drawLine(QPointF(cx, cy + 4.5 * s), QPointF(cx, cy + 7.8 * s))
+            p.drawLine(QPointF(cx - 5.0 * s, cy + 7.8 * s), QPointF(cx + 5.0 * s, cy + 7.8 * s))
         elif k == "spark":
-            s_out, s_in = 7.8, 2.4
+            s_out, s_in = 8.2 * s, 2.6 * s
             pts = [
                 QPointF(cx, cy - s_out), QPointF(cx + s_in, cy - s_in),
                 QPointF(cx + s_out, cy), QPointF(cx + s_in, cy + s_in),
@@ -1202,31 +1204,32 @@ class _VectorIconWidget(QWidget):
 
 
 class _QuickActionCard(QFrame):
-    """Spacious equal-size rounded Home quick-action card matching the approved 4-card row."""
+    """Plush equal-size rounded Home quick-action card matching the approved reference."""
 
     def __init__(self, icon_kind: str, title: str, subtitle: str, on_click: Callable[[], None], parent=None):
         super().__init__(parent)
         self.setObjectName("QuickActionCard")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._on_click = on_click
-        self.setFixedHeight(140)
+        self.setFixedHeight(184)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        _apply_soft_shadow(self, blur=16, alpha=10)
+        _apply_soft_shadow(self, blur=24, alpha=13)
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 15, 16, 13)
-        lay.setSpacing(6)
+        lay.setContentsMargins(22, 22, 22, 18)
+        lay.setSpacing(8)
 
-        lay.addWidget(_VectorIconWidget(icon_kind, 42, self))
-        lay.addSpacing(3)
+        lay.addWidget(_VectorIconWidget(icon_kind, 54, self))
+        lay.addSpacing(8)
 
         t_lbl = QLabel(title)
         t_lbl.setObjectName("CardTitleLbl")
+        t_lbl.setStyleSheet("font-size: 12.5pt; font-weight: 700;")
         lay.addWidget(t_lbl)
 
         s_lbl = QLabel(subtitle)
         s_lbl.setObjectName("CardSubLbl")
-        s_lbl.setStyleSheet("font-size: 8.5pt;")
+        s_lbl.setStyleSheet("font-size: 9.8pt;")
         s_lbl.setWordWrap(True)
         lay.addWidget(s_lbl, 1)
 
@@ -1703,18 +1706,18 @@ class WorkspaceWindow(QMainWindow):
         for _w in self._header_secondary_widgets:
             _w.setVisible(False)
 
-        # ZONE A: Slim Hedwig/VoiceOS Left Sidebar (Brand + 6 Items + Profile Footer)
+        # ZONE A: Slim Hedwig/VoiceOS Left Sidebar (~19% width, Brand + 6 Items + Profile Footer)
         self.left_rail = QWidget()
         self.left_rail.setObjectName("LeftRail")
-        self.left_rail.setFixedWidth(232)
+        self.left_rail.setFixedWidth(286)
         rail_lay = QVBoxLayout(self.left_rail)
-        rail_lay.setContentsMargins(14, 18, 14, 14)
-        rail_lay.setSpacing(4)
+        rail_lay.setContentsMargins(18, 22, 18, 16)
+        rail_lay.setSpacing(6)
 
         brand_row = QHBoxLayout()
-        brand_row.setContentsMargins(6, 0, 4, 18)
-        brand_row.setSpacing(10)
-        brand_row.addWidget(_BlueRingWidget(32, self.left_rail))
+        brand_row.setContentsMargins(8, 0, 4, 22)
+        brand_row.setSpacing(12)
+        brand_row.addWidget(_BlueRingWidget(42, self.left_rail))
         b_col = QVBoxLayout()
         b_col.setSpacing(0)
         b_title = QLabel("JARVIS")
@@ -1727,11 +1730,11 @@ class WorkspaceWindow(QMainWindow):
         rail_lay.addLayout(brand_row)
 
         for idx, name in enumerate(self.NAV_SECTIONS):
-            ico = get_app_icon(section_icon_key(name), size=18)
+            ico = get_app_icon(section_icon_key(name), size=22)
             btn = QPushButton(f"  {name}" if not ico.isNull() else f"{self.NAV_ICONS.get(name, '•')}   {name}")
             if not ico.isNull():
                 btn.setIcon(ico)
-                btn.setIconSize(QSize(18, 18))
+                btn.setIconSize(QSize(22, 22))
             btn.setObjectName("RailItem")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -1772,16 +1775,16 @@ class WorkspaceWindow(QMainWindow):
         _initials = "".join(part[0].upper() for part in _disp_name.split()[:2] if part) or "U"
         self.rail_avatar_lbl = QLabel(_initials)
         self.rail_avatar_lbl.setObjectName("ProfileAvatar")
-        self.rail_avatar_lbl.setFixedSize(34, 34)
+        self.rail_avatar_lbl.setFixedSize(42, 42)
         self.rail_avatar_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         pf_lay.addWidget(self.rail_avatar_lbl)
 
         pf_col = QVBoxLayout()
-        pf_col.setSpacing(1)
+        pf_col.setSpacing(2)
         self.rail_user_name_lbl = QLabel(_disp_name)
-        self.rail_user_name_lbl.setStyleSheet("font-size: 9.2pt; font-weight: 600;")
+        self.rail_user_name_lbl.setStyleSheet("font-size: 10.5pt; font-weight: 600;")
         self.rail_user_status_lbl = QLabel("●  Online")
-        self.rail_user_status_lbl.setStyleSheet("font-size: 8pt; color: #16A34A;")
+        self.rail_user_status_lbl.setStyleSheet("font-size: 8.8pt; color: #16A34A;")
         pf_col.addWidget(self.rail_user_name_lbl)
         pf_col.addWidget(self.rail_user_status_lbl)
         pf_lay.addLayout(pf_col, 1)
@@ -1812,14 +1815,15 @@ class WorkspaceWindow(QMainWindow):
         pf_lay.addWidget(self.quit_workspace_btn)
         rail_lay.addWidget(prof_card)
 
-        rail_scroll = QScrollArea()
+        self.rail_scroll = QScrollArea()
+        rail_scroll = self.rail_scroll
         rail_scroll.setObjectName("RailScroll")
         rail_scroll.setFrameShape(QFrame.Shape.NoFrame)
         rail_scroll.setWidgetResizable(True)
         rail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        rail_scroll.setFixedWidth(232)
+        rail_scroll.setFixedWidth(286)
         self.left_rail.setMinimumWidth(0)
-        self.left_rail.setMaximumWidth(232)
+        self.left_rail.setMaximumWidth(286)
         rail_scroll.setWidget(self.left_rail)
 
         # --- 4-Zone Body (Left Rail full height, Header sits cleanly above Center Canvas) ---
@@ -2038,31 +2042,54 @@ class WorkspaceWindow(QMainWindow):
         # Compatibility plain-text shadow string tracker (never rendered over white bubbles)
         self._plain_chat_transcript = ""
 
-        # Sleek Pill-Shaped Bottom Composer (full hero width, matching approved reference)
+        # Sleek Plush Pill Bottom Composer (full reference width, crisp vector paperclip/mic/send)
         composer_outer = QHBoxLayout()
-        composer_outer.setContentsMargins(0, 0, 0, 0)
+        composer_outer.setContentsMargins(0, 6, 0, 12)
         composer = QFrame()
         composer.setObjectName("ComposerCard")
-        composer.setFixedHeight(56)
-        composer.setMinimumWidth(520)
-        composer.setMaximumWidth(920)
+        composer.setFixedHeight(68)
+        composer.setMinimumWidth(560)
+        composer.setMaximumWidth(1140)
         composer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        _apply_soft_shadow(composer, blur=22, alpha=14)
+        _apply_soft_shadow(composer, blur=28, alpha=16)
         c_lay = QHBoxLayout(composer)
-        c_lay.setContentsMargins(14, 8, 10, 8)
-        c_lay.setSpacing(8)
+        c_lay.setContentsMargins(18, 10, 12, 10)
+        c_lay.setSpacing(10)
 
-        attach_btn = QPushButton("＋")
+        attach_btn = QPushButton("")
         attach_btn.setObjectName("ComposerAttachBtn")
-        attach_btn.setFixedSize(36, 36)
+        attach_btn.setFixedSize(42, 42)
         attach_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         attach_btn.setToolTip("Attach PDF, DOCX, PPTX, or Text file")
+        def _make_clip_icon() -> QIcon:
+            from PyQt6.QtCore import QPointF, QRectF
+            from PyQt6.QtGui import QPainter, QPainterPath, QPen, QPixmap
+            pm = QPixmap(42, 42)
+            pm.fill(Qt.GlobalColor.transparent)
+            cp = QPainter(pm)
+            cp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            cp.translate(21.0, 21.0)
+            cp.rotate(-42.0)
+            cp.setPen(QPen(QColor("#64748B"), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            cp.setBrush(Qt.BrushStyle.NoBrush)
+            path = QPainterPath()
+            path.moveTo(-8.0, 3.0)
+            path.lineTo(6.0, 3.0)
+            path.arcTo(QRectF(2.5, -4.0, 7.0, 7.0), -90, 180)
+            path.lineTo(-9.0, -4.0)
+            path.arcTo(QRectF(-13.5, -4.0, 9.0, 9.0), 90, 180)
+            path.lineTo(4.0, 5.0)
+            cp.drawPath(path)
+            cp.end()
+            return QIcon(pm)
+        attach_btn.setIcon(_make_clip_icon())
+        attach_btn.setIconSize(QSize(26, 26))
         attach_btn.clicked.connect(self._attach_document_dialog)
         c_lay.addWidget(attach_btn)
 
         self.chat_input = QLineEdit()
         self.chat_input.setFrame(False)
-        self.chat_input.setStyleSheet("border: none; background: transparent; font-size: 10.5pt; padding: 2px 4px;")
+        self.chat_input.setStyleSheet("border: none; background: transparent; font-size: 12pt; padding: 2px 6px;")
         self.chat_input.setPlaceholderText("Ask or tell me what to do...")
         from core import mail_announcements
         def editing(value):
@@ -2075,32 +2102,32 @@ class WorkspaceWindow(QMainWindow):
 
         mic_btn = QPushButton("")
         mic_btn.setObjectName("ComposerMicBtn")
-        mic_btn.setFixedSize(38, 38)
+        mic_btn.setFixedSize(46, 46)
         mic_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         mic_btn.setToolTip("Talk to JARVIS (Gemini Charon)")
         def _make_mic_icon() -> QIcon:
             from PyQt6.QtCore import QPointF, QRectF
             from PyQt6.QtGui import QPainter, QPen, QPixmap
-            pm = QPixmap(38, 38)
+            pm = QPixmap(46, 46)
             pm.fill(Qt.GlobalColor.transparent)
             mp = QPainter(pm)
             mp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            mp.setPen(QPen(QColor("#2563EB"), 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            mp.setPen(QPen(QColor("#2563EB"), 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             mp.setBrush(Qt.BrushStyle.NoBrush)
-            cx, cy = 19.0, 19.0
-            mp.drawRoundedRect(QRectF(cx - 3.3, cy - 7.5, 6.6, 10.2), 3.3, 3.3)
-            mp.drawArc(QRectF(cx - 6.2, cy - 3.2, 12.4, 9.6), 180 * 16, 180 * 16)
-            mp.drawLine(QPointF(cx, cy + 6.4), QPointF(cx, cy + 9.0))
+            cx, cy = 23.0, 23.0
+            mp.drawRoundedRect(QRectF(cx - 3.8, cy - 8.5, 7.6, 11.6), 3.8, 3.8)
+            mp.drawArc(QRectF(cx - 7.0, cy - 3.6, 14.0, 10.8), 180 * 16, 180 * 16)
+            mp.drawLine(QPointF(cx, cy + 7.2), QPointF(cx, cy + 10.2))
             mp.end()
             return QIcon(pm)
         mic_btn.setIcon(_make_mic_icon())
-        mic_btn.setIconSize(QSize(24, 24))
+        mic_btn.setIconSize(QSize(28, 28))
         mic_btn.clicked.connect(self._trigger_voice_turn)
         c_lay.addWidget(mic_btn)
 
         send_btn = QPushButton("↑")
         send_btn.setObjectName("ComposerSendBtn")
-        send_btn.setFixedSize(38, 38)
+        send_btn.setFixedSize(52, 46)
         send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         send_btn.setToolTip("Send command (Enter)")
         send_btn.clicked.connect(self.send_chat_command)
@@ -3719,6 +3746,11 @@ class WorkspaceWindow(QMainWindow):
         if hasattr(self, "chat_sidebar"):
             w = self.width()
             narrow = w <= 1040
+            if hasattr(self, "rail_scroll"):
+                rw = max(224, min(336, int(round(w * 0.19))))
+                self.rail_scroll.setFixedWidth(rw)
+                self.left_rail.setMaximumWidth(rw)
+                self.left_rail.setFixedWidth(rw)
             on_clean_home = (
                 getattr(self, "_active_section_idx", 0) == 0
                 and getattr(self, "_has_welcome_hero", False)
@@ -4293,6 +4325,11 @@ class WorkspaceWindow(QMainWindow):
                 self.golden_orb.resume()
             else:
                 self.golden_orb.pause()
+        if getattr(self, "companion", None) is not None:
+            try:
+                self.companion.apply()
+            except Exception:
+                pass
 
     def _apply_cursor_prefs(self, prefs: Dict[str, Any]) -> None:
         if getattr(self, "ai_cursor", None) is not None and not sip.isdeleted(self.ai_cursor):
@@ -4332,7 +4369,8 @@ class WorkspaceWindow(QMainWindow):
                 f"color: {PALETTE['text_secondary']}; font-size: 8.5pt; font-weight: 600; "
                 f"padding: 3px 8px; border: 1px solid {PALETTE['border']}; border-radius: 10px; background: #F8FAFC;"
             )
-            lbl.setVisible(True)
+            # Keep clean Home dashboard spotless — show deferred/offline status only on secondary pages
+            lbl.setVisible(getattr(self, "_active_section_idx", 0) != 0)
         else:
             lbl.setVisible(False)
 
@@ -5040,16 +5078,16 @@ class WorkspaceWindow(QMainWindow):
                 c_outer.addStretch(1)
 
                 col = QWidget()
-                col.setMaximumWidth(920)
+                col.setMaximumWidth(1140)
                 col.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
                 col_lay = QVBoxLayout(col)
-                col_lay.setContentsMargins(10, 4, 10, 4)
-                col_lay.setSpacing(6)
+                col_lay.setContentsMargins(14, 18, 14, 12)
+                col_lay.setSpacing(8)
 
-                # Centered luminous blue ring emblem
+                # Centered luminous blue ring emblem (exact reference proportions)
                 ring_row = QHBoxLayout()
                 ring_row.addStretch(1)
-                ring_row.addWidget(_BlueRingWidget(58, col))
+                ring_row.addWidget(_BlueRingWidget(84, col))
                 ring_row.addStretch(1)
                 col_lay.addLayout(ring_row)
 
@@ -5063,26 +5101,26 @@ class WorkspaceWindow(QMainWindow):
                 sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 col_lay.addWidget(sub_lbl)
 
-                col_lay.addSpacing(14)
+                col_lay.addSpacing(26)
 
-                # 4 equal-width spacious rounded Quick-Action cards in one clean horizontal row
+                # 4 equal-width plush rounded Quick-Action cards filling full reference width
                 cards_grid = QGridLayout()
                 cards_grid.setContentsMargins(0, 0, 0, 0)
-                cards_grid.setHorizontalSpacing(14)
+                cards_grid.setHorizontalSpacing(18)
                 quick_specs = (
                     ("write", "Write anything", "Draft, edit, and improve text", lambda: (self.chat_input.setText("Open Notepad and write "), self.chat_input.setFocus())),
-                    ("screen", "Analyze screen", "Work with what's on screen", self._analyze_current_screen_action),
-                    ("desktop", "Control desktop", "Open apps, files, and browse", lambda: self.switch_section(7, defer_refresh=True)),
-                    ("spark", "Ask anything", "Solve problems and get answers", lambda: self.chat_input.setFocus()),
+                    ("screen", "Analyze screen", "Understand and work with what's on your screen", self._analyze_current_screen_action),
+                    ("desktop", "Control desktop", "Open apps, manage files, browse, and more", lambda: self.switch_section(7, defer_refresh=True)),
+                    ("spark", "Ask anything", "Get answers, solve problems, explain ideas", lambda: self.chat_input.setFocus()),
                 )
                 for col_i, (kind, qt, qs, qcb) in enumerate(quick_specs):
                     cards_grid.setColumnStretch(col_i, 1)
                     cards_grid.addWidget(_QuickActionCard(kind, qt, qs, qcb, col), 0, col_i)
                 col_lay.addLayout(cards_grid)
 
-                col_lay.addSpacing(16)
+                col_lay.addSpacing(28)
 
-                # Recent Activity header + clean rounded 3-row card (real verified items only!)
+                # Recent Activity header + plush rounded 3-row card (real verified items only!)
                 ra_hdr = QHBoxLayout()
                 ra_t = QLabel("Recent activity")
                 ra_t.setObjectName("SectionHeaderLbl")
@@ -5097,9 +5135,9 @@ class WorkspaceWindow(QMainWindow):
 
                 ra_card = QFrame()
                 ra_card.setObjectName("RecentActivityCard")
-                _apply_soft_shadow(ra_card, blur=16, alpha=10)
+                _apply_soft_shadow(ra_card, blur=24, alpha=13)
                 ra_lay = QVBoxLayout(ra_card)
-                ra_lay.setContentsMargins(10, 4, 10, 4)
+                ra_lay.setContentsMargins(16, 6, 16, 6)
                 ra_lay.setSpacing(0)
 
                 real_rows = self._collect_recent_activity_rows(limit=3)
@@ -5111,26 +5149,27 @@ class WorkspaceWindow(QMainWindow):
                         ra_lay.addWidget(div)
                     row_f = QFrame()
                     row_f.setObjectName("ActivityRow")
+                    row_f.setMinimumHeight(64)
                     row_f.setCursor(Qt.CursorShape.PointingHandCursor)
                     rl = QHBoxLayout(row_f)
-                    rl.setContentsMargins(10, 9, 10, 9)
-                    rl.setSpacing(12)
+                    rl.setContentsMargins(12, 12, 12, 12)
+                    rl.setSpacing(14)
                     ic = QLabel(glyph)
-                    ic.setFixedSize(32, 32)
+                    ic.setFixedSize(40, 40)
                     ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                    ic.setStyleSheet(f"background:{color_bg}; color:{color_fg}; border-radius:16px; font-size:10.5pt; font-weight:700;")
+                    ic.setStyleSheet(f"background:{color_bg}; color:{color_fg}; border-radius:20px; font-size:12pt; font-weight:700;")
                     rl.addWidget(ic)
                     tc = QVBoxLayout()
-                    tc.setSpacing(1)
+                    tc.setSpacing(2)
                     rt_l = QLabel(r_title)
-                    rt_l.setStyleSheet("font-size: 9.5pt; font-weight: 600;")
+                    rt_l.setStyleSheet("font-size: 11.2pt; font-weight: 600;")
                     rm_l = QLabel(r_time)
-                    rm_l.setObjectName("CardMetaLbl")
+                    rm_l.setStyleSheet("font-size: 9.2pt; color: #64748B;")
                     tc.addWidget(rt_l)
                     tc.addWidget(rm_l)
                     rl.addLayout(tc, 1)
                     chev = QLabel("›")
-                    chev.setStyleSheet("font-size: 14pt; color: #98A2B3;")
+                    chev.setStyleSheet("font-size: 17pt; color: #94A3B8;")
                     rl.addWidget(chev)
                     if r_cb is not None:
                         row_f.mousePressEvent = lambda ev, fn=r_cb: (fn() if ev.button() == Qt.MouseButton.LeftButton else None)
