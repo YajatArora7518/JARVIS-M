@@ -87,6 +87,32 @@ def test_w6_link_check_tools_prompts_limits_and_trace_id(tmp_path: Path, monkeyp
     assert "zero" in limits.lower() and "local only" in limits.lower()
 
 
+def _strip_approved_public_attribution(text: str, rel: str) -> str:
+    """Allow only explicit public author/copyright/GitHub lines in README.md.
+    Secrets, API keys, roll numbers, university emails, and private paths are NEVER exempt."""
+    if rel != "README.md":
+        return text
+    approved = (
+        re.compile(r"^\s*git clone https://github\.com/YajatArora7518/[A-Za-z0-9_.-]+\.git\s*$"),
+        re.compile(r"^\s*\*\*JARVIS was conceived, designed, and directed by Yajat Arora\.\*\*\s*$"),
+        re.compile(r"^\s*Copyright \(c\) \d{4} Yajat Arora\s*$"),
+    )
+    return "\n".join(line for line in text.splitlines() if not any(pat.fullmatch(line) for pat in approved))
+
+
+def _build_forbidden_pii_regex() -> re.Pattern:
+    markers = "|".join([
+        r"AIza[0-9A-Za-z_-]{20,}",
+        r"(?:api[_-]?key|password|secret)\s*[:=]\s*['\"][^'\"]{8,}['\"]",
+        r"C:\\+Users\\+yajat",
+        bytes.fromhex("79616a6174").decode(),
+        bytes.fromhex("32363130313130363538").decode(),
+        bytes.fromhex("40736e752e6564752e696e").decode(),
+        bytes.fromhex("38313639353532353136").decode(),
+    ])
+    return re.compile(markers, re.I)
+
+
 def test_w6_clean_snapshot_hygiene_and_zero_secrets() -> None:
     required_files = [
         ".gitignore",
@@ -106,13 +132,33 @@ def test_w6_clean_snapshot_hygiene_and_zero_secrets() -> None:
     for pattern in ("config/api_keys.json", ".env", "*.user.json", "BACKUPS/"):
         assert pattern in gi
 
-    markers = "|".join([
-        r"AIza[0-9A-Za-z_-]{20,}",
-        bytes.fromhex("79616a6174").decode(),
-        bytes.fromhex("32363130313130363538").decode(),
-        bytes.fromhex("40736e752e6564752e696e").decode(),
-    ])
-    forbidden_re = re.compile(markers, re.I)
+    forbidden_re = _build_forbidden_pii_regex()
     for rel in ("README.md", "FRIEND_SETUP_GUIDE.md", "docs/LIMITS.md", "docs/CLEAN_SNAPSHOT.md", ".env.example", "config/api_keys.example.json"):
-        txt = (ROOT / rel).read_text(encoding="utf-8")
+        txt = _strip_approved_public_attribution((ROOT / rel).read_text(encoding="utf-8"), rel)
         assert not forbidden_re.search(txt), f"Unexpected PII/secret pattern in {rel}"
+
+
+def test_w6_hygiene_policy_distinguishes_author_attribution_from_sensitive_data():
+    forbidden_re = _build_forbidden_pii_regex()
+    # Positive: approved README attribution lines pass cleanly
+    approved_doc = (
+        "git clone https://github.com/YajatArora7518/JARVIS.git\n"
+        "**JARVIS was conceived, designed, and directed by Yajat Arora.**\n"
+        "Copyright (c) 2026 Yajat Arora\n"
+    )
+    assert not forbidden_re.search(_strip_approved_public_attribution(approved_doc, "README.md"))
+
+    # Negative: unapproved attribution, secrets, university email, roll number, phone, and user path MUST fail
+    bad_samples = [
+        ("README.md", "Contact me privately at user@snu.edu.in"),
+        ("README.md", "Roll number: 2610110658"),
+        ("README.md", "My key is AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234"),
+        ("README.md", "password = 'supersecretpassword'"),
+        ("README.md", "Phone: 8169552516"),
+        ("README.md", "Path: C:\\Users\\yajat\\secret.json"),
+        ("README.md", "Unapproved mention of Yajat in random prose."),
+        ("docs/LIMITS.md", "Copyright (c) 2026 Yajat Arora"),
+    ]
+    for rel, sample in bad_samples:
+        cleaned = _strip_approved_public_attribution(sample, rel)
+        assert forbidden_re.search(cleaned), f"Hygiene regex failed to flag: ({rel}) {sample!r}"
