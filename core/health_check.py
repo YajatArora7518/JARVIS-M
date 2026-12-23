@@ -124,6 +124,27 @@ def run_startup_health_check(base_dir: Path) -> Tuple[bool, List[str]]:
     else:
         results["Memory Engine"] = (False, "Memory directory inaccessible")
 
+    # 8. Honest Voice Output & AI Routing Consistency Check
+    try:
+        import core.ai_policy as _ap
+        from core.profile_manager import get_profile_metadata as _gpm
+        _pm = _gpm()
+        _local_only = _ap.is_explicit_local_only()
+        _wants_charon = bool(_pm.get("charon_reply_only") is True)
+        if _local_only and _wants_charon:
+            results["Voice Output"] = (
+                False,
+                "DEGRADED: Silent — Local Only policy blocks Charon reply audio (switch AI Routing to Hybrid to speak)",
+            )
+        elif _ap.reply_voice_allowed():
+            results["Voice Output"] = (True, "READY: Charon reply audio authorized")
+        elif _local_only:
+            results["Voice Output"] = (True, "READY (text-only): Local Only mode active")
+        else:
+            results["Voice Output"] = (False, "UNAVAILABLE: Cloud voice route not authorized or key missing")
+    except Exception as _ve:
+        results["Voice Output"] = (False, f"FAILED: Voice status check error ({type(_ve).__name__})")
+
     # Print Formatted Report
     all_passed = True
     for comp, (passed, msg) in results.items():

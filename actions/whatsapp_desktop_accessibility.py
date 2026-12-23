@@ -76,17 +76,55 @@ def _buttons(windows, action):
     return [(entry, button) for entry in windows for button in entry["buttons"] if _name(button) in names]
 
 
+def _matches_call_label(raw_name: str, action: str, recipient: str = "") -> bool:
+    cleaned = re.sub(r"\s*\((?:Ctrl|Control|Alt|Shift)[^)]*\)\s*$", "", str(raw_name or ""), flags=re.I).strip().casefold()
+    if not cleaned:
+        return False
+    rec_low = str(recipient or "").strip().casefold()
+    for candidate in LABELS[action]:
+        c_low = candidate.casefold()
+        if cleaned == c_low:
+            return True
+        if rec_low and (cleaned == f"{c_low} {rec_low}" or cleaned == f"{c_low} with {rec_low}"):
+            return True
+    return False
+
+
 def header_control(hwnd, recipient, action):
-    """Read only the active conversation header, never call-history buttons."""
+    """Read only the active conversation header, never call-history buttons.
+    Accepts all versioned WhatsApp Desktop call labels case-insensitively."""
     from pywinauto.uia_defines import IUIA
     import win32gui
     if action not in ("voice_call", "video_call") or not recipient.strip():
         return None
     u = IUIA().iuia
     root = u.ElementFromHandle(hwnd)
-    label = LABELS[action][0]
-    first = root.FindFirst(4, u.CreatePropertyCondition(30005, label))
-    if not first or first.CurrentControlType != 50000:
+    first = None
+    for candidate in LABELS[action]:
+        found = root.FindFirst(4, u.CreatePropertyCondition(30005, candidate))
+        if found and found.CurrentControlType == 50000:
+            first = found
+            break
+    if first is None:
+        # Case-insensitive fallback scan strictly inside top header buttons
+        btn_cond = u.CreatePropertyCondition(30003, 50000)
+        all_btns = root.FindAll(4, btn_cond)
+        l, t, r, b = win32gui.GetWindowRect(hwnd)
+        header_bottom = t + (b - t) * 0.30
+        for i in range(all_btns.Length):
+            el = all_btns.GetElement(i)
+            try:
+                if el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+                    continue
+                br = el.CurrentBoundingRectangle
+                if br.top < t or br.bottom > header_bottom or br.left < l + (r - l) * 0.14:
+                    continue
+                if _matches_call_label(el.CurrentName, action, recipient):
+                    first = el
+                    break
+            except Exception:
+                continue
+    if first is None:
         return None
     header = u.ControlViewWalker.GetParentElement(first)
     rect = header.CurrentBoundingRectangle
@@ -100,7 +138,7 @@ def header_control(hwnd, recipient, action):
         e = children.GetElement(i)
         if e.CurrentIsOffscreen:
             continue
-        if e.CurrentControlType == 50000 and e.CurrentName == label and e.CurrentIsEnabled:
+        if e.CurrentControlType == 50000 and e.CurrentIsEnabled and _matches_call_label(e.CurrentName, action, recipient):
             buttons.append(e)
         if e.CurrentControlType == 50020 and e.CurrentName.strip().casefold() == recipient.strip().casefold():
             names.append(e)

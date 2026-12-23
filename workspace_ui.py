@@ -1544,7 +1544,9 @@ class WorkspaceWindow(QMainWindow):
             if hasattr(self, "_motion"):
                 self.floating_pill.set_display_refresh_rate(self._motion.hz)
             self.floating_pill.cancel_requested.connect(self._cancel_active_command)
+            self.floating_pill.mute_toggle_requested.connect(self._toggle_mic_mute)
             self.floating_pill.open_dashboard_requested.connect(self.raise_workspace)
+            self.floating_pill.set_muted(bool(self.muted))
             self.orb_partial.connect(self._on_orb_partial_ui)
             self.toast_manager = ContextualNotificationManager(self)
         except Exception:
@@ -3549,9 +3551,15 @@ class WorkspaceWindow(QMainWindow):
         QShortcut(QKeySequence("O"), self, self._shortcut_outbox)
 
     def _toggle_floating_listening(self) -> None:
-        fp = getattr(self, "floating_pill", None)
-        if fp is not None and not sip.isdeleted(fp):
-            fp.toggle_listening_expand()
+        if self.muted:
+            fp = getattr(self, "floating_pill", None)
+            if fp is not None and not sip.isdeleted(fp):
+                fp.set_muted(True)
+                fp.set_state("muted", title="Mic muted")
+            if hasattr(self, "write_log"):
+                self.write_log("SYS: Mic muted — click the microphone icon to unmute.")
+            return
+        self._trigger_voice_turn()
 
     def _on_orb_partial_ui(self, text: str) -> None:
         clean = str(text or "").strip()
@@ -4287,6 +4295,12 @@ class WorkspaceWindow(QMainWindow):
         state_lbl = "Speaking" if (muted and speaking) else ("Muted" if muted else ("Speaking" if speaking else "Listening"))
         self.voice_pill.setText(self._voice_display_label(state_lbl))
         self._refresh_privacy_indicator_ui(mic_active=not muted)
+        fp = getattr(self, "floating_pill", None)
+        if fp is not None and not sip.isdeleted(fp):
+            fp.set_muted(bool(muted))
+        tb = getattr(self, "talk_to_jarvis_btn", None)
+        if tb is not None and not sip.isdeleted(tb):
+            tb.setText("Talk to JARVIS (Mic muted)" if muted else "Talk to JARVIS")
         if hasattr(self, "golden_orb"):
             if muted and speaking:
                 return
@@ -4300,22 +4314,24 @@ class WorkspaceWindow(QMainWindow):
         fp = getattr(self, "floating_pill", None)
         if fp is not None and not sip.isdeleted(fp):
             up = str(state).upper()
-            if up == "LISTENING" and not self.muted:
-                # Default passive listening uses compact VoiceOS minimal black notch
-                # (Alt+Space / notch hover-expand opens the classic Siri fluid panel)
-                cur = fp.current_state().value
-                if cur != "listening":
-                    fp.set_state("compact_listening")
+            if up == "LISTENING":
+                if self.muted:
+                    fp.set_state("muted", title="Mic muted")
+                else:
+                    fp.set_state("listening", title="Listening...")
+            elif up == "SPEAKING":
+                fp.set_state("speaking", title="Speaking...")
             elif up == "THINKING":
-                fp.set_state("thinking")
+                fp.set_state("thinking", title="Thinking...")
             elif up == "EXECUTING":
-                fp.set_state("executing", title="Working...")
+                fp.set_state("executing", title="Executing...")
             elif up == "CANCELLED":
-                fp.set_state("cancelled", title="Action Cancelled")
-            elif up in ("IDLE", "MUTED") and fp.current_state().value in (
-                "compact_listening", "listening", "thinking", "transcribing",
-            ):
-                fp.set_state("idle")
+                fp.set_state("cancelled", title="Cancelled")
+            elif up in ("IDLE", "MUTED"):
+                if self.muted:
+                    fp.set_state("muted", title="Mic muted")
+                elif fp.current_state().value in ("listening", "speaking", "thinking", "transcribing"):
+                    fp.set_state("ready", title="Ready")
 
     def apply_appearance_theme(self, mode: str) -> None:
         from core.design_tokens import build_workspace_qss
@@ -5127,7 +5143,64 @@ class WorkspaceWindow(QMainWindow):
                 sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 col_lay.addWidget(sub_lbl)
 
-                col_lay.addSpacing(26)
+                col_lay.addSpacing(10)
+
+                # Restored prominent "Talk to JARVIS" primary voice button + activation hint
+                talk_row = QHBoxLayout()
+                talk_row.addStretch(1)
+                talk_btn = QPushButton("Talk to JARVIS (Mic muted)" if self.muted else "Talk to JARVIS")
+                talk_btn.setObjectName("TalkToJarvisBtn")
+                talk_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                talk_btn.setMinimumHeight(44)
+                talk_btn.setMinimumWidth(220)
+                talk_btn.setAccessibleName("Talk to JARVIS")
+                try:
+                    _mic_pm = QPixmap(20, 20)
+                    _mic_pm.fill(Qt.GlobalColor.transparent)
+                    _mp = QPainter(_mic_pm)
+                    _mp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                    _ink = QColor("#BD5867" if self.muted else "#8475BA")
+                    _mp.setPen(QPen(_ink, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                    _mp.drawRoundedRect(QRectF(7.2, 2.8, 5.6, 8.8), 2.8, 2.8)
+                    _mp.drawArc(QRectF(4.8, 6.2, 10.4, 8.0), 180 * 16, 180 * 16)
+                    _mp.drawLine(QPointF(10.0, 14.2), QPointF(10.0, 16.8))
+                    if self.muted:
+                        _mp.drawLine(QPointF(3.5, 3.5), QPointF(16.5, 16.5))
+                    _mp.end()
+                    talk_btn.setIcon(QIcon(_mic_pm))
+                    talk_btn.setIconSize(QSize(18, 18))
+                except Exception:
+                    pass
+                talk_btn.setStyleSheet(
+                    "QPushButton#TalkToJarvisBtn {"
+                    "  background: qlineargradient(x1:0, y1:0, x2:1, y2:0.35, stop:0 #E2F5FF, stop:0.5 #F2E7FF, stop:1 #E6FAF0);"
+                    "  color: #42465C;"
+                    "  border: 1px solid rgba(132, 117, 186, 0.45);"
+                    "  border-radius: 22px;"
+                    "  padding: 0 26px;"
+                    "  font-size: 10.5pt;"
+                    "  font-weight: 600;"
+                    "}"
+                    "QPushButton#TalkToJarvisBtn:hover {"
+                    "  border: 1.5px solid #8475BA;"
+                    "  color: #2E3144;"
+                    "}"
+                    "QPushButton#TalkToJarvisBtn:pressed {"
+                    "  background: #ECE4FA;"
+                    "}"
+                )
+                talk_btn.clicked.connect(self._toggle_floating_listening)
+                self.talk_to_jarvis_btn = talk_btn
+                talk_row.addWidget(talk_btn)
+                talk_row.addStretch(1)
+                col_lay.addLayout(talk_row)
+
+                hint_lbl = QLabel('Say “JARVIS” or press Alt + Space.')
+                hint_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                hint_lbl.setStyleSheet("color: #64748B; font-size: 8.6pt; background: transparent;")
+                col_lay.addWidget(hint_lbl)
+
+                col_lay.addSpacing(14)
 
                 # 4 equal-width plush rounded Quick-Action cards filling full reference width
                 cards_grid = QGridLayout()
@@ -5742,7 +5815,49 @@ class WorkspaceWindow(QMainWindow):
         msg = str(res.get("message") or json.dumps(res, ensure_ascii=False))
         cits = res.get("citations") or []
         self._append_chat_turn("JARVIS", msg, frame_id=res.get("frame_id"), citations=cits, prompt=prompt_text, thread_id=thread_id)
-        self._push_notification("Command completed", msg[:70])
+        fp = getattr(self, "floating_pill", None)
+        status_str = str(res.get("status") or "").upper()
+        if res.get("requires_confirmation") and status_str == "CONFIRMATION_REQUIRED":
+            recipient = str(res.get("recipient") or "").strip()
+            act = str(res.get("action") or "")
+            is_video = "video" in act.lower()
+            is_call = "call" in act.lower()
+            if is_call and recipient:
+                c_title = f"Place {'video' if is_video else 'voice'} call?"
+                c_detail = f"WhatsApp Desktop • {recipient}\nVerify recipient before placing the call."
+                c_label = "Call Now"
+            else:
+                c_title = "Confirm action"
+                c_detail = msg
+                c_label = "Confirm"
+            if fp is not None and not sip.isdeleted(fp):
+                def _dispatch_confirm_reply(reply_txt: str, tid_ref=thread_id) -> None:
+                    self.chat_input.setText(reply_txt)
+                    if tid_ref:
+                        self._current_thread_id = tid_ref
+                    self.send_chat_command()
+                fp.set_state(
+                    "confirmation",
+                    title=c_title,
+                    detail=c_detail,
+                    target_app="WhatsApp" if is_call else "",
+                    confirm_label=c_label,
+                    on_confirm=lambda _v: _dispatch_confirm_reply("yes"),
+                    on_cancel=lambda: _dispatch_confirm_reply("no"),
+                )
+            self._push_notification("Confirmation required", msg[:70])
+        elif status_str == "CANCELLED":
+            if fp is not None and not sip.isdeleted(fp):
+                fp.set_state("cancelled", title="Cancelled", detail=msg[:120])
+            self._push_notification("Action cancelled", msg[:70])
+        elif res.get("success") is True:
+            if fp is not None and not sip.isdeleted(fp) and fp.current_state().value in ("executing", "searching", "thinking"):
+                fp.set_state("completed", title="Completed", detail=msg[:100])
+            self._push_notification("Command completed", msg[:70])
+        else:
+            if fp is not None and not sip.isdeleted(fp) and fp.current_state().value in ("executing", "searching", "thinking"):
+                fp.set_state("error", title="Action failed", detail=msg[:140])
+            self._push_notification("Action incomplete", msg[:70])
         self.refresh_frames()
         self.refresh_outbox()
 
@@ -5767,12 +5882,24 @@ class WorkspaceWindow(QMainWindow):
             QMessageBox.warning(self, "Attachment Error", str(exc))
 
     def _trigger_voice_turn(self) -> None:
+        if self.muted:
+            msg = "Mic muted — click the microphone icon to unmute."
+            self.voice_pill.setToolTip(msg)
+            fp = getattr(self, "floating_pill", None)
+            if fp is not None and not sip.isdeleted(fp):
+                fp.set_muted(True)
+                fp.set_state("muted", title="Mic muted")
+            self.write_log(f"SYS: {msg}")
+            return
         if self.on_voice_wake is None:
+            fp = getattr(self, "floating_pill", None)
+            if fp is not None and not sip.isdeleted(fp):
+                fp.set_state("ready", title="Voice starting...")
             self.write_log("SYS: Voice is still starting.")
             return
-        if self.muted:
-            self.voice_pill.setToolTip("Unmute the microphone to start a voice turn.")
-            return
+        fp = getattr(self, "floating_pill", None)
+        if fp is not None and not sip.isdeleted(fp):
+            fp.set_state("listening", title="Listening...")
         self.on_voice_wake()
 
     # ═══════════════════════════════════════════════════════════════════════════

@@ -154,9 +154,16 @@ def desktop_whatsapp_request(text):
     value = text.strip().rstrip(" .!?।")
     chat = re.fullmatch(r"open\s+(.+?)[’']s\s+(?:whatsapp\s+)?chat", value, re.I)
     if not chat:
+        chat = re.fullmatch(r"open\s+(?:the\s+)?chat\s+(?:with\s+)?(.+?)\s+(?:on|in)\s+whatsapp(?:\s+desktop)?", value, re.I)
+    if not chat:
         chat = re.fullmatch(r"(.+?)\s+ki\s+(?:whatsapp\s+)?chat\s+(?:kholo|khol|open\s+karo)", value, re.I)
     if chat and not re.search(r"\b(?:discord|telegram|instagram|chatgpt|gemini|claude)\b", chat[1], re.I):
         return "open_chat", chat[1].strip()
+    search_wa = re.fullmatch(r"(?:search|find|lookup)\s+(?:for\s+)?(.+?)\s+(?:on|in)\s+whatsapp(?:\s+desktop)?", value, re.I)
+    if not search_wa:
+        search_wa = re.fullmatch(r"whatsapp\s+(?:pe|par|mein)\s+(.+?)\s+(?:ko\s+)?(?:search|dhundo|dhoondho|find)(?:\s+karo)?", value, re.I)
+    if search_wa and not re.search(r"\b(?:discord|telegram|instagram|google|youtube)\b", search_wa[1], re.I):
+        return "search_contact", search_wa[1].strip()
     call = re.fullmatch(
         r"(?:(?:open|launch)\s+whatsapp(?:\s+desktop)?\s+(?:and(?: then)?|then|aur)\s+"
         r"|make\s+a\s+whatsapp\s+)(?:(voice|video)\s+)?call\s+(?:to\s+)?(.+)", value, re.I)
@@ -516,7 +523,7 @@ def classify_intent(text: str) -> Dict[str, Any]:
         clean_raw,
         re.I,
     )
-    if information:
+    if information and not re.search(r"\b(?:on|in)\s+whatsapp(?:\s+desktop)?\s*$", information[1], re.I):
         clean_q = re.sub(r"^(?:google|chrome)\s+(?:in\s+chrome\s+)?(?:for\s+)?", "", information[1], flags=re.I).strip()
         return {"intent": "WEB_SEARCH", "tool": "web_search", "action": "list_results", "query": clean_q or information[1]}
 
@@ -1022,7 +1029,8 @@ def classify_intent(text: str) -> Dict[str, Any]:
         return {'intent':'CALENDAR_READ','query':raw_text,'target':'calendar'}
 
     # 2. EXPLICIT WEB SEARCH CHECK (e.g. "Search for Chrome", "Search Google for VS Code", "Find information about Spotify")
-    if (lower_text.startswith(("search ", "google ")) and not lower_text.startswith("google khol")) or any(re.search(pat, lower_text) for pat in ["search youtube", "search instagram", "search whatsapp", "google search", "search web", "search internet", "online check", "find information about"]):
+    # Never hijack WhatsApp Desktop contact searches ("search Rahul on WhatsApp")!
+    if not desktop_whatsapp_request(normalize_command_prefix(raw_text)) and ((lower_text.startswith(("search ", "google ")) and not lower_text.startswith("google khol")) or any(re.search(pat, lower_text) for pat in ["search youtube", "search instagram", "search whatsapp", "google search", "search web", "search internet", "online check", "find information about"])):
         clean_q = raw_text
         prefixes = [
             r"^google\s+search\s+for\s+",
@@ -1089,11 +1097,11 @@ def classify_intent(text: str) -> Dict[str, Any]:
     desktop_request = desktop_whatsapp_request(normalize_command_prefix(raw_text))
     if desktop_request:
         action, contact = desktop_request
-        return {"intent": {"open_chat":"WHATSAPP_OPEN_CHAT","voice_call":"WHATSAPP_CALL",
-                           "video_call":"WHATSAPP_VIDEO_CALL"}[action],
+        return {"intent": {"open_chat":"WHATSAPP_OPEN_CHAT","search_contact":"WHATSAPP_SEARCH",
+                           "voice_call":"WHATSAPP_CALL","video_call":"WHATSAPP_VIDEO_CALL"}[action],
                 "action":action, "contact":contact, "query":raw_text, "tool":"whatsapp",
                 "target":"WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "activate":True,
-                "verify_recipient":True, "verify_call":action != "open_chat"}
+                "verify_recipient":action != "search_contact", "verify_call":action in ("voice_call", "video_call")}
 
     # 3. WHATSAPP COMMUNICATION ACTIONS (MESSAGE / VOICE CALL / VIDEO CALL / OPEN CHAT / READ / REPLY / AUTOREPLY)
     for pat in WHATSAPP_END_CALL_COMPILED:

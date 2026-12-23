@@ -2932,8 +2932,14 @@ def main():
                     print("[BOOT] Gemini credential missing. Starting local voice and commands.", flush=True)
             if ai_policy.charon_reply_selected():
                 print("[BOOT] Local LLM (Ollama) + Local STT Mode — Cloud Charon Reply Audio Selected.", flush=True)
+            elif ai_policy.is_explicit_local_only():
+                from core.profile_manager import get_profile_metadata as _gpm
+                if _gpm().get("charon_reply_only") is True:
+                    print("[BOOT] Voice output muted: Local Only policy (cloud_policy='local_only') blocks Charon reply audio. Switch AI Routing to Hybrid in Settings to enable spoken replies.", flush=True)
+                else:
+                    print("[BOOT] Local Only mode active (Ollama + faster-whisper, text-only).", flush=True)
             else:
-                print("[BOOT] Offline Local Mode Enforced (Ollama + faster-whisper; Charon voice silent) — Bypassing Cloud API Key Check.", flush=True)
+                print("[BOOT] Cloud voice route unavailable or API key missing — starting local text/voice standby.", flush=True)
             if getattr(ui, "_shutting_down", False):
                 return
             jarvis = JarvisLive(ui)

@@ -1,24 +1,29 @@
 """core/floating_ui.py
-Unified Premium Floating UI Controller for J.A.R.V.I.S.
+FINAL APPROVED FLOATING UI — AURORA GLASS (Single Authoritative Controller)
 
-Combines three approved visual styles in one authoritative, zero-duplication overlay:
-  1. VoiceOS minimal near-black notch (#101012) — anchored flat at top-center with
-     concave sweeping ear curves, rounded lower corners, crisp monochrome active-app
-     icon, and centered white/grey rounded vertical bars driven by real mic amplitude.
-     No permanent text, mic button, or pause/close chrome (controls reveal on hover).
-  2. Classic macOS Siri expanded listening panel — translucent dark charcoal rounded
-     glass rectangle, small circular grey × close button upper-left, centered crisp
-     white "Go ahead, I'm listening...", and a thin horizontal flowing multicolour
-     fluid/ribbon waveform driven strictly by real microphone amplitude.
-  3. Deep translucent blue contextual action cards (#24466C primary, #355B82 secondary,
-     #F5F7FA primary text, #BCCDDD secondary text, #34A873 success/send accent with
-     crisp white paper-plane send icon) for Transcribing, Writing, Executing,
-     Confirmation, Completed, Error, Cancelled, and compact ContextualToast stack.
+Exact visual specification from approved reference media_1798008233070_04c718c6.png:
+  - Compact horizontal floating capsule (~336 × 52 logical px, radius = h/2)
+  - 110° frosted light Aurora Glass gradient:
+        Left:   #E2F5FF
+        Centre: #F2E7FF
+        Right:  #E6FAF0
+  - Crisp translucent white border + soft restrained neutral shadow
+  - Layout: [Microphone toggle] [Dynamic status text] [Animated waveform] [Stop button]
+  - Control surfaces: #FFFFFF (muted mic: #FADDE2 with #BD5867 crossed-out mic icon)
+  - Primary waveform & icon accent: #8475BA
+  - Primary text: #42465C (Segoe UI Variable Text / Segoe UI)
 
-All surfaces render via antialiased QPainter over WA_TranslucentBackground with
-soft layered shadows so Windows 11 DWM never produces square corner artifacts.
-Animation ticks use the real display refresh rate (e.g. 144 Hz -> ~7 ms) strictly
-during active transitions or live audio, dropping to 0 Hz when idle or quiet.
+Expandable light Aurora Glass contextual cards appear ONLY when needed for:
+  - Live transcription (TRANSCRIBING)
+  - Generated text previews (WRITING)
+  - Search results / contextual info (SEARCHING)
+  - Automation progress (EXECUTING)
+  - Action confirmations (CONFIRMATION)
+  - Completion / Error / Cancellation notifications & ContextualToast stack.
+
+Real audio amplitude drives the waveform during Listening/Speaking; idle/muted
+states stop all animation timers (0 Hz). Refresh-rate-aware (e.g. 144 Hz -> ~7 ms)
+only while actively animating or transitioning.
 """
 
 from __future__ import annotations
@@ -46,7 +51,6 @@ from PyQt6.QtGui import (
     QPainterPath,
     QPen,
     QPolygonF,
-    QRadialGradient,
 )
 from PyQt6.QtWidgets import (
     QApplication,
@@ -62,143 +66,139 @@ from PyQt6.QtWidgets import (
 
 
 # ---------------------------------------------------------------------------
-# Color Tokens (matched to approved reference media_1798002420709_893dde4d.jpg)
+# Exact Approved Aurora Glass Palette Tokens
 # ---------------------------------------------------------------------------
-NOTCH_BG = QColor("#101012")
-SIRI_BG_TOP = QColor(39, 46, 56, 224)
-SIRI_BG_BOT = QColor(28, 34, 43, 232)
-BLUE_PRIMARY_TOP = QColor(36, 70, 108, 226)     # #24466C translucent glass
-BLUE_PRIMARY_BOT = QColor(27, 55, 89, 234)
-BLUE_SECONDARY = "rgba(53, 91, 130, 185)"       # #355B82 inset / composer
-BLUE_SECONDARY_HOVER = "rgba(67, 110, 154, 215)"
-TEXT_PRIMARY = "#F5F7FA"
-TEXT_SECONDARY = "#BCCDDD"
-SUCCESS_GREEN = "#34A873"
-SUCCESS_GREEN_HOVER = "#2D9465"
-ERROR_CORAL = "#DC524A"
+AURORA_LEFT = QColor("#E2F5FF")
+AURORA_CENTER = QColor("#F2E7FF")
+AURORA_RIGHT = QColor("#E6FAF0")
+CONTROL_WHITE = QColor("#FFFFFF")
+ACCENT_LAVENDER = QColor("#8475BA")
+ACCENT_LAVENDER_HEX = "#8475BA"
+ACCENT_LAVENDER_DARK = "#6F60A6"
+TEXT_PRIMARY = "#42465C"
+TEXT_SECONDARY = "#676C84"
+MUTED_BG = QColor("#FADDE2")
+MUTED_BG_HEX = "#FADDE2"
+MUTED_ICON = QColor("#BD5867")
+MUTED_ICON_HEX = "#BD5867"
+SUCCESS_HEX = "#2E9B6E"
+ERROR_HEX = "#BD5867"
 
-_SHADOW_PAD = 12  # soft outer shadow margin so rounded edges never clip
+_SHADOW_PAD = 10
+_CAPSULE_W = 336
+_CAPSULE_H = 52
+_FONT_FAMILY = "Segoe UI Variable Text"
 
 
 class FloatingState(str, Enum):
     IDLE = "idle"
-    COMPACT_LISTENING = "compact_listening"
+    READY = "ready"
     LISTENING = "listening"
     TRANSCRIBING = "transcribing"
     THINKING = "thinking"
+    SEARCHING = "searching"
     WRITING = "writing"
     EXECUTING = "executing"
     CONFIRMATION = "confirmation"
+    SPEAKING = "speaking"
     COMPLETED = "completed"
     ERROR = "error"
     CANCELLED = "cancelled"
+    MUTED = "muted"
 
 
-_BLUE_CARD_QSS = f"""
-QLabel#FloatTitle {{
+_AURORA_QSS = f"""
+QLabel#AuroraStatus {{
     color: {TEXT_PRIMARY};
+    font-family: "{_FONT_FAMILY}", "Segoe UI", sans-serif;
+    font-size: 10pt;
+    font-weight: 500;
+    background: transparent;
+}}
+QLabel#AuroraTitle {{
+    color: {TEXT_PRIMARY};
+    font-family: "{_FONT_FAMILY}", "Segoe UI", sans-serif;
     font-size: 9.8pt;
     font-weight: 700;
     background: transparent;
 }}
-QLabel#FloatSiriTitle {{
+QLabel#AuroraSub {{
+    color: {TEXT_SECONDARY};
+    font-family: "{_FONT_FAMILY}", "Segoe UI", sans-serif;
+    font-size: 8.7pt;
+    background: transparent;
+}}
+QLabel#AuroraTranscript {{
     color: {TEXT_PRIMARY};
-    font-size: 12.2pt;
+    font-family: "{_FONT_FAMILY}", "Segoe UI", sans-serif;
+    font-size: 9.8pt;
     font-weight: 500;
     background: transparent;
 }}
-QLabel#FloatSub {{
-    color: {TEXT_SECONDARY};
-    font-size: 8.6pt;
-    background: transparent;
-}}
-QLabel#FloatTranscript {{
-    color: {TEXT_PRIMARY};
-    font-size: 10.1pt;
-    font-weight: 500;
-    background: transparent;
-}}
-QLabel#FloatMeta {{
-    color: {TEXT_SECONDARY};
-    font-size: 8.0pt;
-    background: transparent;
-}}
-QLabel#FloatChip {{
-    color: {TEXT_PRIMARY};
-    background-color: {BLUE_SECONDARY};
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 7px;
-    padding: 2px 7px;
-    font-size: 7.7pt;
-    font-weight: 600;
-}}
-QLabel#FloatBadge {{
-    color: {TEXT_PRIMARY};
-    background-color: {BLUE_SECONDARY};
-    border: 1px solid rgba(255, 255, 255, 0.18);
+QLabel#AuroraBadge {{
+    color: {ACCENT_LAVENDER_HEX};
+    background-color: rgba(132, 117, 186, 26);
+    border: 1px solid rgba(132, 117, 186, 56);
     border-radius: 9px;
     padding: 2px 8px;
     font-size: 7.8pt;
     font-weight: 600;
 }}
-QFrame#FloatInnerBox {{
-    background-color: rgba(18, 37, 60, 115);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+QFrame#AuroraInnerBox {{
+    background-color: rgba(255, 255, 255, 198);
+    border: 1px solid rgba(132, 117, 186, 42);
     border-radius: 12px;
 }}
-QFrame#FloatComposerRow {{
-    background-color: {BLUE_SECONDARY};
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 11px;
-}}
-QLineEdit#FloatEdit {{
-    background: transparent;
+QLineEdit#AuroraEdit {{
+    background-color: #FFFFFF;
     color: {TEXT_PRIMARY};
-    border: none;
-    padding: 5px 8px;
-    font-size: 9.0pt;
+    border: 1px solid rgba(132, 117, 186, 65);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 9pt;
 }}
-QLineEdit#FloatEdit::placeholder {{
-    color: {TEXT_SECONDARY};
+QLineEdit#AuroraEdit:focus {{
+    border: 1.5px solid {ACCENT_LAVENDER_HEX};
 }}
-QProgressBar#FloatProgress {{
-    background-color: rgba(255, 255, 255, 0.14);
+QProgressBar#AuroraProgress {{
+    background-color: rgba(132, 117, 186, 38);
     border: none;
     border-radius: 3px;
     max-height: 5px;
 }}
-QProgressBar#FloatProgress::chunk {{
-    background-color: {SUCCESS_GREEN};
+QProgressBar#AuroraProgress::chunk {{
+    background-color: {ACCENT_LAVENDER_HEX};
     border-radius: 3px;
 }}
-QPushButton#FloatBtn {{
-    background-color: {BLUE_SECONDARY};
+QPushButton#AuroraBtn {{
+    background-color: #FFFFFF;
     color: {TEXT_PRIMARY};
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(66, 70, 92, 34);
     border-radius: 10px;
     padding: 5px 14px;
     font-size: 8.7pt;
     font-weight: 600;
 }}
-QPushButton#FloatBtn:hover {{
-    background-color: {BLUE_SECONDARY_HOVER};
+QPushButton#AuroraBtn:hover {{
+    background-color: #F4F2FA;
+    border-color: rgba(132, 117, 186, 95);
 }}
-QPushButton#FloatPrimary {{
-    background-color: {SUCCESS_GREEN};
+QPushButton#AuroraPrimary {{
+    background-color: {ACCENT_LAVENDER_HEX};
     color: #FFFFFF;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 110);
     border-radius: 10px;
     padding: 5px 16px;
     font-size: 8.7pt;
     font-weight: 600;
 }}
-QPushButton#FloatPrimary:hover {{
-    background-color: {SUCCESS_GREEN_HOVER};
+QPushButton#AuroraPrimary:hover {{
+    background-color: {ACCENT_LAVENDER_DARK};
 }}
-QPushButton#FloatIconBtn {{
-    background-color: rgba(255, 255, 255, 0.12);
-    color: {TEXT_PRIMARY};
-    border: none;
+QPushButton#AuroraIconBtn {{
+    background-color: rgba(255, 255, 255, 210);
+    color: {TEXT_SECONDARY};
+    border: 1px solid rgba(66, 70, 92, 24);
     border-radius: 11px;
     min-width: 22px;
     max-width: 22px;
@@ -208,15 +208,14 @@ QPushButton#FloatIconBtn {{
     font-weight: 600;
     padding: 0px;
 }}
-QPushButton#FloatIconBtn:hover {{
-    background-color: rgba(255, 255, 255, 0.24);
-    color: #FFFFFF;
+QPushButton#AuroraIconBtn:hover {{
+    background-color: #FFFFFF;
+    color: {TEXT_PRIMARY};
 }}
 """
 
 
 def _detect_display_hz() -> int:
-    """Return actual monitor refresh rate clamped safely to 30..240 Hz."""
     app = QApplication.instance()
     if app is None:
         return 60
@@ -227,141 +226,88 @@ def _detect_display_hz() -> int:
     return max(30, min(240, int(round(hz))))
 
 
-def _active_app_label_and_kind() -> Tuple[str, str]:
-    """Read real foreground app via Win32 (zero hardcoded demo names)."""
-    try:
-        from core.companion_runtime import foreground
-        _hwnd, _pid, _ct, exe = foreground()
-        low = str(exe or "").lower()
-    except Exception:
-        return ("", "jarvis")
-    mapping = {
-        "chrome.exe": ("Chrome", "browser"),
-        "msedge.exe": ("Edge", "browser"),
-        "code.exe": ("VS Code", "code"),
-        "notepad.exe": ("Notepad", "doc"),
-        "winword.exe": ("Word", "doc"),
-        "excel.exe": ("Excel", "doc"),
-        "powerpnt.exe": ("PowerPoint", "doc"),
-        "whatsapp.exe": ("WhatsApp", "chat"),
-        "whatsapp.root.exe": ("WhatsApp", "chat"),
-        "slack.exe": ("Slack", "chat"),
-        "explorer.exe": ("Explorer", "folder"),
-        "windowsterminal.exe": ("Terminal", "code"),
-        "powershell.exe": ("PowerShell", "code"),
-        "cmd.exe": ("Command Prompt", "code"),
-        "jarvisprivate.exe": ("JARVIS", "jarvis"),
-        "python.exe": ("JARVIS", "jarvis"),
-    }
-    if low in mapping:
-        return mapping[low]
-    clean = low.replace(".exe", "").strip()
-    return (clean.title() if clean else "", "app")
+def _aurora_gradient(rect: QRectF, alpha: int = 242) -> QLinearGradient:
+    """110-degree light Aurora Glass gradient: #E2F5FF -> #F2E7FF -> #E6FAF0."""
+    rad = math.radians(110.0)
+    dx = math.sin(rad) * rect.width() * 0.55
+    dy = -math.cos(rad) * rect.height() * 0.85
+    cx, cy = rect.center().x(), rect.center().y()
+    g = QLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy)
+    c0 = QColor(AURORA_LEFT); c0.setAlpha(alpha)
+    c1 = QColor(AURORA_CENTER); c1.setAlpha(alpha)
+    c2 = QColor(AURORA_RIGHT); c2.setAlpha(alpha)
+    g.setColorAt(0.0, c0)
+    g.setColorAt(0.5, c1)
+    g.setColorAt(1.0, c2)
+    return g
 
 
-def _infer_icon_kind(app_name: str, fallback: str = "jarvis") -> str:
-    low = str(app_name or "").lower()
-    if not low:
-        return fallback
-    if any(k in low for k in ("word", "notepad", "doc", "notes", "notion")):
-        return "doc"
-    if any(k in low for k in ("whatsapp", "slack", "chat", "message", "call")):
-        return "chat"
-    if any(k in low for k in ("chrome", "edge", "browser", "web", "firefox")):
-        return "browser"
-    if any(k in low for k in ("code", "terminal", "powershell", "cmd")):
-        return "code"
-    if any(k in low for k in ("explorer", "folder", "files")):
-        return "folder"
-    return fallback
+def _draw_soft_shadow(p: QPainter, rect: QRectF, radius: float, *, strength: int = 22, dy: float = 3.5) -> None:
+    """Restrained neutral soft shadow (zero square DWM artifacts)."""
+    for i in range(4, 0, -1):
+        spread = float(i) * 1.9
+        alpha = max(2, int(strength * (1.0 - (i - 1) / 4.4) ** 1.5))
+        sr = rect.adjusted(-spread, -spread * 0.25 + dy * 0.5, spread, spread * 0.72 + dy * 0.65)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(38, 46, 68, alpha))
+        p.drawRoundedRect(sr, radius + spread * 0.5, radius + spread * 0.5)
 
 
-# ---------------------------------------------------------------------------
-# Glass Surfaces & Vector Icon Components
-# ---------------------------------------------------------------------------
-class _GlassSurface(QFrame):
-    """Unified antialiased translucent surface: 'siri' | 'blue_card' | 'notch'."""
+class _AuroraSurface(QFrame):
+    """Frosted light Aurora Glass capsule or contextual card surface."""
 
-    def __init__(self, variant: str = "blue_card", radius: float = 16.0, parent=None):
+    def __init__(self, *, is_capsule: bool = False, radius: float = 26.0, parent=None):
         super().__init__(parent)
-        self._variant = variant
+        self._is_capsule = bool(is_capsule)
         self._radius = float(radius)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-
-    def set_variant(self, variant: str, radius: float = 16.0) -> None:
-        self._variant = variant
-        self._radius = float(radius)
-        self.update()
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         r = QRectF(self.rect()).adjusted(0.75, 0.75, -0.75, -0.75)
-
+        rad = r.height() / 2.0 if self._is_capsule else self._radius
         path = QPainterPath()
-        path.addRoundedRect(r, self._radius, self._radius)
-
-        if self._variant == "siri":
-            grad = QLinearGradient(0.0, 0.0, 0.0, r.height())
-            grad.setColorAt(0.0, SIRI_BG_TOP)
-            grad.setColorAt(1.0, SIRI_BG_BOT)
-            p.fillPath(path, grad)
-            # Crisp thin inner highlight rim (classic macOS frosted charcoal)
-            p.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
-            p.drawPath(path)
-            # Subtle top specular gleam
-            p.setPen(QPen(QColor(255, 255, 255, 58), 0.9))
-            p.drawLine(
-                QPointF(r.left() + self._radius, r.top() + 0.8),
-                QPointF(r.right() - self._radius, r.top() + 0.8),
-            )
-        elif self._variant == "blue_card":
-            grad = QLinearGradient(0.0, 0.0, 0.0, r.height())
-            grad.setColorAt(0.0, BLUE_PRIMARY_TOP)
-            grad.setColorAt(1.0, BLUE_PRIMARY_BOT)
-            p.fillPath(path, grad)
-            # Soft header strip sheen mimicking the reference translucent glass card
-            clip = QPainterPath()
-            clip.addRoundedRect(r, self._radius, self._radius)
-            p.save()
-            p.setClipPath(clip)
-            sheen = QLinearGradient(0.0, 0.0, 0.0, 40.0)
-            sheen.setColorAt(0.0, QColor(255, 255, 255, 26))
-            sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-            p.fillRect(QRectF(r.left(), r.top(), r.width(), 40.0), sheen)
-            p.restore()
-            p.setPen(QPen(QColor(255, 255, 255, 48), 1.0))
-            p.drawPath(path)
-        else:
-            p.fillPath(path, NOTCH_BG)
+        path.addRoundedRect(r, rad, rad)
+        # Soft translucent Aurora Glass gradient
+        p.fillPath(path, _aurora_gradient(r, alpha=244 if self._is_capsule else 248))
+        # Subtle white veil inside contextual cards for extra text clarity
+        if not self._is_capsule:
+            p.fillPath(path, QColor(255, 255, 255, 132))
+        # Subtle top specular frosted edge
+        p.setPen(QPen(QColor(255, 255, 255, 235), 1.25))
+        p.drawPath(path)
         p.end()
 
 
-class _SoftShadowPainter:
-    """Helper drawing soft multi-layer drop shadows inside WA_TranslucentBackground."""
+class _MicToggleButton(QPushButton):
+    """Circular 36px microphone toggle: white+lavender (unmuted) or #FADDE2+#BD5867 (muted)."""
 
-    @staticmethod
-    def draw_rounded_shadow(p: QPainter, body: QRectF, radius: float, *, strength: int = 38, dy: float = 5.0) -> None:
-        layers = 5
-        for i in range(layers, 0, -1):
-            spread = float(i) * 2.1
-            alpha = max(3, int(strength * (1.0 - (i - 1) / (layers + 0.6)) ** 1.6))
-            sr = body.adjusted(-spread, -spread * 0.35 + dy * 0.6, spread, spread * 0.78 + dy * 0.6)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(0, 0, 0, alpha))
-            p.drawRoundedRect(sr, radius + spread * 0.5, radius + spread * 0.5)
-
-
-class _SiriCloseButton(QPushButton):
-    """Exact small circular translucent grey × button seen upper-left on macOS Siri panel."""
-
-    def __init__(self, size: int = 20, parent=None):
+    def __init__(self, size: int = 36, parent=None):
         super().__init__(parent)
         self.setFixedSize(size, size)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Close / Cancel (Esc)")
-        self.setAccessibleName("Close listening panel")
+        self._muted = False
         self._hovered = False
+        self._sync_a11y()
+
+    def set_muted(self, muted: bool) -> None:
+        val = bool(muted)
+        if val != self._muted:
+            self._muted = val
+            self._sync_a11y()
+            self.update()
+
+    def is_muted(self) -> bool:
+        return self._muted
+
+    def _sync_a11y(self) -> None:
+        if self._muted:
+            self.setToolTip("Mic muted — click to unmute")
+            self.setAccessibleName("Unmute microphone")
+        else:
+            self.setToolTip("Mute microphone")
+            self.setAccessibleName("Mute microphone")
 
     def enterEvent(self, event) -> None:
         self._hovered = True
@@ -376,27 +322,40 @@ class _SiriCloseButton(QPushButton):
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        r = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(210, 216, 224, 215 if self._hovered else 155))
+        r = QRectF(self.rect()).adjusted(0.8, 0.8, -0.8, -0.8)
+        bg = MUTED_BG if self._muted else CONTROL_WHITE
+        if self._hovered:
+            bg = QColor("#F5CDD4") if self._muted else QColor("#F7F5FC")
+        p.setPen(QPen(QColor(255, 255, 255, 230) if not self._muted else QColor(189, 88, 103, 55), 1.0))
+        p.setBrush(bg)
         p.drawEllipse(r)
+
+        ink = MUTED_ICON if self._muted else ACCENT_LAVENDER
         cx, cy = r.center().x(), r.center().y()
-        d = r.width() * 0.21
-        p.setPen(QPen(QColor(34, 39, 48, 240), 1.75, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawLine(QPointF(cx - d, cy - d), QPointF(cx + d, cy + d))
-        p.drawLine(QPointF(cx + d, cy - d), QPointF(cx - d, cy + d))
+        p.setPen(QPen(ink, 1.85, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        # Clean rounded microphone capsule
+        p.drawRoundedRect(QRectF(cx - 2.9, cy - 6.8, 5.8, 9.2), 2.9, 2.9)
+        p.drawArc(QRectF(cx - 5.5, cy - 3.0, 11.0, 8.6), 180 * 16, 180 * 16)
+        p.drawLine(QPointF(cx, cy + 5.6), QPointF(cx, cy + 7.9))
+        p.drawLine(QPointF(cx - 2.8, cy + 7.9), QPointF(cx + 2.8, cy + 7.9))
+
+        if self._muted:
+            # Crisp diagonal mute slash
+            p.setPen(QPen(MUTED_ICON, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawLine(QPointF(cx - 6.6, cy - 6.2), QPointF(cx + 6.6, cy + 6.6))
         p.end()
 
 
-class _SendPlaneButton(QPushButton):
-    """Exact rounded green (#34A873) send button with crisp white paper-plane vector icon."""
+class _StopCircleButton(QPushButton):
+    """Circular 32px white stop button with lavender rounded-square outline."""
 
-    def __init__(self, size: int = 30, parent=None):
+    def __init__(self, size: int = 32, parent=None):
         super().__init__(parent)
         self.setFixedSize(size, size)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Send / Insert (Enter)")
-        self.setAccessibleName("Send or insert text")
+        self.setToolTip("Stop / Cancel active operation (Esc)")
+        self.setAccessibleName("Stop active operation")
         self._hovered = False
 
     def enterEvent(self, event) -> None:
@@ -412,378 +371,45 @@ class _SendPlaneButton(QPushButton):
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(SUCCESS_GREEN_HOVER if self._hovered else SUCCESS_GREEN))
-        p.drawRoundedRect(r, 7.5, 7.5)
+        r = QRectF(self.rect()).adjusted(0.8, 0.8, -0.8, -0.8)
+        p.setPen(QPen(QColor(255, 255, 255, 230), 1.0))
+        p.setBrush(QColor("#F7F5FC") if self._hovered else CONTROL_WHITE)
+        p.drawEllipse(r)
 
         cx, cy = r.center().x(), r.center().y()
-        s = r.width() * 0.25
-        # Clean right-pointing paper plane
-        plane = QPolygonF([
-            QPointF(cx - s * 1.05, cy - s * 0.85),
-            QPointF(cx + s * 1.15, cy),
-            QPointF(cx - s * 1.05, cy + s * 0.85),
-            QPointF(cx - s * 0.42, cy),
-        ])
-        p.setBrush(QColor("#FFFFFF"))
-        p.drawPolygon(plane)
-        p.setPen(QPen(QColor(SUCCESS_GREEN), 1.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawLine(QPointF(cx - s * 0.42, cy), QPointF(cx + s * 0.38, cy))
-        p.end()
-
-
-class _MonochromeAppBadge(QWidget):
-    """Crisp white rounded-square monochrome app icon for the left side of the black notch."""
-
-    def __init__(self, size: int = 18, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(size, size)
-        self._kind = "jarvis"
-
-    def set_kind(self, kind: str) -> None:
-        self._kind = str(kind or "jarvis").lower()
-        self.update()
-
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#F5F7FA"))
-        p.drawRoundedRect(r, 4.2, 4.2)
-
-        ink = QColor("#101012")
-        cx, cy = r.center().x(), r.center().y()
-        u = r.width() / 18.0
-        k = self._kind
-        p.setPen(QPen(ink, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setPen(QPen(ACCENT_LAVENDER, 1.85, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        if k == "doc":
-            p.drawRect(QRectF(cx - 4.0 * u, cy - 4.6 * u, 8.0 * u, 9.2 * u))
-            p.drawLine(QPointF(cx - 2.3 * u, cy - 1.6 * u), QPointF(cx + 2.3 * u, cy - 1.6 * u))
-            p.drawLine(QPointF(cx - 2.3 * u, cy + 1.0 * u), QPointF(cx + 1.4 * u, cy + 1.0 * u))
-        elif k == "code":
-            p.drawLine(QPointF(cx - 1.8 * u, cy - 2.8 * u), QPointF(cx - 4.2 * u, cy))
-            p.drawLine(QPointF(cx - 4.2 * u, cy), QPointF(cx - 1.8 * u, cy + 2.8 * u))
-            p.drawLine(QPointF(cx + 1.8 * u, cy - 2.8 * u), QPointF(cx + 4.2 * u, cy))
-            p.drawLine(QPointF(cx + 4.2 * u, cy), QPointF(cx + 1.8 * u, cy + 2.8 * u))
-        elif k == "chat":
-            p.drawRoundedRect(QRectF(cx - 4.2 * u, cy - 3.6 * u, 8.4 * u, 6.4 * u), 2.0 * u, 2.0 * u)
-            p.drawLine(QPointF(cx - 1.8 * u, cy + 2.8 * u), QPointF(cx - 3.2 * u, cy + 4.6 * u))
-        elif k == "browser":
-            p.drawEllipse(QPointF(cx, cy), 4.2 * u, 4.2 * u)
-            p.drawEllipse(QPointF(cx, cy), 1.6 * u, 1.6 * u)
-        elif k == "folder":
-            p.drawRoundedRect(QRectF(cx - 4.4 * u, cy - 2.8 * u, 8.8 * u, 6.4 * u), 1.2 * u, 1.2 * u)
-            p.drawLine(QPointF(cx - 4.4 * u, cy - 2.8 * u), QPointF(cx - 1.0 * u, cy - 4.2 * u))
-        else:
-            # Clean minimal JARVIS ring monogram
-            p.setPen(QPen(ink, 2.0, Qt.PenStyle.SolidLine))
-            p.drawEllipse(QPointF(cx, cy), 4.0 * u, 4.0 * u)
+        p.drawRoundedRect(QRectF(cx - 4.4, cy - 4.4, 8.8, 8.8), 2.1, 2.1)
         p.end()
 
 
-class _GlowingStatusBadge(QWidget):
-    """Crisp vector status/app badge for deep translucent blue contextual cards."""
-
-    def __init__(self, size: int = 26, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(size, size)
-        self._kind = "dot"
-        self._bg = QColor("#355B82")
-        self._glow = QColor(52, 168, 115, 0)
-        self._rounded_square = True
-
-    def configure(
-        self,
-        glyph: str,
-        bg_hex: str,
-        glow_rgba: Tuple[int, int, int, int],
-        *,
-        rounded_square: bool = True,
-    ) -> None:
-        self._kind = glyph
-        self._bg = QColor(bg_hex)
-        self._glow = QColor(*glow_rgba)
-        self._rounded_square = rounded_square
-        self.update()
-
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        w, h = float(self.width()), float(self.height())
-        cx, cy = w / 2.0, h / 2.0
-        if self._glow.alpha() > 0:
-            rg = QRadialGradient(QPointF(cx, cy), w * 0.52)
-            rg.setColorAt(0.0, self._glow)
-            rg.setColorAt(1.0, QColor(self._glow.red(), self._glow.green(), self._glow.blue(), 0))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(rg)
-            p.drawEllipse(QPointF(cx, cy), w * 0.5, h * 0.5)
-
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(self._bg)
-        inner = QRectF(2.0, 2.0, w - 4.0, h - 4.0)
-        if self._rounded_square:
-            p.drawRoundedRect(inner, 7.0, 7.0)
-        else:
-            p.drawEllipse(inner)
-
-        pen = QPen(QColor("#FFFFFF"), 1.75, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-        p.setPen(pen)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        u = (w - 4.0) / 24.0
-        k = self._kind
-        if k in ("🎤", "mic"):
-            p.drawRoundedRect(QRectF(cx - 2.6 * u, cy - 5.8 * u, 5.2 * u, 8.2 * u), 2.6 * u, 2.6 * u)
-            p.drawArc(QRectF(cx - 5.0 * u, cy - 2.5 * u, 10.0 * u, 7.8 * u), 180 * 16, 180 * 16)
-            p.drawLine(QPointF(cx, cy + 5.3 * u), QPointF(cx, cy + 7.2 * u))
-        elif k in ("✎", "pen"):
-            p.drawLine(QPointF(cx - 4.4 * u, cy + 4.4 * u), QPointF(cx + 3.6 * u, cy - 3.6 * u))
-            p.drawLine(QPointF(cx + 3.6 * u, cy - 3.6 * u), QPointF(cx + 5.2 * u, cy - 2.0 * u))
-            p.drawLine(QPointF(cx + 5.2 * u, cy - 2.0 * u), QPointF(cx - 2.8 * u, cy + 6.0 * u))
-            p.drawLine(QPointF(cx - 2.8 * u, cy + 6.0 * u), QPointF(cx - 5.2 * u, cy + 5.2 * u))
-        elif k in ("✓", "check"):
-            p.setPen(QPen(QColor("#FFFFFF"), 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-            p.drawLine(QPointF(cx - 4.4 * u, cy + 0.4 * u), QPointF(cx - 1.2 * u, cy + 3.8 * u))
-            p.drawLine(QPointF(cx - 1.2 * u, cy + 3.8 * u), QPointF(cx + 4.8 * u, cy - 3.6 * u))
-        elif k in ("!", "alert"):
-            p.setPen(QPen(QColor("#FFFFFF"), 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            p.drawLine(QPointF(cx, cy - 4.8 * u), QPointF(cx, cy + 1.2 * u))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor("#FFFFFF"))
-            p.drawEllipse(QPointF(cx, cy + 4.4 * u), 1.3 * u, 1.3 * u)
-        elif k in ("‖", "pause"):
-            p.setPen(QPen(QColor("#FFFFFF"), 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            p.drawLine(QPointF(cx - 2.5 * u, cy - 4.0 * u), QPointF(cx - 2.5 * u, cy + 4.0 * u))
-            p.drawLine(QPointF(cx + 2.5 * u, cy - 4.0 * u), QPointF(cx + 2.5 * u, cy + 4.0 * u))
-        elif k in ("⚡", "bolt"):
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor("#FFFFFF"))
-            p.drawPolygon(QPolygonF([
-                QPointF(cx + 1.2 * u, cy - 6.0 * u),
-                QPointF(cx - 4.2 * u, cy + 0.6 * u),
-                QPointF(cx - 0.4 * u, cy + 0.6 * u),
-                QPointF(cx - 1.4 * u, cy + 6.0 * u),
-                QPointF(cx + 4.2 * u, cy - 0.6 * u),
-                QPointF(cx + 0.4 * u, cy - 0.6 * u),
-            ]))
-        elif k in ("☎", "phone"):
-            path = QPainterPath()
-            path.moveTo(cx - 4.4 * u, cy - 4.0 * u)
-            path.cubicTo(cx - 5.2 * u, cy + 1.6 * u, cx - 1.2 * u, cy + 5.4 * u, cx + 4.4 * u, cy + 4.4 * u)
-            p.drawPath(path)
-            p.drawEllipse(QPointF(cx - 4.0 * u, cy - 4.0 * u), 1.3 * u, 1.3 * u)
-            p.drawEllipse(QPointF(cx + 4.0 * u, cy + 4.0 * u), 1.3 * u, 1.3 * u)
-        elif k in ("⌕", "search"):
-            p.drawEllipse(QPointF(cx - 1.2 * u, cy - 1.2 * u), 3.6 * u, 3.6 * u)
-            p.drawLine(QPointF(cx + 1.5 * u, cy + 1.5 * u), QPointF(cx + 4.8 * u, cy + 4.8 * u))
-        elif k in ("?", "confirm"):
-            p.setPen(QColor("#FFFFFF"))
-            f = QFont("Segoe UI", 10, QFont.Weight.Bold)
-            p.setFont(f)
-            p.drawText(inner, Qt.AlignmentFlag.AlignCenter, "?")
-        elif k == "doc":
-            p.drawRect(QRectF(cx - 4.0 * u, cy - 4.8 * u, 8.0 * u, 9.6 * u))
-            p.drawLine(QPointF(cx - 2.3 * u, cy - 1.8 * u), QPointF(cx + 2.3 * u, cy - 1.8 * u))
-            p.drawLine(QPointF(cx - 2.3 * u, cy + 1.0 * u), QPointF(cx + 1.4 * u, cy + 1.0 * u))
-        elif k == "code":
-            p.drawLine(QPointF(cx - 1.8 * u, cy - 2.8 * u), QPointF(cx - 4.2 * u, cy))
-            p.drawLine(QPointF(cx - 4.2 * u, cy), QPointF(cx - 1.8 * u, cy + 2.8 * u))
-            p.drawLine(QPointF(cx + 1.8 * u, cy - 2.8 * u), QPointF(cx + 4.2 * u, cy))
-            p.drawLine(QPointF(cx + 4.2 * u, cy), QPointF(cx + 1.8 * u, cy + 2.8 * u))
-        elif k == "chat":
-            p.drawRoundedRect(QRectF(cx - 4.4 * u, cy - 3.6 * u, 8.8 * u, 6.4 * u), 2.0 * u, 2.0 * u)
-            p.drawLine(QPointF(cx - 1.8 * u, cy + 2.8 * u), QPointF(cx - 3.3 * u, cy + 4.8 * u))
-        elif k == "browser":
-            p.drawEllipse(QPointF(cx, cy), 4.4 * u, 4.4 * u)
-            p.drawEllipse(QPointF(cx, cy), 1.6 * u, 1.6 * u)
-        elif k == "folder":
-            p.drawRoundedRect(QRectF(cx - 4.6 * u, cy - 2.8 * u, 9.2 * u, 6.6 * u), 1.3 * u, 1.3 * u)
-            p.drawLine(QPointF(cx - 4.6 * u, cy - 2.8 * u), QPointF(cx - 1.0 * u, cy - 4.4 * u))
-        else:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor("#FFFFFF"))
-            s_out, s_in = 5.6 * u, 1.8 * u
-            p.drawPolygon(QPolygonF([
-                QPointF(cx, cy - s_out), QPointF(cx + s_in, cy - s_in),
-                QPointF(cx + s_out, cy), QPointF(cx + s_in, cy + s_in),
-                QPointF(cx, cy + s_out), QPointF(cx - s_in, cy + s_in),
-                QPointF(cx - s_out, cy), QPointF(cx - s_in, cy - s_in),
-            ]))
-        p.end()
-
-
-# ---------------------------------------------------------------------------
-# Waveforms: (1) Classic macOS Siri Fluid Ribbon, (2) VoiceOS Minimal Notch Bars
-# ---------------------------------------------------------------------------
-class _SiriFluidWaveform(QWidget):
-    """Exact classic macOS Siri horizontal flowing multicolour fluid/ribbon waveform.
-
-    Gradient: transparent white -> white hairline -> electric blue -> cyan ->
-    violet/magenta -> soft pink -> bright white glowing core -> pale yellow ->
-    mint green -> white hairline -> transparent white.
-
-    Driven strictly by real microphone amplitude; stays a thin serene hairline
-    when quiet (0 Hz idle animation loop).
-    """
+class _AuroraWaveform(QWidget):
+    """11 crisp vertical rounded-cap lavender (#8475BA) waveform bars matching Aurora Glass ref."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedHeight(44)
-        self.setMinimumWidth(260)
-        self._levels: Deque[float] = deque([0.05] * 21, maxlen=21)
-        self._energy: float = 0.0
-        self._target_energy: float = 0.0
-        self._phase: float = 0.0
-
-    def push_level(self, level: float) -> None:
-        val = max(0.05, min(1.0, float(level)))
-        self._levels.append(val)
-        self._target_energy = 0.0 if val <= 0.08 else val
-        self.update()
-
-    def reset_quiet(self) -> None:
-        self._levels = deque([0.05] * 21, maxlen=21)
-        self._energy = 0.0
-        self._target_energy = 0.0
-        self.update()
-
-    def is_active_motion(self) -> bool:
-        return self._energy > 0.015 or self._target_energy > 0.015
-
-    def advance(self, dt: float) -> None:
-        # Smooth critically-damped energy chase + graceful wave phase drift
-        alpha = 1.0 - math.exp(-dt * (18.0 if self._target_energy > self._energy else 7.5))
-        self._energy += (self._target_energy - self._energy) * alpha
-        self._target_energy *= math.exp(-dt * 4.2)
-        if self._energy < 0.008 and self._target_energy < 0.008:
-            self._energy = 0.0
-            self._target_energy = 0.0
-        self._phase = (self._phase + dt * (3.2 + 4.4 * self._energy)) % (math.tau * 4.0)
-        self.update()
-
-    def _ribbon_path(self, w: float, cy: float, amp_scale: float, freq: float, phase_off: float) -> QPainterPath:
-        steps = 92
-        upper: List[QPointF] = []
-        lower: List[QPointF] = []
-        for i in range(steps + 1):
-            t = i / steps
-            x = t * w
-            # Tight symmetrical Gaussian taper matching classic macOS Siri hairline ends
-            d = (t - 0.5) / 0.17
-            env = math.exp(-0.5 * d * d)
-            wave = 0.65 + 0.35 * math.sin((t * math.pi * freq) + self._phase + phase_off)
-            # Thin baseline even when quiet; expands cleanly with real speech amplitude
-            half_h = 0.45 + env * (0.9 + amp_scale * 19.5 * wave)
-            upper.append(QPointF(x, cy - half_h))
-            lower.append(QPointF(x, cy + half_h))
-        path = QPainterPath()
-        path.moveTo(upper[0])
-        for pt in upper[1:]:
-            path.lineTo(pt)
-        for pt in reversed(lower):
-            path.lineTo(pt)
-        path.closeSubpath()
-        return path
-
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        w = float(self.width())
-        cy = float(self.height()) / 2.0
-
-        # Subtle tapering white hairline baseline across the whole panel width
-        base_grad = QLinearGradient(0.0, cy, w, cy)
-        base_grad.setColorAt(0.00, QColor(255, 255, 255, 0))
-        base_grad.setColorAt(0.14, QColor(255, 255, 255, 130))
-        base_grad.setColorAt(0.50, QColor(255, 255, 255, 225))
-        base_grad.setColorAt(0.86, QColor(255, 255, 255, 130))
-        base_grad.setColorAt(1.00, QColor(255, 255, 255, 0))
-        p.setPen(QPen(base_grad, 1.0))
-        p.drawLine(QPointF(0.0, cy), QPointF(w, cy))
-
-        # Horizontal Siri multicolour progression (rich jewel bands matching classic macOS Siri)
-        siri_grad = QLinearGradient(0.0, cy, w, cy)
-        siri_grad.setColorAt(0.00, QColor(255, 255, 255, 0))
-        siri_grad.setColorAt(0.14, QColor(255, 255, 255, 65))
-        siri_grad.setColorAt(0.27, QColor(29, 78, 255, 235))    # electric blue
-        siri_grad.setColorAt(0.36, QColor(6, 182, 212, 230))    # crisp cyan
-        siri_grad.setColorAt(0.47, QColor(192, 38, 211, 240))   # vibrant violet/magenta
-        siri_grad.setColorAt(0.54, QColor(244, 63, 142, 245))   # rich pink
-        siri_grad.setColorAt(0.64, QColor(250, 204, 21, 185))   # pale warm yellow
-        siri_grad.setColorAt(0.73, QColor(52, 211, 153, 210))   # mint green
-        siri_grad.setColorAt(0.86, QColor(255, 255, 255, 65))
-        siri_grad.setColorAt(1.00, QColor(255, 255, 255, 0))
-
-        # Use gentle visible resting ribbon (like screenshot) when panel is open quietly,
-        # scaling smoothly up with real microphone amplitude during speech.
-        level_amp = max(0.24, min(1.0, self._energy * 1.15)) if self._energy > 0.0 else 0.30
-
-        p.save()
-        p.setPen(Qt.PenStyle.NoPen)
-
-        # Back cyan/blue translucent ribbon (normal blend preserves rich saturation)
-        cyan_g = QLinearGradient(0.0, cy, w, cy)
-        cyan_g.setColorAt(0.00, QColor(29, 78, 255, 0))
-        cyan_g.setColorAt(0.28, QColor(34, 155, 255, 195))
-        cyan_g.setColorAt(0.48, QColor(219, 39, 119, 210))
-        cyan_g.setColorAt(0.70, QColor(52, 211, 153, 175))
-        cyan_g.setColorAt(1.00, QColor(52, 211, 153, 0))
-        p.setBrush(cyan_g)
-        p.drawPath(self._ribbon_path(w, cy, level_amp * 0.96, 2.2, 0.9))
-
-        # Primary multicolour fluid ribbon
-        p.setBrush(siri_grad)
-        p.drawPath(self._ribbon_path(w, cy, level_amp * 1.04, 1.8, 0.0))
-
-        # Soft upper/lower pink-violet secondary wave (additive for subtle luminous silk)
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-        pink_g = QLinearGradient(0.0, cy, w, cy)
-        pink_g.setColorAt(0.00, QColor(139, 92, 246, 0))
-        pink_g.setColorAt(0.36, QColor(59, 130, 246, 115))
-        pink_g.setColorAt(0.51, QColor(236, 72, 153, 145))
-        pink_g.setColorAt(0.67, QColor(253, 224, 71, 80))
-        pink_g.setColorAt(1.00, QColor(255, 255, 255, 0))
-        p.setBrush(pink_g)
-        p.drawPath(self._ribbon_path(w, cy, level_amp * 0.68, 2.8, 2.1))
-
-        # Tight luminous white center hairline (never washes out the pink/blue bands)
-        core_g = QLinearGradient(0.0, cy, w, cy)
-        core_g.setColorAt(0.00, QColor(255, 255, 255, 0))
-        core_g.setColorAt(0.30, QColor(255, 255, 255, 45))
-        core_g.setColorAt(0.50, QColor(255, 255, 255, 195))
-        core_g.setColorAt(0.70, QColor(255, 255, 255, 45))
-        core_g.setColorAt(1.00, QColor(255, 255, 255, 0))
-        p.setBrush(core_g)
-        p.drawPath(self._ribbon_path(w, cy, level_amp * 0.22, 1.4, 0.4))
-        p.restore()
-        p.end()
-
-
-class _NotchWaveformBars(QWidget):
-    """Exact VoiceOS minimal white & grey rounded vertical bars for the black notch."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(86, 24)
+        self.setFixedSize(68, 22)
         self._levels: Deque[float] = deque([0.05] * 11, maxlen=11)
         self._phase: float = 0.0
-        self._thinking: bool = False
+        self._mode: str = "stationary"  # "stationary" | "audio" | "pulse"
 
     def push_level(self, level: float) -> None:
         val = max(0.05, min(1.0, float(level)))
         self._levels.append(val)
+        self.update()
+
+    def set_mode(self, mode: str) -> None:
+        self._mode = mode
+        if mode in ("stationary", "muted"):
+            self._levels = deque([0.05] * 11, maxlen=11)
         self.update()
 
     def set_thinking(self, active: bool) -> None:
-        self._thinking = bool(active)
-        self.update()
+        self.set_mode("pulse" if active else "stationary")
 
     def advance(self, dt: float) -> None:
-        self._phase = (self._phase + dt * 5.0) % math.tau
-        if self._thinking:
+        self._phase = (self._phase + dt * 4.6) % math.tau
+        if self._mode == "pulse":
             self.update()
 
     def paintEvent(self, _event) -> None:
@@ -796,191 +422,93 @@ class _NotchWaveformBars(QWidget):
         step = (self.width() - 8.0) / max(1, n - 1)
         for i, v in enumerate(vals):
             dist = abs(i - mid) / max(1.0, mid)
-            envelope = 1.0 - 0.52 * dist
-            # Center bars crisp white (#FFFFFF), outer bars softer grey (#8E95A0)
-            tone = int(252 - 110 * dist)
-            col = QColor(tone, tone, min(255, tone + 4))
-            if self._thinking:
-                pulse = 0.5 + 0.5 * math.sin(self._phase - i * 0.55)
-                amp = 1.8 + 5.2 * pulse * envelope
-                col.setAlpha(140 + int(115 * pulse))
+            env = 1.0 - 0.56 * dist
+            if self._mode == "pulse":
+                wave = 0.5 + 0.5 * math.sin(self._phase - i * 0.55)
+                amp = 1.3 + 4.8 * wave * env
+                col = QColor(ACCENT_LAVENDER)
+                col.setAlpha(125 + int(125 * wave))
+            elif self._mode == "audio":
+                amp = 1.25 if v <= 0.08 else max(1.6, 8.6 * v * env)
+                col = QColor(ACCENT_LAVENDER)
+                col.setAlpha(245 if v > 0.08 else 160)
             else:
-                amp = 1.45 if v <= 0.08 else max(2.0, 9.8 * v * envelope)
-            p.setPen(QPen(col, 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                # Restrained stationary dots for Ready / Mic muted
+                amp = 1.25 + (1.2 if dist < 0.35 else 0.0)
+                col = QColor(MUTED_ICON if self._mode == "muted" else ACCENT_LAVENDER)
+                col.setAlpha(115)
+            p.setPen(QPen(col, 2.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             x = 4.0 + i * step
             p.drawLine(QPointF(x, cy - amp), QPointF(x, cy + amp))
         p.end()
 
 
-class _NotchExpandButton(QPushButton):
-    """Crisp vector diagonal expand button for hover reveal on VoiceOS notch."""
+class _StatusBadge(QWidget):
+    """Compact vector badge for contextual Aurora Glass cards."""
 
-    def __init__(self, size: int = 18, parent=None):
+    def __init__(self, size: int = 26, parent=None):
         super().__init__(parent)
         self.setFixedSize(size, size)
-        self.setToolTip("Expand listening panel (Alt + Space)")
-        self.setAccessibleName("Expand Siri listening panel")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._hovered = False
+        self._kind = "sparkle"
+        self._bg = QColor(ACCENT_LAVENDER_HEX)
 
-    def enterEvent(self, event) -> None:
-        self._hovered = True
+    def configure(self, kind: str, bg_hex: str) -> None:
+        self._kind = str(kind or "sparkle")
+        self._bg = QColor(bg_hex)
         self.update()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self._hovered = False
-        self.update()
-        super().leaveEvent(event)
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(255, 255, 255, 66 if self._hovered else 34))
-        p.drawEllipse(QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0))
-        p.setPen(QPen(QColor("#F5F7FA"), 1.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        c = self.width() / 2.0
-        p.drawLine(QPointF(c - 3.0, c + 3.0), QPointF(c + 3.0, c - 3.0))
-        p.drawLine(QPointF(c + 0.5, c - 3.0), QPointF(c + 3.0, c - 3.0))
-        p.drawLine(QPointF(c + 3.0, c - 3.0), QPointF(c + 3.0, c - 0.5))
-        p.drawLine(QPointF(c - 3.0, c + 0.5), QPointF(c - 3.0, c + 3.0))
-        p.drawLine(QPointF(c - 3.0, c + 3.0), QPointF(c - 0.5, c + 3.0))
-        p.end()
-
-
-class _VoiceOSNotchSurface(QWidget):
-    """Exact pure-black (#101012) VoiceOS top-center notch with concave ear curves."""
-
-    expand_clicked = pyqtSignal()
-    close_clicked = pyqtSignal()
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setMouseTracking(True)
-        self._hovered = False
-        self._ear_w = 20.0
-        self._body_h = 34.0
-        self._core_w = 166.0
-        self._shadow_b = 10.0
-
-        self.app_badge = _MonochromeAppBadge(18, self)
-        self.notch_wave = _NotchWaveformBars(self)
-
-        self.expand_btn = _NotchExpandButton(18, self)
-        self.expand_btn.clicked.connect(self.expand_clicked.emit)
-        self.expand_btn.hide()
-
-        self.close_btn = QPushButton("×", self)
-        self.close_btn.setToolTip("Cancel / Hide (Esc)")
-        self.close_btn.setAccessibleName("Cancel voice listening")
-        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.close_btn.setStyleSheet(
-            "QPushButton { background:rgba(255,255,255,0.14); color:#F5F7FA; border:none;"
-            "border-radius:9px; font-size:9.5pt; padding:0px; }"
-            "QPushButton:hover { background:rgba(255,255,255,0.28); }"
-        )
-        self.close_btn.setFixedSize(18, 18)
-        self.close_btn.clicked.connect(self.close_clicked.emit)
-        self.close_btn.hide()
-
-        self._apply_dimensions()
-
-    def _apply_dimensions(self) -> None:
-        cw = 218.0 if self._hovered else 168.0
-        self._core_w = cw
-        total_w = int(round(cw + 2.0 * self._ear_w))
-        total_h = int(round(self._body_h + self._shadow_b))
-        self.setFixedSize(total_w, total_h)
-        # Position children inside black notch body
-        left_x = int(round(self._ear_w + 13.0))
-        cy = int(round(self._body_h / 2.0))
-        self.app_badge.move(left_x, cy - self.app_badge.height() // 2)
-        if self._hovered:
-            wave_x = left_x + self.app_badge.width() + 20
-            self.notch_wave.move(wave_x, cy - self.notch_wave.height() // 2)
-            self.expand_btn.move(int(round(self._ear_w + cw - 50)), cy - 9)
-            self.close_btn.move(int(round(self._ear_w + cw - 28)), cy - 9)
-            self.expand_btn.show()
-            self.close_btn.show()
+        p.setBrush(self._bg)
+        p.drawEllipse(r)
+        cx, cy = r.center().x(), r.center().y()
+        u = r.width() / 24.0
+        p.setPen(QPen(QColor("#FFFFFF"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        k = self._kind
+        if k == "check":
+            p.drawLine(QPointF(cx - 4.5 * u, cy + 0.5 * u), QPointF(cx - 1.2 * u, cy + 3.8 * u))
+            p.drawLine(QPointF(cx - 1.2 * u, cy + 3.8 * u), QPointF(cx + 4.8 * u, cy - 3.6 * u))
+        elif k == "alert":
+            p.drawLine(QPointF(cx, cy - 4.8 * u), QPointF(cx, cy + 1.2 * u))
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#FFFFFF"))
+            p.drawEllipse(QPointF(cx, cy + 4.5 * u), 1.3 * u, 1.3 * u)
+        elif k == "phone":
+            path = QPainterPath()
+            path.moveTo(cx - 4.2 * u, cy - 3.8 * u)
+            path.cubicTo(cx - 5.0 * u, cy + 1.5 * u, cx - 1.2 * u, cy + 5.2 * u, cx + 4.2 * u, cy + 4.2 * u)
+            p.drawPath(path)
+        elif k == "pen":
+            p.drawLine(QPointF(cx - 4.2 * u, cy + 4.2 * u), QPointF(cx + 4.0 * u, cy - 4.0 * u))
+        elif k == "search":
+            p.drawEllipse(QPointF(cx - 1.0 * u, cy - 1.0 * u), 3.6 * u, 3.6 * u)
+            p.drawLine(QPointF(cx + 1.8 * u, cy + 1.8 * u), QPointF(cx + 4.8 * u, cy + 4.8 * u))
+        elif k == "pause":
+            p.drawLine(QPointF(cx - 2.4 * u, cy - 3.8 * u), QPointF(cx - 2.4 * u, cy + 3.8 * u))
+            p.drawLine(QPointF(cx + 2.4 * u, cy - 3.8 * u), QPointF(cx + 2.4 * u, cy + 3.8 * u))
+        elif k == "bolt":
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#FFFFFF"))
+            p.drawPolygon(QPolygonF([
+                QPointF(cx + 1.0 * u, cy - 5.8 * u), QPointF(cx - 4.0 * u, cy + 0.6 * u),
+                QPointF(cx - 0.3 * u, cy + 0.6 * u), QPointF(cx - 1.2 * u, cy + 5.8 * u),
+                QPointF(cx + 4.0 * u, cy - 0.6 * u), QPointF(cx + 0.3 * u, cy - 0.6 * u),
+            ]))
         else:
-            wave_x = int(round(self._ear_w + cw * 0.57 - self.notch_wave.width() / 2.0))
-            self.notch_wave.move(wave_x, cy - self.notch_wave.height() // 2)
-            self.expand_btn.hide()
-            self.close_btn.hide()
-        self.update()
-
-    def set_hovered(self, hovered: bool) -> None:
-        val = bool(hovered)
-        if val != self._hovered:
-            self._hovered = val
-            self._apply_dimensions()
-            par = self.parentWidget()
-            if par is not None and hasattr(par, "_resize_for_notch"):
-                par._resize_for_notch()
-
-    def enterEvent(self, event) -> None:
-        self.set_hovered(True)
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self.set_hovered(False)
-        super().leaveEvent(event)
-
-    def mouseDoubleClickEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.expand_clicked.emit()
-        super().mouseDoubleClickEvent(event)
-
-    def _notch_path(self, ear: float, cw: float, h: float, r: float) -> QPainterPath:
-        """Flat top edge at y=0 with smooth concave sweeping ears into rounded lower body."""
-        x0 = 0.0
-        x_body_l = ear
-        x_body_r = ear + cw
-        x_end = ear * 2.0 + cw
-        path = QPainterPath()
-        path.moveTo(x0, 0.0)
-        path.lineTo(x_end, 0.0)
-        # Right concave ear curving smoothly into vertical right edge
-        path.cubicTo(x_body_r + ear * 0.35, 0.0, x_body_r, ear * 0.25, x_body_r, min(h - r, 13.0))
-        path.lineTo(x_body_r, h - r)
-        path.quadTo(x_body_r, h, x_body_r - r, h)
-        # Bottom flat edge
-        path.lineTo(x_body_l + r, h)
-        path.quadTo(x_body_l, h, x_body_l, h - r)
-        # Left vertical edge rising into concave ear curve
-        path.lineTo(x_body_l, min(h - r, 13.0))
-        path.cubicTo(x_body_l, ear * 0.25, x_body_l - ear * 0.35, 0.0, x0, 0.0)
-        path.closeSubpath()
-        return path
-
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        ear, cw, h = self._ear_w, self._core_w, self._body_h
-        r = 13.5
-
-        # Soft shadow directly beneath notch lower body
-        body_r = QRectF(ear + 2.0, 4.0, cw - 4.0, h - 2.0)
-        _SoftShadowPainter.draw_rounded_shadow(p, body_r, r, strength=44, dy=4.0)
-
-        # Crisp pure-black notch silhouette
-        path = self._notch_path(ear, cw, h, r)
-        p.fillPath(path, NOTCH_BG)
-        # Subtle delicate bottom edge highlight so notch feels machined like hardware
-        p.setPen(QPen(QColor(255, 255, 255, 26), 0.75))
-        p.drawLine(QPointF(ear + r, h - 0.6), QPointF(ear + cw - r, h - 0.6))
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#FFFFFF"))
+            p.drawEllipse(QPointF(cx, cy), 3.0 * u, 3.0 * u)
         p.end()
 
 
 class _StepperRow(QWidget):
-    """Clean 3-step execution progress stepper styled for translucent blue cards."""
+    """Minimal lavender stepper for multi-step execution progress."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedHeight(26)
-        self._steps: List[str] = ["Prepare", "Execute", "Verify"]
+        self.setFixedHeight(24)
+        self._steps: List[str] = ["Open", "Verify", "Execute"]
         self._active_idx: int = 1
 
     def set_steps(self, steps: List[str], active_idx: int) -> None:
@@ -993,75 +521,53 @@ class _StepperRow(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         n = len(self._steps)
         if n == 0:
-            p.end()
-            return
+            p.end(); return
         cy = self.height() / 2.0
         col_w = self.width() / n
-        f = p.font()
-        f.setPointSize(8)
-        p.setFont(f)
-        fm = p.fontMetrics()
-
+        f = p.font(); f.setPointSize(8); p.setFont(f)
         for i, label in enumerate(self._steps):
             x = i * col_w + 6.0
             done = i < self._active_idx
             curr = i == self._active_idx
             if done:
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(SUCCESS_GREEN))
-                p.drawEllipse(QPointF(x + 8, cy), 7.5, 7.5)
-                p.setPen(QPen(QColor("#FFFFFF"), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-                p.drawLine(QPointF(x + 5.0, cy + 0.2), QPointF(x + 7.2, cy + 2.5))
-                p.drawLine(QPointF(x + 7.2, cy + 2.5), QPointF(x + 11.2, cy - 2.3))
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(SUCCESS_HEX))
+                p.drawEllipse(QPointF(x + 7, cy), 6.5, 6.5)
             elif curr:
-                p.setPen(QPen(QColor("#F5F7FA"), 1.4))
-                p.setBrush(QColor(255, 255, 255, 45))
-                p.drawEllipse(QPointF(x + 8, cy), 7.8, 7.8)
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor("#FFFFFF"))
-                p.drawEllipse(QPointF(x + 8, cy), 2.8, 2.8)
+                p.setPen(QPen(ACCENT_LAVENDER, 1.5)); p.setBrush(QColor(132, 117, 186, 48))
+                p.drawEllipse(QPointF(x + 7, cy), 7.0, 7.0)
             else:
-                p.setPen(QPen(QColor(255, 255, 255, 75), 1.1))
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawEllipse(QPointF(x + 8, cy), 7.0, 7.0)
-
+                p.setPen(QPen(QColor(103, 108, 132, 95), 1.2)); p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawEllipse(QPointF(x + 7, cy), 6.2, 6.2)
             p.setPen(QColor(TEXT_PRIMARY if (done or curr) else TEXT_SECONDARY))
-            tx = x + 21.0
-            p.drawText(QRectF(tx, cy - 10, col_w - 28.0, 20.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, label)
-
-            if i < n - 1:
-                tw = fm.horizontalAdvance(label)
-                lx1 = min(tx + tw + 6.0, (i + 1) * col_w - 8.0)
-                lx2 = (i + 1) * col_w + 1.0
-                if lx2 > lx1 + 4:
-                    p.setPen(QPen(QColor(SUCCESS_GREEN if done else "#6C88A6"), 1.2))
-                    p.drawLine(QPointF(lx1, cy), QPointF(lx2, cy))
+            p.drawText(QRectF(x + 18, cy - 9, col_w - 22, 18), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, label)
         p.end()
 
 
 # ---------------------------------------------------------------------------
-# Unified Floating UI Controller (All 11 Coordinated States)
+# Unified Aurora Glass Floating Controller (Single Authoritative Surface)
 # ---------------------------------------------------------------------------
 class FloatingVoicePill(QWidget):
-    """Single authoritative JARVIS floating UI combining VoiceOS notch,
-    classic macOS Siri fluid waveform panel, and deep translucent blue cards."""
+    """Final approved Aurora Glass horizontal capsule + expandable light contextual card."""
 
     cancel_requested = pyqtSignal()
     pause_requested = pyqtSignal()
+    mute_toggle_requested = pyqtSignal()
     confirm_requested = pyqtSignal(str)
     submit_requested = pyqtSignal(str)
     retry_requested = pyqtSignal()
-    expand_requested = pyqtSignal()
     open_dashboard_requested = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._state: FloatingState = FloatingState.IDLE
+        self._muted: bool = False
         self._reduced_motion: bool = False
         self._display_hz: int = _detect_display_hz()
         self._on_confirm: Optional[Callable[[str], None]] = None
         self._on_cancel: Optional[Callable[[], None]] = None
         self._last_tick_ts: float = 0.0
+        self._drag_origin: Optional[QPointF] = None
+        self._user_pos: Optional[Tuple[int, int]] = None
 
         self.setWindowFlags(
             Qt.WindowType.Tool
@@ -1073,171 +579,135 @@ class FloatingVoicePill(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
 
-        # Opacity fade animation (smooth OutCubic transitions, zero lag)
         self._fade_anim = QPropertyAnimation(self, b"windowOpacity", self)
         self._fade_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._fade_anim.finished.connect(self._on_fade_finished)
-        self._pending_hide: bool = False
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(_SHADOW_PAD, 0, _SHADOW_PAD, _SHADOW_PAD)
-        outer.setSpacing(0)
+        outer.setContentsMargins(_SHADOW_PAD, 6, _SHADOW_PAD, _SHADOW_PAD)
+        outer.setSpacing(8)
         outer.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
 
-        # ---- Surface A: VoiceOS Minimal Black Notch (COMPACT_LISTENING / THINKING) ----
-        self.notch = _VoiceOSNotchSurface(self)
-        self.notch.expand_clicked.connect(self._toggle_expand_from_notch)
-        self.notch.close_clicked.connect(self._handle_cancel)
-        outer.addWidget(self.notch, 0, Qt.AlignmentFlag.AlignHCenter)
+        # ---- Primary Compact Aurora Glass Capsule (336 × 52) ----
+        self.capsule = _AuroraSurface(is_capsule=True, radius=_CAPSULE_H / 2.0, parent=self)
+        self.capsule.setStyleSheet(_AURORA_QSS)
+        self.capsule.setFixedSize(_CAPSULE_W, _CAPSULE_H)
+        cap_lay = QHBoxLayout(self.capsule)
+        cap_lay.setContentsMargins(8, 0, 9, 0)
+        cap_lay.setSpacing(10)
 
-        # ---- Surface B: Classic macOS Siri Expanded Listening Panel (LISTENING) ----
-        self.siri_panel = _GlassSurface(variant="siri", radius=18.0, parent=self)
-        self.siri_panel.setStyleSheet(_BLUE_CARD_QSS)
-        siri_lay = QVBoxLayout(self.siri_panel)
-        siri_lay.setContentsMargins(12, 10, 12, 10)
-        siri_lay.setSpacing(4)
+        self.mic_btn = _MicToggleButton(36, self.capsule)
+        self.mic_btn.clicked.connect(lambda: self.mute_toggle_requested.emit())
+        cap_lay.addWidget(self.mic_btn)
 
-        siri_top = QHBoxLayout()
-        siri_top.setContentsMargins(0, 0, 0, 0)
-        self.siri_close_btn = _SiriCloseButton(20, self.siri_panel)
-        self.siri_close_btn.clicked.connect(self._handle_cancel)
-        siri_top.addWidget(self.siri_close_btn, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.status_lbl = QLabel("Ready")
+        self.status_lbl.setObjectName("AuroraStatus")
+        self.status_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        cap_lay.addWidget(self.status_lbl, 1)
 
-        self.siri_title_lbl = QLabel("Go ahead, I’m listening...")
-        self.siri_title_lbl.setObjectName("FloatSiriTitle")
-        self.siri_title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.siri_title_lbl.setTextFormat(Qt.TextFormat.PlainText)
-        siri_top.addWidget(self.siri_title_lbl, 1)
+        self.wave = _AuroraWaveform(self.capsule)
+        cap_lay.addWidget(self.wave)
 
-        # Balance right side so title stays optically dead-center
-        spacer_w = QWidget(self.siri_panel)
-        spacer_w.setFixedWidth(20)
-        siri_top.addWidget(spacer_w)
-        siri_lay.addLayout(siri_top)
+        self.stop_btn = _StopCircleButton(32, self.capsule)
+        self.stop_btn.clicked.connect(self._handle_cancel)
+        cap_lay.addWidget(self.stop_btn)
+        outer.addWidget(self.capsule, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        self.wave = _SiriFluidWaveform(self.siri_panel)
-        siri_lay.addWidget(self.wave)
-        self.siri_panel.setFixedWidth(366)
-        outer.addWidget(self.siri_panel, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.siri_panel.hide()
-
-        # ---- Surface C: Deep Translucent Blue Contextual Action Card ----
-        self.card = _GlassSurface(variant="blue_card", radius=16.0, parent=self)
-        self.card.setStyleSheet(_BLUE_CARD_QSS)
+        # ---- Expandable Light Aurora Glass Contextual Card (hidden unless needed) ----
+        self.card = _AuroraSurface(is_capsule=False, radius=18.0, parent=self)
+        self.card.setStyleSheet(_AURORA_QSS)
+        self.card.setFixedWidth(_CAPSULE_W + 24)
         lay = QVBoxLayout(self.card)
-        lay.setContentsMargins(14, 11, 14, 12)
-        lay.setSpacing(9)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(8)
 
-        # Header row (small icon + status dot + title + active app chip + close ×)
-        top = QHBoxLayout()
-        top.setSpacing(8)
-        self.badge_icon = _GlowingStatusBadge(24, self.card)
-        top.addWidget(self.badge_icon)
+        hdr = QHBoxLayout()
+        hdr.setSpacing(8)
+        self.badge_icon = _StatusBadge(24, self.card)
+        hdr.addWidget(self.badge_icon)
 
-        self.status_dot = QLabel("●")
-        self.status_dot.setStyleSheet(f"color:{SUCCESS_GREEN}; font-size:7pt; background:transparent;")
-        self.status_dot.hide()
-        top.addWidget(self.status_dot)
-
-        title_col = QVBoxLayout()
-        title_col.setSpacing(1)
+        t_col = QVBoxLayout()
+        t_col.setSpacing(1)
         self.title_lbl = QLabel("")
-        self.title_lbl.setObjectName("FloatTitle")
+        self.title_lbl.setObjectName("AuroraTitle")
         self.title_lbl.setTextFormat(Qt.TextFormat.PlainText)
-        title_col.addWidget(self.title_lbl)
+        t_col.addWidget(self.title_lbl)
 
         self.sub_inline_lbl = QLabel("")
-        self.sub_inline_lbl.setObjectName("FloatSub")
+        self.sub_inline_lbl.setObjectName("AuroraSub")
         self.sub_inline_lbl.setWordWrap(True)
         self.sub_inline_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self.sub_inline_lbl.hide()
-        title_col.addWidget(self.sub_inline_lbl)
-        top.addLayout(title_col, 1)
+        t_col.addWidget(self.sub_inline_lbl)
+        hdr.addLayout(t_col, 1)
 
         self.target_badge = QLabel("")
-        self.target_badge.setObjectName("FloatBadge")
+        self.target_badge.setObjectName("AuroraBadge")
         self.target_badge.hide()
-        top.addWidget(self.target_badge)
+        hdr.addWidget(self.target_badge)
 
         self.close_btn = QPushButton("×")
-        self.close_btn.setObjectName("FloatIconBtn")
-        self.close_btn.setToolTip("Close / Cancel (Esc)")
+        self.close_btn.setObjectName("AuroraIconBtn")
+        self.close_btn.setToolTip("Close / Cancel")
         self.close_btn.clicked.connect(self._handle_cancel)
-        top.addWidget(self.close_btn)
-        lay.addLayout(top)
+        hdr.addWidget(self.close_btn)
+        lay.addLayout(hdr)
 
-        # Progress bar (honest indeterminate when real % unavailable)
         self.progress = QProgressBar()
-        self.progress.setObjectName("FloatProgress")
+        self.progress.setObjectName("AuroraProgress")
         self.progress.setTextVisible(False)
         self.progress.setRange(0, 100)
         self.progress.hide()
         lay.addWidget(self.progress)
 
-        # Inner message / preview block
         self.inner_box = QFrame()
-        self.inner_box.setObjectName("FloatInnerBox")
+        self.inner_box.setObjectName("AuroraInnerBox")
         ib_lay = QVBoxLayout(self.inner_box)
-        ib_lay.setContentsMargins(11, 9, 11, 9)
+        ib_lay.setContentsMargins(10, 8, 10, 8)
         ib_lay.setSpacing(4)
         self.sub_lbl = QLabel("")
-        self.sub_lbl.setObjectName("FloatSub")
+        self.sub_lbl.setObjectName("AuroraSub")
         self.sub_lbl.setWordWrap(True)
         self.sub_lbl.setTextFormat(Qt.TextFormat.PlainText)
         ib_lay.addWidget(self.sub_lbl)
         self.inner_box.hide()
         lay.addWidget(self.inner_box)
 
-        # Live transcript display (for Transcribing state)
         self.transcript_lbl = QLabel("")
-        self.transcript_lbl.setObjectName("FloatTranscript")
+        self.transcript_lbl.setObjectName("AuroraTranscript")
         self.transcript_lbl.setWordWrap(True)
         self.transcript_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self.transcript_lbl.hide()
         lay.addWidget(self.transcript_lbl)
 
-        # Stepper row (for Executing state)
         self.stepper = _StepperRow(self.card)
         self.stepper.hide()
         lay.addWidget(self.stepper)
 
-        # Composer row (translucent #355B82 box + editable QLineEdit + green paper-plane send)
-        self.composer_row = QFrame()
-        self.composer_row.setObjectName("FloatComposerRow")
-        cr_lay = QHBoxLayout(self.composer_row)
-        cr_lay.setContentsMargins(6, 4, 5, 4)
-        cr_lay.setSpacing(6)
         self.param_edit = QLineEdit()
-        self.param_edit.setObjectName("FloatEdit")
-        self.param_edit.setPlaceholderText("Edit text before sending…")
+        self.param_edit.setObjectName("AuroraEdit")
         self.param_edit.returnPressed.connect(self._handle_confirm)
-        cr_lay.addWidget(self.param_edit, 1)
-        self.send_plane_btn = _SendPlaneButton(28, self.composer_row)
-        self.send_plane_btn.clicked.connect(self._handle_confirm)
-        cr_lay.addWidget(self.send_plane_btn)
-        self.composer_row.hide()
-        lay.addWidget(self.composer_row)
+        self.param_edit.hide()
+        lay.addWidget(self.param_edit)
 
-        # Action button row (Confirmation / Error / Completed View) — wrapped so hidden row takes 0px height
         self.action_row_widget = QWidget(self.card)
         self.action_row = QHBoxLayout(self.action_row_widget)
-        self.action_row.setContentsMargins(0, 0, 0, 0)
+        self.action_row.setContentsMargins(0, 2, 0, 0)
         self.action_row.setSpacing(8)
-        self.action_stretch = self.action_row.addStretch(1)
+        self.action_row.addStretch(1)
         self.cancel_btn = QPushButton("Cancel")
-        self.cancel_btn.setObjectName("FloatBtn")
+        self.cancel_btn.setObjectName("AuroraBtn")
         self.cancel_btn.setMinimumHeight(34)
         self.cancel_btn.clicked.connect(self._handle_cancel)
         self.confirm_btn = QPushButton("Confirm")
-        self.confirm_btn.setObjectName("FloatPrimary")
+        self.confirm_btn.setObjectName("AuroraPrimary")
         self.confirm_btn.setMinimumHeight(34)
         self.confirm_btn.clicked.connect(self._handle_confirm)
         self.retry_btn = QPushButton("Try Again")
-        self.retry_btn.setObjectName("FloatPrimary")
+        self.retry_btn.setObjectName("AuroraPrimary")
         self.retry_btn.setMinimumHeight(34)
         self.retry_btn.clicked.connect(lambda: self.retry_requested.emit())
         self.view_btn = QPushButton("View")
-        self.view_btn.setObjectName("FloatPrimary")
+        self.view_btn.setObjectName("AuroraPrimary")
         self.view_btn.setMinimumHeight(32)
         self.view_btn.clicked.connect(lambda: self.open_dashboard_requested.emit())
         self.action_row.addWidget(self.cancel_btn)
@@ -1245,36 +715,50 @@ class FloatingVoicePill(QWidget):
         self.action_row.addWidget(self.retry_btn)
         self.action_row.addWidget(self.view_btn)
         lay.addWidget(self.action_row_widget)
-        self._set_action_buttons(confirm=False, cancel=False, retry=False, view=False)
+        self.action_row_widget.hide()
 
         outer.addWidget(self.card, 0, Qt.AlignmentFlag.AlignHCenter)
         self.card.hide()
 
-        # Refresh-rate-aware animation timer (144 Hz -> ~7 ms, stopped at 0 Hz when idle/quiet)
         self._anim_timer = QTimer(self)
         self._anim_timer.setInterval(max(6, int(round(1000.0 / self._display_hz))))
         self._anim_timer.timeout.connect(self._on_anim_tick)
 
         self._auto_collapse = QTimer(self)
         self._auto_collapse.setSingleShot(True)
-        self._auto_collapse.timeout.connect(lambda: self.set_state(FloatingState.IDLE))
+        self._auto_collapse.timeout.connect(self._collapse_to_standby)
 
-        self.notch.hide()
+        self.setMinimumWidth(_CAPSULE_W + 2 * _SHADOW_PAD)
+        self.adjustSize()
         self.hide()
 
     # ------------------------------------------------------------------
-    # Soft outer drop shadow for Siri panel & translucent blue cards
+    # Soft neutral shadow + gentle drag support
     # ------------------------------------------------------------------
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        if self.siri_panel.isVisible():
-            geo = QRectF(self.siri_panel.geometry())
-            _SoftShadowPainter.draw_rounded_shadow(p, geo, 18.0, strength=42, dy=6.0)
-        elif self.card.isVisible():
-            geo = QRectF(self.card.geometry())
-            _SoftShadowPainter.draw_rounded_shadow(p, geo, 16.0, strength=40, dy=6.0)
+        if self.capsule.isVisible():
+            _draw_soft_shadow(p, QRectF(self.capsule.geometry()), _CAPSULE_H / 2.0, strength=24, dy=4.0)
+        if self.card.isVisible():
+            _draw_soft_shadow(p, QRectF(self.card.geometry()), 18.0, strength=22, dy=4.0)
         p.end()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_origin = event.globalPosition() - QPointF(self.pos())
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_origin is not None:
+            pt = (event.globalPosition() - self._drag_origin).toPoint()
+            self.move(pt)
+            self._user_pos = (pt.x(), pt.y())
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag_origin = None
+        super().mouseReleaseEvent(event)
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:
@@ -1292,6 +776,9 @@ class FloatingVoicePill(QWidget):
     def is_animating(self) -> bool:
         return self._anim_timer.isActive()
 
+    def is_muted(self) -> bool:
+        return self._muted
+
     def display_refresh_hz(self) -> int:
         return self._display_hz
 
@@ -1304,75 +791,35 @@ class FloatingVoicePill(QWidget):
         if self._reduced_motion:
             self._anim_timer.stop()
 
-    def set_active_app(self, app_name: str = "", icon_kind: str = "") -> None:
-        if not app_name:
-            app_name, detected_kind = _active_app_label_and_kind()
-            kind = icon_kind or detected_kind
+    def set_muted(self, muted: bool) -> None:
+        self._muted = bool(muted)
+        self.mic_btn.set_muted(self._muted)
+        if self._muted:
+            self._anim_timer.stop()
+            self.wave.set_mode("muted")
+            if self._state in (FloatingState.READY, FloatingState.LISTENING, FloatingState.TRANSCRIBING):
+                self._state = FloatingState.MUTED
+                self.status_lbl.setText("Mic muted")
+                self.card.hide()
+                self.adjustSize()
         else:
-            kind = icon_kind or _infer_icon_kind(app_name)
-        self.notch.app_badge.set_kind(kind)
-        if app_name:
-            self.notch.setToolTip(f"JARVIS listening ({app_name}) • Hover or Alt+Space to expand")
-        else:
-            self.notch.setToolTip("JARVIS listening • Hover or Alt+Space to expand")
-
-    def toggle_listening_expand(self) -> None:
-        """Alt+Space / notch click toggle: Compact notch <-> Expanded Siri panel."""
-        if self._state == FloatingState.COMPACT_LISTENING:
-            self.expand_requested.emit()
-            self.set_state(FloatingState.LISTENING, title="Go ahead, I’m listening...")
-        elif self._state == FloatingState.LISTENING:
-            self.set_state(FloatingState.COMPACT_LISTENING)
-        elif self._state == FloatingState.IDLE:
-            self.set_state(FloatingState.LISTENING, title="Go ahead, I’m listening...")
+            if self._state == FloatingState.MUTED:
+                self.set_state(FloatingState.READY)
 
     def push_audio_level(self, level: float) -> None:
-        val = max(0.0, min(1.0, float(level)))
-        if self._state == FloatingState.COMPACT_LISTENING:
-            self.notch.notch_wave.push_level(val)
-        elif self._state == FloatingState.LISTENING:
-            self.wave.push_level(val)
-            if val > 0.08 and not self._reduced_motion and not self._anim_timer.isActive():
-                self._last_tick_ts = time.perf_counter()
-                self._anim_timer.start()
+        if self._muted and self._state != FloatingState.SPEAKING:
+            return
+        if self._state in (FloatingState.LISTENING, FloatingState.SPEAKING):
+            self.wave.push_level(level)
 
     def _on_anim_tick(self) -> None:
         now = time.perf_counter()
         dt = min(0.05, max(0.004, now - self._last_tick_ts)) if self._last_tick_ts else (1.0 / self._display_hz)
         self._last_tick_ts = now
-        if self._state == FloatingState.THINKING:
-            self.notch.notch_wave.advance(dt)
-        elif self._state == FloatingState.LISTENING:
+        if self._state in (FloatingState.THINKING, FloatingState.SEARCHING, FloatingState.EXECUTING):
             self.wave.advance(dt)
-            if not self.wave.is_active_motion():
-                self._anim_timer.stop()
         else:
             self._anim_timer.stop()
-
-    def _on_fade_finished(self) -> None:
-        if self._pending_hide:
-            self._pending_hide = False
-            self.hide()
-            self.setWindowOpacity(1.0)
-
-    def _animate_show(self, duration_ms: int = 180) -> None:
-        self._pending_hide = False
-        self._fade_anim.stop()
-        if self._reduced_motion or not self.isVisible():
-            self.setWindowOpacity(0.0 if (not self._reduced_motion and self.isVisible()) else 1.0)
-            self.show()
-            if not self._reduced_motion:
-                self._fade_anim.setDuration(duration_ms)
-                self._fade_anim.setStartValue(0.88)
-                self._fade_anim.setEndValue(1.0)
-                self._fade_anim.start()
-        else:
-            self.setWindowOpacity(1.0)
-            self.show()
-
-    def _toggle_expand_from_notch(self) -> None:
-        self.expand_requested.emit()
-        self.set_state(FloatingState.LISTENING, title="Go ahead, I’m listening...")
 
     def _set_action_buttons(
         self,
@@ -1387,8 +834,7 @@ class FloatingVoicePill(QWidget):
         self.cancel_btn.setVisible(cancel)
         self.retry_btn.setVisible(retry)
         self.view_btn.setVisible(view)
-        any_visible = any((confirm, cancel, retry, view))
-        self.action_row_widget.setVisible(any_visible)
+        self.action_row_widget.setVisible(any((confirm, cancel, retry, view)))
         if split_full:
             self.action_row.setStretch(0, 0)
             self.action_row.setStretchFactor(self.cancel_btn, 1)
@@ -1398,37 +844,37 @@ class FloatingVoicePill(QWidget):
             self.action_row.setStretchFactor(self.cancel_btn, 0)
             self.action_row.setStretchFactor(self.confirm_btn, 0)
 
-    def _resize_for_notch(self) -> None:
-        if self._state in (FloatingState.COMPACT_LISTENING, FloatingState.THINKING):
-            nw = self.notch.width()
-            self.setMinimumWidth(nw)
-            self.setMaximumWidth(nw)
-            self.adjustSize()
-            self._realign_active_surface()
-
-    def _set_outer_width(self, inner_w: int) -> None:
-        total_w = int(inner_w) + 2 * _SHADOW_PAD
-        self.setMinimumWidth(total_w)
-        self.setMaximumWidth(total_w)
-        self.adjustSize()
-
-    def _realign_active_surface(self) -> None:
+    def _position_capsule(self) -> None:
         app = QApplication.instance()
         screen = app.primaryScreen() if app is not None else None
         if screen is None:
             return
         geo = screen.availableGeometry()
-        full_geo = screen.geometry()
-        if self._state in (FloatingState.COMPACT_LISTENING, FloatingState.THINKING):
-            # True hardware notch: flat top edge flush with active screen top edge
-            self.adjustSize()
-            x = full_geo.x() + (full_geo.width() - self.width()) // 2
-            y = full_geo.y()
+        if self._user_pos is not None:
+            ux, uy = self._user_pos
+            x = max(geo.x(), min(geo.right() - self.width(), ux))
+            y = max(geo.y(), min(geo.bottom() - self.height(), uy))
             self.move(x, y)
+            return
+        x = geo.x() + (geo.width() - self.width()) // 2
+        y = geo.y() + 18
+        self.move(x, y)
+
+    def _collapse_to_standby(self) -> None:
+        self.set_state(FloatingState.MUTED if self._muted else FloatingState.IDLE)
+
+    def _animate_show(self, duration_ms: int = 180) -> None:
+        self._fade_anim.stop()
+        if not self._reduced_motion and not self.isVisible():
+            self.setWindowOpacity(0.88)
+            self.show()
+            self._fade_anim.setDuration(duration_ms)
+            self._fade_anim.setStartValue(0.88)
+            self._fade_anim.setEndValue(1.0)
+            self._fade_anim.start()
         else:
-            x = geo.x() + (geo.width() - self.width()) // 2
-            y = geo.y() + 18
-            self.move(x, y)
+            self.setWindowOpacity(1.0)
+            self.show()
 
     def set_state(
         self,
@@ -1445,9 +891,11 @@ class FloatingVoicePill(QWidget):
         on_confirm: Optional[Callable[[str], None]] = None,
         on_cancel: Optional[Callable[[], None]] = None,
         auto_collapse_ms: Optional[int] = None,
-        icon_kind: str = "",
     ) -> None:
         st = state if isinstance(state, FloatingState) else FloatingState(str(state).lower())
+        # Never show Listening while the microphone is muted!
+        if self._muted and st == FloatingState.LISTENING:
+            st = FloatingState.MUTED
         self._state = st
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel
@@ -1455,182 +903,172 @@ class FloatingVoicePill(QWidget):
         self._anim_timer.stop()
         self._last_tick_ts = 0.0
 
-        # Reset all three surfaces before presenting the active one
-        self.notch.hide()
-        self.siri_panel.hide()
+        # Reset contextual card widgets
         self.card.hide()
         self.inner_box.hide()
         self.transcript_lbl.hide()
         self.stepper.hide()
         self.progress.hide()
-        self.composer_row.hide()
+        self.param_edit.hide()
         self.sub_inline_lbl.hide()
-        self.status_dot.hide()
         self.target_badge.hide()
-
-        outer = self.layout()
-        if st in (FloatingState.COMPACT_LISTENING, FloatingState.THINKING):
-            outer.setContentsMargins(0, 0, 0, 0)
-        else:
-            outer.setContentsMargins(_SHADOW_PAD, 6, _SHADOW_PAD, _SHADOW_PAD)
+        self._set_action_buttons(confirm=False, cancel=False, retry=False, view=False)
 
         if st == FloatingState.IDLE:
-            self.notch.notch_wave.set_thinking(False)
-            self.wave.reset_quiet()
-            self._set_action_buttons(confirm=False, cancel=False, retry=False, view=False)
+            self.wave.set_mode("stationary")
+            self.status_lbl.setText("Ready")
             self._fade_anim.stop()
-            self._pending_hide = False
             self.hide()
             return
-
-        if st == FloatingState.COMPACT_LISTENING:
-            self.set_active_app(target_app, icon_kind)
-            self.notch.notch_wave.set_thinking(False)
-            self.notch.show()
-            self.setMinimumWidth(self.notch.width())
-            self.setMaximumWidth(self.notch.width())
-            self.adjustSize()
-            self._realign_active_surface()
-            self._animate_show(150)
-            return
-
-        if st == FloatingState.THINKING:
-            self.set_active_app(target_app, icon_kind)
-            self.notch.notch_wave.set_thinking(True)
-            self.notch.show()
-            self.setMinimumWidth(self.notch.width())
-            self.setMaximumWidth(self.notch.width())
-            self.adjustSize()
-            self._realign_active_surface()
-            self._animate_show(150)
-            if not self._reduced_motion:
-                self._last_tick_ts = time.perf_counter()
-                self._anim_timer.start()
-            return
-
-        if st == FloatingState.LISTENING:
-            self.wave.reset_quiet()
-            # Keep crisp classic macOS Siri prompt copy
-            prompt = title if (title and title.lower() != "listening...") else "Go ahead, I’m listening..."
-            self.siri_title_lbl.setText(prompt)
-            self.siri_panel.show()
-            self._set_outer_width(self.siri_panel.width())
-            self._realign_active_surface()
-            self._animate_show(200)
-            # Zero idle animation loop while quiet — wakes strictly on push_audio_level!
-            return
-
-        # ---- All remaining states use unified Deep Translucent Blue Glass Cards ----
-        self.card.set_variant("blue_card", 16.0)
-        self.card.show()
 
         if target_app:
             self.target_badge.setText(target_app)
             self.target_badge.show()
-
         self.confirm_btn.setText(confirm_label or "Confirm")
-        card_w = 376
 
-        if st == FloatingState.TRANSCRIBING:
-            resolved_app = target_app or _active_app_label_and_kind()[0] or "Voice"
-            self.badge_icon.configure(icon_kind or _infer_icon_kind(resolved_app, "mic"), "#355B82", (0, 0, 0, 0), rounded_square=True)
-            self.status_dot.setStyleSheet(f"color:{SUCCESS_GREEN}; font-size:7pt; background:transparent;")
-            self.status_dot.show()
-            self.title_lbl.setText(title or resolved_app)
-            self.target_badge.hide()
+        if st == FloatingState.READY:
+            self.status_lbl.setText(title or "Ready")
+            self.wave.set_mode("stationary")
+        elif st == FloatingState.MUTED:
+            self.status_lbl.setText(title or "Mic muted")
+            self.wave.set_mode("muted")
+        elif st == FloatingState.LISTENING:
+            self.status_lbl.setText(title or "Listening...")
+            self.wave.set_mode("audio")
             if detail:
                 self.transcript_lbl.setText(detail)
                 self.transcript_lbl.show()
-            if editable_text is not None:
-                self.param_edit.setText(editable_text)
-                self.param_edit.setPlaceholderText("Refine transcript or reply…")
-                self.composer_row.show()
+                self.title_lbl.setText("Live speech")
+                self.badge_icon.configure("dot", ACCENT_LAVENDER_HEX)
+                self.card.show()
+            # Zero idle animation loop while quiet — updates strictly on push_audio_level
+        elif st == FloatingState.SPEAKING:
+            self.status_lbl.setText(title or "Speaking...")
+            self.wave.set_mode("audio")
+        elif st == FloatingState.THINKING:
+            self.status_lbl.setText(title or "Thinking...")
+            self.wave.set_mode("pulse")
+            if not self._reduced_motion:
+                self._last_tick_ts = time.perf_counter()
+                self._anim_timer.start()
+        elif st == FloatingState.SEARCHING:
+            self.status_lbl.setText(title or "Searching...")
+            self.wave.set_mode("pulse")
+            if detail:
+                self.badge_icon.configure("search", ACCENT_LAVENDER_HEX)
+                self.title_lbl.setText(title or "Searching...")
+                self.sub_inline_lbl.setText(detail)
+                self.sub_inline_lbl.show()
+                self.card.show()
+            if not self._reduced_motion:
+                self._last_tick_ts = time.perf_counter()
+                self._anim_timer.start()
+        elif st == FloatingState.TRANSCRIBING:
+            self.status_lbl.setText("Transcribing...")
+            self.wave.set_mode("audio")
+            self.badge_icon.configure("pen", ACCENT_LAVENDER_HEX)
+            self.title_lbl.setText(title or "Transcribing...")
+            if detail:
+                self.transcript_lbl.setText(detail)
+                self.transcript_lbl.show()
             self._set_action_buttons(confirm=False, cancel=True, retry=False)
-            card_w = 384
+            self.card.show()
         elif st == FloatingState.WRITING:
-            self.badge_icon.configure("pen", "#355B82", (0, 0, 0, 0), rounded_square=True)
+            self.status_lbl.setText(title or "Preparing text...")
+            self.wave.set_mode("pulse")
+            self.badge_icon.configure("pen", ACCENT_LAVENDER_HEX)
             self.title_lbl.setText(title or "Writing...")
             if progress is not None:
                 self.progress.setRange(0, 100)
                 self.progress.setValue(max(0, min(100, int(progress))))
             else:
-                # Honest indeterminate progress bar when real % is unavailable
-                self.progress.setRange(0, 0)
+                self.progress.setRange(0, 0)  # honest indeterminate
             self.progress.show()
             if detail:
                 self.sub_lbl.setText(detail)
                 self.inner_box.show()
             if editable_text is not None:
                 self.param_edit.setText(editable_text)
-                self.param_edit.setPlaceholderText("Edit text before inserting…")
-                self.composer_row.show()
-            self.confirm_btn.setText(confirm_label if confirm_label != "Confirm" else "↵ Insert")
+                self.param_edit.show()
+            self.confirm_btn.setText(confirm_label if confirm_label != "Confirm" else "Insert")
             self._set_action_buttons(confirm=bool(on_confirm), cancel=True, retry=False)
-            card_w = 396
+            self.card.show()
         elif st == FloatingState.EXECUTING:
-            self.badge_icon.configure("bolt", "#355B82", (0, 0, 0, 0), rounded_square=True)
-            self.title_lbl.setText(title or "Executing...")
-            if detail:
-                self.sub_inline_lbl.setText(detail)
-                self.sub_inline_lbl.show()
-            if steps:
-                self.stepper.set_steps(steps, active_step)
-                self.stepper.show()
-            elif progress is not None:
-                self.progress.setRange(0, 100)
-                self.progress.setValue(max(0, min(100, int(progress))))
-                self.progress.show()
-            self._set_action_buttons(confirm=False, cancel=True, retry=False)
-            card_w = 368
+            self.status_lbl.setText(title or "Executing...")
+            self.wave.set_mode("pulse")
+            if detail or steps or progress is not None:
+                self.badge_icon.configure("bolt", ACCENT_LAVENDER_HEX)
+                self.title_lbl.setText(title or "Executing...")
+                if detail:
+                    self.sub_inline_lbl.setText(detail)
+                    self.sub_inline_lbl.show()
+                if steps:
+                    self.stepper.set_steps(steps, active_step)
+                    self.stepper.show()
+                elif progress is not None:
+                    self.progress.setRange(0, 100)
+                    self.progress.setValue(max(0, min(100, int(progress))))
+                    self.progress.show()
+                self._set_action_buttons(confirm=False, cancel=True, retry=False)
+                self.card.show()
+            if not self._reduced_motion:
+                self._last_tick_ts = time.perf_counter()
+                self._anim_timer.start()
         elif st == FloatingState.CONFIRMATION:
-            is_call = "call" in title.lower()
-            self.badge_icon.configure("phone" if is_call else "confirm", "#355B82", (0, 0, 0, 0), rounded_square=True)
-            self.status_dot.setStyleSheet(f"color:{SUCCESS_GREEN}; font-size:7pt; background:transparent;")
-            self.status_dot.show()
-            self.title_lbl.setText(title or "Confirmation required")
+            self.status_lbl.setText("Confirm action")
+            self.wave.set_mode("stationary")
+            is_call = "call" in (title + " " + detail).lower()
+            self.badge_icon.configure("phone" if is_call else "alert", ACCENT_LAVENDER_HEX)
+            self.title_lbl.setText(title or "Confirm action")
             if detail:
                 self.sub_lbl.setText(detail)
                 self.inner_box.show()
             if editable_text is not None:
                 self.param_edit.setText(editable_text)
-                self.composer_row.show()
+                self.param_edit.show()
             self.confirm_btn.setText(confirm_label or "Confirm")
             self._set_action_buttons(confirm=True, cancel=True, retry=False, split_full=True)
-            card_w = 404
+            self.card.show()
         elif st == FloatingState.COMPLETED:
-            self.badge_icon.configure("check", SUCCESS_GREEN, (52, 168, 115, 110), rounded_square=False)
-            self.title_lbl.setText(title or "Completed")
+            self.status_lbl.setText(title or "Completed")
+            self.wave.set_mode("stationary")
             if detail:
+                self.badge_icon.configure("check", SUCCESS_HEX)
+                self.title_lbl.setText(title or "Completed")
                 self.sub_inline_lbl.setText(detail)
                 self.sub_inline_lbl.show()
-            self._set_action_buttons(confirm=False, cancel=False, retry=False, view=bool(detail))
-            card_w = 326 if detail else 232
+                self._set_action_buttons(confirm=False, cancel=False, retry=False, view=True)
+                self.card.show()
             self._auto_collapse.start(int(auto_collapse_ms or 2800))
         elif st == FloatingState.ERROR:
-            self.badge_icon.configure("alert", ERROR_CORAL, (220, 82, 74, 110), rounded_square=False)
-            self.title_lbl.setText(title or "Action Failed")
+            self.status_lbl.setText(title or "Failed")
+            self.wave.set_mode("muted")
+            self.badge_icon.configure("alert", ERROR_HEX)
+            self.title_lbl.setText(title or "Action failed")
             if detail:
                 self.sub_inline_lbl.setText(detail)
                 self.sub_inline_lbl.show()
             self._set_action_buttons(confirm=False, cancel=True, retry=True)
-            card_w = 364
+            self.card.show()
         elif st == FloatingState.CANCELLED:
-            self.badge_icon.configure("pause", "#4B5D73", (0, 0, 0, 0), rounded_square=True)
-            self.title_lbl.setText(title or "Action Cancelled")
+            self.status_lbl.setText(title or "Cancelled")
+            self.wave.set_mode("stationary")
             if detail:
+                self.badge_icon.configure("pause", TEXT_SECONDARY)
+                self.title_lbl.setText(title or "Cancelled")
                 self.sub_inline_lbl.setText(detail)
                 self.sub_inline_lbl.show()
-            self._set_action_buttons(confirm=False, cancel=False, retry=False)
-            card_w = 308 if detail else 236
-            self._auto_collapse.start(int(auto_collapse_ms or 2200))
+                self.card.show()
+            self._auto_collapse.start(int(auto_collapse_ms or 2000))
 
-        self.card.setFixedWidth(card_w)
-        self._set_outer_width(card_w)
-        self._realign_active_surface()
-        self._animate_show(190)
+        self.setMinimumWidth((_CAPSULE_W + 24 if self.card.isVisible() else _CAPSULE_W) + 2 * _SHADOW_PAD)
+        self.setMaximumWidth((_CAPSULE_W + 24 if self.card.isVisible() else _CAPSULE_W) + 2 * _SHADOW_PAD)
+        self.adjustSize()
+        self._position_capsule()
+        self._animate_show(180)
 
     def _handle_confirm(self) -> None:
-        val = self.param_edit.text() if self.composer_row.isVisible() else ""
+        val = self.param_edit.text() if self.param_edit.isVisible() else ""
         cb = self._on_confirm
         self._on_confirm = None
         self.confirm_requested.emit(val)
@@ -1648,22 +1086,22 @@ class FloatingVoicePill(QWidget):
 
 
 # ---------------------------------------------------------------------------
-# Compact Contextual Notification Toast Stack (Deep Translucent Blue Glass)
+# Contextual Light Aurora Glass Notification Toast Stack
 # ---------------------------------------------------------------------------
-_CAT_STYLE: Dict[str, Tuple[str, str, Tuple[int, int, int, int]]] = {
-    "listening": ("mic", "#355B82", (0, 0, 0, 0)),
-    "writing": ("pen", "#355B82", (0, 0, 0, 0)),
-    "searching": ("search", "#355B82", (0, 0, 0, 0)),
-    "executing": ("bolt", "#355B82", (0, 0, 0, 0)),
-    "confirmation": ("confirm", "#355B82", (0, 0, 0, 0)),
-    "completed": ("check", SUCCESS_GREEN, (52, 168, 115, 115)),
-    "failed": ("alert", ERROR_CORAL, (220, 82, 74, 115)),
-    "cancelled": ("pause", "#4B5D73", (0, 0, 0, 0)),
+_CAT_STYLE: Dict[str, Tuple[str, str]] = {
+    "listening": ("dot", ACCENT_LAVENDER_HEX),
+    "writing": ("pen", ACCENT_LAVENDER_HEX),
+    "searching": ("search", ACCENT_LAVENDER_HEX),
+    "executing": ("bolt", ACCENT_LAVENDER_HEX),
+    "confirmation": ("alert", ACCENT_LAVENDER_HEX),
+    "completed": ("check", SUCCESS_HEX),
+    "failed": ("alert", ERROR_HEX),
+    "cancelled": ("pause", TEXT_SECONDARY),
 }
 
 
 class ContextualToast(QWidget):
-    """Non-intrusive deep translucent blue toast with soft shadow (zero square corners)."""
+    """Non-intrusive light Aurora Glass contextual toast (zero square corners)."""
 
     dismissed = pyqtSignal(object)
 
@@ -1684,19 +1122,19 @@ class ContextualToast(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(8, 6, 8, 8)
-        self._card = _GlassSurface(variant="blue_card", radius=14.0, parent=self)
+        self._card = _AuroraSurface(is_capsule=False, radius=16.0, parent=self)
         outer.addWidget(self._card)
         lay = QHBoxLayout(self._card)
         lay.setContentsMargins(12, 9, 10, 9)
         lay.setSpacing(9)
 
-        glyph, bg_hex, glow_rgba = _CAT_STYLE.get(self.category, _CAT_STYLE["executing"])
-        badge = _GlowingStatusBadge(26, self._card)
-        badge.configure(glyph, bg_hex, glow_rgba, rounded_square=(self.category not in ("completed", "failed")))
+        glyph, bg_hex = _CAT_STYLE.get(self.category, _CAT_STYLE["executing"])
+        badge = _StatusBadge(24, self._card)
+        badge.configure(glyph, bg_hex)
         lay.addWidget(badge)
 
         lbl = QLabel(self.text_value)
-        lbl.setStyleSheet(f"color:{TEXT_PRIMARY}; font-size:9pt; font-weight:500; background:transparent; border:none;")
+        lbl.setStyleSheet(f"color:{TEXT_PRIMARY}; font-size:9pt; font-weight:600; background:transparent; border:none;")
         lbl.setTextFormat(Qt.TextFormat.PlainText)
         lbl.setWordWrap(True)
         lay.addWidget(lbl, 1)
@@ -1704,7 +1142,7 @@ class ContextualToast(QWidget):
         close_b = QPushButton("×")
         close_b.setStyleSheet(
             f"QPushButton {{ background:transparent; color:{TEXT_SECONDARY}; border:none; border-radius:10px; font-size:10pt; padding:0px; }}"
-            "QPushButton:hover { color:#FFFFFF; background:rgba(255,255,255,0.16); }"
+            f"QPushButton:hover {{ color:{TEXT_PRIMARY}; background:rgba(132,117,186,28); }}"
         )
         close_b.setFixedSize(20, 20)
         close_b.clicked.connect(self.dismiss)
@@ -1722,7 +1160,7 @@ class ContextualToast(QWidget):
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        _SoftShadowPainter.draw_rounded_shadow(p, QRectF(self._card.geometry()), 14.0, strength=34, dy=4.0)
+        _draw_soft_shadow(p, QRectF(self._card.geometry()), 16.0, strength=22, dy=3.5)
         p.end()
 
     def dismiss(self) -> None:
@@ -1732,7 +1170,7 @@ class ContextualToast(QWidget):
 
 
 class ContextualNotificationManager:
-    """Deduplicating, bounded (max 2 visible) translucent blue notification stack."""
+    """Deduplicating, bounded (max 2 visible) light Aurora Glass toast stack."""
 
     MAX_VISIBLE = 2
 

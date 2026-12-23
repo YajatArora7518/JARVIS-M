@@ -100,6 +100,20 @@ class Academic(QDialog):
         else:
             self.info.setPlainText('Monitoring or read permission paused.')
 
+    @staticmethod
+    def _resolve_nav_badge(window, section_name: str = 'College'):
+        """Safely locate an optional sidebar rail button without raising ValueError
+        when consolidated navigation omits legacy top-level entries."""
+        sections = getattr(window, 'NAV_SECTIONS', ()) or ()
+        buttons = getattr(window, '_rail_buttons', ()) or ()
+        try:
+            idx = list(sections).index(section_name)
+        except ValueError:
+            return None
+        if 0 <= idx < len(buttons):
+            return buttons[idx]
+        return None
+
     def refresh(self, notify=False):
         from actions.college_intelligence import get_college_intelligence, quiet_hours
         w = self.window
@@ -108,8 +122,9 @@ class Academic(QDialog):
         self.list.clear()
         self.info.clear()
         self.rows = []
-        badge = w._rail_buttons[w.NAV_SECTIONS.index('College')]
-        badge.setText(' College')
+        badge = self._resolve_nav_badge(w, 'College')
+        if badge is not None:
+            badge.setText(' College')
         try:
             get_college_intelligence().permitted()
             if not allowed('academic_monitor'):
@@ -125,11 +140,26 @@ class Academic(QDialog):
             self.status.setText(' | '.join(parts)+'\nTerm profile: '+(', '.join(inbox.enrollment(now)) or 'unavailable'))
             self.rows = inbox.notices()
             high = [(k,e,x) for k,e,x in self.rows if x['priority'] in ('P0','P1')]
-            badge.setText(f' College ({len(high)})' if high else ' College')
+            if badge is not None:
+                badge.setText(f' College ({len(high)})' if high else ' College')
             for _,_,x in self.rows:
                 self.list.addItem(f"{x['priority']} · {x['account']} · {x['course']} {x['kind']} · {x['subject']}")
             if self.rows:
-                self.list.setCurrentRow(next((i for i,row in enumerate(self.rows) if selection and row[0]==selection[0] and row[2]['mid']==selection[2]['mid']),0))
+                sel_key = selection[0] if (isinstance(selection, (tuple, list)) and len(selection) >= 3) else None
+                sel_mid = selection[2].get('mid') if (isinstance(selection, (tuple, list)) and len(selection) >= 3 and isinstance(selection[2], dict)) else None
+                target_row = next(
+                    (
+                        i for i, row in enumerate(self.rows)
+                        if sel_key is not None and sel_mid is not None
+                        and len(row) >= 3 and isinstance(row[2], dict)
+                        and row[0] == sel_key and row[2].get('mid') == sel_mid
+                    ),
+                    0,
+                )
+                if 0 <= target_row < self.list.count():
+                    self.list.setCurrentRow(target_row)
+            else:
+                self.list.setCurrentRow(-1)
             if not notify or not active or getattr(w,'_explicit_quit',False):
                 return
             cfg = get_college_intelligence().config()
@@ -172,13 +202,14 @@ class Academic(QDialog):
         return self.rows[i] if 0<=i<len(self.rows) else None
 
     def detail(self,i):
-        if not self.selected():
+        sel = self.selected()
+        if not sel or len(sel) < 3 or not isinstance(sel[2], dict):
             return
-        _,_,x = self.selected()
-        text = [f"{x['sender']} • {x['received']} • {x['reason']} • {x['match']}",
-                f"Suggested task: {x['suggested']} • date {x['day'] or 'unknown'} • time {x['clock'] or 'unknown'} IST • {x['method']}",
-                x.get('link',''),', '.join(x['docs']),', '.join(x['issues'])]
-        for hit,name,where,fields in x['evidence']:
+        _,_,x = sel
+        text = [f"{x.get('sender','')} • {x.get('received','')} • {x.get('reason','')} • {x.get('match','')}",
+                f"Suggested task: {x.get('suggested','')} • date {x.get('day') or 'unknown'} • time {x.get('clock') or 'unknown'} IST • {x.get('method','')}",
+                x.get('link',''),', '.join(x.get('docs') or []),', '.join(x.get('issues') or [])]
+        for hit,name,where,fields in (x.get('evidence') or []):
             text.append(f'{hit} • {name} • {where} • '+', '.join(f'{k} {v}' for k,v in fields.items()))
         self.info.setPlainText('\n'.join(filter(bool,text)))
 

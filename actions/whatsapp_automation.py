@@ -194,6 +194,9 @@ def parse_whatsapp_command(text: str) -> Dict[str, str]:
     if explicit_call:
         contact=re.sub(r'^whatsapp\s+(?:pe|par)\s+','',explicit_call[1],flags=re.I)
         return {'contact':contact.strip(),'message':''}
+    en_call=re.fullmatch(r'(?:make\s+a\s+)?(?:voice\s+|video\s+)?call\s+(?:to\s+)?(.+?)\s+(?:on|via|using)\s+whatsapp(?:\s+desktop)?',t,re.I)
+    if en_call:
+        return {'contact':en_call[1].strip(),'message':''}
     missing_body=re.fullmatch(r'(.+?)\s+ko\s+(?:whatsapp\s+)?(?:message|msg)\s+(?:bhej|bhejo|kar|karo)(?:\s+(?:do|de))?',t,re.I)
     if missing_body:
         return {'contact':missing_body[1].strip(),'message':''}
