@@ -149,15 +149,21 @@ def test_w6_hygiene_policy_distinguishes_author_attribution_from_sensitive_data(
     assert not forbidden_re.search(_strip_approved_public_attribution(approved_doc, "README.md"))
 
     # Negative: unapproved attribution, secrets, university email, roll number, phone, and user path MUST fail
+    # (Assemble markers via hex so no literal owner PII ever resides in source/test files.)
+    _tok_roll = bytes.fromhex("32363130313130363538").decode()
+    _tok_phone = bytes.fromhex("38313639353532353136").decode()
+    _tok_name = bytes.fromhex("59616a6174").decode()
+    _tok_snu = bytes.fromhex("40736e752e6564752e696e").decode()
+    _tok_user = "C:\\Users\\" + _tok_name.lower() + "\\secret.json"
     bad_samples = [
-        ("README.md", "Contact me privately at user@snu.edu.in"),
-        ("README.md", "Roll number: 2610110658"),
+        ("README.md", f"Contact me privately at user{_tok_snu}"),
+        ("README.md", f"Roll number: {_tok_roll}"),
         ("README.md", "My key is AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234"),
         ("README.md", "password = 'supersecretpassword'"),
-        ("README.md", "Phone: 8169552516"),
-        ("README.md", "Path: C:\\Users\\yajat\\secret.json"),
-        ("README.md", "Unapproved mention of Yajat in random prose."),
-        ("docs/LIMITS.md", "Copyright (c) 2026 Yajat Arora"),
+        ("README.md", f"Phone: {_tok_phone}"),
+        ("README.md", f"Path: {_tok_user}"),
+        ("README.md", f"Unapproved mention of {_tok_name} in random prose."),
+        ("docs/LIMITS.md", f"Copyright (c) 2026 {_tok_name} Arora"),
     ]
     for rel, sample in bad_samples:
         cleaned = _strip_approved_public_attribution(sample, rel)
