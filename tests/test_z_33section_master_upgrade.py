@@ -32,7 +32,7 @@ def test_01_pure_white_tokens_and_app_icons():
     assert workspace_ui.PALETTE is PALETTE
     assert workspace_ui.PALETTE["app_bg"] == "#FFFFFF"
     assert workspace_ui.PALETTE["secondary_bg"] == "#F6F8FB"
-    assert workspace_ui.PALETTE["border"] == "#EAECEF"
+    assert workspace_ui.PALETTE["border"] == "#E4E8EE"
     assert workspace_ui.PALETTE["card_border"] in workspace_ui.WHITE_WORKSPACE_QSS
     assert workspace_ui.PALETTE["text_primary"] == "#111827"
     assert workspace_ui.PALETTE["text_secondary"] == "#667085"

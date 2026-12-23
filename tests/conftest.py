@@ -157,6 +157,37 @@ def pytest_configure(config):
             app = qt_widgets.QApplication.instance()
             if app is not None:
                 try:
+                    # 1. Tear down floating overlays and QWebEngine pages BEFORE deleting parent windows
+                    we_mod = sys.modules.get("PyQt6.QtWebEngineWidgets")
+                    we_view_cls = getattr(we_mod, "QWebEngineView", None) if we_mod is not None else None
+                    for top in list(app.topLevelWidgets()):
+                        if sip_mod is None or not sip_mod.isdeleted(top):
+                            try:
+                                if hasattr(top, "ai_cursor") and getattr(top, "ai_cursor") is not None:
+                                    top.ai_cursor.cancel_and_hide()
+                                if hasattr(top, "floating_pill") and getattr(top, "floating_pill") is not None:
+                                    top.floating_pill.set_state("idle")
+                                if hasattr(top, "toast_manager") and getattr(top, "toast_manager") is not None:
+                                    top.toast_manager.clear_all()
+                                if hasattr(top, "_release_web_views"):
+                                    top._release_web_views()
+                                if we_view_cls is not None:
+                                    for wv in list(top.findChildren(we_view_cls)):
+                                        if sip_mod is None or not sip_mod.isdeleted(wv):
+                                            try:
+                                                wv.stop()
+                                                pg = wv.page()
+                                                wv.setPage(None)
+                                                if pg is not None and (sip_mod is None or not sip_mod.isdeleted(pg)):
+                                                    pg.deleteLater()
+                                            except Exception:
+                                                pass
+                            except Exception:
+                                pass
+                    if qt_core is not None:
+                        app.sendPostedEvents(None, qt_core.QEvent.Type.DeferredDelete)
+                    app.processEvents()
+                    # 2. Now safely close and delete top-level windows
                     for top in list(app.topLevelWidgets()):
                         if sip_mod is None or not sip_mod.isdeleted(top):
                             try:

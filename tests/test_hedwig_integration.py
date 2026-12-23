@@ -755,8 +755,11 @@ def test_optional_productivity_workspace_ui_headless(tmp_path, monkeypatch):
     assert win.board_title_lbl.text() == "Personal"
     win.close()
 
-    # Verify persistent chat history + layout survive restart
+    # Verify persistent chat history + layout survive restart (Home lands clean on hero; open Chats to inspect history)
     win2 = WorkspaceWindow()
+    assert win2._force_home_hero is True
+    win2._open_chat()
+    app.processEvents()
     assert "Save this across restart" in win2._plain_chat_transcript
     win2.close()
 
@@ -808,6 +811,7 @@ def test_long_chat_append_reuses_visible_widgets(tmp_path, monkeypatch):
     window = WorkspaceWindow()
     session = window._chat_data["sessions"][window._current_thread_id]
     session["messages"] = [{"role": "You", "text": f"Message {i}"} for i in range(80)]
+    window._force_home_hero = False
     window._render_current_thread()
     retained = window.chat_feed_layout.itemAt(1).widget()
     window._append_chat_turn("JARVIS", "Latest reply")

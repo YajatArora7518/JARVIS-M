@@ -5155,6 +5155,8 @@ class WorkspaceWindow(QMainWindow):
                 talk_btn.setMinimumWidth(220)
                 talk_btn.setAccessibleName("Talk to JARVIS")
                 try:
+                    from PyQt6.QtCore import QPointF, QRectF
+                    from PyQt6.QtGui import QPainter, QPen
                     _mic_pm = QPixmap(20, 20)
                     _mic_pm.fill(Qt.GlobalColor.transparent)
                     _mp = QPainter(_mic_pm)

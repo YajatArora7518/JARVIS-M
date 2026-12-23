@@ -28,6 +28,7 @@ def test_filter_preserves_feed_and_routes_first_turn(tmp_path, monkeypatch):
             "b": dict(thread_id="b", title="College", messages=[dict(role="You", text="physics")], updated_at=1),
         }
         w._current_thread_id = "a"
+        w._force_home_hero = False
         w._refresh_sessions_list()
         first = w.chat_feed_layout.itemAt(0).widget()
         for text in ("w", "we", "weather", "clouds"):

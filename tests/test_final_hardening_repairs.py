@@ -777,6 +777,7 @@ def test_14_ui_smoothness_motion_pacing_and_bubble_layout(isolated_user_env, mon
             "updated_at": time.time(),
         }
         win._current_thread_id = "__perf_t14__"
+        win._force_home_hero = False
         win._render_current_thread()
         app.processEvents()
 
