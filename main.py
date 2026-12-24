@@ -2800,16 +2800,21 @@ _MUTEX_HANDLE = None
 _PROFILE_MUTEX_HANDLE = None
 
 def acquire_single_instance_lock() -> bool:
-    """Enforces single-instance execution via Global and per-profile Windows Named Mutexes."""
+    """Enforces single-instance execution via Global (with Local fallback) and per-profile Windows Named Mutexes."""
     global _MUTEX_HANDLE, _PROFILE_MUTEX_HANDLE
     try:
         import ctypes
         ERROR_ALREADY_EXISTS = 183
+        ERROR_ACCESS_DENIED = 5
         kernel32 = ctypes.windll.kernel32
         _MUTEX_HANDLE = kernel32.CreateMutexW(None, False, "Global\\JARVIS_SINGLE_INSTANCE_MUTEX")
+        err = kernel32.GetLastError()
+        if not _MUTEX_HANDLE and err == ERROR_ACCESS_DENIED:
+            _MUTEX_HANDLE = kernel32.CreateMutexW(None, False, "Local\\JARVIS_SINGLE_INSTANCE_MUTEX")
+            err = kernel32.GetLastError()
         if not _MUTEX_HANDLE and smoke_isolation.active():
             return False
-        if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        if err == ERROR_ALREADY_EXISTS:
             if smoke_isolation.active():
                 return False
             print("[BOOT] ⚠️ An active instance of J.A.R.V.I.S is already running! Only one instance is permitted.", flush=True)

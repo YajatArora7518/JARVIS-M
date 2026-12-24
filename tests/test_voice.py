@@ -70,13 +70,15 @@ def check_voice_pipeline_state_machine() -> tuple[bool, str]:
             pass
 
 
-def check_desktop_shortcut() -> tuple[bool, str]:
+def check_desktop_shortcut(desktop_dir=None) -> tuple[bool, str]:
     try:
-        from actions.desktop_shortcut import setup_desktop_shortcut
-        res = setup_desktop_shortcut("update")
+        from actions.desktop_shortcut import SHORTCUT_NAME, setup_desktop_shortcut
+        res = setup_desktop_shortcut("update", desktop_override=desktop_dir)
         if not res.get("success"):
             return False, f"Shortcut creation failed: {res.get('error')}"
-        return True, "Windows Desktop shortcut created with jarvis.ico"
+        if desktop_dir is not None and not (desktop_dir / SHORTCUT_NAME).exists():
+            return False, "Expected canonical shortcut file missing in isolated desktop dir"
+        return True, f"Windows Desktop shortcut ({SHORTCUT_NAME}) verified"
     except Exception as e:
         return False, f"Shortcut test exception: {e}"
 
@@ -86,9 +88,18 @@ def test_voice_pipeline_state_machine() -> None:
     assert ok, msg
 
 
-def test_desktop_shortcut() -> None:
-    ok, msg = check_desktop_shortcut()
+def test_desktop_shortcut(tmp_path) -> None:
+    from actions.desktop_shortcut import OBSOLETE_SHORTCUT_NAMES, SHORTCUT_NAME, setup_desktop_shortcut
+    # Seed obsolete duplicate names in isolated temp desktop and verify cleanup leaves ONLY one canonical shortcut.
+    for old_name in OBSOLETE_SHORTCUT_NAMES:
+        (tmp_path / old_name).write_bytes(b"stale")
+    ok, msg = check_desktop_shortcut(desktop_dir=tmp_path)
     assert ok, msg
+    lnk_files = sorted(p.name for p in tmp_path.glob("*.lnk"))
+    assert lnk_files == [SHORTCUT_NAME]
+    # Also confirm real Desktop mutation is blocked under pytest without desktop_override.
+    blocked = setup_desktop_shortcut("update")
+    assert blocked["success"] is False
 
 
 if __name__ == "__main__":

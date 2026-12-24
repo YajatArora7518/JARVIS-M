@@ -222,6 +222,24 @@ def pytest_configure(config):
                         prov.stop()
             except Exception:
                 pass
+        # Release ONNX / MCP / Piper engines before Qt finalization to prevent exit-time segfaults (exit 139).
+        for eng_mod, attr, method in (
+            ("core.paddle_ocr_engine", "_GLOBAL_OCR", "release"),
+            ("core.silero_vad_engine", "_GLOBAL_VAD", "reset"),
+            ("actions.playwright_mcp_client", "_GLOBAL_MCP", "stop"),
+            ("core.piper_tts_engine", "_GLOBAL_PIPER", "shutdown"),
+        ):
+            mod = sys.modules.get(eng_mod)
+            inst = getattr(mod, attr, None) if mod is not None else None
+            if inst is not None:
+                try:
+                    getattr(inst, method)()
+                except Exception:
+                    pass
+                try:
+                    setattr(mod, attr, None)
+                except Exception:
+                    pass
         scheduler = reminder_scheduler.ReminderScheduler._instance
         if scheduler is not None:
             scheduler.stop()

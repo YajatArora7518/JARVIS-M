@@ -14,8 +14,8 @@
 [Setup]
 AppId={code:InstallIdentity}
 AppName={#JarvisAppName}
-AppVersion=0.13.1
-CloseApplications=no
+AppVersion=0.13.2
+CloseApplications=yes
 RestartApplications=no
 DefaultDirName={code:InstallDirectory}
 PrivilegesRequired=lowest
@@ -32,8 +32,17 @@ Source: "{#AppSource}\*"; DestDir: "{app}"; Excludes: "\config\*"; Flags: recurs
 Source: "{#AppSource}\config\runtime.json"; DestDir: "{app}\config"; Flags: ignoreversion
 Source: "{#AppSource}\config\search_preferences.json"; DestDir: "{app}\config"; Flags: onlyifdoesntexist
 
+[InstallDelete]
+Type: files; Name: "{userdesktop}\J.A.R.V.I.S.lnk"; Check: not IsAcceptance
+Type: files; Name: "{userdesktop}\JARVIS.lnk"; Check: not IsAcceptance
+Type: files; Name: "{%USERPROFILE}\Desktop\J.A.R.V.I.S.lnk"; Check: not IsAcceptance
+Type: files; Name: "{%USERPROFILE}\Desktop\JARVIS.lnk"; Check: not IsAcceptance
+Type: files; Name: "{%USERPROFILE}\OneDrive\Desktop\J.A.R.V.I.S.lnk"; Check: not IsAcceptance
+Type: files; Name: "{%USERPROFILE}\OneDrive\Desktop\JARVIS.lnk"; Check: not IsAcceptance
+
 [Icons]
 Name: "{userprograms}\{#JarvisAppName}"; Filename: "{app}\JarvisPrivate.exe"; WorkingDir: "{app}"; Check: not IsAcceptance
+Name: "{userdesktop}\{#JarvisAppName}"; Filename: "{app}\JarvisPrivate.exe"; WorkingDir: "{app}"; Check: not IsAcceptance
 
 [Code]
 function AcquireMutex(Attributes: Integer; InitialOwner: Boolean; Name: String): THandle;
