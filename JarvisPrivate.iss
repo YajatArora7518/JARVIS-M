@@ -14,7 +14,7 @@
 [Setup]
 AppId={code:InstallIdentity}
 AppName={#JarvisAppName}
-AppVersion=0.12.3
+AppVersion=0.13.0
 CloseApplications=no
 RestartApplications=no
 DefaultDirName={code:InstallDirectory}
@@ -29,7 +29,7 @@ UninstallDisplayIcon={app}\JarvisPrivate.exe
 
 [Files]
 Source: "{#AppSource}\*"; DestDir: "{app}"; Excludes: "\config\*"; Flags: recursesubdirs createallsubdirs ignoreversion
-Source: "{#AppSource}\config\runtime.json"; DestDir: "{app}\config"; Flags: onlyifdoesntexist
+Source: "{#AppSource}\config\runtime.json"; DestDir: "{app}\config"; Flags: ignoreversion
 Source: "{#AppSource}\config\search_preferences.json"; DestDir: "{app}\config"; Flags: onlyifdoesntexist
 
 [Icons]

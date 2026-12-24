@@ -3847,10 +3847,33 @@ class WorkspaceWindow(QMainWindow):
     def remove_shutdown_hook(self, hook: Callable[[], None]) -> None:
         self._shutdown_hooks = [h for h in self._shutdown_hooks if h is not hook]
 
+    def open_technical_hud(self, mode_id: str = "technical", visual_query: str = "") -> None:
+        """Lazily create & show the ARGUS-inspired Technical HUD overlay."""
+        if getattr(self, "_shutting_down", False) or sip.isdeleted(self):
+            return
+        hud = getattr(self, "_technical_hud", None)
+        if hud is None or sip.isdeleted(hud):
+            from core.technical_hud import TechnicalHUDWindow
+            hud = TechnicalHUDWindow()
+            self._technical_hud = hud
+        hud.apply_mode(mode_id or "technical")
+        if visual_query:
+            hud.show_query(visual_query)
+        hud.show()
+        hud.raise_()
+        hud.activateWindow()
+
+    def close_technical_hud(self) -> None:
+        """Close the Technical HUD overlay so its adaptive timer stops immediately."""
+        hud = getattr(self, "_technical_hud", None)
+        if hud is not None and not sip.isdeleted(hud):
+            hud.close()
+
     def _run_shutdown_hooks(self) -> None:
         if getattr(self, "_shutdown_hooks_ran", False):
             return
         self._shutdown_hooks_ran = True
+        self.close_technical_hud()
         for hook in list(self._shutdown_hooks):
             try:
                 hook()
@@ -5830,6 +5853,14 @@ class WorkspaceWindow(QMainWindow):
         msg = str(res.get("message") or json.dumps(res, ensure_ascii=False))
         cits = res.get("citations") or []
         self._append_chat_turn("JARVIS", msg, frame_id=res.get("frame_id"), citations=cits, prompt=prompt_text, thread_id=thread_id)
+        _ui_act = str(res.get("ui_action") or "")
+        if _ui_act == "open_technical_hud":
+            self.open_technical_hud(
+                mode_id=str(res.get("ui_mode") or "technical"),
+                visual_query=str(res.get("visual_query") or ""),
+            )
+        elif _ui_act == "close_technical_hud":
+            self.close_technical_hud()
         fp = getattr(self, "floating_pill", None)
         status_str = str(res.get("status") or "").upper()
         if res.get("requires_confirmation") and status_str == "CONFIRMATION_REQUIRED":

@@ -837,6 +837,86 @@ _HERMES_CAPABILITIES_RE = re.compile(
 )
 
 
+def _try_handle_technical_intelligence(text: str, *, source: str = "voice") -> Optional[Dict[str, Any]]:
+    """Fast deterministic handler for Operating Modes, System Diagnostics & Visual Intelligence."""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    low = re.sub(r"^(?:hey\s+|ok\s+|okay\s+)?jarvis[,:\s]+", "", raw, flags=re.IGNORECASE).strip().casefold().rstrip(".!?")
+
+    # 1. Explicit Operating Mode switches
+    if any(p in low for p in ("exit technical mode", "close technical mode", "close technical dashboard", "switch to normal mode", "normal mode", "exit core mode", "exit study mode")):
+        from core.operating_modes import MODE_NORMAL, get_operating_mode_manager
+        spec = get_operating_mode_manager().set_mode(MODE_NORMAL)
+        return {
+            "success": True, "verified": True, "status": "COMPLETED",
+            "intent": "OPERATING_MODE", "action": "set_mode", "mode": spec.mode_id,
+            "ui_action": "close_technical_hud",
+            "message": "Switched back to Normal Mode (Aurora Glass v4).",
+            "source": source, "execution_metrics": {},
+        }
+    for mode_id, phrases in (
+        ("technical", ("activate technical mode", "open technical mode", "technical mode", "open technical dashboard", "technical dashboard", "technical hud")),
+        ("study", ("activate study mode", "open study mode", "switch to study mode", "study mode")),
+        ("core", ("activate core mode", "open core mode", "switch to core mode", "core mode")),
+    ):
+        if any(low == p or low.startswith(p + " ") or p in low for p in phrases):
+            from core.operating_modes import get_operating_mode_manager
+            spec = get_operating_mode_manager().set_mode(mode_id)
+            return {
+                "success": True, "verified": True, "status": "COMPLETED",
+                "intent": "OPERATING_MODE", "action": "set_mode", "mode": spec.mode_id,
+                "ui_action": "open_technical_hud", "ui_mode": spec.mode_id,
+                "message": f"{spec.label} Mode activated — {spec.description}.",
+                "source": source, "execution_metrics": {},
+            }
+
+    # 2. Real-Time System Intelligence (strictly read-only!)
+    if any(p in low for p in (
+        "why is my laptop running slowly", "laptop running slow", "laptop slow",
+        "which application is using the most ram", "which app is using the most ram",
+        "most ram", "how much vram is available", "available vram", "free vram",
+        "show my gpu temperature", "gpu temperature", "gpu temp",
+        "show system diagnostics", "system diagnostics", "check my laptop performance",
+        "explain my current system resource usage", "system resource usage",
+    )):
+        from core.system_intelligence import diagnose_laptop
+        diag = diagnose_laptop(raw)
+        return {
+            "success": True, "verified": True, "status": "COMPLETED",
+            "intent": "SYSTEM_DIAGNOSTICS", "action": "diagnose_laptop",
+            "ui_action": "open_technical_hud", "ui_mode": "core",
+            "message": diag["summary"],
+            "diagnostics": diag,
+            "source": source, "execution_metrics": {},
+        }
+
+    # 3. Deterministic Visual Intelligence diagrams & math plots (explicit visual requests only!)
+    if "ollama" in low:
+        return None
+    from core.visual_intelligence import classify_visual_kind, generate_visual_answer
+    v_kind = classify_visual_kind(raw)
+    explicit_visual = any(k in low for k in (
+        "visually", "diagram", "flowchart", "visualize", "visualise", "plot ", "graph ",
+        "draw ", "chart ", "show me a diagram", "show me visually",
+    ))
+    if v_kind != "text" and explicit_visual:
+        ans = generate_visual_answer(raw)
+        return {
+            "success": True, "verified": True, "status": "COMPLETED",
+            "intent": "VISUAL_EXPLANATION", "action": f"visual_{ans.kind}",
+            "ui_action": "open_technical_hud", "ui_mode": "technical",
+            "visual_query": raw,
+            "visual_kind": ans.kind,
+            "visual_title": ans.title,
+            "visual_steps": [s.narration for s in ans.steps],
+            "source_label": ans.source_label,
+            "message": f"{ans.title}: {ans.explanation}",
+            "source": source, "execution_metrics": {},
+        }
+    return None
+
+
 def process_user_command(text: str, source: str = "voice", stream_callback: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
     """
     Unified entry point for both VOICE speech input and TYPED CHAT input.
@@ -903,6 +983,11 @@ def _process_user_command_impl(text: str, source: str = "voice", stream_callback
     if text.startswith('[FILE_UPLOADED] '):
         from core.study_documents import handle_attachment_command
         return {**handle_attachment_command(text), 'source': source}
+
+    # Operating modes, real-time system intelligence & deterministic visual intelligence
+    _tech_res = _try_handle_technical_intelligence(text, source=source)
+    if _tech_res is not None:
+        return _tech_res
     raw_text = normalize_command_prefix(text)
     if not raw_text:
         return {

@@ -673,6 +673,87 @@ class MultiTierAIEngine:
             "error": "ALL_AI_TIERS_UNAVAILABLE"
         }
 
+    def generate_response_stream(
+        self,
+        prompt: str,
+        *,
+        on_chunk=None,
+        system_override: Optional[str] = None,
+        temperature: float = 0.7,
+        response_tokens: int = 896,
+        record_history: bool = True,
+        timeout_ms: int = 20000,
+    ) -> Dict[str, Any]:
+        """Stream Gemini response tokens with cancellation support and honest error states."""
+        import core.ai_policy as ai_policy
+        from core.execution_control import execution_cancelled
+
+        if self._contains_sensitive_content(prompt):
+            return {"success": False, "error": "SENSITIVE_CONTENT_CLOUD_BLOCKED", "text": ""}
+        if not ai_policy.is_cloud_ai_allowed():
+            return {"success": False, "error": "CLOUD_AI_BLOCKED", "text": ""}
+        if not self.gemini_api_key:
+            return {"success": False, "error": "GEMINI_KEY_MISSING", "text": ""}
+        if record_history:
+            self.add_turn("user", prompt)
+
+        system_prompt = system_override or self._build_contextual_prompt(prompt)
+        parts: List[str] = []
+        t0 = time.monotonic()
+        ttft_ms: Optional[float] = None
+        try:
+            from google import genai
+            from google.genai import types
+            client = genai.Client(api_key=self.gemini_api_key, http_options=types.HttpOptions(timeout=timeout_ms))
+            cfg = types.GenerateContentConfig(
+                temperature=temperature,
+                max_output_tokens=response_tokens,
+                system_instruction=system_prompt,
+            )
+            for chunk in client.models.generate_content_stream(
+                model=self.cloud_model,
+                contents=prompt,
+                config=cfg,
+            ):
+                if execution_cancelled():
+                    return {
+                        "success": False,
+                        "error": "EXECUTION_CANCELLED",
+                        "text": "".join(parts).strip(),
+                        "ttft_ms": ttft_ms,
+                    }
+                txt = getattr(chunk, "text", None) or ""
+                if txt:
+                    if ttft_ms is None:
+                        ttft_ms = round((time.monotonic() - t0) * 1000.0, 1)
+                    parts.append(txt)
+                    if callable(on_chunk):
+                        try:
+                            on_chunk(txt)
+                        except Exception:
+                            pass
+            full_text = "".join(parts).strip()
+            if record_history and full_text:
+                self.add_turn("assistant", full_text)
+            return {
+                "success": bool(full_text),
+                "tier": "TIER_2_GEMINI_STREAM",
+                "model": self.cloud_model,
+                "text": full_text,
+                "ttft_ms": ttft_ms,
+                "duration_ms": round((time.monotonic() - t0) * 1000.0, 1),
+            }
+        except Exception as exc:
+            cat, sub = provider_failure_detail(exc)
+            return {
+                "success": False,
+                "error": cat,
+                "detail": sub,
+                "model": self.cloud_model,
+                "text": "".join(parts).strip(),
+                "ttft_ms": ttft_ms,
+            }
+
     def generate_structured_response(
         self,
         prompt: str,

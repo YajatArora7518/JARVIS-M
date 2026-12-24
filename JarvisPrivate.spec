@@ -31,6 +31,10 @@ for entry in capture_dist.files:
     if entry.name in ("windows_capture.pyd", "LICENCE"):
         datas.append((str(capture_dist.locate_file(entry)), "vision_native"))
 datas += collect_data_files("faster_whisper", includes=["assets/*.onnx"])
+datas += collect_data_files("silero_vad", includes=["data/silero_vad.onnx"])
+datas += collect_data_files("rapidocr_onnxruntime", includes=["models/*.onnx", "config.yaml"])
+# Keep core.silero_vad_engine torch-free via pure onnxruntime!
+hiddenimports += ["onnxruntime", "rapidocr_onnxruntime", "matplotlib", "matplotlib.backends.backend_agg", "PyQt6.QtSvg"]
 
 a = Analysis(
     [str(root / "main.py")],

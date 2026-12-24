@@ -65,12 +65,21 @@ def _capture_target(player=None):
 
 
 def _capture_text(image_bytes):
-    """Reuse Windows offline OCR; temporary pixels are deleted after recognition."""
+    """Prefer local PaddleOCR-ONNX; fall back to Windows OCR. Temporary pixels are deleted after recognition."""
     try:
-        from actions.whatsapp_desktop_visual import recognize_image
         with tempfile.TemporaryDirectory(prefix='jarvis_screen_text_') as folder:
             path = Path(folder) / 'frame.jpg'
             path.write_bytes(image_bytes)
+            try:
+                from config import get_runtime_config
+                if bool(get_runtime_config().get("paddle_ocr_enabled", True)):
+                    from core.paddle_ocr_engine import get_paddle_ocr
+                    res = get_paddle_ocr().extract_text(path)
+                    if res.get("success") and res.get("text"):
+                        return str(res["text"])
+            except Exception:
+                pass
+            from actions.whatsapp_desktop_visual import recognize_image
             lines = recognize_image(path)
         return ' '.join(str(line.get('text','')) for line in lines)
     except Exception:

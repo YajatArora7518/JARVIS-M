@@ -1,5 +1,10 @@
 """core/silero_vad_engine.py
-Lightweight local Silero VAD (snakers4/silero-vad v6.3, ONNX CPU backend).
+Lightweight local Silero VAD (snakers4/silero-vad v6.3, pure ONNX Runtime CPU backend).
+
+Works cleanly inside PyInstaller builds where `torch` is intentionally excluded:
+  - Primary backend: direct `onnxruntime.InferenceSession` on `silero_vad/data/silero_vad.onnx`
+  - Secondary backend: `silero_vad.load_silero_vad(onnx=True)` if available
+  - Safe fallback: RMS energy gate (never crashes voice pipeline)
 
 Provides:
   - Speech onset / completion detection & silence segmentation
@@ -14,6 +19,7 @@ import logging
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Deque, List, Optional, Tuple
 
 import numpy as np
@@ -22,6 +28,7 @@ logger = logging.getLogger("JARVIS.SileroVAD")
 
 SAMPLE_RATE = 16000
 FRAME_SAMPLES = 512  # 32 ms @ 16 kHz (exact Silero VAD v5/v6 window size)
+CONTEXT_SAMPLES = 64  # v5/v6 look-back context prepended to each 512-sample frame
 
 
 @dataclass
@@ -30,6 +37,66 @@ class VADSegmentEvent:
     probability: float
     audio_pcm16: Optional[bytes] = None
     duration_ms: float = 0.0
+
+
+def _locate_silero_onnx() -> Optional[Path]:
+    """Locate bundled silero_vad.onnx in both source and frozen PyInstaller builds."""
+    import sys
+    candidates: List[Path] = []
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "silero_vad" / "data" / "silero_vad.onnx")
+        candidates.append(Path(sys.executable).parent / "silero_vad" / "data" / "silero_vad.onnx")
+    try:
+        import importlib.util
+        spec = importlib.util.find_spec("silero_vad")
+        if spec and spec.submodule_search_locations:
+            for loc in spec.submodule_search_locations:
+                candidates.append(Path(loc) / "data" / "silero_vad.onnx")
+    except Exception:
+        pass
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+class _PureOnnxSilero:
+    """Zero-torch Silero VAD v5/v6 inference wrapper using onnxruntime CPU."""
+
+    def __init__(self, model_path: Path):
+        import onnxruntime as ort
+        opts = ort.SessionOptions()
+        opts.inter_op_num_threads = 1
+        opts.intra_op_num_threads = 1
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        self._session = ort.InferenceSession(
+            str(model_path),
+            providers=["CPUExecutionProvider"],
+            sess_options=opts,
+        )
+        self._input_names = {inp.name for inp in self._session.get_inputs()}
+        self._state = np.zeros((2, 1, 128), dtype=np.float32)
+        self._context = np.zeros((1, CONTEXT_SAMPLES), dtype=np.float32)
+
+    def reset_states(self) -> None:
+        self._state.fill(0.0)
+        self._context.fill(0.0)
+
+    def __call__(self, frame_f32: np.ndarray, sample_rate: int = SAMPLE_RATE) -> float:
+        x = frame_f32.reshape(1, FRAME_SAMPLES).astype(np.float32, copy=False)
+        x_ctx = np.concatenate([self._context, x], axis=1)
+        sr = np.array(sample_rate, dtype=np.int64)
+        feed = {"input": x_ctx, "state": self._state, "sr": sr}
+        if "state" not in self._input_names:
+            feed = {"input": x, "sr": sr}
+        outputs = self._session.run(None, feed)
+        prob = float(np.asarray(outputs[0]).squeeze())
+        if len(outputs) > 1 and "state" in self._input_names:
+            self._state = np.asarray(outputs[1], dtype=np.float32)
+        self._context = x_ctx[:, -CONTEXT_SAMPLES:].copy()
+        return max(0.0, min(1.0, prob))
 
 
 class SileroVADEngine:
@@ -72,6 +139,16 @@ class SileroVADEngine:
     def _ensure_model(self) -> str:
         if self._model is not None or self._backend == "rms_fallback":
             return self._backend
+        if self.use_onnx:
+            onnx_path = _locate_silero_onnx()
+            if onnx_path is not None:
+                try:
+                    self._model = _PureOnnxSilero(onnx_path)
+                    self._backend = "silero_onnx"
+                    logger.info("[SileroVAD] Loaded pure onnxruntime backend (%s)", onnx_path.name)
+                    return self._backend
+                except Exception as exc:
+                    logger.warning("[SileroVAD] Pure ONNX load failed (%s); trying silero_vad helper.", type(exc).__name__)
         try:
             from silero_vad import load_silero_vad
             self._model = load_silero_vad(onnx=self.use_onnx)
@@ -120,7 +197,14 @@ class SileroVADEngine:
             else:
                 arr = arr[:FRAME_SAMPLES]
         prob = 0.0
-        if backend in ("silero_onnx", "silero_torch") and self._model is not None:
+        if isinstance(self._model, _PureOnnxSilero):
+            try:
+                prob = self._model(arr, self.sample_rate)
+            except Exception as exc:
+                logger.warning("[SileroVAD] Pure ONNX inference error (%s); RMS fallback.", type(exc).__name__)
+                rms = float(np.sqrt(np.mean(arr * arr)))
+                prob = min(1.0, rms * 10.0)
+        elif backend in ("silero_onnx", "silero_torch") and self._model is not None:
             try:
                 import torch
                 tensor = torch.from_numpy(arr)
