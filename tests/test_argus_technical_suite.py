@@ -74,6 +74,7 @@ def test_visual_intelligence_diagrams_and_safe_math_ast():
 
     plot = generate_visual_answer("plot sin(x)")
     assert plot.kind == "math_plot" and b"<svg" in plot.svg_bytes
+    assert b"rgba(" not in plot.svg_bytes  # QSvgRenderer renders rgba() as opaque black
 
     # AST safety: reject arbitrary code execution!
     unsafe = generate_visual_answer("plot __import__('os').system('echo pwned')")

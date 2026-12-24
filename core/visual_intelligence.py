@@ -270,71 +270,81 @@ def _build_cpu_arch() -> VisualAnswer:
 
 
 def _build_math_plot(expr: str) -> VisualAnswer:
+    """Ultra-fast deterministic vector SVG math plotter (<5 ms, zero matplotlib cold-start freeze)."""
     tree = ast.parse(expr, mode="eval")
-    x = np.linspace(-6.0, 6.0, 400)
+    x = np.linspace(-6.0, 6.0, 480)
     with np.errstate(all="ignore"):
         y = _eval_math_ast(tree, x)
     y = np.where(np.isfinite(y) & (np.abs(y) < 1e4), y, np.nan)
 
-    svg_bytes: Optional[bytes] = None
-    source_label = "Deterministic Matplotlib SVG plot (safe AST evaluation)"
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        fig, ax = plt.subplots(figsize=(6.8, 3.6), dpi=100)
-        fig.patch.set_facecolor("#F8FAFC")
-        ax.set_facecolor("#FFFFFF")
-        ax.plot(x, y, color="#8475BA", linewidth=2.4, label=f"y = {expr}")
-        ax.axhline(0, color="#CBD5E1", linewidth=1.0)
-        ax.axvline(0, color="#CBD5E1", linewidth=1.0)
-        ax.grid(True, linestyle="--", alpha=0.45, color="#CBD5E1")
-        ax.set_title(f"Plot: y = {expr}", fontsize=13, fontweight="bold", color="#1E293B")
-        ax.set_xlabel("x", color="#475569")
-        ax.set_ylabel("y", color="#475569")
-        ax.legend(loc="upper right", frameon=True)
-        buf = io.BytesIO()
-        fig.tight_layout()
-        fig.savefig(buf, format="svg")
-        plt.close(fig)
-        svg_bytes = buf.getvalue()
-    except Exception:
-        # Pure vector SVG fallback (<1 ms, zero external backend or temp cache needed)
-        valid = np.isfinite(y)
-        ymin = float(np.min(y[valid])) if np.any(valid) else -1.0
-        ymax = float(np.max(y[valid])) if np.any(valid) else 1.0
-        if abs(ymax - ymin) < 1e-6:
-            ymin, ymax = ymin - 1.0, ymax + 1.0
-        w, h, pad = 720, 360, 48
-        pts = []
-        for xi, yi in zip(x, y):
-            if np.isfinite(yi):
-                px = pad + ((xi + 6.0) / 12.0) * (w - 2 * pad)
-                py = (h - pad) - ((yi - ymin) / (ymax - ymin)) * (h - 2 * pad)
-                pts.append(f"{px:.1f},{py:.1f}")
-        y0 = (h - pad) - ((0.0 - ymin) / (ymax - ymin)) * (h - 2 * pad)
-        axis_x = f'<line x1="{pad}" y1="{y0:.1f}" x2="{w - pad}" y2="{y0:.1f}" stroke="#CBD5E1" stroke-width="1"/>' if ymin <= 0 <= ymax else ""
-        axis_y = f'<line x1="{w / 2:.1f}" y1="{pad}" x2="{w / 2:.1f}" y2="{h - pad}" stroke="#CBD5E1" stroke-width="1"/>'
-        body = (
-            f'<text x="36" y="34" font-family="Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#1E293B">Plot: y = {html.escape(expr)}</text>'
-            f'<rect x="{pad}" y="{pad}" width="{w - 2 * pad}" height="{h - 2 * pad}" fill="#FFFFFF" stroke="#E2E8F0"/>'
-            f'{axis_x}{axis_y}'
-            f'<polyline fill="none" stroke="#8475BA" stroke-width="2.5" points="{" ".join(pts)}"/>'
-        )
-        svg_bytes = _svg_wrap(w, h, body, title=f"Plot: y = {expr}")
-        source_label = "Deterministic vector SVG plot (safe AST evaluation)"
+    valid = np.isfinite(y)
+    ymin = float(np.min(y[valid])) if np.any(valid) else -1.0
+    ymax = float(np.max(y[valid])) if np.any(valid) else 1.0
+    if abs(ymax - ymin) < 1e-6:
+        ymin, ymax = ymin - 1.0, ymax + 1.0
+    pad_y = (ymax - ymin) * 0.12
+    ymin -= pad_y
+    ymax += pad_y
 
+    w, h, pad_l, pad_r, pad_t, pad_b = 720, 360, 62, 28, 54, 42
+    pw = w - pad_l - pad_r
+    ph = h - pad_t - pad_b
+
+    # Grid lines & numeric ticks
+    grid_parts: List[str] = []
+    for gx in (-6, -4, -2, 0, 2, 4, 6):
+        px = pad_l + ((gx + 6.0) / 12.0) * pw
+        grid_parts.append(f'<line x1="{px:.1f}" y1="{pad_t}" x2="{px:.1f}" y2="{h - pad_b}" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="4,4"/>')
+        grid_parts.append(f'<text x="{px:.1f}" y="{h - pad_b + 17}" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#64748B">{gx}</text>')
+    for i in range(5):
+        gy = ymin + (i / 4.0) * (ymax - ymin)
+        py = (h - pad_b) - (i / 4.0) * ph
+        grid_parts.append(f'<line x1="{pad_l}" y1="{py:.1f}" x2="{w - pad_r}" y2="{py:.1f}" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="4,4"/>')
+        grid_parts.append(f'<text x="{pad_l - 8}" y="{py + 3.5:.1f}" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#64748B">{gy:.2f}</text>')
+
+    # Split curve cleanly across NaN / asymptote discontinuities
+    polylines: List[str] = []
+    seg: List[str] = []
+    for xi, yi in zip(x, y):
+        if np.isfinite(yi):
+            px = pad_l + ((xi + 6.0) / 12.0) * pw
+            py = (h - pad_b) - ((yi - ymin) / (ymax - ymin)) * ph
+            seg.append(f"{px:.1f},{py:.1f}")
+        elif seg:
+            if len(seg) > 1:
+                polylines.append(f'<polyline fill="none" stroke="#8475BA" stroke-width="2.6" stroke-linejoin="round" points="{" ".join(seg)}"/>')
+            seg = []
+    if len(seg) > 1:
+        polylines.append(f'<polyline fill="none" stroke="#8475BA" stroke-width="2.6" stroke-linejoin="round" points="{" ".join(seg)}"/>')
+
+    axis_x = ""
+    if ymin <= 0.0 <= ymax:
+        y0 = (h - pad_b) - ((0.0 - ymin) / (ymax - ymin)) * ph
+        axis_x = f'<line x1="{pad_l}" y1="{y0:.1f}" x2="{w - pad_r}" y2="{y0:.1f}" stroke="#94A3B8" stroke-width="1.3"/>'
+    x0 = pad_l + (6.0 / 12.0) * pw
+    axis_y = f'<line x1="{x0:.1f}" y1="{pad_t}" x2="{x0:.1f}" y2="{h - pad_b}" stroke="#94A3B8" stroke-width="1.3"/>'
+
+    safe_expr = html.escape(expr)
+    body = (
+        f'<text x="{pad_l}" y="32" font-family="Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#1E293B">Plot: y = {safe_expr}</text>'
+        f'<rect x="{pad_l}" y="{pad_t}" width="{pw}" height="{ph}" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>'
+        f'{"".join(grid_parts)}{axis_x}{axis_y}{"".join(polylines)}'
+        f'<rect x="{w - pad_r - 178}" y="{pad_t + 8}" width="170" height="24" rx="6" fill="#FFFFFF" fill-opacity="0.94" stroke="#CBD5E1"/>'
+        f'<line x1="{w - pad_r - 168}" y1="{pad_t + 20}" x2="{w - pad_r - 144}" y2="{pad_t + 20}" stroke="#8475BA" stroke-width="2.6"/>'
+        f'<text x="{w - pad_r - 136}" y="{pad_t + 24}" font-family="Consolas, monospace" font-size="10.5" fill="#1E293B">y={safe_expr[:16]}</text>'
+    )
+    svg_bytes = _svg_wrap(w, h, body, title=f"Plot: y = {expr}")
     steps = [
-        VisualStep(0, "Function domain", f"Evaluated y = {expr} across x from -6 to 6 using safe math parsing.", "plot"),
+        VisualStep(0, "Function domain", f"Evaluated y = {expr} across x from -6 to 6 using safe AST math parsing.", "plot"),
         VisualStep(1, "Curve behavior", "Observe intercepts, slope changes, and peaks across the plotted curve.", "plot"),
     ]
     return VisualAnswer(
         title=f"Plot: y = {expr}",
         kind="math_plot",
         svg_bytes=svg_bytes,
-        explanation=f"Deterministic plot of y = {expr} over [-6, 6].",
+        explanation=f"Deterministic vector SVG plot of y = {expr} over [-6, 6].",
         steps=steps,
-        source_label=source_label,
+        source_label="Deterministic vector SVG plot (safe AST evaluation)",
         metadata={"expression": expr},
     )
 

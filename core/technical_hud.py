@@ -48,6 +48,7 @@ class TechnicalHUDWindow(QWidget):
 
     mode_changed = pyqtSignal(str)
     _step_advance_sig = pyqtSignal(int)
+    _telemetry_ready_sig = pyqtSignal(object)
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -70,12 +71,15 @@ class TechnicalHUDWindow(QWidget):
         self._narration_paused = False
         self._narration_active = False
         self._narration_token = 0
+        self._telemetry_busy = False
+        self._closed = False
 
         self._fade_anim: Optional[QPropertyAnimation] = None
         self._telemetry_timer = QTimer(self)
         self._telemetry_timer.setInterval(2000)  # Adaptive: runs ONLY while visible!
         self._telemetry_timer.timeout.connect(self._refresh_telemetry)
         self._step_advance_sig.connect(self._on_voice_step_finished)
+        self._telemetry_ready_sig.connect(self._apply_telemetry_snapshot)
 
         self._build_ui()
         self.apply_mode(MODE_TECHNICAL)
@@ -374,38 +378,61 @@ class TechnicalHUDWindow(QWidget):
             pass
 
     def _refresh_telemetry(self) -> None:
-        if not self.isVisible():
+        """Fetch live telemetry off the GUI thread so HUD opening never freezes UI."""
+        if not self.isVisible() or self._closed or self._telemetry_busy:
             return
-        try:
-            s = collect_snapshot(include_processes=True, process_limit=5)
-            cpu_t = f"{s.cpu_temp_c}°C" if s.cpu_temp_c is not None else "Unavailable"
-            gpu_t = f"{s.gpu_temp_c}°C" if s.gpu_temp_c is not None else "Unavailable"
-            vram = f"{s.vram_used_mb}/{s.vram_total_mb} MB" if s.vram_total_mb is not None else "Unavailable"
-            gpu_u = f"{s.gpu_util_percent}%" if s.gpu_util_percent is not None else "Unavailable"
-            bat = f"{s.battery_percent}% {'AC' if s.battery_plugged else 'BAT'}" if s.battery_percent is not None else "Unavailable"
-            self._metrics_lbl.setText(
-                f"CPU     : {s.cpu_percent:5.1f}% ({s.cpu_count_logical}T)\n"
-                f"CPU Temp: {cpu_t}\n"
-                f"GPU     : {gpu_u} ({gpu_t})\n"
-                f"VRAM    : {vram}\n"
-                f"RAM     : {s.ram_used_gb:.1f}/{s.ram_total_gb:.1f} GB ({s.ram_percent:.0f}%)\n"
-                f"Disk C: : {s.disk_used_gb:.0f}/{s.disk_total_gb:.0f} GB ({s.disk_percent:.0f}%)\n"
-                f"Battery : {bat}\n"
-                f"Net     : ↓{s.net_down_kbps:.0f} ↑{s.net_up_kbps:.0f} KB/s"
-            )
-            lines = ["Top RAM processes (read-only):"]
-            for p in s.top_processes:
-                lines.append(f"• {p['name'][:18]:<18} {p['ram_mb']:6.0f} MB")
-            self._procs_lbl.setText("\n".join(lines))
-        except Exception as exc:
-            self._metrics_lbl.setText(f"Telemetry unavailable ({type(exc).__name__})")
+        self._telemetry_busy = True
+        import threading
+
+        def _worker():
+            try:
+                snap = collect_snapshot(include_processes=True, process_limit=5)
+            except Exception as exc:
+                snap = exc
+            try:
+                if not self._closed:
+                    self._telemetry_ready_sig.emit(snap)
+            except RuntimeError:
+                pass  # Widget destroyed before background poll finished
+
+        threading.Thread(target=_worker, daemon=True, name="TechnicalHUD_Telemetry").start()
+
+    def _apply_telemetry_snapshot(self, snap: object) -> None:
+        self._telemetry_busy = False
+        if self._closed or not self.isVisible():
+            return
+        if isinstance(snap, Exception):
+            self._metrics_lbl.setText(f"Telemetry unavailable ({type(snap).__name__})")
+            return
+        s = snap
+        cpu_t = f"{s.cpu_temp_c}°C" if s.cpu_temp_c is not None else "Unavailable"
+        gpu_t = f"{s.gpu_temp_c}°C" if s.gpu_temp_c is not None else "Unavailable"
+        vram = f"{s.vram_used_mb}/{s.vram_total_mb} MB" if s.vram_total_mb is not None else "Unavailable"
+        gpu_u = f"{s.gpu_util_percent}%" if s.gpu_util_percent is not None else "Unavailable"
+        bat = f"{s.battery_percent}% {'AC' if s.battery_plugged else 'BAT'}" if s.battery_percent is not None else "Unavailable"
+        self._metrics_lbl.setText(
+            f"CPU     : {s.cpu_percent:5.1f}% ({s.cpu_count_logical}T)\n"
+            f"CPU Temp: {cpu_t}\n"
+            f"GPU     : {gpu_u} ({gpu_t})\n"
+            f"VRAM    : {vram}\n"
+            f"RAM     : {s.ram_used_gb:.1f}/{s.ram_total_gb:.1f} GB ({s.ram_percent:.0f}%)\n"
+            f"Disk C: : {s.disk_used_gb:.0f}/{s.disk_total_gb:.0f} GB ({s.disk_percent:.0f}%)\n"
+            f"Battery : {bat}\n"
+            f"Net     : ↓{s.net_down_kbps:.0f} ↑{s.net_up_kbps:.0f} KB/s"
+        )
+        lines = ["Top RAM processes (read-only):"]
+        for p in s.top_processes:
+            lines.append(f"• {p['name'][:18]:<18} {p['ram_mb']:6.0f} MB")
+        self._procs_lbl.setText("\n".join(lines))
 
     def showEvent(self, event) -> None:
+        self._closed = False
         super().showEvent(event)
+        self._metrics_lbl.setText("Reading live sensors…")
         self._refresh_telemetry()
         self._telemetry_timer.start()
         self._fade_anim = QPropertyAnimation(self, b"windowOpacity")
-        self._fade_anim.setDuration(180)
+        self._fade_anim.setDuration(160)
         self._fade_anim.setStartValue(0.0)
         self._fade_anim.setEndValue(self._opacity_slider.value() / 100.0)
         self._fade_anim.start()
@@ -416,6 +443,7 @@ class TechnicalHUDWindow(QWidget):
         super().hideEvent(event)
 
     def closeEvent(self, event) -> None:
+        self._closed = True
         self._telemetry_timer.stop()
         self.stop_narration()
         super().closeEvent(event)
