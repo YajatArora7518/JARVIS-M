@@ -952,6 +952,23 @@ def _cleanup_global_tts():
             _GLOBAL_TTS_ENGINE = None
 
 
+def get_optional_piper_tts():
+    """Return local PiperTTSEngine only when explicitly opted in via config/runtime.json.
+
+    Preserves Charon as the sole default voice until the user enables local Piper TTS
+    and provides a valid local .onnx voice model.
+    """
+    try:
+        from config import get_runtime_config
+        if not bool(get_runtime_config().get("piper_tts_enabled", False)):
+            return None
+        from core.piper_tts_engine import get_piper_tts
+        eng = get_piper_tts()
+        return eng if eng.status().get("ready") else None
+    except Exception:
+        return None
+
+
 import atexit
 atexit.register(_cleanup_global_tts)
 

@@ -596,3 +596,43 @@ def peek_local_stt() -> Optional[LocalSTTEngine]:
     """Return initialized LocalSTTEngine if already loaded, without triggering CUDA allocation."""
     with _STT_LOCK:
         return _STT_INSTANCE
+
+
+def check_speech_with_silero(audio_pcm16: bytes, *, min_probability: float = 0.35) -> Dict[str, Any]:
+    """Pre-filter raw 16 kHz mono int16 PCM using Silero VAD before running Whisper.
+
+    Returns {"has_speech": bool, "max_prob": float, "backend": str, "checked": bool}.
+    If Silero VAD is disabled in config or unavailable, returns has_speech=True so
+    valid commands are never dropped.
+    """
+    try:
+        from config import get_runtime_config
+        if not get_runtime_config().get("silero_vad_enabled", True):
+            return {"has_speech": True, "max_prob": 1.0, "backend": "disabled", "checked": False}
+    except Exception:
+        pass
+    if not audio_pcm16 or len(audio_pcm16) < 1024:
+        return {"has_speech": False, "max_prob": 0.0, "backend": "short_buffer", "checked": True}
+    try:
+        from core.silero_vad_engine import get_silero_vad, FRAME_SAMPLES
+        vad = get_silero_vad()
+        step_bytes = FRAME_SAMPLES * 2  # int16 mono
+        max_prob = 0.0
+        for off in range(0, len(audio_pcm16), step_bytes):
+            frame = audio_pcm16[off : off + step_bytes]
+            if len(frame) < 64:
+                continue
+            p = vad.speech_probability(frame)
+            if p > max_prob:
+                max_prob = p
+                if max_prob >= min_probability:
+                    break
+        return {
+            "has_speech": max_prob >= min_probability,
+            "max_prob": round(max_prob, 4),
+            "backend": vad.backend_name(),
+            "checked": True,
+        }
+    except Exception as exc:
+        logger.debug("[LocalSTT] Silero VAD pre-filter skipped (%s)", type(exc).__name__)
+        return {"has_speech": True, "max_prob": 1.0, "backend": "error_bypass", "checked": False}

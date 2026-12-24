@@ -32,3 +32,6 @@ uvicorn
 pydantic
 websocket-client>=1.8
 tzdata; sys_platform == "win32"
+silero-vad==6.3
+piper-tts==1.9.2
+rapidocr-onnxruntime==1.2.3

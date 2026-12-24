@@ -38,7 +38,9 @@ def health_fixture():
 
 def test_unavailable_local_provider_recovery_is_rate_limited_and_reserved_before_spawn():
     manager = health_fixture()
-    with patch('core.ollama_health_manager.threading.Thread') as worker, patch('core.ollama_health_manager.time.monotonic', return_value=10):
+    with patch('core.ollama_provider.find_ollama_executable', return_value='C:/fixture/ollama.exe'), \
+         patch('core.ollama_health_manager.threading.Thread') as worker, \
+         patch('core.ollama_health_manager.time.monotonic', return_value=10):
         manager._trigger_recovery()
         manager._trigger_recovery()
         worker.assert_called_once()
@@ -48,7 +50,9 @@ def test_unavailable_local_provider_recovery_is_rate_limited_and_reserved_before
         assert not manager._is_recovering
         manager._trigger_recovery()
         worker.assert_called_once()
-    with patch('core.ollama_health_manager.threading.Thread') as worker, patch('core.ollama_health_manager.time.monotonic', return_value=311):
+    with patch('core.ollama_provider.find_ollama_executable', return_value='C:/fixture/ollama.exe'), \
+         patch('core.ollama_health_manager.threading.Thread') as worker, \
+         patch('core.ollama_health_manager.time.monotonic', return_value=311):
         manager._trigger_recovery()
         worker.assert_called_once()
 

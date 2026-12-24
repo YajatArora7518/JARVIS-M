@@ -29,8 +29,21 @@ STATUS_STARTING = "STARTING"
 STATUS_UNAVAILABLE = "UNAVAILABLE"
 STATUS_DEGRADED = "DEGRADED"
 STATUS_RECOVERING = "RECOVERING"
+STATUS_DISABLED = "DISABLED"
 
 MAX_BOUNDED_TIMEOUT_SEC = 35.0  # Bounded upper limit allowing cold single-model loads without infinite hangs
+
+
+def _is_ollama_runtime_enabled() -> bool:
+    """Return True only when config/runtime.json explicitly enables legacy Ollama."""
+    try:
+        from config import get_runtime_config
+        cfg = get_runtime_config()
+        if str(cfg.get("llm_provider", "gemini")).strip().lower() == "gemini":
+            return bool(cfg.get("ollama_enabled", False))
+        return bool(cfg.get("ollama_enabled", True))
+    except Exception:
+        return False
 
 
 import weakref as _weakref
@@ -49,28 +62,36 @@ class OllamaHealthManager:
         poll_interval_sec: float = 10.0,
         max_latency_history: int = 50,
         run_initial_sync: bool = False,
+        enable_polling: Optional[bool] = None,
     ):
         type(self)._LIVE_INSTANCES.add(self)
         self.base_url = base_url
         self.poll_interval_sec = poll_interval_sec
         self.max_latency_history = max_latency_history
+        self._polling_enabled = _is_ollama_runtime_enabled() if enable_polling is None else bool(enable_polling)
 
         self._lock = threading.Lock()
         self._latencies: List[float] = []
         self._consecutive_failures = 0
         self._last_check_time = 0.0
-        self._last_status = STATUS_STARTING
+        self._last_status = STATUS_STARTING if self._polling_enabled else STATUS_DISABLED
         self._cached_health: Dict[str, Any] = {}
         self._is_recovering = False
         self._next_recovery_at = 0.0
         self._recovery_cooldown_sec = 300.0
 
+        self._stop_event = threading.Event()
+        self._monitor_thread: Optional[threading.Thread] = None
+
+        if not self._polling_enabled:
+            logger.info("[OllamaHealthManager] Deprecated shim active (ollama_enabled=false; zero polling).")
+            return
+
         # Non-blocking by default so UI/runner never stalls on localhost/network at boot
         if run_initial_sync:
             self._run_check()
 
-        # Start non-blocking background supervisor thread
-        self._stop_event = threading.Event()
+        # Start non-blocking background supervisor thread (legacy mode only)
         self._monitor_thread = threading.Thread(
             target=self._monitor_loop,
             daemon=True,
@@ -233,7 +254,8 @@ class OllamaHealthManager:
             STATUS_DEGRADED: "yellow",
             STATUS_STARTING: "cyan",
             STATUS_RECOVERING: "orange",
-            STATUS_UNAVAILABLE: "red"
+            STATUS_UNAVAILABLE: "red",
+            STATUS_DISABLED: "gray",
         }
         lat_metrics = self.get_latency_metrics()
         models = self._cached_health.get("models", [])

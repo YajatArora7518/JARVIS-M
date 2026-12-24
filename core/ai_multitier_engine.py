@@ -194,7 +194,11 @@ class MultiTierAIEngine:
         self.cloud_model = get_model_name()
         self.openrouter_model = (os.environ.get("OPENROUTER_MODEL") or get_runtime_config().get("openrouter_model") or "openrouter/free").strip()
         self._router_retry_after = 0.0
-        self.prefer_cloud = bool(get_runtime_config().get("prefer_cloud", False))
+        rt_cfg = get_runtime_config()
+        self.llm_provider: str = str(rt_cfg.get("llm_provider", "gemini")).strip().lower() or "gemini"
+        self.ollama_enabled: bool = bool(rt_cfg.get("ollama_enabled", False)) and self.llm_provider != "gemini"
+        self.search_grounding_enabled: bool = bool(rt_cfg.get("search_grounding_enabled", True))
+        self.prefer_cloud = bool(rt_cfg.get("prefer_cloud", self.llm_provider == "gemini"))
         if self.config_path.exists():
             try:
                 with open(self.config_path, "r", encoding="utf-8") as f:
@@ -234,7 +238,16 @@ class MultiTierAIEngine:
         return self.ollama_model or "llama3.1:8b"
 
     def prewarm_background(self):
-        """Runs non-blocking pre-warming of ONE lightweight primary Ollama model in a daemon thread."""
+        """Runs non-blocking readiness update. In Gemini sole-LLM mode, skips Ollama completely."""
+        if self.llm_provider == "gemini" or not self.ollama_enabled:
+            self._prewarmed = True
+            if self.gemini_api_key:
+                self._emit_warmup("READY", self.cloud_model)
+                logger.info("[AIBrain] Gemini sole-LLM mode active ('%s'); Ollama prewarm skipped.", self.cloud_model)
+            else:
+                self._emit_warmup("UNAVAILABLE", self.cloud_model)
+                logger.info("[AIBrain] Gemini sole-LLM mode active but API key missing; Ollama prewarm skipped.")
+            return
         if self._prewarmed or not self._prewarm_lock.acquire(blocking=False):
             return
         t = threading.Thread(target=self._prewarm_worker, daemon=True, name="JARVIS_Ollama_Prewarm")
@@ -326,7 +339,7 @@ class MultiTierAIEngine:
             "- ALWAYS reply in the same language/register the user used: natural English for English prompts, Hindi for Devanagari Hindi prompts, and everyday Hinglish (Hindi in Latin script) for Hinglish prompts.\n"
             "- Never bring up coffee, lectures, college or old personal facts unless they answer the current request.\n"
             "- Never invent missing phone numbers, contacts, background tasks or unavailable tools. Only state runtime/task status you actually know from the verified prompt context.\n"
-            "- Installed Capabilities: This desktop JARVIS application HAS 31 registered local tools for Windows app/window control, Notepad writing, file management, Chrome tabs/web search, reminders, WhatsApp Desktop, SNU college intelligence, and local Ollama models (gemma3:4b, llama3.1:8b, qwen2.5:7b) executed via JARVIS's verified command pipeline. Never falsely claim to be a text-only AI with no access to apps or laptop controls. Only distinguish confirmation-gated or unsupported actions truthfully.\n"
+            "- Installed Capabilities: This desktop JARVIS application HAS 31 registered local tools for Windows app/window control, Notepad writing, file management, Chrome tabs/web search, reminders, WhatsApp Desktop, and SNU college intelligence, powered by Google Gemini API (" + self.cloud_model + ") plus local Silero VAD, Faster-Whisper STT, PaddleOCR-ONNX, and Playwright MCP executed via JARVIS's verified command pipeline. Never falsely claim to be a text-only AI with no access to apps or laptop controls. Only distinguish confirmation-gated or unsupported actions truthfully.\n"
             "- Conversation vs Action Reporting: During this text turn, never claim you ALREADY opened/closed an app, changed settings, created a reminder, or wrote to Notepad unless verified execution output for this turn says so.\n"
             "- Use familiar, natural address such as an occasional 'Boss' or 'bhai'; do not overuse titles.\n"
             "- Keep ordinary conversation crisp (1-3 sentences); provide clear, complete explanations and code/writing drafts when asked.\n"
@@ -377,9 +390,9 @@ class MultiTierAIEngine:
                             and (not is_sensitive or allow_sensitive_cloud))
 
         # -------------------------------------------------------------
-        # TIER 1: Local Ollama (Smart 3-Model Router: gemma3:4b / llama3.1:8b / qwen2.5:7b)
+        # TIER 1: Legacy Local Ollama (ONLY when explicitly enabled; disabled in Gemini sole-LLM mode)
         # -------------------------------------------------------------
-        if not prefer_cloud:
+        if not prefer_cloud and self.ollama_enabled and self.llm_provider != "gemini":
             from core.ollama_provider import OLLAMA_INCOMPLETE, is_ollama_available, generate_ollama_response
             if is_ollama_available():
                 try:
@@ -651,9 +664,130 @@ class MultiTierAIEngine:
         return {
             "success": False,
             "tier": "FAILED_ALL_TIERS",
-            "text": "Boss, mere AI systems respond nahi kar rahe hain. Local Ollama check kar lijiye.",
+            "text": (
+                "Boss, Gemini AI abhi respond nahi kar raha hai. Network/API key check kar lijiye — "
+                "apps aur basic laptop commands phir bhi offline chalenge."
+                if self.llm_provider == "gemini"
+                else "Boss, mere AI systems respond nahi kar rahe hain. AI provider status check kar lijiye."
+            ),
             "error": "ALL_AI_TIERS_UNAVAILABLE"
         }
+
+    def generate_structured_response(
+        self,
+        prompt: str,
+        *,
+        response_schema: Optional[Dict[str, Any]] = None,
+        system_instruction: Optional[str] = None,
+        temperature: float = 0.2,
+        max_output_tokens: int = 1024,
+        timeout_ms: int = 15000,
+    ) -> Dict[str, Any]:
+        """Structured JSON generation using google-genai (Gemini sole-LLM mode)."""
+        import core.ai_policy as ai_policy
+        if self._contains_sensitive_content(prompt):
+            return {"success": False, "error": "SENSITIVE_CONTENT_CLOUD_BLOCKED", "data": None}
+        if not ai_policy.is_cloud_ai_allowed():
+            return {"success": False, "error": "CLOUD_AI_BLOCKED", "data": None}
+        if not self.gemini_api_key:
+            return {"success": False, "error": "GEMINI_KEY_MISSING", "data": None}
+        try:
+            from google import genai
+            from google.genai import types
+            t0 = time.monotonic()
+            client = genai.Client(api_key=self.gemini_api_key, http_options=types.HttpOptions(timeout=timeout_ms))
+            cfg_kw: Dict[str, Any] = {
+                "temperature": temperature,
+                "max_output_tokens": max_output_tokens,
+                "response_mime_type": "application/json",
+            }
+            if response_schema:
+                cfg_kw["response_schema"] = response_schema
+            if system_instruction:
+                cfg_kw["system_instruction"] = system_instruction
+            resp = client.models.generate_content(
+                model=self.cloud_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(**cfg_kw),
+            )
+            raw = (getattr(resp, "text", None) or "").strip()
+            data = json.loads(raw) if raw else None
+            return {
+                "success": data is not None,
+                "model": self.cloud_model,
+                "data": data,
+                "raw_text": raw,
+                "duration_ms": int((time.monotonic() - t0) * 1000),
+            }
+        except Exception as exc:
+            cat, sub = provider_failure_detail(exc)
+            return {"success": False, "error": cat, "detail": sub, "model": self.cloud_model, "data": None}
+
+    def generate_grounded_response(
+        self,
+        prompt: str,
+        *,
+        system_instruction: Optional[str] = None,
+        timeout_ms: int = 15000,
+    ) -> Dict[str, Any]:
+        """Google Search-grounded Gemini response. Cleanly reports 429 grounding quota limits."""
+        import core.ai_policy as ai_policy
+        if not self.search_grounding_enabled:
+            return {"success": False, "error": "GROUNDING_DISABLED", "sources": [], "text": ""}
+        if self._contains_sensitive_content(prompt):
+            return {"success": False, "error": "SENSITIVE_CONTENT_CLOUD_BLOCKED", "sources": [], "text": ""}
+        if not ai_policy.is_cloud_ai_allowed():
+            return {"success": False, "error": "CLOUD_AI_BLOCKED", "sources": [], "text": ""}
+        if not self.gemini_api_key:
+            return {"success": False, "error": "GEMINI_KEY_MISSING", "sources": [], "text": ""}
+        try:
+            from google import genai
+            from google.genai import types
+            t0 = time.monotonic()
+            client = genai.Client(api_key=self.gemini_api_key, http_options=types.HttpOptions(timeout=timeout_ms))
+            cfg_kw: Dict[str, Any] = {
+                "tools": [types.Tool(google_search=types.GoogleSearch())],
+                "temperature": 0.3,
+            }
+            if system_instruction:
+                cfg_kw["system_instruction"] = system_instruction
+            resp = client.models.generate_content(
+                model=self.cloud_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(**cfg_kw),
+            )
+            sources: List[Dict[str, str]] = []
+            for cand in (getattr(resp, "candidates", None) or []):
+                gm = getattr(cand, "grounding_metadata", None)
+                for chunk in (getattr(gm, "grounding_chunks", None) or []):
+                    web = getattr(chunk, "web", None)
+                    if web and getattr(web, "uri", None):
+                        sources.append({"title": str(getattr(web, "title", "") or ""), "url": str(web.uri)})
+            return {
+                "success": bool(getattr(resp, "text", None)),
+                "model": self.cloud_model,
+                "text": (getattr(resp, "text", None) or "").strip(),
+                "sources": sources,
+                "grounded": bool(sources),
+                "duration_ms": int((time.monotonic() - t0) * 1000),
+            }
+        except Exception as exc:
+            cat, sub = provider_failure_detail(exc)
+            err = "GROUNDING_QUOTA" if cat == "QUOTA" else cat
+            return {
+                "success": False,
+                "error": err,
+                "detail": sub,
+                "model": self.cloud_model,
+                "grounded": False,
+                "sources": [],
+                "text": "",
+                "message": (
+                    "Live Google Search grounding quota (429) exceeded on current API key; no sources fabricated."
+                    if err == "GROUNDING_QUOTA"
+                    else f"Search grounding unavailable ({err}:{sub}); no sources fabricated."
+                ),
+            }
 
     def recommend_tier(self, prompt: str, *, allow_cloud: Optional[bool] = None) -> Dict[str, Any]:
         """Selects optimal local/cloud tier via SmartModelRouter while preserving Charon voice settings."""
@@ -686,12 +820,14 @@ class MultiTierAIEngine:
         router = get_smart_model_router()
         mode = "cloud_prefer" if self.prefer_cloud else ("hybrid" if ai_policy.is_cloud_ai_allowed() else "local_only")
         return {
+            "llm_provider": self.llm_provider,
+            "ollama_enabled": self.ollama_enabled,
             "ai_mode": mode,
             "model_mode": router.get_mode(),
             "cloud_policy": router.get_cloud_policy(),
-            "fast_model": self.ollama_fast_model or "gemma3:4b",
-            "general_model": self.ollama_model or "llama3.1:8b",
-            "coding_model": self.ollama_coding_model or "qwen2.5:7b",
+            "fast_model": self.cloud_model if self.llm_provider == "gemini" else (self.ollama_fast_model or "gemma3:4b"),
+            "general_model": self.cloud_model if self.llm_provider == "gemini" else (self.ollama_model or "llama3.1:8b"),
+            "coding_model": self.cloud_model if self.llm_provider == "gemini" else (self.ollama_coding_model or "qwen2.5:7b"),
             "cloud_model": self.cloud_model or "gemini-3.5-flash-lite",
             "active_voice": active_voice(),
             "voice_name": "Charon",

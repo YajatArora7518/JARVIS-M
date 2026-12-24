@@ -59,25 +59,52 @@ def run_startup_health_check(base_dir: Path) -> Tuple[bool, List[str]]:
     else:
         results["Dependencies"] = (False, f"Missing packages: {', '.join(missing_deps)}")
 
-    # 3. AI Provider Architecture Check
+    # 3. AI Provider Architecture Check (Gemini sole-LLM + 5 Specialized Engines)
     try:
-        from config import get_api_key, get_live_model_name
+        from config import get_api_key, get_live_model_name, get_model_name, get_runtime_config
         from core.ai_policy import is_cloud_ai_allowed
-        from core.ollama_provider import is_ollama_available, get_ollama_provider
-        if is_cloud_ai_allowed() and get_api_key():
-            results["AI Provider"] = (True, "Hybrid: Gemini cloud + local laptop tools")
-            results["Voice Model"] = (True, get_live_model_name())
-            results["Fallback"] = (True, "Local speech/commands if cloud voice fails")
-        elif is_ollama_available():
-            provider = get_ollama_provider()
-            results["AI Provider"] = (True, "Ollama LOCAL")
-            results["Persona Model"] = (True, f"{provider.persona_model}")
-            results["Tool Model"] = (True, f"{provider.tool_model}")
-            results["Fallback"] = (True, "Gemini (only when Ollama is unavailable)")
+        rt_cfg = get_runtime_config()
+        llm_provider = str(rt_cfg.get("llm_provider", "gemini")).strip().lower()
+        if llm_provider == "gemini":
+            if is_cloud_ai_allowed() and get_api_key():
+                results["AI Provider"] = (True, f"Gemini sole-LLM ({get_model_name()}) + local desktop engines")
+                results["Voice Model"] = (True, get_live_model_name())
+            elif not is_cloud_ai_allowed():
+                results["AI Provider"] = (False, "Gemini paused by Local Only policy (offline desktop tools still work)")
+            else:
+                results["AI Provider"] = (False, "Gemini API key missing (offline desktop tools still work)")
         else:
-            results["AI Provider"] = (False, "Local AI unavailable; cloud disabled or credential missing")
+            from core.ollama_provider import is_ollama_available, get_ollama_provider
+            if is_ollama_available():
+                provider = get_ollama_provider()
+                results["AI Provider"] = (True, f"Legacy Ollama LOCAL ({provider.persona_model})")
+            else:
+                results["AI Provider"] = (False, "AI provider unavailable")
     except Exception as e:
         results["AI Provider"] = (False, f"AI diagnostic error: {e}")
+
+    # 3b. Specialized Modernization Engines Check (zero heavy model loading at startup)
+    try:
+        import importlib.util as _iu
+        vad_ok = _iu.find_spec("silero_vad") is not None
+        stt_ok = _iu.find_spec("faster_whisper") is not None
+        ocr_ok = _iu.find_spec("rapidocr_onnxruntime") is not None
+        import shutil as _sh
+        mcp_ok = bool(_sh.which("npx"))
+        from core.piper_tts_engine import get_piper_tts
+        piper_st = get_piper_tts().status()
+        results["Silero VAD"] = (vad_ok, "ONNX CPU installed" if vad_ok else "Not installed")
+        results["Whisper STT"] = (stt_ok, "faster-whisper installed" if stt_ok else "Not installed")
+        results["PaddleOCR-ONNX"] = (ocr_ok, "rapidocr-onnxruntime ready (CPU)" if ocr_ok else "Not installed")
+        results["Playwright MCP"] = (mcp_ok, "@playwright/mcp@0.0.88 (lazy on-demand)" if mcp_ok else "npx missing")
+        if piper_st["ready"]:
+            results["Piper TTS"] = (True, "Local offline voice model ready (GPL-3.0)")
+        elif piper_st["installed"]:
+            results["Piper TTS"] = (True, "Package installed; voice model not downloaded (optional)")
+        else:
+            results["Piper TTS"] = (False, "Not installed")
+    except Exception as e:
+        results["Engines"] = (False, f"Engine probe error: {type(e).__name__}")
 
     # 4. Audio Input/Output Check
     try:
@@ -222,33 +249,56 @@ def get_subsystem_observability_report(base_dir: Optional[Path] = None) -> Dict[
 
     print("START get_subsystem_observability_report", flush=True)
 
-    # 1. OLLAMA
-    print("START probe OLLAMA", flush=True)
+    # 1. AI PROVIDER (Gemini sole-LLM; legacy Ollama disabled by default)
+    print("START probe AI_PROVIDER", flush=True)
     try:
         t0 = time.time()
-        from core.ollama_provider import is_ollama_available, get_available_ollama_models
-        online = is_ollama_available()
-        models = get_available_ollama_models() if online else []
-        lat_ms = int((time.time() - t0) * 1000)
-        if online and models:
-            st = "HEALTHY"
-            det = f"Ollama local online with {len(models)} model(s)"
-        elif online:
-            st = "DEGRADED"
-            det = "Ollama online but no installed models found"
+        from config import get_api_key, get_model_name, get_runtime_config
+        from core.ai_policy import is_cloud_ai_allowed
+        rt_cfg = get_runtime_config()
+        llm_provider = str(rt_cfg.get("llm_provider", "gemini")).strip().lower()
+        if llm_provider == "gemini":
+            has_key = bool(get_api_key())
+            cloud_ok = bool(is_cloud_ai_allowed())
+            lat_ms = int((time.time() - t0) * 1000)
+            if has_key and cloud_ok:
+                st = "HEALTHY"
+                det = f"Gemini sole-LLM configured ({get_model_name()}); Ollama disabled"
+            elif has_key and not cloud_ok:
+                st = "DEGRADED"
+                det = "Gemini key present but paused by Local Only policy"
+            else:
+                st = "OFFLINE"
+                det = "Gemini API key missing"
+            report["subsystems"]["GEMINI"] = {
+                "status": st,
+                "latency_ms": lat_ms,
+                "details": _redact_secrets(det),
+                "model": get_model_name(),
+            }
+            report["subsystems"]["OLLAMA"] = {
+                "status": "DISABLED",
+                "latency_ms": 0,
+                "details": "Replaced by Gemini sole-LLM runtime (ollama_enabled=false)",
+                "model_count": 0,
+            }
         else:
-            st = "OFFLINE"
-            det = "Ollama server unreachable on localhost:11434"
-        report["subsystems"]["OLLAMA"] = {
-            "status": st,
-            "latency_ms": lat_ms,
-            "details": _redact_secrets(det),
-            "model_count": len(models)
-        }
-        print(f"END probe OLLAMA {lat_ms}ms", flush=True)
+            from core.ollama_provider import is_ollama_available, get_available_ollama_models
+            online = is_ollama_available()
+            models = get_available_ollama_models() if online else []
+            lat_ms = int((time.time() - t0) * 1000)
+            st = "HEALTHY" if (online and models) else ("DEGRADED" if online else "OFFLINE")
+            det = f"Ollama local online with {len(models)} model(s)" if (online and models) else "Ollama server unreachable"
+            report["subsystems"]["OLLAMA"] = {
+                "status": st,
+                "latency_ms": lat_ms,
+                "details": _redact_secrets(det),
+                "model_count": len(models),
+            }
+        print(f"END probe AI_PROVIDER {lat_ms}ms", flush=True)
     except Exception as e:
-        report["subsystems"]["OLLAMA"] = {"status": "OFFLINE", "latency_ms": -1, "details": _redact_secrets(str(e))}
-        print(f"END probe OLLAMA ERROR {e}", flush=True)
+        report["subsystems"]["GEMINI"] = {"status": "OFFLINE", "latency_ms": -1, "details": _redact_secrets(str(e))}
+        print(f"END probe AI_PROVIDER ERROR {e}", flush=True)
 
     # 2. VOICE INPUT
     print("START probe VOICE INPUT", flush=True)

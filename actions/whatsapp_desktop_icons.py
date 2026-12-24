@@ -52,16 +52,34 @@ def _owned_window(hwnd):
     return name in ("whatsapp.root.exe", "whatsapp.exe") or name == "msedgewebview2.exe" and any(arg.casefold() == "--webview-exe-name=whatsapp.root.exe" for arg in process.cmdline())
 
 
+def _ocr_lines_with_paddle_fallback(image_path: Path) -> list:
+    """Prefer local PaddleOCR-ONNX (rapidocr-onnxruntime); fall back cleanly to Windows OCR."""
+    try:
+        from config import get_runtime_config
+        use_paddle = bool(get_runtime_config().get("paddle_ocr_enabled", True))
+    except Exception:
+        use_paddle = True
+    if use_paddle:
+        try:
+            from core.paddle_ocr_engine import get_paddle_ocr
+            res = get_paddle_ocr().extract_text(image_path)
+            if res.get("success") and res.get("lines"):
+                return [str(item.get("text") or "").strip() for item in res["lines"] if str(item.get("text") or "").strip()]
+        except Exception:
+            pass
+    from actions.whatsapp_desktop_visual import recognize_image
+    return [line["text"].strip() for line in recognize_image(image_path)]
+
+
 def _call_text(hwnd):
     import win32gui
     from PIL import ImageGrab
-    from actions.whatsapp_desktop_visual import recognize_image
     if win32gui.GetForegroundWindow() != hwnd or not _owned_window(hwnd):
         return []
     with tempfile.TemporaryDirectory(prefix="jarvis_call_ocr_") as directory:
         path = Path(directory) / "call.png"
         ImageGrab.grab(bbox=win32gui.GetWindowRect(hwnd), all_screens=True).save(path)
-        return [line["text"].strip() for line in recognize_image(path)]
+        return _ocr_lines_with_paddle_fallback(path)
 
 
 def _native_voice_windows(chat):
@@ -159,7 +177,6 @@ def _capture_call(hwnd):
     import hashlib
     import win32gui
     from PIL import ImageGrab
-    from actions.whatsapp_desktop_visual import recognize_image
     if win32gui.GetForegroundWindow() != hwnd or not _owned_window(hwnd):
         return None
     rect = win32gui.GetWindowRect(hwnd)
@@ -167,7 +184,7 @@ def _capture_call(hwnd):
     with tempfile.TemporaryDirectory(prefix="jarvis_call_control_") as directory:
         path = Path(directory)/"call.png"
         image.save(path)
-        texts = [line["text"].strip() for line in recognize_image(path)]
+        texts = _ocr_lines_with_paddle_fallback(path)
     if any("search or start a new chat" in text.casefold() for text in texts):
         return None  # The ordinary chat window is not a call-control dialog.
     incoming = any(re.search(r"\b(incoming (?:voice |video )?call|is calling)\b", text, re.I) for text in texts)

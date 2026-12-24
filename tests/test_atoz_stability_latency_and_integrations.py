@@ -116,7 +116,7 @@ def test_runtime_supervisor_diagnostics_and_nonblocking_ollama_health():
 
     with patch("core.ollama_health_manager.check_ollama_health", return_value={"ready": True, "models": ["llama3.1:8b"]}) as chk:
         t0 = time.perf_counter()
-        mgr = OllamaHealthManager(poll_interval_sec=60.0, run_initial_sync=False)
+        mgr = OllamaHealthManager(poll_interval_sec=60.0, run_initial_sync=False, enable_polling=True)
         init_ms = (time.perf_counter() - t0) * 1000.0
         try:
             assert init_ms < 250.0

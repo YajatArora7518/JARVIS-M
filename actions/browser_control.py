@@ -1015,3 +1015,24 @@ def browser_control(
     except Exception as e:
         emit_telemetry(f"Error during {action}: {e}")
         return {"success": False, "status": "BROWSER_ERROR", "action": action, "error": str(e)}
+
+
+def get_mcp_client():
+    """Lazy accessor for pinned Microsoft Playwright MCP (@playwright/mcp@0.0.88)."""
+    from config import get_runtime_config
+    if not bool(get_runtime_config().get("playwright_mcp_enabled", True)):
+        return None
+    from actions.playwright_mcp_client import get_playwright_mcp_client
+    return get_playwright_mcp_client()
+
+
+def run_mcp_browser_action(tool_name: str, arguments: Optional[Dict[str, Any]] = None, *, timeout: float = 25.0) -> Dict[str, Any]:
+    """Execute one allowlisted Playwright MCP tool lazily with isolated session & untrusted-data framing."""
+    client = get_mcp_client()
+    if client is None:
+        return {
+            "success": False,
+            "error": "MCP_DISABLED",
+            "message": "Playwright MCP is disabled in config/runtime.json.",
+        }
+    return client.call_tool(tool_name, arguments or {}, timeout=timeout)

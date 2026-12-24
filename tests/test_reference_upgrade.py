@@ -198,6 +198,8 @@ def test_long_draft_budget_survives_cloud_to_local_fallback(tmp_path):
     from core.ai_multitier_engine import MultiTierAIEngine
     brain = MultiTierAIEngine()
     brain.memory_path = tmp_path / 'no-personal-memory.json'
+    brain.llm_provider = 'ollama'
+    brain.ollama_enabled = True
     brain.prefer_cloud = True
     brain.gemini_api_key = 'test-only'
     brain.openrouter_api_key = ''

@@ -166,6 +166,9 @@ def test_ollama_num_ctx_consistency_and_coding_single_llm_pass(monkeypatch):
 
     eng = get_ai_engine()
     eng._warmed_models.clear()
+    monkeypatch.setattr(eng, "llm_provider", "ollama")
+    monkeypatch.setattr(eng, "ollama_enabled", True)
+    monkeypatch.setattr(eng, "prefer_cloud", False)
 
     seen_calls = []
 

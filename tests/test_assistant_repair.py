@@ -168,6 +168,8 @@ def test_login_read_never_returns_sample_messages():
 def test_cloud_failure_has_local_fallback():
     from core.ai_multitier_engine import MultiTierAIEngine
     engine = MultiTierAIEngine()
+    engine.llm_provider = "ollama"
+    engine.ollama_enabled = True
     engine.prefer_cloud = True
     engine.gemini_api_key = "test-only"
     engine.openrouter_api_key = ""

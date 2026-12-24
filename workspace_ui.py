@@ -3856,6 +3856,19 @@ class WorkspaceWindow(QMainWindow):
                 hook()
             except Exception:
                 pass
+        # Cleanly release optional modernization engines if instantiated.
+        for mod_name, attr, method in (
+            ("core.paddle_ocr_engine", "_GLOBAL_OCR", "release"),
+            ("actions.playwright_mcp_client", "_GLOBAL_MCP", "stop"),
+            ("core.piper_tts_engine", "_GLOBAL_PIPER", "shutdown"),
+        ):
+            mod = sys.modules.get(mod_name)
+            inst = getattr(mod, attr, None) if mod is not None else None
+            if inst is not None:
+                try:
+                    getattr(inst, method)()
+                except Exception:
+                    pass
 
     def _safe_job_running(self, attr: str) -> bool:
         job = getattr(self, attr, None)
@@ -8844,24 +8857,31 @@ class WorkspaceWindow(QMainWindow):
         else:
             overall = "READY"
 
-        # Ollama status & warm models
-        ol_line = "Ollama: checking"
+        # LLM provider status (Gemini sole-LLM; legacy Ollama disabled by default)
+        ol_line = "LLM: Gemini"
         avg_lat_txt = "Lat: n/a"
         try:
-            import core.ollama_health_manager as _ohm
-            mgr = getattr(_ohm, "_health_mgr_instance", None) or getattr(_ohm, "_health_manager_instance", None)
-            if mgr is not None:
-                hud = mgr.get_hud_status()
-                p50 = (hud.get("latency") or {}).get("p50_ms")
-                ol_line = f"Ollama: {hud.get('status')} ({hud.get('model_count', 0)} models" + (f", p50={p50}ms)" if p50 else ")")
-                if p50:
-                    avg_lat_txt = f"AI p50: {p50}ms"
-            elif isinstance(subs.get("OLLAMA"), dict):
-                ol_sub = subs["OLLAMA"]
-                ol_line = f"Ollama: {ol_sub.get('state', 'READY')}"
-                avg_lat_val = ol_sub.get("avg_latency_ms") or ol_sub.get("last_latency_ms")
-                if avg_lat_val:
-                    avg_lat_txt = f"AI avg: {avg_lat_val}ms"
+            from config import get_runtime_config as _grc
+            _rc = _grc()
+            _lp = str(_rc.get("llm_provider", "gemini")).strip().lower()
+            _oe = bool(_rc.get("ollama_enabled", False)) and _lp != "gemini"
+            if not _oe:
+                ol_line = f"LLM: Gemini ({cloud_model}) · Ollama: Disabled"
+            else:
+                import core.ollama_health_manager as _ohm
+                mgr = getattr(_ohm, "_HEALTH_MGR_INSTANCE", None) or getattr(_ohm, "_health_mgr_instance", None)
+                if mgr is not None:
+                    hud = mgr.get_hud_status()
+                    p50 = (hud.get("latency") or {}).get("p50_ms")
+                    ol_line = f"Ollama: {hud.get('status')} ({hud.get('model_count', 0)} models" + (f", p50={p50}ms)" if p50 else ")")
+                    if p50:
+                        avg_lat_txt = f"AI p50: {p50}ms"
+                elif isinstance(subs.get("OLLAMA"), dict):
+                    ol_sub = subs["OLLAMA"]
+                    ol_line = f"Ollama: {ol_sub.get('state', 'READY')}"
+                    avg_lat_val = ol_sub.get("avg_latency_ms") or ol_sub.get("last_latency_ms")
+                    if avg_lat_val:
+                        avg_lat_txt = f"AI avg: {avg_lat_val}ms"
         except Exception:
             pass
 
@@ -8971,10 +8991,13 @@ class WorkspaceWindow(QMainWindow):
             sw_s = f"{snap['model_switch_ms']}ms" if snap.get("model_switch_ms") else "0ms"
             ttft_s = f"{snap['ttft_ms']}ms" if snap.get("ttft_ms") else "n/a"
             lat_s = f"{snap['last_response_ms']}ms" if snap.get("last_response_ms") else "n/a"
-            ol_state = "READY" if snap.get("installed_count", 0) > 0 else "CHECKING"
+            ol_state = "DISABLED (Gemini sole-LLM)"
             try:
-                from core.ollama_health_manager import get_health_manager
-                ol_state = get_health_manager().get_status()
+                from config import get_runtime_config as _grc2
+                _rc2 = _grc2()
+                if bool(_rc2.get("ollama_enabled", False)) and str(_rc2.get("llm_provider", "gemini")).lower() != "gemini":
+                    from core.ollama_health_manager import get_health_manager
+                    ol_state = get_health_manager().get_status()
             except Exception:
                 pass
 
@@ -9258,11 +9281,16 @@ class WorkspaceWindow(QMainWindow):
             sup = get_runtime_supervisor()
             res = sup.trigger_self_healing_pass()
             try:
-                from core.ollama_health_manager import get_health_manager
-                hm = get_health_manager()
-                hm._run_check()
-                if hm.is_healthy():
-                    sup.record_success("OLLAMA", provider="Ollama Local", latency_ms=0.0)
+                from config import get_runtime_config as _grc3
+                _rc3 = _grc3()
+                if bool(_rc3.get("ollama_enabled", False)) and str(_rc3.get("llm_provider", "gemini")).lower() != "gemini":
+                    from core.ollama_health_manager import get_health_manager
+                    hm = get_health_manager()
+                    hm._run_check()
+                    if hm.is_healthy():
+                        sup.record_success("OLLAMA", provider="Ollama Local", latency_ms=0.0)
+                else:
+                    sup.record_success("CLOUD_PROVIDER", provider=f"Gemini ({_rc3.get('text_model', 'gemini-3.5-flash-lite')})", latency_ms=0.0)
             except Exception:
                 pass
             probes = self._probe_diagnostics_background()

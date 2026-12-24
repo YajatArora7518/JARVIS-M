@@ -943,6 +943,25 @@ class JarvisLive:
                 drained.wait(timeout=2.5)
         else:
             self._close_active_streams()
+        # Cleanly release optional modernization engines without instantiating unused ones.
+        try:
+            import core.paddle_ocr_engine as _poe
+            if getattr(_poe, "_GLOBAL_OCR", None) is not None:
+                _poe._GLOBAL_OCR.release()
+        except Exception:
+            pass
+        try:
+            import actions.playwright_mcp_client as _pmc
+            if getattr(_pmc, "_GLOBAL_MCP", None) is not None:
+                _pmc._GLOBAL_MCP.stop()
+        except Exception:
+            pass
+        try:
+            import core.piper_tts_engine as _pte
+            if getattr(_pte, "_GLOBAL_PIPER", None) is not None:
+                _pte._GLOBAL_PIPER.shutdown()
+        except Exception:
+            pass
 
     def wait_for_watchdog_tick(self, ticks: int = 1, timeout: float = 4.0) -> bool:
         cond = getattr(self, "_watchdog_cond", None)
@@ -2404,10 +2423,21 @@ class JarvisLive:
                     silence_frames = 0
                 was_speaking_window = speaking_now
                 if speaking_now and not self._voice_barge_in:
+                    try:
+                        from core.silero_vad_engine import get_silero_vad
+                        get_silero_vad().set_echo_suppressed(True)
+                    except Exception:
+                        pass
                     audio_chunks.clear()
                     speaking = False
                     silence_frames = 0
                     continue
+                try:
+                    import core.silero_vad_engine as _sve
+                    if getattr(_sve, "_GLOBAL_VAD", None) is not None:
+                        _sve._GLOBAL_VAD.set_echo_suppressed(False)
+                except Exception:
+                    pass
                 barge_only_window = speaking_now and self._voice_barge_in
 
                 # Calculate RMS amplitude
@@ -2466,6 +2496,19 @@ class JarvisLive:
                         if len(pcm_data) < min_pcm_bytes:
                             turn.reset()
                         if len(pcm_data) >= min_pcm_bytes:
+                            try:
+                                from core.local_stt import check_speech_with_silero
+                                vad_gate = await asyncio.to_thread(check_speech_with_silero, pcm_data)
+                                if vad_gate.get("checked") and not vad_gate.get("has_speech"):
+                                    turn.reset()
+                                    logger.debug(
+                                        "[VOICE] Silero VAD discarded non-speech segment (max_prob=%.3f backend=%s)",
+                                        vad_gate.get("max_prob", 0.0),
+                                        vad_gate.get("backend", ""),
+                                    )
+                                    continue
+                            except Exception:
+                                pass
                             self._pending_voice_turn_ts = time.monotonic()
                             self.ui.set_state("THINKING")
                             t0 = time.time()
