@@ -312,3 +312,24 @@ def test_tts_and_ai_engine_credential_reset():
     eng._load_config.assert_called_once()
     assert ame._EXHAUSTED_GEMINI_MODELS == {}
     assert eng._router_retry_after == 0.0
+
+
+def test_jarvis_config_never_bypasses_get_api_key_into_plaintext_file():
+    from jarvis_api.config import JarvisConfig
+
+    with (
+        patch("config.get_api_key", return_value="") as mock_get,
+        patch.object(
+            JarvisConfig,
+            "_load_disk_config",
+            return_value={
+                "gemini_api_key": "PLAINTEXT_MUST_NOT_LEAK_1234567890",
+                "openrouter_api_key": "PLAINTEXT_OR_MUST_NOT_LEAK_1234567890",
+            },
+        ),
+    ):
+        cfg = JarvisConfig()
+    assert cfg.gemini_api_key == ""
+    assert cfg.openrouter_api_key == ""
+    assert mock_get.call_count == 2
+
