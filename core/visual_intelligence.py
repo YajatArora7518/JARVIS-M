@@ -94,8 +94,11 @@ def _eval_math_ast(node: ast.AST, x: np.ndarray) -> np.ndarray:
 
 def extract_math_expression(query: str) -> str:
     q = (query or "").strip().lower()
-    m = re.search(r"(?:y\s*=|f\(x\)\s*=|plot)\s*([0-9a-zA-Z_\s\+\-\*/\^\(\)\.\,]+)", q)
+    m = re.search(r"(?:plot|graph)\s+(?:(?:y|f\(x\))\s*=\s*)?([0-9a-zA-Z_\s\+\-\*/\^\(\)\.\,]+)", q)
+    if not m:
+        m = re.search(r"(?:y|f\(x\))\s*=\s*([0-9a-zA-Z_\s\+\-\*/\^\(\)\.\,]+)", q)
     expr = m.group(1).strip() if m else "sin(x)"
+    expr = re.sub(r"^(?:y|f\(x\))\s*=\s*", "", expr).strip()
     expr = expr.replace("^", "**").rstrip(".?!")
     for junk in ("on a graph", "graph", "visually", "please", "plot "):
         expr = expr.replace(junk, " ").strip()

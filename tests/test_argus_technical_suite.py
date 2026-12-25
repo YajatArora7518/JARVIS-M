@@ -75,6 +75,8 @@ def test_visual_intelligence_diagrams_and_safe_math_ast():
     plot = generate_visual_answer("plot sin(x)")
     assert plot.kind == "math_plot" and b"<svg" in plot.svg_bytes
     assert b"rgba(" not in plot.svg_bytes  # QSvgRenderer renders rgba() as opaque black
+    plot_y = generate_visual_answer("plot y = sin(x)")
+    assert plot_y.kind == "math_plot" and plot_y.metadata.get("expression") == "sin(x)"
 
     # AST safety: reject arbitrary code execution!
     unsafe = generate_visual_answer("plot __import__('os').system('echo pwned')")
@@ -187,3 +189,26 @@ def test_screen_processor_ocr_prefers_paddle(tmp_path):
     with patch("core.paddle_ocr_engine.get_paddle_ocr", return_value=fake_ocr):
         txt = _capture_text(b"fakejpeg")
     assert "expected ';'" in txt
+
+
+def test_notepad_reader_prefers_richedit_over_container_pane(monkeypatch):
+    """Win11 Notepad exposes BOTH NotepadTextBox (container) and RichEditD2DPT (editor)."""
+    from actions import windows_window_controller as wwc
+
+    fake_u32 = MagicMock()
+    fake_u32.IsWindowVisible.return_value = True
+    fake_u32.SendMessageW.side_effect = lambda h, msg, w, l: (
+        5 if (h == 202 and msg == wwc.WM_GETTEXTLENGTH) else 0
+    )
+
+    def fake_enum(hwnd, cb, _lp):
+        cb(101, 0)  # NotepadTextBox wrapper
+        cb(202, 0)  # RichEditD2DPT real editor
+        return True
+
+    fake_u32.EnumChildWindows.side_effect = fake_enum
+    monkeypatch.setattr(wwc, "_u32", lambda: fake_u32)
+    monkeypatch.setattr(wwc, "_window_class", lambda h: "NotepadTextBox" if h == 101 else "RichEditD2DPT")
+    ok, text = wwc._read_notepad_editor_text(999)
+    assert ok is True
+    assert isinstance(text, str)

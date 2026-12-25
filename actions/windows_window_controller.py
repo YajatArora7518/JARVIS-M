@@ -826,10 +826,11 @@ def _write_clipboard_text(value: str) -> bool:
 
 def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
     """Read visible active-tab editor text from Notepad via Win32 RichEditD2DPT/Edit or UIA TextPattern."""
-    # 1. Fast Win32 child probe first (< 2 ms), preferring visible/active child over background tabs
+    # 1. Fast Win32 child probe first (< 2 ms), preferring visible active editor over container panes
     try:
         u32 = _u32()
-        visible_texts: List[str] = []
+        editor_texts: List[str] = []
+        fallback_texts: List[str] = []
 
         def _enum_child(ch: int, _lp: int) -> bool:
             cls = _window_class(ch).lower()
@@ -842,13 +843,18 @@ def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
                     buf = ctypes.create_unicode_buffer(ln + 2)
                     u32.SendMessageW(ch, WM_GETTEXT, ln + 1, buf)
                     txt_val = buf.value
-                visible_texts.append(txt_val)
+                if cls in {"edit", "richeditd2dpt"}:
+                    editor_texts.append(txt_val)
+                else:
+                    fallback_texts.append(txt_val)
             return True
 
         WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
         u32.EnumChildWindows(hwnd, WNDENUMPROC(_enum_child), 0)
-        if len(visible_texts) == 1:
-            return True, visible_texts[0]
+        if len(editor_texts) == 1:
+            return True, editor_texts[0]
+        if not editor_texts and len(fallback_texts) == 1:
+            return True, fallback_texts[0]
     except Exception:
         pass
 
@@ -861,11 +867,21 @@ def _read_notepad_editor_text(hwnd: int) -> Tuple[bool, str]:
         win = Application(backend="uia").connect(handle=hwnd).window(handle=hwnd)
         for ctype in ("Document", "Edit"):
             ctrls = win.descendants(control_type=ctype, depth=6)
+            visible_ctrls = []
             for c in ctrls:
                 try:
-                    if not c.is_visible() or not c.has_keyboard_focus():
+                    if not c.is_visible():
                         continue
-                    value = c.iface_text.DocumentRange.GetText(-1)
+                    if c.has_keyboard_focus():
+                        value = c.iface_text.DocumentRange.GetText(-1)
+                        if isinstance(value, str):
+                            return True, value
+                    visible_ctrls.append(c)
+                except Exception:
+                    continue
+            if len(visible_ctrls) == 1:
+                try:
+                    value = visible_ctrls[0].iface_text.DocumentRange.GetText(-1)
                     if isinstance(value, str):
                         return True, value
                 except Exception:
