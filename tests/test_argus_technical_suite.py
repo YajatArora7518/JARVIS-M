@@ -212,3 +212,39 @@ def test_notepad_reader_prefers_richedit_over_container_pane(monkeypatch):
     ok, text = wwc._read_notepad_editor_text(999)
     assert ok is True
     assert isinstance(text, str)
+
+
+def test_whatsapp_end_call_deduplicates_root_and_webview2_windows(monkeypatch):
+    """Store WhatsApp exposes outer WhatsApp.Root + inner WebView2 frame for the same call."""
+    import win32gui
+    from actions import whatsapp_desktop_icons as wdi
+
+    monkeypatch.setattr(wdi, "_owned_window", lambda h: True)
+    monkeypatch.setattr(win32gui, "IsWindowVisible", lambda h: True)
+    monkeypatch.setattr(win32gui, "IsIconic", lambda h: False)
+    monkeypatch.setattr(win32gui, "IsWindow", lambda h: False)  # closed cleanly after red click
+    monkeypatch.setattr(win32gui, "GetForegroundWindow", lambda: 200)
+    monkeypatch.setattr(win32gui, "GetWindowText", lambda h: "Voice call")
+    monkeypatch.setattr(win32gui, "GetWindowRect", lambda h: (100, 100, 500, 600) if h == 200 else (108, 108, 492, 592))
+
+    def fake_enum(cb, _):
+        cb(200, None)  # outer WhatsApp.Root call window
+        cb(201, None)  # inner WebView2 wrapper for the exact same call
+
+    monkeypatch.setattr(win32gui, "EnumWindows", fake_enum)
+    monkeypatch.setattr("actions.windows_whatsapp_desktop_executor.win32_activate_hwnd", lambda h: True)
+    monkeypatch.setattr(wdi, "_capture_call", lambda h: {
+        "hwnd": h,
+        "rect": (100, 100, 500, 600) if h == 200 else (108, 108, 492, 592),
+        "incoming": False,
+        "active": True,
+        "identity": "same-call-sha",
+        "red": (200, 420),
+        "green": None,
+        "uia": {},
+    })
+    clicked = []
+    monkeypatch.setattr("pyautogui.click", lambda x, y: clicked.append((x, y)))
+    res = wdi._execute_call_control_impl("end_call")
+    assert res["success"] is True and res["status"] == "CALL_ENDED"
+    assert len(clicked) == 1

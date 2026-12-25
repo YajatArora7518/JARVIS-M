@@ -222,9 +222,45 @@ def _execute_call_control_impl(action, *, expected=None):
         except Exception:
             pass
     win32gui.EnumWindows(collect, None)
+
+    # Prefer dedicated native Voice/Video call windows first; skip inner WebView2 chat wrappers.
+    def _is_named_call_win(h):
+        try:
+            return win32gui.GetWindowText(h).strip().casefold() in {"voice call", "video call"}
+        except Exception:
+            return False
+
+    named_call_windows = [h for h in windows if _is_named_call_win(h)]
+    scan_order = named_call_windows if named_call_windows else windows
+
+    def _dedupe_overlapping(snaps):
+        """Collapse outer WhatsApp.Root + inner WebView2 HWNDs showing the exact same call."""
+        unique = []
+        for s in snaps:
+            sr = s["rect"]
+            same = False
+            for idx, ex in enumerate(unique):
+                er = ex["rect"]
+                overlap_rect = (
+                    abs(sr[0] - er[0]) <= 24 and abs(sr[1] - er[1]) <= 24
+                    and abs(sr[2] - er[2]) <= 24 and abs(sr[3] - er[3]) <= 24
+                )
+                same_id = bool(s.get("identity") and s.get("identity") == ex.get("identity"))
+                if overlap_rect or same_id:
+                    same = True
+                    # Keep the larger outer window (WhatsApp.Root) over the inner WebView2 frame.
+                    s_area = max(0, sr[2] - sr[0]) * max(0, sr[3] - sr[1])
+                    e_area = max(0, er[2] - er[0]) * max(0, er[3] - er[1])
+                    if s_area > e_area:
+                        unique[idx] = s
+                    break
+            if not same:
+                unique.append(s)
+        return unique
+
     candidates = []
     observed = []
-    for hwnd in windows[:4]:
+    for hwnd in scan_order[:6]:
         if execution_cancelled():
             return failed("Call action cancelled before input.", "CANCELLED")
         if not win32_activate_hwnd(hwnd):
@@ -237,7 +273,8 @@ def _execute_call_control_impl(action, *, expected=None):
                    (snapshot["incoming"] if action in ("answer", "decline") else snapshot["active"] and not snapshot["incoming"]))
         if matches:
             candidates.append(snapshot)
-    if len(candidates) > 1 or len(windows) > 4:
+    candidates = _dedupe_overlapping(candidates)
+    if len(candidates) > 1 or (not named_call_windows and len(windows) > 4):
         return failed("More than one call window may match. Select the call in WhatsApp.", "CALL_TARGET_AMBIGUOUS")
     if not observed:
         return failed("Native call ki active/incoming window verify nahi hui.", "ICON_CONTROL_UNAVAILABLE")
