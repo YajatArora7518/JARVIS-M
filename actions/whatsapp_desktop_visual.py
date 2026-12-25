@@ -11,7 +11,49 @@ from pathlib import Path
 from actions.whatsapp_desktop_dom import failed
 
 
+def _paddle_lines(path):
+    """Run local PaddleOCR-ONNX and convert bounding boxes to WhatsAppObservation line format."""
+    try:
+        from config import get_runtime_config
+        if not bool(get_runtime_config().get("paddle_ocr_enabled", True)):
+            return None
+    except Exception:
+        pass
+    try:
+        from core.paddle_ocr_engine import get_paddle_ocr
+        res = get_paddle_ocr().extract_text(path, min_confidence=0.45)
+        if not res.get("success") or not res.get("lines"):
+            return None
+        out = []
+        for item in res["lines"]:
+            txt = str(item.get("text") or "").strip()
+            box = item.get("box") or []
+            if not txt or len(box) < 4:
+                continue
+            xs = [float(pt[0]) for pt in box]
+            ys = [float(pt[1]) for pt in box]
+            left, right = min(xs), max(xs)
+            top, bottom = min(ys), max(ys)
+            width = max(1.0, right - left)
+            height = max(1.0, bottom - top)
+            tokens = txt.split() or [txt]
+            total_chars = max(1, sum(len(t) for t in tokens))
+            cursor = left
+            words = []
+            for tok in tokens:
+                w = width * (len(tok) / total_chars)
+                words.append({"text": tok, "x": cursor, "y": top, "width": w, "height": height})
+                cursor += w
+            out.append({"text": txt, "words": words})
+        return out or None
+    except Exception:
+        return None
+
+
 def recognize_image(path):
+    paddle_res = _paddle_lines(path)
+    if paddle_res is not None:
+        return paddle_res
     script = Path(__file__).resolve().parent.parent / "scripts" / "windows_ocr.ps1"
     result = subprocess.run(["powershell", "-NoProfile", "-File", str(script), "-ImagePath", str(Path(path).resolve())],
         capture_output=True, encoding="utf-8", timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

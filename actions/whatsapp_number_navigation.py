@@ -28,7 +28,14 @@ def _focused_search(uia, hwnd, observed_point=None):
     if not (left < x < left + (right-left)*.55 and top < y < top + (bottom-top)*.4):
         return False
     label = (edit.CurrentName or "").strip().casefold()
-    if label not in {"search", "search or start a new chat", "search input textbox"}:
+    cls_tokens = (getattr(edit, "CurrentClassName", "") or "").strip().lower().split()
+    is_webview_search_input = (
+        not label
+        and bool(cls_tokens)
+        and cls_tokens[0] == "html-input"
+        and top < y < top + (bottom - top) * 0.25
+    )
+    if label not in {"search", "search or start a new chat", "search input textbox"} and not is_webview_search_input:
         if label or observed_point is None:
             return False
         px, py = observed_point
@@ -66,16 +73,28 @@ def native_search(hwnd, shortcut=False, *, observed_point=None):
         try:
             uia = IUIA().iuia
             root = uia.ElementFromHandle(hwnd)
-            for label in ("Search or start a new chat", "Search input textbox", "Search"):
-                edit = root.FindFirst(4, uia.CreatePropertyCondition(30005, label))
-                if not edit or edit.CurrentControlType != 50004 or edit.CurrentIsOffscreen or not edit.CurrentIsEnabled:
-                    continue
+            edit = None
+            # Check ControlType=Edit first (~45 ms on WebView2) before slow missing-name scans (~3s each!).
+            cand = root.FindFirst(4, uia.CreatePropertyCondition(30003, 50004))
+            if cand and cand.CurrentControlType == 50004 and not cand.CurrentIsOffscreen and cand.CurrentIsEnabled:
+                c_name = (cand.CurrentName or "").strip().casefold()
+                c_cls = (getattr(cand, "CurrentClassName", "") or "").strip().lower().split()
+                if (c_name in {"search", "search or start a new chat", "search input textbox"}
+                        or (not c_name and c_cls and c_cls[0] == "html-input")):
+                    edit = cand
+            if edit is None:
+                for label in ("Search or start a new chat", "Search input textbox", "Search"):
+                    cand = root.FindFirst(4, uia.CreatePropertyCondition(30005, label))
+                    if cand and cand.CurrentControlType == 50004 and not cand.CurrentIsOffscreen and cand.CurrentIsEnabled:
+                        edit = cand
+                        break
+            if edit is not None:
                 if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
                     return False
                 rect = edit.CurrentBoundingRectangle
                 x, y = (rect.left + rect.right)//2, (rect.top + rect.bottom)//2
                 left, top, right, bottom = win32gui.GetWindowRect(hwnd)
-                if not (left < x < left + (right-left)*.55 and top < y < top + (bottom-top)*.4):
+                if not (left < x < left + (right-left)*.55 and top < y < top + (bottom-top)*.25):
                     return False
                 hit = win32gui.WindowFromPoint((x, y))
                 if hit != hwnd and not win32gui.IsChild(hwnd, hit):
@@ -85,6 +104,8 @@ def native_search(hwnd, shortcut=False, *, observed_point=None):
                 for _ in range(6):
                     if execution_cancelled() or win32gui.GetForegroundWindow() != hwnd:
                         return False
+                    if edit.CurrentHasKeyboardFocus:
+                        return True
                     focused = uia.GetFocusedElement()
                     if focused and focused.CurrentHasKeyboardFocus and uia.CompareElements(edit, focused):
                         return True
