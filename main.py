@@ -944,24 +944,20 @@ class JarvisLive:
         else:
             self._close_active_streams()
         # Cleanly release optional modernization engines without instantiating unused ones.
-        try:
-            import core.paddle_ocr_engine as _poe
-            if getattr(_poe, "_GLOBAL_OCR", None) is not None:
-                _poe._GLOBAL_OCR.release()
-        except Exception:
-            pass
-        try:
-            import actions.playwright_mcp_client as _pmc
-            if getattr(_pmc, "_GLOBAL_MCP", None) is not None:
-                _pmc._GLOBAL_MCP.stop()
-        except Exception:
-            pass
-        try:
-            import core.piper_tts_engine as _pte
-            if getattr(_pte, "_GLOBAL_PIPER", None) is not None:
-                _pte._GLOBAL_PIPER.shutdown()
-        except Exception:
-            pass
+        for _mod_name, _attr, _method in (
+            ("core.silero_vad_engine", "_GLOBAL_VAD", "release"),
+            ("core.paddle_ocr_engine", "_GLOBAL_OCR", "release"),
+            ("actions.playwright_mcp_client", "_GLOBAL_MCP", "stop"),
+            ("core.piper_tts_engine", "_GLOBAL_PIPER", "shutdown"),
+        ):
+            try:
+                _m = sys.modules.get(_mod_name)
+                _inst = getattr(_m, _attr, None) if _m is not None else None
+                if _inst is not None:
+                    getattr(_inst, _method)()
+                    setattr(_m, _attr, None)
+            except Exception:
+                pass
 
     def wait_for_watchdog_tick(self, ticks: int = 1, timeout: float = 4.0) -> bool:
         cond = getattr(self, "_watchdog_cond", None)

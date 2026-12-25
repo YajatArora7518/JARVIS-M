@@ -173,6 +173,14 @@ class SileroVADEngine:
         with self._lock:
             self._reset_stream_unlocked()
 
+    def release(self) -> None:
+        """Deterministically drop the underlying ONNX/Torch session and audio buffers."""
+        with self._lock:
+            self._reset_stream_unlocked()
+            self._model = None
+            self._backend = "uninitialized"
+            self._latencies_ms.clear()
+
     def _reset_stream_unlocked(self) -> None:
         self._in_speech = False
         self._silence_count = 0

@@ -2033,6 +2033,7 @@ class WorkspaceWindow(QMainWindow):
         self.chat_scroll.setObjectName("ChatScroll")
         self.chat_scroll.viewport().installEventFilter(self)
         self.chat_scroll.setWidgetResizable(True)
+        self.chat_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.chat_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.chat_scroll.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
 
@@ -3798,6 +3799,27 @@ class WorkspaceWindow(QMainWindow):
                     side_w = 196
                     right_w = 276
                     self.main_splitter.setSizes([side_w, max(540, w - side_w - right_w - 220), right_w])
+            self._reflow_home_cards(w)
+
+    def _reflow_home_cards(self, window_width: int) -> None:
+        grid = getattr(self, "_home_cards_grid", None)
+        widgets = getattr(self, "_home_card_widgets", None)
+        if grid is None or not widgets or sip.isdeleted(grid):
+            return
+        try:
+            if any(sip.isdeleted(w) for w in widgets):
+                return
+        except RuntimeError:
+            return
+        cols = 4 if window_width >= 1060 else 2
+        if cols == getattr(self, "_home_cards_cols", 0):
+            return
+        self._home_cards_cols = cols
+        for i in range(4):
+            grid.setColumnStretch(i, 1 if i < cols else 0)
+        for idx, card in enumerate(widgets):
+            grid.removeWidget(card)
+            grid.addWidget(card, idx // cols, idx % cols)
 
     @property
     def academic(self):
@@ -3881,6 +3903,7 @@ class WorkspaceWindow(QMainWindow):
                 pass
         # Cleanly release optional modernization engines if instantiated.
         for mod_name, attr, method in (
+            ("core.silero_vad_engine", "_GLOBAL_VAD", "release"),
             ("core.paddle_ocr_engine", "_GLOBAL_OCR", "release"),
             ("actions.playwright_mcp_client", "_GLOBAL_MCP", "stop"),
             ("core.piper_tts_engine", "_GLOBAL_PIPER", "shutdown"),
@@ -3890,6 +3913,10 @@ class WorkspaceWindow(QMainWindow):
             if inst is not None:
                 try:
                     getattr(inst, method)()
+                except Exception:
+                    pass
+                try:
+                    setattr(mod, attr, None)
                 except Exception:
                     pass
 
@@ -5171,11 +5198,13 @@ class WorkspaceWindow(QMainWindow):
 
                 title_lbl = QLabel("What can I help with?")
                 title_lbl.setObjectName("HeroTitle")
+                title_lbl.setWordWrap(True)
                 title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 col_lay.addWidget(title_lbl)
 
                 sub_lbl = QLabel("Your desktop, one conversation away.")
                 sub_lbl.setObjectName("HeroSubtitle")
+                sub_lbl.setWordWrap(True)
                 sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 col_lay.addWidget(sub_lbl)
 
@@ -5240,19 +5269,21 @@ class WorkspaceWindow(QMainWindow):
 
                 col_lay.addSpacing(14)
 
-                # 4 equal-width plush rounded Quick-Action cards filling full reference width
+                # 4 equal-width plush rounded Quick-Action cards; reflows 1x4 -> 2x2 on narrow viewports
                 cards_grid = QGridLayout()
                 cards_grid.setContentsMargins(0, 0, 0, 0)
-                cards_grid.setHorizontalSpacing(18)
+                cards_grid.setHorizontalSpacing(16)
+                cards_grid.setVerticalSpacing(14)
                 quick_specs = (
                     ("write", "Write anything", "Draft, edit, and improve text", lambda: (self.chat_input.setText("Open Notepad and write "), self.chat_input.setFocus())),
                     ("screen", "Analyze screen", "Understand and work with what's on your screen", self._analyze_current_screen_action),
                     ("desktop", "Control desktop", "Open apps, manage files, browse, and more", lambda: self.switch_section(7, defer_refresh=True)),
                     ("spark", "Ask anything", "Get answers, solve problems, explain ideas", lambda: self.chat_input.setFocus()),
                 )
-                for col_i, (kind, qt, qs, qcb) in enumerate(quick_specs):
-                    cards_grid.setColumnStretch(col_i, 1)
-                    cards_grid.addWidget(_QuickActionCard(kind, qt, qs, qcb, col), 0, col_i)
+                self._home_cards_grid = cards_grid
+                self._home_card_widgets = [_QuickActionCard(kind, qt, qs, qcb, col) for kind, qt, qs, qcb in quick_specs]
+                self._home_cards_cols = 0
+                self._reflow_home_cards(self.width())
                 col_lay.addLayout(cards_grid)
 
                 col_lay.addSpacing(28)
