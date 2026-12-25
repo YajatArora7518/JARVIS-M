@@ -3237,7 +3237,10 @@ class WorkspaceWindow(QMainWindow):
         ref_v.clicked.connect(self._refresh_voice_ui)
         ai_v = QPushButton("AI Mode && Key")
         ai_v.clicked.connect(self._open_ai_mode_dialog_ui)
-        for b in (save_v, test_v, stop_v, ref_v, ai_v):
+        key_v = QPushButton("Replace Gemini Key…")
+        key_v.setToolTip("Validate and securely replace your Gemini API key in Windows Credential Manager (masked input)")
+        key_v.clicked.connect(self._open_gemini_key_dialog_ui)
+        for b in (save_v, test_v, stop_v, ref_v, ai_v, key_v):
             v_btns.addWidget(b)
         v_btns.addStretch(1)
         v_lay.addLayout(v_btns)
@@ -9544,6 +9547,14 @@ class WorkspaceWindow(QMainWindow):
         if dlg is None:
             dlg = self._connections_dialog = ConnectionsDialog(self)
         dlg._show_ai_mode()
+        self._refresh_voice_ui_light()
+
+    def _open_gemini_key_dialog_ui(self) -> None:
+        from connections_ui import ConnectionsDialog
+        dlg = getattr(self, "_connections_dialog", None)
+        if dlg is None:
+            dlg = self._connections_dialog = ConnectionsDialog(self)
+        dlg._save_gemini_key()
         self._refresh_voice_ui_light()
 
     def refresh_rules(self) -> None:

@@ -80,7 +80,7 @@ class ConnectionsDialog(QDialog):
         ai_mode = QPushButton("AI && Microphone Mode")
         ai_mode.clicked.connect(self._show_ai_mode)
         layout.addWidget(ai_mode)
-        gemini = QPushButton("Set Gemini key")
+        gemini = QPushButton("Replace Gemini API key…")
         gemini.clicked.connect(self._save_gemini_key)
         layout.addWidget(gemini)
         refresh = QPushButton("Refresh connection status")
@@ -464,20 +464,138 @@ class ConnectionsDialog(QDialog):
         self.refresh()
 
     def _save_gemini_key(self):
-        token, accepted = QInputDialog.getText(
-            self, "Gemini credentials", "Gemini API key (stored in Windows Credential Manager)",
-            QLineEdit.EchoMode.Password,
+        from core.gemini_credentials import (
+            credential_source_status,
+            replace_gemini_api_key,
+            run_gemini_capability_check,
         )
-        if not accepted or not token.strip():
-            return
-        try:
-            import keyring
-            from core.user_storage import vault_service
-            keyring.set_password(vault_service(), "GEMINI_API_KEY", token.strip())
-        except Exception:
-            self.status.setText("Windows Credential Manager could not save the key.")
-        else:
-            self.status.setText("Gemini key saved. Restart JARVIS for Gemini Live microphone input.")
+
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Gemini API Key — Secure Credential Manager")
+        dlg.resize(560, 400)
+        lay = QVBoxLayout(dlg)
+
+        src = credential_source_status()
+        notes = [
+            f"Storage backend: {src['keyring_backend']} (service: {src['vault_service']})",
+            f"Active source: {src['active_source']} · Key stored in Credential Manager: {'Yes' if src['keyring_present'] else 'No'}",
+        ]
+        if src.get("env_differs_from_keyring"):
+            notes.append("Note: GEMINI_API_KEY env var holds a different key (ignored while Credential Manager entry exists).")
+        if src.get("plaintext_file_present"):
+            notes.append("Security note: config/api_keys.json still contains a plaintext copy. New keys are saved ONLY in Windows Credential Manager.")
+        info_lbl = QLabel("\n".join(notes))
+        info_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        info_lbl.setWordWrap(True)
+        lay.addWidget(info_lbl)
+
+        input_row = QHBoxLayout()
+        key_edit = QLineEdit(dlg)
+        key_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        key_edit.setPlaceholderText("Paste new Gemini API key (masked; validated before saving)")
+        key_edit.setClearButtonEnabled(True)
+        show_cb = QCheckBox("Show", dlg)
+        show_cb.toggled.connect(
+            lambda checked: key_edit.setEchoMode(
+                QLineEdit.EchoMode.Normal if checked else QLineEdit.EchoMode.Password
+            )
+        )
+        input_row.addWidget(key_edit, 1)
+        input_row.addWidget(show_cb)
+        lay.addLayout(input_row)
+
+        policy_lbl = QLabel(
+            "The new key is validated BEFORE replacing the current key. "
+            "If validation fails, your existing working key is preserved untouched. "
+            "JARVIS never rotates keys automatically or enables paid billing."
+        )
+        policy_lbl.setWordWrap(True)
+        lay.addWidget(policy_lbl)
+
+        out_box = QTextEdit(dlg)
+        out_box.setReadOnly(True)
+        out_box.setPlaceholderText("Validation and capability check results appear here (keys are always redacted).")
+        lay.addWidget(out_box, 1)
+
+        btn_row = QHBoxLayout()
+        save_btn = QPushButton("Validate && Save Key", dlg)
+        verify_btn = QPushButton("Verify Capabilities (6)", dlg)
+        close_btn = QPushButton("Close", dlg)
+        btn_row.addWidget(save_btn)
+        btn_row.addWidget(verify_btn)
+        btn_row.addStretch(1)
+        btn_row.addWidget(close_btn)
+        lay.addLayout(btn_row)
+        close_btn.clicked.connect(dlg.close)
+
+        state = {"job": None}
+
+        def _set_busy(busy: bool) -> None:
+            for w in (save_btn, verify_btn, key_edit, show_cb):
+                w.setEnabled(not busy)
+
+        def _on_save_clicked() -> None:
+            candidate = key_edit.text().strip()
+            if not candidate:
+                out_box.setPlainText("Enter a Gemini API key first.")
+                return
+            if state["job"] and state["job"].isRunning():
+                return
+            _set_busy(True)
+            out_box.setPlainText("Validating candidate key against Gemini before updating Credential Manager…")
+            job = state["job"] = CollegeOperation(lambda: replace_gemini_api_key(candidate), dlg)
+
+            def _done(result: dict) -> None:
+                _set_busy(False)
+                if not result.get("success"):
+                    out_box.setPlainText("Validation request failed; existing key preserved.")
+                    return
+                data = result.get("data") or {}
+                out_box.setPlainText(str(data.get("message") or "Done."))
+                if data.get("saved"):
+                    key_edit.clear()
+                    show_cb.setChecked(False)
+                    self.status.setText("Gemini key validated and saved securely in Windows Credential Manager.")
+                    owner = self.parent()
+                    if owner is not None and hasattr(owner, "_cached_gemini_key_present"):
+                        owner._cached_gemini_key_present = True
+                        if hasattr(owner, "_refresh_voice_ui_light"):
+                            owner._refresh_voice_ui_light()
+                    self.refresh()
+                else:
+                    self.status.setText("Previous Gemini key preserved (new key failed validation).")
+
+            job.completed.connect(_done)
+            job.start()
+
+        def _on_verify_clicked() -> None:
+            if state["job"] and state["job"].isRunning():
+                return
+            _set_busy(True)
+            out_box.setPlainText("Checking Text, Streaming, JSON, Vision, Charon TTS, and Search Grounding…")
+            job = state["job"] = CollegeOperation(run_gemini_capability_check, dlg)
+
+            def _done(result: dict) -> None:
+                _set_busy(False)
+                if not result.get("success"):
+                    out_box.setPlainText("Capability check failed to run.")
+                    return
+                data = result.get("data") or {}
+                caps = data.get("capabilities") or {}
+                if not caps:
+                    out_box.setPlainText(str(data.get("error") or "No Gemini key configured."))
+                    return
+                lines = [f"Passed: {data.get('passed', 0)}/{data.get('total', len(caps))}"]
+                for name, info in caps.items():
+                    lines.append(f"- {name}: {info.get('status')} ({info.get('latency_ms', 0):.0f} ms) — {info.get('message', '')}")
+                out_box.setPlainText("\n".join(lines))
+
+            job.completed.connect(_done)
+            job.start()
+
+        save_btn.clicked.connect(_on_save_clicked)
+        verify_btn.clicked.connect(_on_verify_clicked)
+        dlg.exec()
 
     def _show_chrome_profiles(self):
         from actions.chrome_profile import (

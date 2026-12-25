@@ -38,6 +38,13 @@ def provider_failure_detail(exc) -> tuple:
     if code == 401 or "API_KEY_INVALID" in detail or "API KEY NOT VALID" in detail or "API KEY EXPIRED" in detail:
         return "CREDENTIAL", "INVALID_OR_EXPIRED_KEY"
     if code == 429 or "RESOURCE_EXHAUSTED" in detail or "RATELIMITEXCEEDED" in detail or "DAILYLIMITEXCEEDED" in detail:
+        try:
+            from core.gemini_credentials import classify_rate_limit
+            rl = classify_rate_limit(exc)
+            if rl.kind == "quota_exhausted":
+                return "QUOTA", "QUOTA_EXHAUSTED_429"
+        except Exception:
+            pass
         return "QUOTA", "RATE_LIMITED_429"
     if code == 403:
         if "RATE" in detail or "QUOTA" in detail:
@@ -185,6 +192,12 @@ class MultiTierAIEngine:
                 speaker = "User" if turn.get("role") == "user" else "JARVIS"
                 lines.append(f"{speaker}: {turn.get('content')}")
             return "\n".join(lines)
+
+    def reload_credentials(self) -> None:
+        """Hot-reload API keys from secure storage and clear model cooldown caches."""
+        self._load_config()
+        _EXHAUSTED_GEMINI_MODELS.clear()
+        self._router_retry_after = 0.0
 
     def _load_config(self):
         """Loads API keys and provider preferences."""
@@ -581,8 +594,11 @@ class MultiTierAIEngine:
                         break
                     except Exception as ge:
                         category, detail_cat = provider_failure_detail(ge)
+                        from core.gemini_credentials import classify_rate_limit
+                        rl = classify_rate_limit(ge)
                         if category == "QUOTA":
-                            _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 60.0
+                            cooldown_s = 300.0 if rl.kind == "quota_exhausted" else min(120.0, max(15.0, rl.retry_after_seconds or 60.0))
+                            _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + cooldown_s
                         elif category in {"TIMEOUT", "NETWORK", "CREDENTIAL", "PERMISSION", "MODEL"}:
                             _EXHAUSTED_GEMINI_MODELS[model_name] = time.time() + 30.0
                         logger.warning("[AIBrain] Gemini fallback: %s (%s)", category, detail_cat)
@@ -596,8 +612,16 @@ class MultiTierAIEngine:
                             )
                         except Exception:
                             pass
-                        if attempt == 0 and category == "NETWORK" and detail_cat != "DNS_RESOLUTION_FAILED" and not execution_cancelled():
-                            time.sleep(random.uniform(0.2, 0.45))
+                        if (
+                            attempt == 0
+                            and not execution_cancelled()
+                            and (
+                                (category == "NETWORK" and detail_cat != "DNS_RESOLUTION_FAILED")
+                                or (rl.is_429 and rl.retryable)
+                            )
+                        ):
+                            delay = min(4.0, max(0.25, rl.retry_after_seconds or random.uniform(0.3, 0.6)))
+                            time.sleep(delay)
                             continue
                         break
 
@@ -710,11 +734,23 @@ class MultiTierAIEngine:
                 max_output_tokens=response_tokens,
                 system_instruction=system_prompt,
             )
-            for chunk in client.models.generate_content_stream(
-                model=self.cloud_model,
-                contents=prompt,
-                config=cfg,
-            ):
+            from core.gemini_credentials import run_with_bounded_retry
+
+            def _open_stream():
+                return client.models.generate_content_stream(
+                    model=self.cloud_model,
+                    contents=prompt,
+                    config=cfg,
+                )
+
+            stream_iter = run_with_bounded_retry(
+                _open_stream,
+                max_retries=2,
+                base_delay=0.5,
+                max_delay=4.0,
+                is_cancelled=execution_cancelled,
+            )
+            for chunk in stream_iter:
                 if execution_cancelled():
                     return {
                         "success": False,
@@ -786,10 +822,16 @@ class MultiTierAIEngine:
                 cfg_kw["response_schema"] = response_schema
             if system_instruction:
                 cfg_kw["system_instruction"] = system_instruction
-            resp = client.models.generate_content(
-                model=self.cloud_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(**cfg_kw),
+            from core.gemini_credentials import run_with_bounded_retry
+            resp = run_with_bounded_retry(
+                lambda: client.models.generate_content(
+                    model=self.cloud_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**cfg_kw),
+                ),
+                max_retries=2,
+                base_delay=0.5,
+                max_delay=4.0,
             )
             raw = (getattr(resp, "text", None) or "").strip()
             data = json.loads(raw) if raw else None
@@ -832,10 +874,16 @@ class MultiTierAIEngine:
             }
             if system_instruction:
                 cfg_kw["system_instruction"] = system_instruction
-            resp = client.models.generate_content(
-                model=self.cloud_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(**cfg_kw),
+            from core.gemini_credentials import classify_rate_limit, run_with_bounded_retry
+            resp = run_with_bounded_retry(
+                lambda: client.models.generate_content(
+                    model=self.cloud_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**cfg_kw),
+                ),
+                max_retries=1,
+                base_delay=0.6,
+                max_delay=3.0,
             )
             sources: List[Dict[str, str]] = []
             for cand in (getattr(resp, "candidates", None) or []):
@@ -854,20 +902,32 @@ class MultiTierAIEngine:
             }
         except Exception as exc:
             cat, sub = provider_failure_detail(exc)
+            from core.gemini_credentials import classify_rate_limit
+            rl = classify_rate_limit(exc)
             err = "GROUNDING_QUOTA" if cat == "QUOTA" else cat
+            if rl.is_429 and rl.kind == "quota_exhausted":
+                msg = (
+                    "Project-level Google Search grounding quota exhausted (HTTP 429 RESOURCE_EXHAUSTED, no retry hint). "
+                    "Check plan/billing in Google AI Studio; no sources fabricated."
+                )
+            elif rl.is_429:
+                msg = (
+                    f"Google Search grounding temporarily rate limited (HTTP 429; {rl.reason}) — "
+                    "please retry shortly; no sources fabricated."
+                )
+            else:
+                msg = f"Search grounding unavailable ({err}:{sub}); no sources fabricated."
             return {
                 "success": False,
                 "error": err,
                 "detail": sub,
+                "rate_limit_kind": rl.kind,
+                "retry_after_seconds": rl.retry_after_seconds,
                 "model": self.cloud_model,
                 "grounded": False,
                 "sources": [],
                 "text": "",
-                "message": (
-                    "Live Google Search grounding quota (429) exceeded on current API key; no sources fabricated."
-                    if err == "GROUNDING_QUOTA"
-                    else f"Search grounding unavailable ({err}:{sub}); no sources fabricated."
-                ),
+                "message": msg,
             }
 
     def recommend_tier(self, prompt: str, *, allow_cloud: Optional[bool] = None) -> Dict[str, Any]:

@@ -816,6 +816,25 @@ class UniversalTTSEngine:
                            type(error).__name__, status, delay)
             return played or self._stop_requested.is_set()
 
+    def reset_credentials(self) -> None:
+        """Drop cached Gemini clients and cooldown timers after a validated key update."""
+        old_client = getattr(self, "_cached_genai_client", None)
+        self._cached_genai_client = None
+        self._cached_genai_key = None
+        self._cached_genai_cls = None
+        self._cloud_retry_after = 0.0
+        self._tts_retry_after = 0.0
+        self._cloud_failures = 0
+        self._voice_rate_limited = False
+        cooldowns = getattr(self, "_model_cooldowns", None)
+        if isinstance(cooldowns, dict):
+            cooldowns.clear()
+        if old_client is not None:
+            try:
+                old_client.close()
+            except Exception:
+                pass
+
     def speak(
         self,
         text: str,

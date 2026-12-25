@@ -25,8 +25,9 @@ def redact_secrets(text: str) -> str:
     if not text or not isinstance(text, str):
         return ""
     redacted = re.sub(r'(sk-[a-zA-Z0-9_\-]{16,})', '[REDACTED_API_KEY]', text)
-    redacted = re.sub(r'(AQ\.[a-zA-Z0-9_\-]{20,})', '[REDACTED_GEMINI_KEY]', redacted)
-    redacted = re.sub(r'(AIzaSy[a-zA-Z0-9_\-]{30,})', '[REDACTED_GOOGLE_KEY]', redacted)
+    redacted = re.sub(r'(AQ\.[a-zA-Z0-9_\-\.]{16,})', '[REDACTED_GEMINI_KEY]', redacted)
+    redacted = re.sub(r'(AIza[a-zA-Z0-9_\-]{20,})', '[REDACTED_GOOGLE_KEY]', redacted)
+    redacted = re.sub(r'([?&](?:key|api_key)=)[^&\s"\']+', r'\1[REDACTED_API_KEY]', redacted, flags=re.IGNORECASE)
     redacted = re.sub(r'(Bearer\s+[a-zA-Z0-9_\-\.]{10,})', 'Bearer [REDACTED_TOKEN]', redacted, flags=re.IGNORECASE)
     redacted = re.sub(r'([a-zA-Z0-9_]*password\s*[:=]\s*)\S+', r'\1[REDACTED_PASSWORD]', redacted, flags=re.IGNORECASE)
     redacted = re.sub(r'([a-zA-Z0-9_]*token\s*[:=]\s*)\S+', r'\1[REDACTED_TOKEN]', redacted, flags=re.IGNORECASE)
