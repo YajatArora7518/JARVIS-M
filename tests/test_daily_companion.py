@@ -223,7 +223,8 @@ def test_teacher_and_friend_rules_are_present_in_real_live_config(planner):
     assert 'respect the user' in config.system_instruction
 
 
-def test_proactive_delivery_logs_chat_and_arms_reply_only_after_speech():
+def test_proactive_delivery_logs_chat_and_arms_reply_only_after_speech(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     import threading
     from main import JarvisLive
     live = JarvisLive.__new__(JarvisLive)
