@@ -4,6 +4,8 @@ pywin32; sys_platform == "win32"
 pyttsx3
 google-genai
 requests
+aiohttp
+httpx
 beautifulsoup4
 ddgs==9.16.0
 playwright
@@ -15,15 +17,20 @@ numpy
 mss
 Pillow
 psutil
-comtypes
-pycaw
-win10toast
+comtypes; sys_platform == "win32"
+pycaw; sys_platform == "win32"
+win10toast; sys_platform == "win32"
 send2trash
 youtube-transcript-api
 keyring>=25
 python-pptx>=1.0.2
+python-docx
 pdfplumber>=0.11.10
-pywinauto
+pypdf
+pandas
+openpyxl
+pydub
+pywinauto; sys_platform == "win32"
 windows-capture==2.0.1; sys_platform == "win32"
 PyQt6
 PyQt6-WebEngine

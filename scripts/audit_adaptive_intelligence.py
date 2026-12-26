@@ -274,7 +274,7 @@ def run_13_phase_audit():
             engine.observe_interaction(None, None)
             engine.suggest_tool_correction(None, None)
         except Exception as ex:
-            self.fail(f"CRITICAL FAULT ISOLATION FAILURE: Unhandled exception escaped adaptive layer! ({ex})")
+            raise AssertionError(f"CRITICAL FAULT ISOLATION FAILURE: Unhandled exception escaped adaptive layer! ({ex})") from ex
 
         print("[OK] PHASE 12 PASSED: Exception boundaries isolated. Fault injections handled fail-safely.")
         results.append(("Phase 12: Fault Injection & Resilience", "PASS"))

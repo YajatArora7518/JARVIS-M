@@ -4,6 +4,7 @@ import base64
 import hashlib
 import html as _html
 import json
+import logging
 import re
 import secrets
 import threading

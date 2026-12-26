@@ -72,6 +72,7 @@ def run_forensic_latency_audit(prompt: str = "Quantum computing kya hai?"):
     t11_tts_dispatch = None
     t12_first_audio_chunk = None
     t13_first_audible_play = None
+    t14_stream_complete = None
 
     tokens = []
     sentence_buf = ""

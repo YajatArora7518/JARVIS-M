@@ -24,8 +24,8 @@ def run_environment_setup():
     print("========================================")
 
     print(f"[*] Python Runtime: {sys.executable} (v{sys.version.split()[0]})")
-    if sys.version_info < (3, 10):
-        print("[-] Error: JARVIS requires Python 3.10 or newer.")
+    if sys.version_info < (3, 11):
+        print("[-] Error: JARVIS requires Python 3.11 or newer.")
         sys.exit(1)
 
     for d in [BASE_DIR / "config", BASE_DIR / "memory"]:

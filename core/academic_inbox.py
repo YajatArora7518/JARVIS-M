@@ -8,6 +8,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from email.utils import parseaddr
+from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
 from agent.awareness.college_google import load_secret, save_secret, CollegeError

@@ -1408,6 +1408,7 @@ class JarvisLive:
         return result
 
     async def _execute_live_call(self, fc):
+        _ensure_voice_runtime_loaded()
         name = fc.name
         args = dict(fc.args or {})
 
