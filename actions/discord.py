@@ -52,16 +52,17 @@ def discord(action: str = "open", target: str = "", message: str = "", confirm_c
         # Preserve the public wrapper fields while retaining provider evidence.
         return {**result, **fields, "action": action}
 
-    if action in ['send_dm', 'join_vc', 'leave_vc', 'call']:
+    def browser_failure():
         from actions.browser_automation import ensure_cdp_chrome
         cdp = ensure_cdp_chrome()
-        if not cdp.get("success"):
-            return {
-                "success": False,
-                "verified": False,
-                "action": action,
-                "message": cdp.get("message", "Controlled browser connect nahi hua.")
-            }
+        if cdp.get("success"):
+            return None
+        return {
+            "success": False,
+            "verified": False,
+            "action": action,
+            "message": cdp.get("message", "Controlled browser connect nahi hua.")
+        }
 
     if action == "open":
         from actions.discord_automation import discord_provider
@@ -83,6 +84,9 @@ def discord(action: str = "open", target: str = "", message: str = "", confirm_c
                 "verified": False
             }
 
+        failure = browser_failure()
+        if failure:
+            return failure
         resolved_user = resolution["user"]["display_name"]
         from actions.discord_automation import discord_provider
         return legacy_result(discord_provider.send_message(resolved_user, message), target=resolved_user, message_text=message)
@@ -102,16 +106,25 @@ def discord(action: str = "open", target: str = "", message: str = "", confirm_c
             return {"success":False,"verified":False,"action":action,"message":resolution["message"]}
         if resolution["status"] == "ambiguous":
             return {"success":False,"verified":False,"requires_clarification":True,"message":resolution["message"]}
+        failure = browser_failure()
+        if failure:
+            return failure
         from actions.discord_automation import discord_provider
         resolved_user = resolution["user"]["display_name"]
         return legacy_result(discord_provider.call(resolved_user, confirm_call=True), target=resolved_user)
 
     elif action in ("join_vc", "connect_voice", "join"):
+        failure = browser_failure() if action == "join_vc" else None
+        if failure:
+            return failure
         from actions.discord_automation import discord_provider
         ch = target or kwargs.get("channel") or "General"
         return legacy_result(discord_provider.join_voice(ch), channel=ch)
 
     elif action in ("leave_vc", "disconnect_voice", "disconnect"):
+        failure = browser_failure() if action == "leave_vc" else None
+        if failure:
+            return failure
         from actions.discord_automation import discord_provider
         return legacy_result(discord_provider.disconnect_voice())
 

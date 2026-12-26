@@ -76,6 +76,18 @@ def test_legacy_discord_does_not_claim_completion_without_transport():
             assert result['action'] == action
 
 
+def test_discord_safety_checks_run_before_browser_launch():
+    from actions.discord import discord
+    with patch('actions.browser_automation.ensure_cdp_chrome') as launch:
+        ambiguous=discord(action='send_dm',target='Rahul',message='Fixture message')
+        ambiguous_call=discord(action='call',target='Rahul',confirm_call=True)
+        unconfirmed=discord(action='call',target='Rahul Sharma',confirm_call=False)
+        assert ambiguous['requires_clarification'] and not ambiguous['success']
+        assert ambiguous_call['requires_clarification'] and not ambiguous_call['success']
+        assert unconfirmed['requires_confirmation'] and not unconfirmed['success']
+        launch.assert_not_called()
+
+
 def test_legacy_discord_empty_confirmed_call_is_rejected():
     from actions.discord import discord
     result=discord(action='call',target='',confirm_call=True)
