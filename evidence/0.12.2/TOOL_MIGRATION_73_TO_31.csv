@@ -1,0 +1,74 @@
+old_name,category,new_tool,action_name,inputs_same_or_changed,risk_before_now,handler,tested,evidence
+open_app,Same schema,open_app,(unchanged),Same,MEDIUM → MEDIUM,actions.open_app.open_app,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+web_search,Changed schema,web_search,(consolidated schema),Changed,LOW → LOW,actions.web_search.web_search_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+fetch_webpage,Changed schema,fetch_webpage,(consolidated schema),Changed,LOW → LOW,actions.fetch_webpage.fetch_webpage,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+weather_report,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,LOW → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+computer_settings,Retired with grouped candidate,windows_system_controller,computer_settings,Grouped,MEDIUM → MEDIUM,actions.windows_system_controller.windows_system_controller,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+computer_control,Retired with grouped candidate,windows_system_controller,computer_control,Grouped,MEDIUM → MEDIUM,actions.windows_system_controller.windows_system_controller,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+file_controller,Changed schema,file_controller,(consolidated schema),Changed,MEDIUM → MEDIUM,actions.file_controller.file_controller,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+browser_control,Same schema,browser_control,(unchanged),Same,MEDIUM → MEDIUM,actions.browser_control.browser_control,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+code_helper,Same schema,code_helper,(unchanged),Same,MEDIUM → MEDIUM,actions.code_helper.code_helper,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+dev_agent,Same schema,dev_agent,(unchanged),Same,HIGH → HIGH,actions.dev_agent.dev_agent,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+reminder,Same schema,reminder,(unchanged),Same,LOW → LOW,actions.reminder.reminder,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+social_chat,Changed schema,social_chat,(consolidated schema),Changed,MEDIUM → MEDIUM,actions.social_chat.social_chat,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+file_processor,Same schema,file_processor,(unchanged),Same,LOW → LOW,actions.file_processor.file_processor,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+study_document,Changed schema,study_document,(consolidated schema),Changed,LOW → LOW,core.study_documents.study_document,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+contact_directory,Changed schema,contact_directory,(consolidated schema),Changed,LOW → LOW,actions.contact_directory.contact_directory,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+youtube_video,Same schema,youtube_video,(unchanged),Same,LOW → LOW,actions.youtube_video.youtube_video,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+desktop_control,Retired with grouped candidate,windows_system_controller,desktop_control,Grouped,LOW → MEDIUM,actions.windows_system_controller.windows_system_controller,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+game_updater,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,LOW → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+flight_finder,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,LOW → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+chrome_profile,Same schema,chrome_profile,(unchanged),Same,MEDIUM → MEDIUM,actions.chrome_profile.chrome_profile,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp,Changed schema,whatsapp,(consolidated schema),Changed,MEDIUM → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_open,Retired with grouped candidate,whatsapp,whatsapp_open,Grouped,LOW → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_search_contact,Retired with grouped candidate,whatsapp,whatsapp_search_contact,Grouped,LOW → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_open_chat,Retired with grouped candidate,whatsapp,whatsapp_open_chat,Grouped,LOW → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_send_message,Retired with grouped candidate,whatsapp,whatsapp_send_message,Grouped,MEDIUM → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_reply,Retired with grouped candidate,whatsapp,whatsapp_reply,Grouped,MEDIUM → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_voice_call,Retired with grouped candidate,whatsapp,whatsapp_voice_call,Grouped,HIGH → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_video_call,Retired with grouped candidate,whatsapp,whatsapp_video_call,Grouped,HIGH → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+whatsapp_read_messages,Retired with grouped candidate,whatsapp,whatsapp_read_messages,Grouped,LOW → MEDIUM,actions.whatsapp.whatsapp,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+send_message,Retired with grouped candidate,social_chat,send_message,Grouped,MEDIUM → MEDIUM,actions.social_chat.social_chat,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+telegram,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,MEDIUM → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+discord,Changed schema,discord,(consolidated schema),Changed,MEDIUM → MEDIUM,actions.discord.discord,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+windows_startup,Retired with grouped candidate,windows_system_controller,windows_startup,Grouped,MEDIUM → MEDIUM,actions.windows_system_controller.windows_system_controller,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+college_mode,Changed schema,college_mode,(consolidated schema),Changed,LOW → LOW,actions.college_mode.college_mode,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+camera_control,Same schema,camera_control,(unchanged),Same,LOW → LOW,actions.camera_control.camera_control,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+assistant_access,Same schema,assistant_access,(unchanged),Same,LOW → LOW,actions.assistant_access.assistant_access,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+discord_connect_voice,Retired with grouped candidate,discord,discord_connect_voice,Grouped,MEDIUM → MEDIUM,actions.discord.discord,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+discord_disconnect_voice,Retired with grouped candidate,discord,discord_disconnect_voice,Grouped,LOW → MEDIUM,actions.discord.discord,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+discord_mute,Retired with grouped candidate,discord,discord_mute,Grouped,LOW → MEDIUM,actions.discord.discord,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+discord_unmute,Retired with grouped candidate,discord,discord_unmute,Grouped,LOW → MEDIUM,actions.discord.discord,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+mic_control,Same schema,mic_control,(unchanged),Same,MEDIUM → MEDIUM,actions.mic_control.handle_mic_command,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+system_info,Changed schema,system_info,(consolidated schema),Changed,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+cpu_info,Retired with grouped candidate,system_info,cpu_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+memory_info,Retired with grouped candidate,system_info,memory_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+gpu_info,Retired with grouped candidate,system_info,gpu_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+battery_info,Retired with grouped candidate,system_info,battery_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+disk_info,Retired with grouped candidate,system_info,disk_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+network_info,Retired with grouped candidate,system_info,network_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+process_info,Retired with grouped candidate,system_info,process_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+installed_apps_info,Retired with grouped candidate,system_info,installed_apps_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+active_windows_info,Retired with grouped candidate,system_info,active_windows_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+audio_devices_info,Retired with grouped candidate,system_info,audio_devices_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+filesystem_info,Retired with grouped candidate,system_info,filesystem_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+create_script,Same schema,create_script,(unchanged),Same,MEDIUM → MEDIUM,actions.script_executor.create_script,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+run_script,Same schema,run_script,(unchanged),Same,MEDIUM → MEDIUM,actions.script_executor.run_script,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+windows_service_control,Same schema,windows_service_control,(unchanged),Same,HIGH → HIGH,"actions.windows_services.list_services, actions.windows_services.get_service_status, actions.windows_services.start_service, actions.windows_services.stop_service, actions.windows_services.restart_service",Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+windows_system_controller,Changed schema,windows_system_controller,(consolidated schema),Changed,MEDIUM → MEDIUM,actions.windows_system_controller.windows_system_controller,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+capability_info,Retired with grouped candidate,system_info,capability_info,Grouped,LOW → LOW,actions.system_telemetry.system_info_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+service_discovery,Retired with grouped candidate,unified_connection_status,service_discovery,Grouped,LOW → LOW,actions.mobile_pc_gateway.unified_connection_status_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+read_notifications,Changed schema,read_notifications,(consolidated schema),Changed,LOW → LOW,actions.notification_engine.read_aggregated_notifications,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+make_call,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,HIGH → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+read_call_log,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,LOW → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+send_sms,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,MEDIUM → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+read_sms,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,LOW → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+social_action,Retired with grouped candidate,social_chat,social_action,Grouped,MEDIUM → MEDIUM,actions.social_chat.social_chat,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+mobile_gateway,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,MEDIUM → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+unified_connection_status,Same schema,unified_connection_status,(unchanged),Same,LOW → LOW,actions.mobile_pc_gateway.unified_connection_status_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+visual_agent,Changed schema,visual_agent,(consolidated schema),Changed,MEDIUM → MEDIUM,actions.visual_agent.visual_agent,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+workflow_engine,Changed schema,workflow_engine,(consolidated schema),Changed,MEDIUM → MEDIUM,agent.workflow_engine.workflow_engine,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+macro_executor,Retired with grouped candidate,workflow_engine,macro_executor,Grouped,MEDIUM → MEDIUM,agent.workflow_engine.workflow_engine,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+notes_manager,Changed schema,notes_manager,(consolidated schema),Changed,LOW → LOW,memory.notes_manager.notes_manager_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+personal_profile,Changed schema,personal_profile,(consolidated schema),Changed,LOW → LOW,memory.personal_profile.personal_profile_tool,Yes (automated),tests/test_appendix_b_compatibility_matrix.py
+model_3d,Retired without mapped route,—,UNSUPPORTED_RETIRED,Dropped,MEDIUM → —,—,Yes (automated),tests/test_appendix_b_compatibility_matrix.py

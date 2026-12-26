@@ -1,0 +1,10 @@
+{
+  "settings": {
+    "enabled": true,
+    "casual_per_day": 1,
+    "review_time": "21:00"
+  },
+  "days": {},
+  "paused_until": 0,
+  "pending": null
+}

@@ -1,0 +1,37 @@
+sounddevice
+faster-whisper
+pywin32; sys_platform == "win32"
+pyttsx3
+google-genai
+requests
+beautifulsoup4
+ddgs==9.16.0
+playwright
+pyautogui
+pyperclip
+pygetwindow
+opencv-python
+numpy
+mss
+Pillow
+psutil
+comtypes
+pycaw
+win10toast
+send2trash
+youtube-transcript-api
+keyring>=25
+python-pptx>=1.0.2
+pdfplumber>=0.11.10
+pywinauto
+windows-capture==2.0.1; sys_platform == "win32"
+PyQt6
+PyQt6-WebEngine
+fastapi
+uvicorn
+pydantic
+websocket-client>=1.8
+tzdata; sys_platform == "win32"
+silero-vad==6.3
+piper-tts==1.9.2
+rapidocr-onnxruntime==1.2.3

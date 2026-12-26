@@ -1,0 +1,37 @@
+{
+  "llm_provider": "gemini",
+  "ollama_enabled": false,
+  "ai_mode": "hybrid",
+  "prefer_cloud": true,
+  "text_model": "gemini-3.5-flash-lite",
+  "search_grounding_enabled": true,
+  "silero_vad_enabled": true,
+  "paddle_ocr_enabled": true,
+  "playwright_mcp_enabled": true,
+  "piper_tts_enabled": false,
+  "live_model": "models/gemini-2.5-flash-native-audio-latest",
+  "live_fallback_models": [
+    "gemini-3.8-live",
+    "gemini-3.1-flash-live-preview",
+    "gemini-2.5-flash-native-audio-preview-12-2025"
+  ],
+  "voice_name": "Charon",
+  "natural_chat_voice": true,
+  "natural_voice_backend": "gemini_tts",
+  "natural_voice_live_fallback": true,
+  "tts_model": "gemini-3.8-flash-lite-tts",
+  "tts_fallback_models": [
+    "gemini-3.8-flash-tts",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-2.5-flash-preview-tts"
+  ],
+  "allow_robotic_voice_fallback": false,
+  "voice_use_windows_when_charon_unavailable": false,
+  "prefer_indic_voice": false,
+  "local_speech_fallback": false,
+  "voice_barge_in": true,
+  "voice_require_address": true,
+  "local_echo_guard_seconds": 0.5,
+  "local_stt_max_utterance_seconds": 20,
+  "camera_index": 0
+}
