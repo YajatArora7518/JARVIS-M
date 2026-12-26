@@ -10,6 +10,9 @@ _profile = None
 _voice = False
 _ephemeral_key = ""
 _real_homes: tuple[Path, ...] = ()
+_APP_ROOT = Path(__file__).resolve().parent.parent
+_APP_READ_SUFFIXES = {".py", ".pyc", ".pyo", ".pyd", ".dll", ".txt", ".html", ".js", ".css",
+                      ".svg", ".png", ".jpg", ".jpeg", ".ico"}
 
 
 def _is_allowed_real_profile_read(target: Path, *, is_write: bool) -> bool:
@@ -107,6 +110,16 @@ def _is_within_root(target: Path, root: Path) -> bool:
         return False
 
 
+def _is_own_application_read(target: Path, *, is_write: bool) -> bool:
+    """Allow read-only access to JARVIS's own modules and assets, for example from a OneDrive checkout."""
+    if is_write or target.suffix.lower() not in _APP_READ_SUFFIXES:
+        return False
+    try:
+        return Path(os.path.abspath(os.fspath(target))).resolve().is_relative_to(_APP_ROOT)
+    except Exception:
+        return False
+
+
 def guard(event, args):
     if event in ("socket.getaddrinfo", "socket.connect"):
         addr = args[1] if event == "socket.connect" else args
@@ -142,7 +155,8 @@ def guard(event, args):
                 raise PermissionError("Inactive account")
             if any(v in name_dir for v in ("/jarvis/profiles/", "/appdata/roaming/jarvis/", "/appdata/local/jarvis/", "/google/chrome/user data/", "/onedrive/")):
                 if _root is None or not _is_within_root(target, _root):
-                    raise PermissionError("External storage disabled")
+                    if not _is_own_application_read(target, is_write=is_write):
+                        raise PermissionError("External storage disabled")
             if _root is not None and not _is_allowed_real_profile_read(target, is_write=is_write):
                 raise PermissionError("Real profile access disabled in smoke mode")
         if is_write and _root is not None:

@@ -33,6 +33,7 @@ BACKUPS/
 # 4. Logs, Temporary Scratch & Test Outputs
 # ------------------------------------------------------------------------------
 scratch/
+temp/
 tests/test_scratch/
 out_startup.txt
 *.log
@@ -48,6 +49,7 @@ out_startup.txt
 !assets/icons/*.png
 !assets/icons/*.ico
 !assets/cursors/*.png
+!docs/screenshots/*.png
 
 # ------------------------------------------------------------------------------
 # 5. Python Cache, Bytecode & Build Artifacts

@@ -141,18 +141,35 @@ def test_no_hardcoded_owner_pii_in_source_and_tests():
     user_dir = bytes.fromhex("5573657273").decode() + r"[\\/]+" + bytes.fromhex("79616a6174").decode()
     pat = re.compile(rf"({email_pat}|{roll_pat}|{phone_pat}|{user_dir})", re.I)
 
-    skip_dirs = {".git", "__pycache__", ".pytest_cache", "evidence", "scratch", "dist", "build", ".jarvis_backups", "pytest-of-unknown"}
+    skip_dirs = {".git", "__pycache__", ".pytest_cache", "evidence", "scratch", "dist", "build",
+                 ".jarvis_backups", "pytest-of-unknown", ".agents", ".gravitas", "graphify-out",
+                 "memory", "Output", "references", "node_modules"}
+    # Local runtime state and archived reports are not part of the source snapshot.
+    skip_rel_paths = {
+        "config/college_schedule.json",
+        "config/workflows.json",
+        "config/tasks.json",
+        "config/important_contacts.json",
+        "config/daily_planner.json",
+        "config/conversation.json",
+        "config/whatsapp_autoreply.json",
+        "config/whatsapp_autoreply_state.json",
+    }
     offenders = []
     for p in sorted(root.rglob("*")):
-        if any(part in skip_dirs for part in p.parts) or not p.is_file():
+        rel = p.relative_to(root)
+        if any(part in skip_dirs for part in rel.parts) or not p.is_file():
             continue
+        rel_posix = rel.as_posix()
         if p.suffix.lower() not in {".py", ".json", ".toml", ".iss", ".spec", ".bat"}:
             continue
-        if p.name.startswith("PHASE1_RUN_") or p.name == "phase1_progress.json":
+        if (p.name.startswith("PHASE1_RUN_") or p.name == "phase1_progress.json"
+                or p.name.endswith(".user.json") or rel_posix in skip_rel_paths
+                or rel_posix.startswith("docs/reports/")):
             continue
         text = p.read_text(encoding="utf-8", errors="ignore")
         if pat.search(text):
-            offenders.append(p.relative_to(root).as_posix())
+            offenders.append(rel_posix)
     assert offenders == [], f"Hardcoded PII/path leak found in: {offenders}"
 
 

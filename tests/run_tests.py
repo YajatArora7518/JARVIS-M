@@ -67,8 +67,8 @@ def check_windows_automation() -> Tuple[str, str]:
             return "FAIL", f"App launch verification failed: {v_app.get('reason')}"
 
         res_close = default_tool_registry.execute_tool(
-            "computer_settings",
-            {"action": "close_app", "value": "notepad"}
+            "windows_system_controller",
+            {"action": "close_application", "app_name": "notepad"}
         )
 
         v_proc = verify_process_closed("notepad", timeout=4.0)
@@ -81,7 +81,7 @@ def check_windows_automation() -> Tuple[str, str]:
 
 
 def check_application_control() -> Tuple[str, str]:
-    res = default_tool_registry.execute_tool("computer_settings", {"action": "volume_set", "value": 50})
+    res = default_tool_registry.execute_tool("windows_system_controller", {"action": "volume_set", "value": 50})
     if res.success:
         return "PASS", "App volume and settings control verified"
     return "FAIL", f"Application control failed: {res.message}"
@@ -128,7 +128,7 @@ def check_browser_agent() -> Tuple[str, str]:
 
 
 def check_system_metrics() -> Tuple[str, str]:
-    res = default_tool_registry.execute_tool("computer_settings", {"action": "system_metrics"})
+    res = default_tool_registry.execute_tool("windows_system_controller", {"action": "system_metrics"})
     if res.success and "System Report" in res.message:
         return "PASS", "Real-time CPU, RAM, Disk, and Battery telemetry verified"
     return "FAIL", f"System metrics failed: {res.message}"
@@ -244,7 +244,7 @@ def check_unit_tests() -> Tuple[str, str]:
 def check_integration_tests() -> Tuple[str, str]:
     TEST_SCRATCH.mkdir(parents=True, exist_ok=True)
     shot_path = TEST_SCRATCH / "test_shot.png"
-    res = default_tool_registry.execute_tool("computer_control", {"action": "screenshot", "path": str(shot_path)})
+    res = default_tool_registry.execute_tool("windows_system_controller", {"action": "screenshot", "path": str(shot_path)})
     v_shot = verify_screenshot_created(str(shot_path))
     if res.success and v_shot["verified"]:
         return "PASS", "End-to-end screen capture integration verified"
