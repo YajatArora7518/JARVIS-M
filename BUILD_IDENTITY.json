@@ -2,13 +2,13 @@
   "label": "jarvis-v0.13.2-final",
   "version": "0.13.2",
   "branch": "feat/modernization-gemini-20261224",
-  "source_head_commit": "6d404d6",
-  "installed_built_from_commit": "6d404d6",
-  "installed_exe_sha256": "BD6867CF4C77D28FC64C60846A21E63A0ABF0D20F89816C880C337064AD01C48",
-  "installer_sha256": "B79FAB419D0F36B88DA534767C80159ED6F18C0C77D1EA14E2FDF0EB49249E18",
+  "source_head_commit": "6c90b85",
+  "installed_built_from_commit": "6c90b85",
+  "installed_exe_sha256": "7E70EFFCFEE98F0A4E6B9809E6DB50BF96458EB03971A0578ECB2C2771EEB5E6",
+  "installer_sha256": "E5FA754714917EDAA121946E4B7C9242FFB42C0E2D6338D8E48278ED739D0430",
   "installer_size_mb": 541.77,
-  "rollback_exe_sha256": "1C35950978EC8AA7BF1ED9D348CEFBEF72188E49D3F0C7646872C6DB7BFF491C",
-  "rollback_built_from_commit": "7a37ded",
-  "updated_at_utc": "2026-12-27T06:19:56.506249+00:00",
-  "status": "HOLD_PENDING_HUMAN_VOICE_AND_END_CALL_RETEST"
+  "rollback_exe_sha256": "BD6867CF4C77D28FC64C60846A21E63A0ABF0D20F89816C880C337064AD01C48",
+  "rollback_built_from_commit": "6d404d6",
+  "updated_at_utc": "2026-12-27T07:31:24.060839+00:00",
+  "status": "HOLD_PENDING_HUMAN_VOICE_END_CALL_AND_EXTERNAL_QUOTAS"
 }
