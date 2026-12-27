@@ -5,8 +5,8 @@
   "size_px": 256,
   "default_logical_size": 38,
   "hotspot_norm": [
-    0.0664,
-    0.6289
+    0.1406,
+    0.3438
   ],
-  "orientation_deg": 40
+  "orientation_deg": -40
 }

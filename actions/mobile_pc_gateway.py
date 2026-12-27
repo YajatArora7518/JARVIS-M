@@ -401,103 +401,109 @@ def handle_mobile_gateway_command(
 
 _UNIFIED_STATUS_CACHE: Dict[str, Any] = {"ts": 0.0, "result": None}
 _UNIFIED_STATUS_TTL_SEC = 5.0
+_UNIFIED_STATUS_LOCK = threading.Lock()
 
 
 def get_unified_connection_status(*, force_refresh: bool = False) -> Dict[str, Any]:
     """
     Returns unified diagnostic status report across Windows, Android, ADB, Gateway, Chrome, and Social Web sessions.
-    Uses bounded parallel read-only probes with a short TTL cache to avoid multi-second sequential stalls.
+    Uses a single-flight lock + bounded parallel read-only probes with a short TTL cache to prevent thundering herds.
     """
     from concurrent.futures import ThreadPoolExecutor
     now = time.monotonic()
     if not force_refresh and _UNIFIED_STATUS_CACHE["result"] is not None and (now - _UNIFIED_STATUS_CACHE["ts"]) < _UNIFIED_STATUS_TTL_SEC:
         return dict(_UNIFIED_STATUS_CACHE["result"])
 
-    win_status = "CONNECTED / READY"
-    from actions.chrome_profile import is_chrome_running, check_service_session_health
-    from actions.college_intelligence import get_college_intelligence
-    from agent.awareness.college_google import CollegeError
-    from actions.windows_whatsapp_desktop_executor import is_whatsapp_installed_or_running
+    with _UNIFIED_STATUS_LOCK:
+        now = time.monotonic()
+        if not force_refresh and _UNIFIED_STATUS_CACHE["result"] is not None and (now - _UNIFIED_STATUS_CACHE["ts"]) < _UNIFIED_STATUS_TTL_SEC:
+            return dict(_UNIFIED_STATUS_CACHE["result"])
 
-    def _safe_college():
-        try:
-            college = get_college_intelligence().status()
-            return college["gmail_authorization"], college["calendar_authorization"]
-        except (CollegeError, OSError, ValueError, TypeError):
-            return "STATUS_UNAVAILABLE", "STATUS_UNAVAILABLE"
+        win_status = "CONNECTED / READY"
+        from actions.chrome_profile import is_chrome_running, check_service_session_health
+        from actions.college_intelligence import get_college_intelligence
+        from agent.awareness.college_google import CollegeError
+        from actions.windows_whatsapp_desktop_executor import is_whatsapp_installed_or_running
 
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        f_devs = pool.submit(android_device_manager.discover_devices)
-        f_chrome = pool.submit(is_chrome_running)
-        f_wa = pool.submit(check_service_session_health, "whatsapp")
-        f_ig = pool.submit(check_service_session_health, "instagram")
-        f_dc = pool.submit(check_service_session_health, "discord")
-        f_col = pool.submit(_safe_college)
-        f_desk = pool.submit(is_whatsapp_installed_or_running)
+        def _safe_college():
+            try:
+                college = get_college_intelligence().status()
+                return college["gmail_authorization"], college["calendar_authorization"]
+            except (CollegeError, OSError, ValueError, TypeError):
+                return "STATUS_UNAVAILABLE", "STATUS_UNAVAILABLE"
 
-        devs = f_devs.result()
-        chrome_running = f_chrome.result()
-        wa_health = f_wa.result()
-        ig_health = f_ig.result()
-        dc_health = f_dc.result()
-        gmail, calendar = f_col.result()
-        installed, running, _ = f_desk.result()
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            f_devs = pool.submit(android_device_manager.discover_devices)
+            f_chrome = pool.submit(is_chrome_running)
+            f_wa = pool.submit(check_service_session_health, "whatsapp")
+            f_ig = pool.submit(check_service_session_health, "instagram")
+            f_dc = pool.submit(check_service_session_health, "discord")
+            f_col = pool.submit(_safe_college)
+            f_desk = pool.submit(is_whatsapp_installed_or_running)
 
-    adb_avail = bool(android_device_manager.get_adb_path())
-    if any(d.state == "CONNECTED" for d in devs.values()):
-        android_status = "CONNECTED"
-        primary_dev = android_device_manager.get_primary_device()
-        batt = f" (Battery: {primary_dev.battery_level}%)" if primary_dev and primary_dev.battery_level else ""
-        android_detail = f"{primary_dev.model}{batt}" if primary_dev else "Android Device"
-    elif any(d.state == "UNAUTHORIZED" for d in devs.values()):
-        android_status = "UNAUTHORIZED (Approve computer on phone screen)"
-        android_detail = "Authorization required"
-    else:
-        android_status = "OFFLINE"
-        android_detail = "No connected Android devices"
+            devs = f_devs.result()
+            chrome_running = f_chrome.result()
+            wa_health = f_wa.result()
+            ig_health = f_ig.result()
+            dc_health = f_dc.result()
+            gmail, calendar = f_col.result()
+            installed, running, _ = f_desk.result()
 
-    adb_status = "READY" if adb_avail else "UNAVAILABLE"
-    chrome_status = "RUNNING" if chrome_running else "NOT RUNNING"
-    desktop = "RUNNING" if running else "INSTALLED" if installed else "UNAVAILABLE"
-    gateway_state = mobile_pc_gateway.get_connection_state()
+        adb_avail = bool(android_device_manager.get_adb_path())
+        if any(d.state == "CONNECTED" for d in devs.values()):
+            android_status = "CONNECTED"
+            primary_dev = android_device_manager.get_primary_device()
+            batt = f" (Battery: {primary_dev.battery_level}%)" if primary_dev and primary_dev.battery_level else ""
+            android_detail = f"{primary_dev.model}{batt}" if primary_dev else "Android Device"
+        elif any(d.state == "UNAUTHORIZED" for d in devs.values()):
+            android_status = "UNAUTHORIZED (Approve computer on phone screen)"
+            android_detail = "Authorization required"
+        else:
+            android_status = "OFFLINE"
+            android_detail = "No connected Android devices"
 
-    status_lines = [
-        f"WINDOWS: {win_status}",
-        f"ANDROID: {android_status} ({android_detail})",
-        f"ADB: {adb_status}",
-        f"JARVIS GATEWAY: {gateway_state}",
-        f"CHROME: {chrome_status}",
-        f"WHATSAPP: {wa_health.get('status')}",
-        f"WHATSAPP DESKTOP: {desktop}",
-        f"COLLEGE GMAIL: {gmail}",
-        f"COLLEGE CALENDAR: {calendar}",
-        f"INSTAGRAM: {ig_health.get('status')}",
-        f"DISCORD: {dc_health.get('status')}",
-        "NOTIFICATIONS: LOCAL DESKTOP / MOBILE DELIVERY UNVERIFIED",
-    ]
+        adb_status = "READY" if adb_avail else "UNAVAILABLE"
+        chrome_status = "RUNNING" if chrome_running else "NOT RUNNING"
+        desktop = "RUNNING" if running else "INSTALLED" if installed else "UNAVAILABLE"
+        gateway_state = mobile_pc_gateway.get_connection_state()
 
-    msg = "Boss, system connection diagnostic report:\n" + "\n".join(status_lines)
+        status_lines = [
+            f"WINDOWS: {win_status}",
+            f"ANDROID: {android_status} ({android_detail})",
+            f"ADB: {adb_status}",
+            f"JARVIS GATEWAY: {gateway_state}",
+            f"CHROME: {chrome_status}",
+            f"WHATSAPP: {wa_health.get('status')}",
+            f"WHATSAPP DESKTOP: {desktop}",
+            f"COLLEGE GMAIL: {gmail}",
+            f"COLLEGE CALENDAR: {calendar}",
+            f"INSTAGRAM: {ig_health.get('status')}",
+            f"DISCORD: {dc_health.get('status')}",
+            "NOTIFICATIONS: LOCAL DESKTOP / MOBILE DELIVERY UNVERIFIED",
+        ]
 
-    result = {
-        "success": True,
-        "message": msg,
-        "details": {
-            "windows": win_status,
-            "android": android_status,
-            "adb": adb_status,
-            "chrome": chrome_status,
-            "whatsapp": wa_health.get("status"),
-            "whatsapp_desktop": desktop,
-            "gateway": gateway_state,
-            "college_gmail": gmail,
-            "college_calendar": calendar,
-            "instagram": ig_health.get("status"),
-            "discord": dc_health.get("status"),
+        msg = "Boss, system connection diagnostic report:\n" + "\n".join(status_lines)
+
+        result = {
+            "success": True,
+            "message": msg,
+            "details": {
+                "windows": win_status,
+                "android": android_status,
+                "adb": adb_status,
+                "chrome": chrome_status,
+                "whatsapp": wa_health.get("status"),
+                "whatsapp_desktop": desktop,
+                "gateway": gateway_state,
+                "college_gmail": gmail,
+                "college_calendar": calendar,
+                "instagram": ig_health.get("status"),
+                "discord": dc_health.get("status"),
+            }
         }
-    }
-    _UNIFIED_STATUS_CACHE["ts"] = now
-    _UNIFIED_STATUS_CACHE["result"] = dict(result)
-    return result
+        _UNIFIED_STATUS_CACHE["ts"] = time.monotonic()
+        _UNIFIED_STATUS_CACHE["result"] = dict(result)
+        return result
 
 
 def unified_connection_status_tool(parameters: Optional[Dict[str, Any]] = None, **kwargs: Any) -> Dict[str, Any]:

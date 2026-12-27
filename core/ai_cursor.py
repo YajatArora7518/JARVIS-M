@@ -41,8 +41,8 @@ CURSOR_DESIGNS: Tuple[CursorDesign, ...] = (
     CursorDesign(
         cursor_id="thor_mjolnir",
         display_name="Thor Mjolnir (Default)",
-        description="Realistic miniature 3D Norse hammer with brushed silver head & leather handle.",
-        hotspot_norm=(0.0664, 0.6289),
+        description="Vector Thor Mjolnir hammer pointing upper-left with leather handle lower-right.",
+        hotspot_norm=(0.1406, 0.3438),
         is_raster=True,
     ),
     CursorDesign(

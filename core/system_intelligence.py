@@ -26,6 +26,8 @@ _LAST_NET_TS: float = 0.0
 _LAST_GPU_DATA: Optional[Dict[str, Any]] = None
 _LAST_GPU_TS: float = 0.0
 _GPU_TTL_SEC = 2.5
+_GPU_FAIL_TTL_SEC = 10.0
+_LAST_GPU_OK = False
 _LAST_PROCS: Optional[List[Dict[str, Any]]] = None
 _LAST_PROCS_TS: float = 0.0
 _PROCS_TTL_SEC = 2.5
@@ -63,10 +65,11 @@ class HardwareSnapshot:
 
 def _probe_nvidia_gpu(*, max_age_sec: float = _GPU_TTL_SEC) -> Dict[str, Any]:
     """Read live NVIDIA GPU metrics via nvidia-smi without allocating GPU memory."""
-    global _LAST_GPU_DATA, _LAST_GPU_TS
+    global _LAST_GPU_DATA, _LAST_GPU_TS, _LAST_GPU_OK
     now = time.monotonic()
     with _CACHE_LOCK:
-        if _LAST_GPU_DATA is not None and (now - _LAST_GPU_TS) < max_age_sec:
+        ttl = max_age_sec if _LAST_GPU_OK else max(max_age_sec, _GPU_FAIL_TTL_SEC)
+        if _LAST_GPU_DATA is not None and (now - _LAST_GPU_TS) < ttl:
             return dict(_LAST_GPU_DATA)
     data: Dict[str, Any] = {
         "gpu_name": "Unavailable",
@@ -76,6 +79,7 @@ def _probe_nvidia_gpu(*, max_age_sec: float = _GPU_TTL_SEC) -> Dict[str, Any]:
         "vram_total_mb": None,
         "gpu_power_w": None,
     }
+    ok = False
     try:
         res = subprocess.run(
             [
@@ -97,11 +101,13 @@ def _probe_nvidia_gpu(*, max_age_sec: float = _GPU_TTL_SEC) -> Dict[str, Any]:
                 data["vram_used_mb"] = _safe_int(parts[3])
                 data["vram_total_mb"] = _safe_int(parts[4])
                 data["gpu_power_w"] = _safe_float(parts[5])
+                ok = True
     except Exception as exc:
         logger.debug("[SystemIntelligence] nvidia-smi unavailable: %s", type(exc).__name__)
     with _CACHE_LOCK:
         _LAST_GPU_DATA = dict(data)
-        _LAST_GPU_TS = now
+        _LAST_GPU_TS = time.monotonic()
+        _LAST_GPU_OK = ok
     return data
 
 
