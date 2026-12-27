@@ -38,15 +38,26 @@ def _iter_frames():
         frame = frame.f_back
 
 
-def is_cdp_active(port: int = CDP_PORT) -> bool:
-    """Checks if Chrome Remote Debugging port 9222 is active."""
+_CDP_PROBE_CACHE: dict = {}
+
+
+def is_cdp_active(port: int = CDP_PORT, *, max_age_sec: float = 2.0) -> bool:
+    """Checks if Chrome Remote Debugging port 9222 is active (short-TTL cached)."""
+    import time as _t
+    now = _t.monotonic()
+    cached = _CDP_PROBE_CACHE.get(port)
+    if cached is not None and (now - cached[1]) < max_age_sec:
+        return bool(cached[0])
+    ok = False
     try:
         # Use 127.0.0.1 directly: Chrome binds IPv4 loopback only, whereas localhost
         # stalls ~1.5s waiting on IPv6 [::1] fallback on Windows.
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=1.5) as req:
-            return req.status == 200
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=0.6) as req:
+            ok = req.status == 200
     except Exception:
-        return False
+        ok = False
+    _CDP_PROBE_CACHE[port] = (ok, now)
+    return ok
 
 
 def _jarvis_cdp_dir() -> str:

@@ -25,7 +25,10 @@ _LAST_NET_IO: Optional[Any] = None
 _LAST_NET_TS: float = 0.0
 _LAST_GPU_DATA: Optional[Dict[str, Any]] = None
 _LAST_GPU_TS: float = 0.0
-_GPU_TTL_SEC = 1.5
+_GPU_TTL_SEC = 2.5
+_LAST_PROCS: Optional[List[Dict[str, Any]]] = None
+_LAST_PROCS_TS: float = 0.0
+_PROCS_TTL_SEC = 2.5
 
 
 @dataclass
@@ -150,7 +153,12 @@ def _read_network_rates_kbps() -> tuple[float, float]:
         return (round(down_kbps, 1), round(up_kbps, 1))
 
 
-def _top_processes(limit: int = 6) -> List[Dict[str, Any]]:
+def _top_processes(limit: int = 6, *, max_age_sec: float = _PROCS_TTL_SEC) -> List[Dict[str, Any]]:
+    global _LAST_PROCS, _LAST_PROCS_TS
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        if _LAST_PROCS is not None and (now - _LAST_PROCS_TS) < max_age_sec:
+            return list(_LAST_PROCS[: max(1, limit)])
     rows: List[Dict[str, Any]] = []
     for proc in psutil.process_iter(["pid", "name", "memory_info", "cpu_percent"]):
         try:
@@ -166,6 +174,9 @@ def _top_processes(limit: int = 6) -> List[Dict[str, Any]]:
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             continue
     rows.sort(key=lambda r: r["ram_mb"], reverse=True)
+    with _CACHE_LOCK:
+        _LAST_PROCS = list(rows[:12])
+        _LAST_PROCS_TS = now
     return rows[: max(1, limit)]
 
 

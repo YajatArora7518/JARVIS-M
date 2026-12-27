@@ -41,16 +41,31 @@ def get_chrome_executable() -> Optional[str]:
     for p in possible_paths:
         if p and os.path.exists(p):
             return str(Path(p).resolve())
-def is_chrome_running() -> bool:
-    """Checks if chrome.exe is currently running on Windows."""
+_CHROME_RUNNING_CACHE = {"value": False, "ts": 0.0}
+
+
+def is_chrome_running(*, max_age_sec: float = 2.0) -> bool:
+    """Checks if chrome.exe is currently running on Windows (fast psutil + short TTL)."""
+    import time as _t
+    now = _t.monotonic()
+    if (now - _CHROME_RUNNING_CACHE["ts"]) < max_age_sec:
+        return bool(_CHROME_RUNNING_CACHE["value"])
+    running = False
     try:
-        output = subprocess.check_output(
-            ["tasklist", "/FI", "IMAGENAME eq chrome.exe", "/NH"],
-            shell=False, text=True, errors="ignore"
-        )
-        return "chrome.exe" in output.lower()
+        import psutil
+        running = any((p.info.get("name") or "").lower() == "chrome.exe" for p in psutil.process_iter(["name"]))
     except Exception:
-        return False
+        try:
+            output = subprocess.check_output(
+                ["tasklist", "/FI", "IMAGENAME eq chrome.exe", "/NH"],
+                shell=False, text=True, errors="ignore"
+            )
+            running = "chrome.exe" in output.lower()
+        except Exception:
+            running = False
+    _CHROME_RUNNING_CACHE["value"] = running
+    _CHROME_RUNNING_CACHE["ts"] = now
+    return running
 
 
 def _chrome_user_data_path() -> Path:

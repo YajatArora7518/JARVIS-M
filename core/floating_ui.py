@@ -226,16 +226,29 @@ def _detect_display_hz() -> int:
     return max(30, min(240, int(round(hz))))
 
 
+_PILL_DARK_MODE = False
+DARK_SLATE_LEFT = QColor("#151A24")
+DARK_SLATE_CENTER = QColor("#1B2230")
+DARK_SLATE_RIGHT = QColor("#162326")
+DARK_TEXT_PRIMARY = "#EDF2F7"
+DARK_TEXT_SECONDARY = "#A0AEC0"
+
+
 def _aurora_gradient(rect: QRectF, alpha: int = 242) -> QLinearGradient:
-    """110-degree light Aurora Glass gradient: #E2F5FF -> #F2E7FF -> #E6FAF0."""
+    """110-degree gradient: light Aurora Glass in Light mode, dark slate in Dark mode."""
     rad = math.radians(110.0)
     dx = math.sin(rad) * rect.width() * 0.55
     dy = -math.cos(rad) * rect.height() * 0.85
     cx, cy = rect.center().x(), rect.center().y()
     g = QLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy)
-    c0 = QColor(AURORA_LEFT); c0.setAlpha(alpha)
-    c1 = QColor(AURORA_CENTER); c1.setAlpha(alpha)
-    c2 = QColor(AURORA_RIGHT); c2.setAlpha(alpha)
+    if _PILL_DARK_MODE:
+        c0 = QColor(DARK_SLATE_LEFT); c0.setAlpha(alpha)
+        c1 = QColor(DARK_SLATE_CENTER); c1.setAlpha(alpha)
+        c2 = QColor(DARK_SLATE_RIGHT); c2.setAlpha(alpha)
+    else:
+        c0 = QColor(AURORA_LEFT); c0.setAlpha(alpha)
+        c1 = QColor(AURORA_CENTER); c1.setAlpha(alpha)
+        c2 = QColor(AURORA_RIGHT); c2.setAlpha(alpha)
     g.setColorAt(0.0, c0)
     g.setColorAt(0.5, c1)
     g.setColorAt(1.0, c2)
@@ -790,6 +803,29 @@ class FloatingVoicePill(QWidget):
         self._reduced_motion = bool(reduced)
         if self._reduced_motion:
             self._anim_timer.stop()
+
+    def set_dark_mode(self, enabled: bool) -> None:
+        """Switch floating pill between Light Aurora Glass v4 and Dark Slate theme."""
+        global _PILL_DARK_MODE
+        self._dark_mode = bool(enabled)
+        _PILL_DARK_MODE = self._dark_mode
+        fg = DARK_TEXT_PRIMARY if self._dark_mode else TEXT_PRIMARY
+        sub = DARK_TEXT_SECONDARY if self._dark_mode else TEXT_SECONDARY
+        for lbl_attr, col in (
+            ("status_lbl", fg),
+            ("title_lbl", fg),
+            ("sub_inline_lbl", sub),
+            ("sub_lbl", sub),
+        ):
+            lbl = getattr(self, lbl_attr, None)
+            if lbl is not None:
+                lbl.setStyleSheet(f"color: {col}; background: transparent;")
+        self.capsule.update()
+        self.card.update()
+        self.update()
+
+    def is_dark_mode(self) -> bool:
+        return bool(getattr(self, "_dark_mode", False))
 
     def set_muted(self, muted: bool) -> None:
         self._muted = bool(muted)

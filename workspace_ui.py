@@ -4404,6 +4404,9 @@ class WorkspaceWindow(QMainWindow):
         self._appearance_theme = str(mode or "light")
         self._dark_mode = self._appearance_theme == "dark"
         self.setStyleSheet(build_workspace_qss(self._appearance_theme))
+        fp = getattr(self, "floating_pill", None)
+        if fp is not None and not sip.isdeleted(fp) and hasattr(fp, "set_dark_mode"):
+            fp.set_dark_mode(self._dark_mode)
         ac = getattr(self, "appearance_card", None)
         if ac is not None and not sip.isdeleted(ac):
             ac.preview_canvas.update()
