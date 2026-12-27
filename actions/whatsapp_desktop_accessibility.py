@@ -166,7 +166,7 @@ def _invoke_interface(control):
         from pywinauto.controls.uiawrapper import UIAWrapper
         from pywinauto.uia_element_info import UIAElementInfo
         return UIAWrapper(UIAElementInfo(control)).iface_invoke
-    except (TypeError, AttributeError, RuntimeError):
+    except (ImportError, TypeError, AttributeError, RuntimeError):
         return None
 
 
