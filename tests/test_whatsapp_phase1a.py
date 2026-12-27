@@ -177,3 +177,23 @@ def test_uncertain_native_call_is_never_retried_on_web():
     with patch('actions.whatsapp_desktop_dom.desktop_connection_ready',return_value=False),patch('actions.whatsapp_desktop_accessibility.execute_accessible_call',return_value={'success':False,'verified':False,'status':'CALL_UNVERIFIED'}),patch('actions.whatsapp_desktop_dom.browser_call_fallback') as fallback:
         result=desktop_action('voice_call','Fixture Person')
     assert result['status']=='CALL_UNVERIFIED';fallback.assert_not_called()
+
+
+def test_uia_name_handles_none_and_broken_window_text():
+    from actions.whatsapp_desktop_accessibility import _name
+    unnamed = Mock()
+    unnamed.window_text.return_value = None
+    assert _name(unnamed) == ''
+    assert _name(None) == ''
+    broken = Mock()
+    broken.window_text.side_effect = RuntimeError('COM disconnected')
+    assert _name(broken) == ''
+    labeled = Mock()
+    labeled.window_text.return_value = 'Voice call (Ctrl+Shift+C)'
+    assert _name(labeled) == 'voice call'
+
+
+def test_uia_invoke_interface_guards_none_and_invalid_control():
+    from actions.whatsapp_desktop_accessibility import _invoke_interface
+    assert _invoke_interface(None) is None
+    assert _invoke_interface('not-a-com-pointer') is None

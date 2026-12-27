@@ -92,3 +92,10 @@ desktop.ini
 /config/tasks.json
 /config/workflows.json
 /config/college_schedule.json
+
+# Generated test/evidence run outputs & local agent state
+/PHASE1_RUN_*.json
+/phase1_progress.json
+/pytest.log
+/Hostel Essentials.txt
+/evidence/archive_phase1_runs/

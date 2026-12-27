@@ -21,7 +21,11 @@ LABELS = {
 
 
 def _name(control):
-    return re.sub(r"\s*\((?:Ctrl|Control|Alt|Shift)[^)]*\)\s*$", "", control.window_text(), flags=re.I).strip().casefold()
+    try:
+        raw = control.window_text() if control is not None else ""
+    except Exception:
+        return ""
+    return re.sub(r"\s*\((?:Ctrl|Control|Alt|Shift)[^)]*\)\s*$", "", str(raw or ""), flags=re.I).strip().casefold()
 
 
 def _collect_inventory():
@@ -127,30 +131,43 @@ def header_control(hwnd, recipient, action):
     if first is None:
         return None
     header = u.ControlViewWalker.GetParentElement(first)
+    if header is None:
+        return None
     rect = header.CurrentBoundingRectangle
     l, t, r, b = win32gui.GetWindowRect(hwnd)
     if not (l + (r-l)*.14 < rect.left < rect.right <= r+2 and
             t <= rect.top < rect.bottom < t + (b-t)*.32):
         return None
     children = header.FindAll(2, u.CreateTrueCondition())
+    if children is None:
+        return None
     buttons, names = [], []
     for i in range(children.Length):
-        e = children.GetElement(i)
-        if e.CurrentIsOffscreen:
+        try:
+            e = children.GetElement(i)
+            if e is None or e.CurrentIsOffscreen:
+                continue
+            cname = str(e.CurrentName or "")
+            if e.CurrentControlType == 50000 and e.CurrentIsEnabled and _matches_call_label(cname, action, recipient):
+                buttons.append(e)
+            if e.CurrentControlType == 50020 and cname.strip().casefold() == recipient.strip().casefold():
+                names.append(e)
+        except Exception:
             continue
-        if e.CurrentControlType == 50000 and e.CurrentIsEnabled and _matches_call_label(e.CurrentName, action, recipient):
-            buttons.append(e)
-        if e.CurrentControlType == 50020 and e.CurrentName.strip().casefold() == recipient.strip().casefold():
-            names.append(e)
     if len(names) == len(buttons) == 1 and u.CompareElements(first, buttons[0]):
         return buttons[0]
     return None
 
 
 def _invoke_interface(control):
-    from pywinauto.controls.uiawrapper import UIAWrapper
-    from pywinauto.uia_element_info import UIAElementInfo
-    return UIAWrapper(UIAElementInfo(control)).iface_invoke
+    if control is None:
+        return None
+    try:
+        from pywinauto.controls.uiawrapper import UIAWrapper
+        from pywinauto.uia_element_info import UIAElementInfo
+        return UIAWrapper(UIAElementInfo(control)).iface_invoke
+    except (TypeError, AttributeError, RuntimeError):
+        return None
 
 
 def _header_call(action, recipient):
