@@ -42,7 +42,7 @@ CURSOR_DESIGNS: Tuple[CursorDesign, ...] = (
         cursor_id="thor_mjolnir",
         display_name="Thor Mjolnir (Default)",
         description="Silver Thor hammer with a brown leather handle pointing upper-right.",
-        hotspot_norm=(0.0703, 0.7266),
+        hotspot_norm=(0.0664, 0.6289),
         is_raster=True,
     ),
     CursorDesign(
@@ -390,7 +390,8 @@ try:
                             y = screen.geometry().y() + (y-top)/screen.devicePixelRatio()
                             break
                 self.setWindowOpacity(1.0)
-                if self.move_to_target(x, y, duration_ms=0 if click else 130, auto_hide_ms=900):
+                glide_ms = 95 if (self.isVisible() and not self._reduced_motion) else 0
+                if self.move_to_target(x, y, duration_ms=glide_ms, auto_hide_ms=900):
                     self.raise_()
                     if click:
                         self.trigger_click(auto_hide_ms=900)

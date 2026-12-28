@@ -358,8 +358,15 @@ def reload_page_n(n: int):
         time.sleep(0.8)
 
 
-def scroll_up(amount: int = 500):    pyautogui.scroll(amount)
-def scroll_down(amount: int = 500):  pyautogui.scroll(-amount)
+def scroll_up(amount: int = 500):
+    from core import cursor_feedback
+    cursor_feedback.point(click=False)
+    pyautogui.scroll(amount)
+
+def scroll_down(amount: int = 500):
+    from core import cursor_feedback
+    cursor_feedback.point(click=False)
+    pyautogui.scroll(-amount)
 
 def scroll_top():
     if _OS == "Darwin": pyautogui.hotkey("command", "up")
