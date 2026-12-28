@@ -132,7 +132,7 @@ def test_all_seven_cursor_designs_and_persistence(tmp_path, monkeypatch):
     assert loaded["smart_visibility"] is False
 
     reset = ai_cursor.reset_cursor_prefs()
-    assert reset == {"design": "thor_mjolnir", "size_px": 38, "visible": True, "smart_visibility": True}
+    assert reset == {"design": "thor_mjolnir", "size_px": ai_cursor.DEFAULT_CURSOR_SIZE, "visible": True, "smart_visibility": True}
 
 
 def test_smart_selective_visibility():
