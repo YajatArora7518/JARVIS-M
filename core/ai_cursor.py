@@ -23,7 +23,7 @@ from core.user_storage import profile_root
 logger = logging.getLogger("JARVIS.AICursor")
 
 DEFAULT_CURSOR_DESIGN = "thor_mjolnir"
-DEFAULT_CURSOR_SIZE = 38
+DEFAULT_CURSOR_SIZE = 46
 MIN_CURSOR_SIZE = 28
 MAX_CURSOR_SIZE = 56
 
@@ -41,8 +41,8 @@ CURSOR_DESIGNS: Tuple[CursorDesign, ...] = (
     CursorDesign(
         cursor_id="thor_mjolnir",
         display_name="Thor Mjolnir (Default)",
-        description="Vector Thor Mjolnir hammer pointing upper-left with leather handle lower-right.",
-        hotspot_norm=(0.1406, 0.3438),
+        description="Silver Thor hammer with a brown leather handle pointing upper-right.",
+        hotspot_norm=(0.0664, 0.6289),
         is_raster=True,
     ),
     CursorDesign(
@@ -274,6 +274,8 @@ def render_cursor_pixmap(
             from PyQt6.QtCore import QRectF
             p.drawImage(QRectF(0.0, 0.0, float(sz), float(sz)), img)
             p.end()
+            if use_cache:
+                _RENDER_CACHE[cache_key] = pm
             return pm
 
     # Normalized vector arrow coordinates (0..1 space)
@@ -362,12 +364,44 @@ def render_cursor_pixmap(
 # Independent Transparent Click-Through Overlay Widget (0 Hz When Idle)
 # ---------------------------------------------------------------------------
 try:
-    from PyQt6.QtCore import QEasingCurve, QPointF, QRectF, QTimer, Qt
+    from PyQt6.QtCore import QEasingCurve, QPointF, QRectF, QTimer, Qt, pyqtSignal, pyqtSlot
     from PyQt6.QtGui import QColor, QPainter, QPen
     from PyQt6.QtWidgets import QWidget
 
     class AICursorOverlay(QWidget):
         """Independent transparent overlay displaying the AI cursor during visible operations."""
+
+        action_point = pyqtSignal(float, float, bool)
+
+        @pyqtSlot(float, float, bool)
+        def _on_action_point(self, x, y, click):
+            if not self._visible_pref:
+                return
+            try:
+                if sys.platform == "win32":
+                    import win32api
+                    from PyQt6.QtGui import QGuiApplication
+                    monitor = win32api.GetMonitorInfo(win32api.MonitorFromPoint((round(x), round(y))))
+                    left, top = monitor["Monitor"][:2]
+                    for screen in QGuiApplication.screens():
+                        if screen.name().casefold() == monitor["Device"].casefold() or (
+                                screen.geometry().x(), screen.geometry().y()) == (left, top):
+                            x = screen.geometry().x() + (x-left)/screen.devicePixelRatio()
+                            y = screen.geometry().y() + (y-top)/screen.devicePixelRatio()
+                            break
+                self.setWindowOpacity(1.0)
+                if self.move_to_target(x, y, duration_ms=130, auto_hide_ms=900):
+                    self.raise_()
+                    if click:
+                        self.trigger_click(auto_hide_ms=900)
+                        self.raise_()
+                    if sys.platform == "win32" and not getattr(self, "_capture_guard", False):
+                        # Exclude only this annotation from the automation's OCR frames.
+                        import ctypes
+                        self._capture_guard = bool(ctypes.windll.user32.SetWindowDisplayAffinity(
+                            ctypes.c_void_p(int(self.winId())), 0x11))
+            except Exception:
+                logger.debug("Cursor annotation unavailable", exc_info=True)
 
         def __init__(self, parent=None):
             super().__init__(parent)
@@ -408,6 +442,10 @@ try:
             self._click_dur = 0.22
             self._clicking = False
             self._moving = False
+            self._fade_t0 = 0.0
+            self._fade_dur = 0.22
+            self._fading = False
+            self._opacity = 1.0
 
             self._timer = QTimer(self)
             self._timer.setInterval(7)  # Adaptive ~144 Hz tick ONLY while actively animating
@@ -415,7 +453,8 @@ try:
 
             self._hide_timer = QTimer(self)
             self._hide_timer.setSingleShot(True)
-            self._hide_timer.timeout.connect(self.hide)
+            self._hide_timer.timeout.connect(self._begin_fade_out)
+            self.action_point.connect(self._on_action_point, Qt.ConnectionType.QueuedConnection)
 
         def _prewarm_cache(self) -> None:
             try:
@@ -464,6 +503,9 @@ try:
             if not should_show_cursor(operation, smart_visibility=self._smart_visibility, cursor_visible=self._visible_pref):
                 return False
             self._hide_timer.stop()
+            self._fading = False
+            self._opacity = 1.0
+            self.setWindowOpacity(1.0)
             if not self.isVisible():
                 self._cur_x, self._cur_y = float(gx), float(gy)
                 self._place_for_hotspot(gx, gy)
@@ -482,13 +524,18 @@ try:
                 if not self._timer.isActive():
                     self._timer.start()
             if auto_hide_ms > 0:
-                self._hide_timer.start(int(auto_hide_ms))
+                # Start fade-out slightly before total visibility window expires.
+                fade_lead_ms = 220 if not self._reduced_motion else 0
+                self._hide_timer.start(max(60, int(auto_hide_ms) - fade_lead_ms))
             self.update()
             return True
 
         def trigger_click(self, operation: str = "click_element", auto_hide_ms: int = 900) -> bool:
             if not should_show_cursor(operation, smart_visibility=self._smart_visibility, cursor_visible=self._visible_pref):
                 return False
+            self._fading = False
+            self._opacity = 1.0
+            self.setWindowOpacity(1.0)
             self._clicking = True
             self._click_t0 = time.perf_counter()
             self._click_dur = 0.05 if self._reduced_motion else 0.22
@@ -498,13 +545,26 @@ try:
                 self._timer.start()
             self._hide_timer.stop()
             if auto_hide_ms > 0:
-                self._hide_timer.start(int(auto_hide_ms))
+                fade_lead_ms = 220 if not self._reduced_motion else 0
+                self._hide_timer.start(max(60, int(auto_hide_ms) - fade_lead_ms))
             self.update()
             return True
+
+        def _begin_fade_out(self) -> None:
+            if self._reduced_motion or not self.isVisible():
+                self.cancel_and_hide()
+                return
+            self._fading = True
+            self._fade_t0 = time.perf_counter()
+            if not self._timer.isActive():
+                self._timer.start()
 
         def cancel_and_hide(self) -> None:
             self._moving = False
             self._clicking = False
+            self._fading = False
+            self._opacity = 1.0
+            self.setWindowOpacity(1.0)
             self._timer.stop()
             self._hide_timer.stop()
             self.hide()
@@ -527,7 +587,14 @@ try:
                 uc = (now - self._click_t0) / self._click_dur
                 if uc >= 1.0:
                     self._clicking = False
-            if not self._moving and not self._clicking:
+            if self._fading:
+                uf = min(1.0, (now - self._fade_t0) / max(0.05, self._fade_dur))
+                self._opacity = max(0.0, 1.0 - uf)
+                self.setWindowOpacity(self._opacity)
+                if uf >= 1.0:
+                    self.cancel_and_hide()
+                    return
+            if not self._moving and not self._clicking and not self._fading:
                 self._timer.stop()
             self.update()
 
@@ -556,7 +623,11 @@ try:
                 p.drawEllipse(QPointF(cx, cy), rad, rad)
 
             dpr = self.devicePixelRatioF() or 1.0
-            pm = render_cursor_pixmap(self._design_id, self._logical_size, dpr, tilt_deg=tilt)
+            if tilt:
+                p.translate(cx, cy)
+                p.rotate(tilt)
+                p.translate(-cx, -cy)
+            pm = render_cursor_pixmap(self._design_id, self._logical_size, dpr)
             p.drawPixmap(self._pad, self._pad, pm)
             p.end()
 

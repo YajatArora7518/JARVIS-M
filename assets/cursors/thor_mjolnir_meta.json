@@ -3,10 +3,10 @@
   "display_name": "Thor Mjolnir",
   "asset": "thor_mjolnir.png",
   "size_px": 256,
-  "default_logical_size": 38,
+  "default_logical_size": 46,
   "hotspot_norm": [
-    0.1406,
-    0.3438
+    0.0664,
+    0.6289
   ],
-  "orientation_deg": -40
+  "orientation_deg": 40
 }
