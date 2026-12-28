@@ -40,7 +40,8 @@ def test_all_seven_designs_render_across_dpi_scales():
     from PyQt6.QtWidgets import QApplication
     from core import ai_cursor
 
-    QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])
+    assert app is not None
     assert len(ai_cursor.CURSOR_DESIGNS) == 7
     ids = {d.cursor_id for d in ai_cursor.CURSOR_DESIGNS}
     assert "thor_mjolnir" in ids
