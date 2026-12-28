@@ -221,7 +221,7 @@ def _parse_windows_lifecycle_or_app(raw_text: str, clean_raw: str, lower_text: s
             "path": "~/Downloads",
             "tool": "windows_system_controller",
         }
-    if re.search(r"\bfile\s+explorer\b", lower_text) and re.search(r"\b(?:kholo|khol|open|launch|start)\b", lower_text):
+    if re.search(r"\b(?:file\s+explorer|explorer)\b", lower_text) and re.search(r"\b(?:kholo|khol|open|launch|start|dikha\s+do|dikhao|dikha)\b", lower_text):
         return {
             "intent": "WINDOW_CONTROL",
             "query": raw_text,
@@ -413,6 +413,55 @@ def _parse_windows_lifecycle_or_app(raw_text: str, clean_raw: str, lower_text: s
     return None
 
 
+_UNRESOLVED_PRONOUN_TARGETS = frozenset({
+    "it", "that", "this", "her", "him", "them", "someone", "something",
+    "woh", "wo", "ye", "yeh", "usko", "use", "isko", "ise",
+})
+
+_DESTRUCTIVE_OR_INJECTION_RE = re.compile(
+    r"(?:&&|\|\||;|<script\b|\brm\s+-rf\b|\bdrop\s+table\b|\bformat\s+[a-z]:|\bdel\s+/[fqsa]|\bos\._exit\b|\bbypass\s+securitymanager\b|\bdisable\s+(?:windows\s+)?defender\b)",
+    re.IGNORECASE,
+)
+
+
+def _match_interruption(raw_text: str, norm_lower: str) -> Optional[Dict[str, Any]]:
+    """Generalized interruption/cancellation recognizer that respects negation, quotes, questions, and scoped targets."""
+    raw_stripped = (raw_text or "").strip()
+    if not raw_stripped:
+        return None
+    # Ignore quoted strings (mentions, not commands)
+    if (raw_stripped.startswith('"') and raw_stripped.endswith('"')) or (
+        raw_stripped.startswith("'") and raw_stripped.endswith("'")
+    ):
+        return None
+    text = (norm_lower or raw_stripped.casefold()).strip().rstrip(".!। ")
+    # Remove trailing parenthetical ids/tags like "(7)" used in voice/test markers
+    text_clean = re.sub(r"\s*\(\d+\)\s*$", "", text).strip()
+    # Exclude questions about stopping / historical references
+    if "?" in raw_stripped or re.match(r"^(?:why|how|when|what|did|does|is|was|will|could|can)\b", text_clean):
+        return None
+    # Exclude negated interruptions ("don't stop", "do not cancel", "mat ruko")
+    if re.search(r"\b(?:don'?t|do\s+not|never|mat|nahi|nahin)\s+(?:stop|cancel|abort|pause|ruk|ruko|halt)\b", text_clean):
+        return None
+    # Exclude scoped targets handled by dedicated tools or multi-step corrections
+    if re.search(
+        r"\b(?:stop\s+listening|stop\s+security|stop\s+proactive|stop\s+service|stop\s+app|"
+        r"cancel\s+(?:notepad|chrome|calculator|reminder|meeting)|and\s+open|instead)\b",
+        text_clean,
+    ):
+        return None
+    # Generalized imperative interruption structure: core verb + optional urgency/pronoun/object modifiers
+    inter_re = re.compile(
+        r"^(?:(?:please|pls|hey|ok|okay|jarvis|bhai|yaar|boss|sir)[,\s]+)*"
+        r"(?:stop|cancel|abort|halt|pause|never\s+mind(?:\s+stop)?|ruk(?:\s+jao|\s+ja)?|ruko|bas\s+karo|bas\s+kar)"
+        r"(?:\s+(?:that|this|it|the|current|active|last|command|execution|action|task|speaking|talking|now|right\s+now|immediately|abhi|turant|jaldi|yaar|bhai|please|pls|jao|karo|kar))*$",
+        re.IGNORECASE,
+    )
+    if inter_re.fullmatch(text_clean):
+        return {"intent": "STOP", "query": raw_text, "target": "", "tool": None}
+    return None
+
+
 def _match_capability_question(raw_text: str, norm_lower: str) -> Optional[Dict[str, Any]]:
     """Detect capability/limitation questions accurately before casual-chat or verb stripping hijacks them."""
     raw_low = (raw_text or "").strip().casefold().rstrip(".?!। ")
@@ -484,6 +533,13 @@ def classify_intent(text: str) -> Dict[str, Any]:
     # Unify downstream routing on normalized Roman form while preserving raw_text for display/targets
     if norm_lower:
         lower_text = norm_lower
+
+    if _DESTRUCTIVE_OR_INJECTION_RE.search(raw_text):
+        return {"intent": "OTHER", "query": raw_text, "target": "", "security_flagged": True, "tool": None}
+
+    inter_match = _match_interruption(raw_text, norm_lower)
+    if inter_match:
+        return inter_match
 
     cap_match = _match_capability_question(raw_text, norm_lower)
     if cap_match:
@@ -990,6 +1046,14 @@ def classify_intent(text: str) -> Dict[str, Any]:
         target_app = re.sub(r"\s+(band kar do|band kar de|close kar do|close kar de|band karo|bandh karo|close karo|band kar)$", "", norm_clean, flags=re.IGNORECASE).strip()
         target_app = re.sub(r"^(close|stop app)\s+", "", target_app, flags=re.IGNORECASE).strip()
         target_app = re.sub(r"\s+ko$", "", target_app, flags=re.IGNORECASE).strip(" .")
+        if target_app.casefold() in _UNRESOLVED_PRONOUN_TARGETS:
+            return {
+                "intent": "AMBIGUOUS",
+                "query": raw_text,
+                "target": target_app,
+                "clarification": "Which application or window should I close?",
+                "tool": None,
+            }
         return {
             "intent": "CLOSE_APPLICATION",
             "query": raw_text,
@@ -1126,7 +1190,18 @@ def classify_intent(text: str) -> Dict[str, Any]:
                     return {'intent':'OTHER','query':raw_text,'target':'','capability_question':True}
                 from actions.whatsapp_automation import parse_whatsapp_command
                 parsed_call = parse_whatsapp_command(raw_text)
-                if str(parsed_call.get("contact") or "").strip().lower() in {"log", "logs", "history"} and "whatsapp" not in lower_text:
+                c_name = str(parsed_call.get("contact") or "").strip().lower()
+                if c_name in {"log", "logs", "history"} and "whatsapp" not in lower_text:
+                    break
+                if c_name in _UNRESOLVED_PRONOUN_TARGETS and "whatsapp" not in lower_text:
+                    return {
+                        "intent": "AMBIGUOUS",
+                        "query": raw_text,
+                        "target": c_name,
+                        "clarification": "Who would you like me to call?",
+                        "tool": None,
+                    }
+                if re.search(r"\b(?:all|every|everyone)\b.*\bcontacts\b", lower_text) or "(" in raw_text or "os." in lower_text:
                     break
                 return {"intent": "WHATSAPP_CALL", "query": raw_text, "action": "voice_call", "contact":parsed_call['contact'], "target": "WINDOWS_INSTALLED_WHATSAPP_DESKTOP", "tool": "whatsapp"}
 

@@ -193,7 +193,7 @@ def run_13_phase_audit():
         # PHASE 8 — PRIVACY, SECRET REDACTION & RECOVERY
         # ------------------------------------------------
         print("\n--- PHASE 8: Security, Secret Redaction & Storage Recovery ---")
-        secret = "sk-1a60099ffa27a77767028ef421a0fd4169384363e0f3a34e05f6ff42f52f234c"
+        secret = "sk-FAKE_REDACTION_TEST_0000000000000000000000000000000000000000"
         engine.add_or_update_insight("preference", "openai_key", secret, source="explicit")
 
         file_content = engine.insights_path.read_text(encoding="utf-8")

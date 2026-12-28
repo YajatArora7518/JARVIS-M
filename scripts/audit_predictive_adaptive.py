@@ -133,7 +133,7 @@ def run_predictive_audit():
 
         # 9. Privacy & Secret Redaction
         print("\n--- CHECK 9: Privacy & Secret Redaction ---")
-        raw_secret = "sk-1a60099ffa27a77767028ef421a0fd4169384363e0f3a34e05f6ff42f52f234c"
+        raw_secret = "sk-FAKE_REDACTION_TEST_0000000000000000000000000000000000000000"
         engine.add_or_update_insight("preference", "secret_key", raw_secret, source="explicit")
         file_text = engine.insights_path.read_text(encoding="utf-8")
         assert raw_secret not in file_text
