@@ -2,13 +2,18 @@
   "label": "jarvis-v0.13.2-final",
   "version": "0.13.2",
   "branch": "feat/modernization-gemini-20261224",
-  "source_head_commit": "6c90b85",
-  "installed_built_from_commit": "6c90b85",
-  "installed_exe_sha256": "7E70EFFCFEE98F0A4E6B9809E6DB50BF96458EB03971A0578ECB2C2771EEB5E6",
-  "installer_sha256": "E5FA754714917EDAA121946E4B7C9242FFB42C0E2D6338D8E48278ED739D0430",
-  "installer_size_mb": 541.77,
-  "rollback_exe_sha256": "BD6867CF4C77D28FC64C60846A21E63A0ABF0D20F89816C880C337064AD01C48",
-  "rollback_built_from_commit": "6d404d6",
-  "updated_at_utc": "2026-12-27T07:31:24.060839+00:00",
-  "status": "HOLD_PENDING_HUMAN_VOICE_END_CALL_AND_EXTERNAL_QUOTAS"
+  "source_head_commit": "b20ce4e",
+  "installed_built_from_commit": "b20ce4e",
+  "installed_exe_sha256": "75842BF0100FA44E37039E63E640D96D13C6FCB7F4CA055C7260071B981DE07A",
+  "installer_sha256": "08424C422C2A7710339054AA9A4A747D075E09DDC15596B92C35D998CF168918",
+  "installer_size_mb": 542.11,
+  "rollback_exe_sha256": "CDAD22AB0D1D1DB45E255645CB4402E5C5CBC9C757DD72E9ADA869A707089AD6",
+  "cursor_installed_sha256": "EB61F47DEC331D02BB65BC08E9105499F718AEC533945691A973F40D7A190220",
+  "cursor_default_size_px": 46,
+  "cursor_hotspot_norm": [
+    0.0664,
+    0.6289
+  ],
+  "updated_at_utc": "2026-12-28T10:09:48.481246+00:00",
+  "status": "HOLD_PENDING_HUMAN_VOICE_END_CALL_AND_SOAK_RECONFIRM"
 }
