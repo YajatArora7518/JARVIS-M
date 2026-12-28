@@ -9,12 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="https://github.com/YajatArora7518/JARVIS-M/releases/latest"><img src="https://img.shields.io/badge/Download-Windows%20x64%20Setup-007AFF?style=for-the-badge&logo=windows" alt="Download Windows Setup"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="License: MIT"></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Release-v0.13.2-007AFF" alt="Release: v0.13.2">
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.14-blue" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-informational" alt="Platform: Windows 10/11">
-  <img src="https://img.shields.io/badge/AI-Ollama%20%7C%20Gemini%20Live%20Charon-10B981" alt="AI Engines">
-  <img src="https://img.shields.io/badge/Tools-31%20Canonical%20Tools%20%2B%204--Tier%20Risk%20Gate-success" alt="Architecture">
+  <img src="https://img.shields.io/badge/AI-Gemini%20Live%20Charon%20%7C%20OpenRouter-10B981" alt="AI Engines">
+  <img src="https://img.shields.io/badge/Tests-2%2C621%2B%20Passing-success" alt="Tests Passing">
+  <img src="https://img.shields.io/badge/Blind%20Intent-98.0%25%20(490%2F500)-10B981" alt="Blind Intent Accuracy">
+  <img src="https://img.shields.io/badge/Cursor-3D%20Mjolnir%20144%20FPS%20%7C%200%20Hz%20Idle-8B5CF6" alt="AI Cursor">
 </p>
 
 <p align="center">
@@ -22,6 +28,18 @@
 </p>
 
 ---
+
+[Documentation](docs/README.md) · [Maintenance scripts](scripts/README.md) · [Release checks](evidence/README.md) · [Sharing the source](docs/CLEAN_SNAPSHOT.md)
+
+## Windows desktop installer
+
+For Windows 10 version 1809 or later and Windows 11 x64, download **`JARVIS-Private-Setup.exe`** (`542.11 MB`) directly from [GitHub Releases (`v0.13.2`)](https://github.com/YajatArora7518/JARVIS-M/releases/tag/v0.13.2). The source ZIP is for developers. The installer bundles the Python runtime. Start with typed commands, enable your own microphone, then connect any cloud services you want to use via **Settings → Connections** (stored securely in Windows Credential Manager).
+
+- **Installer SHA-256:** `35B7126787495ED799CDF7B92688D28F9270ABB1C7E1C1416D6E46575F48CF3F`
+- **Installed EXE SHA-256:** `AB7CAE7B9977F9740C9947C24BFC8A04CC0CDA0DE72D17DFA7E7D544469477EA`
+- **Canonical 3D Mjolnir Cursor SHA-256:** `EB61F47DEC331D02BB65BC08E9105499F718AEC533945691A973F40D7A190220`
+
+[Installation and first launch](docs/WINDOWS.md) · [Build a Windows release](docs/WINDOWS_BUILD.md)
 
 ## Table of Contents
 
@@ -51,13 +69,30 @@
   <img src="docs/screenshots/workspace_chat.png" alt="JARVIS Pure-White Chat Workspace" width="88%" />
 </p>
 
-### VoiceOS Aurora Glass Pill & Technical Intelligence HUD
-> Compact floating VoiceOS capsule with real-time audio waveform & step-progress cards (`core/floating_ui.py`), alongside the event-driven Technical Intelligence HUD featuring an AST-safe pure vector SVG math plotter (`core/technical_hud.py`, `core/visual_intelligence.py`).
+### Universal 3D Thor Mjolnir AI Cursor (`46 px` · `127–144 FPS` Active · `0.0 Hz` Idle)
+> Photorealistic 3D Thor Mjolnir cursor with opaque striking-corner hotspot (`0.09 px` accuracy), smooth glide, `-13°` strike tilt, minimal circular ripple, clean fade-out, `WDA_EXCLUDEFROMCAPTURE` OCR protection, and **7 customizable cursor designs**.
 
 <p align="center">
-  <img src="docs/screenshots/floating_voice_pill.png" alt="Aurora Glass Floating VoiceOS Pill" width="46%" />
+  <img src="docs/screenshots/mjolnir_cursor_calc.png" alt="Thor Mjolnir striking Windows Calculator 7" width="24%" />
+  <img src="docs/screenshots/mjolnir_cursor_notepad.png" alt="Thor Mjolnir striking Windows 11 Notepad" width="24%" />
+  <img src="docs/screenshots/mjolnir_cursor_explorer.png" alt="Thor Mjolnir striking File Explorer" width="24%" />
+  <img src="docs/screenshots/mjolnir_cursor_paint.png" alt="Thor Mjolnir striking Paint Canvas" width="24%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/cursor_all_7_designs.png" alt="All 7 Customizable JARVIS AI Cursor Designs" width="84%" />
+</p>
+
+### VoiceOS Aurora Glass Pill (Light & Dark Slate) & Technical Intelligence HUD
+> Theme-aware compact floating VoiceOS capsule with live audio waveforms (`core/floating_ui.py`), alongside the event-driven Technical Intelligence HUD featuring an AST-safe pure vector SVG math plotter (`core/technical_hud.py`, `core/visual_intelligence.py`).
+
+<p align="center">
+  <img src="docs/screenshots/floating_voice_pill.png" alt="Aurora Glass Light VoiceOS Pill" width="44%" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/technical_hud.png" alt="Technical Intelligence HUD with Vector SVG Plotter" width="50%" />
+  <img src="docs/screenshots/pill_dark_slate.png" alt="Dark Slate VoiceOS Pill" width="44%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/technical_hud.png" alt="Technical Intelligence HUD with Vector SVG Plotter" width="76%" />
 </p>
 
 ### Actions Studio, Coding Workspace & Pure-White Terminal
@@ -157,7 +192,9 @@ JARVIS MAIN/
 ├── config/                  # Non-secret configuration templates (runtime.json, search_preferences.json)
 ├── assets/                  # App SVG icons, Thor cursor, branding marks, HUD templates
 ├── docs/                    # Architecture notes, LIMITS.md, CLEAN_SNAPSHOT.md, and UI screenshots
-├── scripts/                 # Audit, latency profiling, icon generation, and maintenance scripts
+├── scripts/                 # Audits, performance, manual checks, acceptance and smoke tests
+├── evidence/                # Test fixtures, reference baselines and local run output
+├── packaging_hooks/         # Windows packaging helpers
 ├── tools/                   # Release guard, test runners, and closure fixtures
 ├── tests/                   # Comprehensive automated pytest regression & acceptance suite
 ├── examples/                # SDK, REST API, Node.js, and cURL usage examples
