@@ -1,19 +1,39 @@
 {
-  "label": "jarvis-v0.13.2-final",
+  "label": "jarvis-v0.13.2-universal-mjolnir-final",
   "version": "0.13.2",
   "branch": "feat/modernization-gemini-20261224",
-  "source_head_commit": "b20ce4e",
-  "installed_built_from_commit": "b20ce4e",
-  "installed_exe_sha256": "75842BF0100FA44E37039E63E640D96D13C6FCB7F4CA055C7260071B981DE07A",
-  "installer_sha256": "08424C422C2A7710339054AA9A4A747D075E09DDC15596B92C35D998CF168918",
+  "source_head_commit": "ecbda4b",
+  "installed_built_from_commit": "ecbda4b",
+  "installed_exe_sha256": "AB7CAE7B9977F9740C9947C24BFC8A04CC0CDA0DE72D17DFA7E7D544469477EA",
+  "installer_sha256": "35B7126787495ED799CDF7B92688D28F9270ABB1C7E1C1416D6E46575F48CF3F",
   "installer_size_mb": 542.11,
-  "rollback_exe_sha256": "CDAD22AB0D1D1DB45E255645CB4402E5C5CBC9C757DD72E9ADA869A707089AD6",
+  "rollback_exe_sha256": "4A294BD64838857E43D48FCACCF8BB416FB18839BDB0DEFCF0FFF7DCA8D9ABFC",
+  "rollback_backup_dir": "%LOCALAPPDATA%\\JARVIS\\rollback-pre-ecbda4b",
   "cursor_installed_sha256": "EB61F47DEC331D02BB65BC08E9105499F718AEC533945691A973F40D7A190220",
   "cursor_default_size_px": 46,
   "cursor_hotspot_norm": [
     0.0664,
     0.6289
   ],
-  "updated_at_utc": "2026-12-28T10:09:48.481246+00:00",
-  "status": "HOLD_PENDING_HUMAN_VOICE_END_CALL_AND_SOAK_RECONFIRM"
+  "cursor_meta_exists": true,
+  "updated_at_utc": "2026-12-28T11:12:00Z",
+  "status": "INSTALLED_VERIFIED_UNIVERSAL_MJOLNIR_EB61F47D",
+  "tests": {
+    "full_suite_report": "evidence/archive_phase1_runs/PHASE1_RUN_v0132_universal_mjolnir_final.json",
+    "full_suite_passed": 2592,
+    "full_suite_failed_runner_allowlist": 1,
+    "targeted_rerun_report": "evidence/archive_phase1_runs/PHASE1_RUN_v0132_universal_mjolnir_meta2.json",
+    "targeted_rerun_passed": 5,
+    "targeted_rerun_failed": 0,
+    "effective_total_passed": 2593,
+    "warnings": 2,
+    "subtests": 14
+  },
+  "layout_counts": {
+    "desktop_shortcuts": 1,
+    "output_installers": 1,
+    "install_dirs": 1,
+    "uninstall_registry_entries": 1
+  },
+  "cursor_test": "Real Windows Calculator (7+5=12) live strike demo video + screenshot, 16/16 user-facing AI mouse/scroll/drag/UIA sites wired, 0.0040 ms median click dispatch latency, 0 Hz idle."
 }
