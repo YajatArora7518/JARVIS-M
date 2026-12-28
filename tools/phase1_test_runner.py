@@ -355,7 +355,7 @@ def main():
         for src in input_files(ROOT):
             rel=src.relative_to(ROOT)
             if any(p in {'.git','BACKUPS','__pycache__','.venv','venv','graphify-out','.agents'} for p in rel.parts): continue
-            if src.is_file() and (src.suffix=='.py' or rel.parts[0]=='assets' and src.suffix in {'.html','.js','.css','.png','.jpg','.glb','.ico','.svg'}):
+            if src.is_file() and (src.suffix=='.py' or rel.parts[0]=='assets' and src.suffix in {'.html','.js','.css','.png','.jpg','.glb','.ico','.svg','.json'}):
                 dest=base/rel; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(src,dest)
         # These public documentation fixtures are checked by compatibility tests.
         for rel in (".gitignore", ".env.example", "LICENSE", "README.md", "FRIEND_SETUP_GUIDE.md",
@@ -373,13 +373,13 @@ def main():
         from phase1_closure_fixtures import seed_academic_schedule
         seed_academic_schedule(base/"JARVIS"/"profiles"/"default"/"academic"/"config")
         runtime = json.loads((ROOT/"config"/"runtime.json").read_text(encoding="utf-8"))
-        (base/"config"/"runtime.json").write_text(json.dumps({k:runtime[k] for k in ("voice_name","live_model","local_speech_fallback","allow_robotic_voice_fallback","natural_voice_live_fallback","voice_use_windows_when_charon_unavailable","prefer_indic_voice","natural_voice_backend","tts_fallback_models") if k in runtime}),encoding="utf-8")
+        (base/"config"/"runtime.json").write_text(json.dumps({k:runtime[k] for k in ("voice_name","live_model","local_wake_gate","local_speech_fallback","allow_robotic_voice_fallback","natural_voice_live_fallback","voice_use_windows_when_charon_unavailable","prefer_indic_voice","natural_voice_backend","tts_fallback_models") if k in runtime}),encoding="utf-8")
         env={k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC'}}
         import uuid
         uid = str(uuid.uuid4())
         env.update(HOME=tmp, JARVIS_CLOUD_AI="false", JARVIS_RC_INVESTIGATION="1", JARVIS_PROFILE_ID=uid)
         env.update(PYTHON_KEYRING_BACKEND="keyring.backends.null.Keyring",TEMP=tmp,TMP=tmp,USERPROFILE=tmp,APPDATA=tmp,LOCALAPPDATA=tmp,PYTEST_DISABLE_PLUGIN_AUTOLOAD='1',PYTHONDONTWRITEBYTECODE='1',QT_QPA_PLATFORM='offscreen')
-        cached=base/'ms-playwright'
+        cached=Path(os.environ.get('LOCALAPPDATA', tmp))/'ms-playwright'
         binaries=sorted(cached.glob('chromium-*/chrome-win64/chrome.exe'))
         if binaries: env['PHASE1_CHROMIUM']=str(binaries[-1])
         # Capture actual repository ancestry before entering the isolated source copy.
